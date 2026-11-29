@@ -30,7 +30,7 @@ class SetupNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private val phoneSetupTitle = "Phone Setup & Capabilities"
+    private val phoneSetupTitle = "Phone Setup"
 
     private fun showMap(events: List<EventEntry> = emptyList()) {
         composeRule.setContent {
@@ -105,6 +105,19 @@ class SetupNavigationTest {
     fun phoneSetupHasNoBottomCloseButton() {
         openPhoneSetup()
         composeRule.onNodeWithText("Close").assertDoesNotExist()
+        Espresso.pressBack()
+        assertBackOnMap()
+    }
+
+    /** ISSUE-NOV25.25-O159: each item names its exact steps; the siren test is only on the SIREN screen. */
+    @Test
+    fun phoneSetupNamesStepsAndHasNoSirenTest() {
+        openPhoneSetup()
+        composeRule.onNodeWithText("Phone Setup & Capabilities").assertDoesNotExist()
+        composeRule.onNodeWithText("Test Remote Alarm Overlay").assertDoesNotExist()
+        composeRule.onNodeWithText("Permissions > Location > 'Allow all the time'", substring = true).assertExists()
+        composeRule.onNodeWithText("Allow Unrestricted").assertExists()
+        composeRule.onNodeWithText("Open Notification Settings").assertExists()
         Espresso.pressBack()
         assertBackOnMap()
     }

@@ -8,16 +8,17 @@ Accessible via configuration settings in both applications, `CleanSetupOverlay` 
 - **Reset Operational Statistics**: Resets telemetry counters, distance metrics, and packet transmission logs.
 - **Trigger Full System Re-Initialization**: Resets internal database repositories and restarts foreground engine workers.
 
-## 2. Phone Setup & Capabilities Guide
+## 2. Phone Setup Guide
 **Sensor** (`SensorPhoneSetupOverlay`, Nov12.5, ISSUE-NOV10.8-O81): its own page, opened from Settings or the console's `PHONE SETUP: N MISSING` line. Items, each with live status (Done, Missing, Check yourself) and a button only while missing: precise location; location 'Allow all the time' (Android 10+); microphone; notifications; battery 'Unrestricted' (one-tap system dialog); 'Pause app activity if unused' off (Android 11+); Samsung 'Never sleeping apps' (Samsung only, not readable by apps); notification access (optional).
 
 **Monitor** (`PhoneSetupOverlay`) guides users through essential device-specific permissions, hardware hardening, and background execution requirements:
 - **Device Identification**: Automatically detects and displays device manufacturer and model (e.g., Samsung A15 budget tier vs Samsung S21FE flagship).
-- **Location Permission Guide**: Directs users to set location access to "Allow all the time" and enable Precise Location.
-- **Battery Optimization Exemption**: Directs users to set battery optimization to "Unrestricted" to prevent OS sleep termination.
-- **Overlay Permission ('Appear on Top')**: Authorizes high-priority alarm overlays and siren annunciation.
-- **Notifications, DND bypass, Full-Screen Intent (Android 14+)**: opens the matching system settings.
-- Home Points item (`Open Map` opens the home point editor) and the remote alarm test.
+- Title `Phone Setup`; each item names the exact steps on the screen its button opens (`MonitorSetupScreen`, ISSUE-NOV25.25-O159), and a phone without that screen gets the Monitor's App info.
+- **Location**: App info > Permissions > Location > 'Allow all the time', and 'Use precise location'.
+- **Battery Unrestricted**: the system's one-tap dialog for this app (Allow = Unrestricted).
+- **Appear on Top** and **Do Not Disturb Access**: the system lists (Android shows no per-app page); tap GPS Monitor.
+- **Notifications**: the Monitor's own notification page. **Full-Screen Alarms** (Android 14+): its own switch.
+- Home Points item (`Open Map` opens the home point editor). The siren test is on the SIREN screen only.
 - Removed in Nov12.3 (ISSUE-NOV10.8-O76): Exact Alarms (none used), `Refresh Status` and `Diagnostics` (did nothing).
 
 ## 3. Alarming & Audio Setup (`AlarmSoundOverlay` & `AlertManagementOverlay`)

@@ -170,7 +170,7 @@ class UnpairConfirmationTest {
         }
         composeRule.onNodeWithText("Open Map").performScrollTo().performClick()
 
-        composeRule.onNodeWithText("Phone Setup & Capabilities").assertDoesNotExist()
+        composeRule.onNodeWithText("Phone Setup").assertDoesNotExist()
         composeRule.onNodeWithText("DONE").assertExists()
     }
 

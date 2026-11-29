@@ -137,13 +137,13 @@ fun PhoneSetupOverlay(
     onOpenAppInfo: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onOpenOverlayPermission: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
     onOpenDndSettings: () -> Unit,
     onOpenFullScreenIntentSettings: () -> Unit,
     onClose: () -> Unit,
     // An item or button is shown only when its action is given, so no app shows a button that does nothing (ISSUE-NOV10.8-O76).
     homePointsCount: Int = 0,
-    onOpenMap: (() -> Unit)? = null,
-    onTestAlarm: (() -> Unit)? = null
+    onOpenMap: (() -> Unit)? = null
 ) {
     val manufacturer = remember { Build.MANUFACTURER.uppercase() }
     val model = remember { Build.MODEL.uppercase() }
@@ -161,7 +161,7 @@ fun PhoneSetupOverlay(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             OverlayHeader(
-                title = "Phone Setup & Capabilities",
+                title = "Phone Setup",
                 color = BrandGold,
                 onClose = onClose,
                 fontSize = 22.sp,
@@ -170,9 +170,11 @@ fun PhoneSetupOverlay(
 
             Spacer(Modifier.height(16.dp))
 
+            // Each item names the exact steps on the screen its button opens (ISSUE-NOV25.25-O159).
             SetupGuideSection(
-                title = "1. Location Permission",
-                description = "Required for GNSS tracking and geo-fencing. Set location access to 'Allow all the time' and enable Precise Location.",
+                title = "1. Location",
+                description = "For this phone's own trail, also after a reboot. In App info: Permissions > Location > " +
+                    "'Allow all the time', and turn on 'Use precise location'.",
                 buttonText = "Open App Info",
                 onClick = onOpenAppInfo,
                 icon = Icons.Default.Info
@@ -181,9 +183,10 @@ fun PhoneSetupOverlay(
             Spacer(Modifier.height(12.dp))
 
             SetupGuideSection(
-                title = "2. Battery Optimization Exemption",
-                description = "Required to prevent Android OS from putting tracking services to sleep in the background. Select 'Unrestricted'.",
-                buttonText = "Open Battery Settings",
+                title = "2. Battery Unrestricted",
+                description = "Keeps Android from putting the Monitor to sleep in the background. Tap 'Allow' in the dialog " +
+                    "that opens; no dialog means it is already allowed. To check: App info > Battery > 'Unrestricted'.",
+                buttonText = "Allow Unrestricted",
                 onClick = onOpenBatterySettings,
                 icon = Icons.Default.Settings
             )
@@ -191,9 +194,10 @@ fun PhoneSetupOverlay(
             Spacer(Modifier.height(12.dp))
 
             SetupGuideSection(
-                title = "3. Overlay Permission ('Appear on Top')",
-                description = "Required to display high-priority alarm overlays and sirens when violations occur.",
-                buttonText = "Authorize Overlay",
+                title = "3. Appear on Top",
+                description = "Lets an alarm open its screen over other apps. In the list that opens, tap GPS Monitor " +
+                    "and turn on 'Allow permission' (on Samsung the switch beside GPS Monitor).",
+                buttonText = "Open Appear on Top",
                 onClick = onOpenOverlayPermission,
                 icon = Icons.Default.Build
             )
@@ -201,19 +205,21 @@ fun PhoneSetupOverlay(
             Spacer(Modifier.height(12.dp))
 
             SetupGuideSection(
-                title = "4. Notification Alerts",
-                description = "Required to show persistent foreground service status and critical alert notifications.",
-                buttonText = "Open App Info",
-                onClick = onOpenAppInfo,
+                title = "4. Notifications",
+                description = "Shows the running session and the alarms. On the page that opens, turn on 'Allow notifications' " +
+                    "and keep every category on.",
+                buttonText = "Open Notification Settings",
+                onClick = onOpenNotificationSettings,
                 icon = Icons.Default.Notifications
             )
 
             Spacer(Modifier.height(12.dp))
 
             SetupGuideSection(
-                title = "5. Do Not Disturb (DND) Bypass",
-                description = "Required so critical alarms can bypass Do Not Disturb mode and sound sirens when emergencies occur.",
-                buttonText = "Grant DND Access",
+                title = "5. Do Not Disturb Access",
+                description = "Lets the siren sound in Do not disturb mode. In the list that opens, tap GPS Monitor " +
+                    "and turn on 'Allow Do not disturb'.",
+                buttonText = "Open Do Not Disturb Access",
                 onClick = onOpenDndSettings,
                 icon = Icons.Default.Star
             )
@@ -221,9 +227,10 @@ fun PhoneSetupOverlay(
             if (hasFullScreenItem) {
                 Spacer(Modifier.height(12.dp))
                 SetupGuideSection(
-                    title = "6. Full-Screen Intent Permission",
-                    description = "Required to automatically display emergency alarm overlays over locked screens.",
-                    buttonText = "Authorize Full-Screen Intent",
+                    title = "6. Full-Screen Alarms",
+                    description = "Lets an alarm open its screen over the lock screen. On the page that opens, turn on " +
+                        "'Allow full screen notifications'.",
+                    buttonText = "Open Full-Screen Setting",
                     onClick = onOpenFullScreenIntentSettings,
                     icon = Icons.Default.Lock
                 )
@@ -243,21 +250,7 @@ fun PhoneSetupOverlay(
                 )
             }
 
-            Spacer(Modifier.height(24.dp))
-
-            if (onTestAlarm != null) {
-                Button(
-                    onClick = onTestAlarm,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = StatusRed)
-                ) {
-                    Icon(Icons.Default.Warning, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Test Remote Alarm Overlay", fontSize = 13.sp)
-                }
-            }
-
-            // No Close button: Back closes the screen (ISSUE-NOV25.22-O151).
+            // No siren test here: the SIREN screen has it (ISSUE-NOV25.25-O159). No Close button: Back closes the screen (ISSUE-NOV25.22-O151).
             Spacer(Modifier.height(48.dp))
         }
     }

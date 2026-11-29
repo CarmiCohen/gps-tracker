@@ -585,37 +585,13 @@ fun MonitorScreen(
     if (showPhoneSetupOverlay) {
         com.jd.core.ui.PhoneSetupOverlay(
             homePointsCount = geofence.points.size,
-            onOpenAppInfo = {
-                val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = android.net.Uri.parse("package:${context.packageName}")
-                }
-                context.startActivity(intent)
-            },
-            onOpenBatterySettings = {
-                val intent = android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                context.startActivity(intent)
-            },
-            onOpenOverlayPermission = {
-                val intent = android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION).apply {
-                    data = android.net.Uri.parse("package:${context.packageName}")
-                }
-                context.startActivity(intent)
-            },
-            onOpenDndSettings = {
-                val intent = android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
-                context.startActivity(intent)
-            },
-            onOpenFullScreenIntentSettings = {
-                val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:${context.packageName}"))
-                } else {
-                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                        data = android.net.Uri.parse("package:${context.packageName}")
-                    }
-                }
-                context.startActivity(intent)
-            },
-            onTestAlarm = onTestSiren,
+            onOpenAppInfo = { context.openSetupScreen(MonitorSetupScreen.APP_INFO) },
+            onOpenBatterySettings = { context.openSetupScreen(MonitorSetupScreen.BATTERY_UNRESTRICTED) },
+            onOpenOverlayPermission = { context.openSetupScreen(MonitorSetupScreen.OVERLAY) },
+            onOpenNotificationSettings = { context.openSetupScreen(MonitorSetupScreen.NOTIFICATIONS) },
+            onOpenDndSettings = { context.openSetupScreen(MonitorSetupScreen.DND_ACCESS) },
+            // The item is shown on Android 14+ only, where this page exists.
+            onOpenFullScreenIntentSettings = { context.openSetupScreen(MonitorSetupScreen.FULL_SCREEN_INTENT) },
             onOpenMap = { isEditingHome = true },
             onClose = { showPhoneSetupOverlay = false }
         )
