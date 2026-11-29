@@ -95,7 +95,13 @@ class MotionSentinel(
      */
     @Volatile var sitJudge: SitJudge = SitJudge(DEFAULT_SEAT_PLACEMENT, null)
 
-    private var sitPeriod: SitPeriod? = null
+    @Volatile private var sitPeriod: SitPeriod? = null
+
+    /**
+     * A sitting period is open, readable from any thread (ISSUE-NOV29.4-O173). Its end is reported to [onSitPeriod]
+     * before this turns false, so a reader that sees false finds the end already reported.
+     */
+    val isSeated: Boolean get() = sitPeriod != null
 
     /** The open sitting period (ISSUE-NOV25.23-O155); times are this sentinel's. */
     private class SitPeriod(val startMs: Long) {
@@ -282,8 +288,8 @@ class MotionSentinel(
             nowMs - period.lastMovementMs >= SIT_QUIET_END_MS -> SitPeriodEvent(SitPeriodEvent.Kind.ENDED_QUIET, period.startMs, period.lastMovementMs)
             else -> null
         } ?: return
-        sitPeriod = null
         onSitPeriod(end)
+        sitPeriod = null
     }
 
     /** Drops a vibration alert held during a sit check that was a sit or a stand-up: the seat's own jolts (ISSUE-NOV25.23-O155). */
@@ -798,6 +804,9 @@ const val SIT_PERIOD_NEW_REST_DEG = 5.0
  */
 data class SitPeriodEvent(val kind: Kind, val startMs: Long, val atMs: Long) {
     enum class Kind { CONFIRMED, UNCONFIRMED, ENDED_STOOD_UP, ENDED_QUIET }
+
+    /** The period's end, [atMs] the stand-up or the last movement (ISSUE-NOV29.4-O173). */
+    val isEnd: Boolean get() = kind == Kind.ENDED_STOOD_UP || kind == Kind.ENDED_QUIET
 
     /** The event's text; [wallTime] turns a sentinel time into `HH:mm` (ISSUE-NOV25.23-O155). */
     fun message(wallTime: (Long) -> String): String = when (kind) {

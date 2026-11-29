@@ -72,7 +72,13 @@ enum class AlarmType(val title: String, val isEvent: Boolean = false) {
     TILT_ALERT("Tracker tilted", isEvent = true),
     LIFT_ALERT("Tracker lifted", isEvent = true),
     VIBRATION_ALERT("Tracker vibration detected", isEvent = true),
-    NOISE_DETECTION_OFF("Tracker noise detection off")
+    NOISE_DETECTION_OFF("Tracker noise detection off");
+
+    /**
+     * Its condition lasts, so its end gives a length and its summary can read `still active`: every state alarm, and the
+     * sit, held by the Sensor's sitting period (ISSUE-NOV29.4-O173).
+     */
+    val lasts: Boolean get() = !isEvent || this == SIT_ALERT
 }
 
 fun AlertSettings.allows(type: AlarmType): Boolean = !globalMute && when (type) {
@@ -110,7 +116,11 @@ data class TrackerReading(
     val status: String = "VALID",
     val isNoiseDetectionOff: Boolean = false,
     /** Null from a Sensor before Nov17.15 or a backfilled row (ISSUE-NOV17.15-O114). */
-    val isPluggedIn: Boolean? = null
+    val isPluggedIn: Boolean? = null,
+    /** The Sensor's sitting period is open (ISSUE-NOV29.4-O173); false from a Sensor before Nov29.6. */
+    val isSeated: Boolean = false,
+    /** The sitting period's end this row reports, null on any other row (ISSUE-NOV29.4-O173). */
+    val sitEnd: SitEnd? = null
 ) {
     /** A charger is connected; without the plugged-in flag, charging is the best guess. */
     val hasPower: Boolean get() = isPluggedIn ?: isCharging
@@ -128,8 +138,13 @@ fun LocationUpdate.toTrackerReading(receivedAtMs: Long) =
         accuracy = accuracy,
         status = status,
         isNoiseDetectionOff = isNoiseDetectionOff,
-        isPluggedIn = isPluggedIn
+        isPluggedIn = isPluggedIn,
+        isSeated = isSeated,
+        sitEnd = sitForMs?.let { SitEnd(lengthMs = it, atMs = receivedAtMs - (sitAgoMs ?: 0L)) }
     )
+
+/** A sitting period's end as the Sensor measured it (ISSUE-NOV29.4-O173): how long the person sat, and when, Monitor time. */
+data class SitEnd(val lengthMs: Long, val atMs: Long)
 
 fun TrackerReading.hasGpsSignal(): Boolean =
     (lat != 0.0 || lng != 0.0) && accuracy > 0f && status != "NO_FIX" && status != "GPS_SIGNAL_LOSS"
@@ -189,6 +204,7 @@ fun alarmConditions(
     if (reading == null) return@buildSet
     // A Sensor violation arrives only as the status of its critical telemetry row (SIMP-NOV8.13-S2).
     SENSOR_VIOLATION_ALARMS[reading.status]?.let(::add)
+    if (reading.isSeated) add(AlarmType.SIT_ALERT) // The sit holds while the person sits (ISSUE-NOV29.4-O173).
     if (reading.status == "JUMP" || reading.status == "OUTLIER") add(AlarmType.GPS_JUMP)
     // Plugged in, not charging: a held battery is not a cut cable (ISSUE-NOV17.15-O114).
     if (!reading.hasPower) add(AlarmType.POWER_DISCONNECTED)
@@ -233,8 +249,9 @@ data class Alarm(
  *
  * [isTrackerOnline] tells whether the tracker is heard, whatever the alarm settings, so the Events log records its
  * going offline and returning also with the alarm muted (ISSUE-NOV15.4-O98 part 2); null until it is first heard.
+ * [sitEnd] is the sitting period's end the newest row reports, for the sit alarm's end (ISSUE-NOV29.4-O173).
  */
-data class AlarmBook(val alarms: List<Alarm> = emptyList(), val isTrackerOnline: Boolean? = null) {
+data class AlarmBook(val alarms: List<Alarm> = emptyList(), val isTrackerOnline: Boolean? = null, val sitEnd: SitEnd? = null) {
     val conditions: Set<AlarmType> get() = alarms.filter { it.isActive }.mapTo(mutableSetOf()) { it.type }
     val pending: List<Alarm> get() = alarms.filter { !it.isAcknowledged }
     val needsSiren: Boolean get() = pending.isNotEmpty()
@@ -339,7 +356,7 @@ fun alarmBooks(
         )
         val isHeard = isTrackerHeard(next.reading, watchingSinceMs, nowMs, next.silence?.cause)
         val isOnline = if (isHeard) true else next.book.isTrackerOnline?.let { false }
-        next.copy(book = next.book.update(holding, alertSettings, nowMs).copy(isTrackerOnline = isOnline))
+        next.copy(book = next.book.update(holding, alertSettings, nowMs).copy(isTrackerOnline = isOnline, sitEnd = next.reading?.sitEnd))
     }.map { it.book }
 }.distinctUntilChanged()
 

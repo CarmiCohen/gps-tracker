@@ -9,7 +9,9 @@ import com.jd.core.shared.HomePoint
 import com.jd.core.shared.LIFT_ALERT_STATUS
 import com.jd.core.shared.TILT_ALERT_STATUS
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -184,6 +186,62 @@ class MonitorEventsTest {
             setOf("power-1", "battery"),
             finishedAlarmTexts(events) { "t$it" }.keys
         )
+    }
+
+    /** ISSUE-NOV29.4-O173: the sit's end gives the Sensor's length and is dated to the stand-up, found minutes later. */
+    @Test
+    fun `a sit's end gives the Sensor's length at its own time`() {
+        val sit = AlarmType.SIT_ALERT.title
+        val seated = AlarmBook().update(setOf(AlarmType.SIT_ALERT), settings, nowMs = 100_000L).acknowledge()
+        val stoodUp = seated.update(emptySet(), settings, nowMs = 940_000L).copy(sitEnd = SitEnd(lengthMs = 725_000L, atMs = 820_000L))
+        assertEquals(
+            listOf(LoggedEvent(EventLevel.DETAIL, "Ended: $sit, for 12 min 5 s", atMs = 820_000L)),
+            alarmEvents(seated, stoodUp, 940_000L)
+        )
+        val early = stoodUp.copy(sitEnd = SitEnd(lengthMs = 725_000L, atMs = 50_000L))
+        assertEquals("Never before its alarm", 100_000L, alarmEvents(seated, early, 940_000L).single().atMs)
+
+        val lost = seated.update(emptySet(), settings, nowMs = 940_000L)
+        assertEquals(
+            "No end reported (a restart, an older Sensor): no length, now",
+            listOf(LoggedEvent(EventLevel.DETAIL, "Ended: $sit")),
+            alarmEvents(seated, lost, 940_000L)
+        )
+        val tilted = AlarmBook().update(setOf(AlarmType.TILT_ALERT), settings, nowMs = 100_000L)
+        assertEquals(
+            "Only the sit takes the reported end",
+            listOf(LoggedEvent(EventLevel.DETAIL, "Ended: ${AlarmType.TILT_ALERT.title}")),
+            alarmEvents(tilted, stoodUp, 940_000L)
+        )
+    }
+
+    /** ISSUE-NOV29.4-O173: the sit's summary gives its recorded length, or `still active` while the person sits. */
+    @Test
+    fun `a sit's summary gives its length, or still active while seated`() {
+        fun event(id: String, atMs: Long, level: EventLevel, message: String) =
+            EventEntry(id, atMs, EventSource.MONITOR, level, message)
+        val sit = AlarmType.SIT_ALERT.title
+        val events = listOf(
+            event("sit-1", 1_000, EventLevel.ALARM, alarmMessage(AlarmType.SIT_ALERT)),
+            event("ack-1", 60_000, EventLevel.DETAIL, "Acknowledged: $sit"),
+            event("sit-1-ended", 721_000, EventLevel.DETAIL, "Ended: $sit, for 12 min 5 s"),
+            event("sit-2", 900_000, EventLevel.ALARM, alarmMessage(AlarmType.SIT_ALERT)),
+            event("sit-2-ended", 910_000, EventLevel.DETAIL, "Ended: $sit"), // No end reported: no length.
+            event("ack-2", 920_000, EventLevel.DETAIL, "Acknowledged: $sit"),
+            event("sit-3", 1_000_000, EventLevel.ALARM, alarmMessage(AlarmType.SIT_ALERT)),
+            event("ack-3", 1_010_000, EventLevel.DETAIL, "Acknowledged: $sit")
+        )
+        assertEquals(
+            mapOf(
+                "sit-1" to "Alarm: $sit, ended t721000 after 12 min 5 s, acknowledged t60000",
+                "sit-2" to "Alarm: $sit, ended t910000, acknowledged t920000",
+                "sit-3" to "Alarm: $sit, still active, acknowledged t1010000"
+            ),
+            finishedAlarmTexts(events, setOf(AlarmType.SIT_ALERT)) { "t$it" }
+        )
+        assertTrue(AlarmType.SIT_ALERT.lasts)
+        assertFalse("Other event alarms hold for one row", AlarmType.TILT_ALERT.lasts)
+        assertTrue(AlarmType.POWER_DISCONNECTED.lasts)
     }
 
     /** Chapter 253 (ISSUE-NOV22.7-O134): a Monitor that takes the shared set says so in its list, not only under All. */

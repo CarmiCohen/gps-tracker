@@ -54,7 +54,15 @@ data class LocationUpdate(
     /** The light sensor's newest reading in lux, null while light detection is off or the phone has none (SIMP-NOV22.4-S1). */
     var lightLux: Float? = null,
     /** The world-space X acceleration of the newest sensing tick, in g; `vib` on the wire (SIMP-NOV22.11-S1). */
-    var vibrationG: Float = 0f
+    var vibrationG: Float = 0f,
+    /** The Sensor's sitting period is open: someone sits on the seat (ISSUE-NOV29.4-O173); `seated`, live rows only. */
+    var isSeated: Boolean = false,
+    /**
+     * On the first row after a sitting period ended (ISSUE-NOV29.4-O173): how long the person sat, sit to stand-up or
+     * last movement, and how long before this row that end was; `sitFor` and `sitAgo`, live rows only.
+     */
+    var sitForMs: Long? = null,
+    var sitAgoMs: Long? = null
 ) {
     /** Copy for holders that outlive a pooled instance, which is zeroed on release; every field is a value. */
     fun snapshot(): LocationUpdate = copy()
@@ -66,6 +74,7 @@ data class LocationUpdate(
         isBuffered = false; isHistoricalLkg = false; tempCelsius = null
         isThermalThrottled = false; cumulativeBytesSent = 0L; status = "VALID"; isNoiseDetectionOff = false; isCritical = false
         satsUsed = -1; satsInView = -1; meanCn0DbHz = null; noiseDbfs = null; lightLux = null; vibrationG = 0f
+        isSeated = false; sitForMs = null; sitAgoMs = null
     }
 }
 

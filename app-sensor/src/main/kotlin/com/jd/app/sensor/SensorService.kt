@@ -98,6 +98,7 @@ class SensorService : Service(), SensorEventListener {
         onNote = { SystemLogger.i("Motion", it) }, onSitPeriod = ::onSitPeriodEvent, onSitCheck = ::onSitCheck, onWindow = ::onStillnessWindow
     )
     private val sitLearner = SitLearner()
+    private val seatedRows = SeatedRows() // The sitting period on the rows, its end with its length (ISSUE-NOV29.4-O173).
     // The phone's own ringing shakes it like a knock (ISSUE-NOV9.2-O62): vibration alerts pause while it rings.
     private var ownVibrationWatch: OwnVibrationWatch? = null
     private var motionThread: HandlerThread? = null
@@ -968,9 +969,14 @@ class SensorService : Service(), SensorEventListener {
         SystemLogger.i("SitLearning", "Examples of ${book.placements.size} placements sent: $sent")
     }
 
-    /** Records a sitting period's confirmation or end (ISSUE-NOV25.23-O155); sensor times are on the elapsed-realtime clock. */
+    /**
+     * Records a sitting period's confirmation or end (ISSUE-NOV25.23-O155) and sends the end to the Monitor at once
+     * (ISSUE-NOV29.4-O173); sensor times are on the elapsed-realtime clock. Motion sensor thread.
+     */
     private fun onSitPeriodEvent(event: SitPeriodEvent) {
         if (!sensorBehaviour.allows(SIT_ALERT_STATUS)) return
+        seatedRows.onSitPeriod(event)
+        if (event.isEnd) orchestrator.preemptLoop("sensing_loop")
         val wallOffsetMs = System.currentTimeMillis() - SystemClock.elapsedRealtime()
         val format = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
         eventLog.record(EventLevel.INFO, event.message { format.format(java.util.Date(it + wallOffsetMs)) })
@@ -1014,6 +1020,11 @@ class SensorService : Service(), SensorEventListener {
                 }
                 update.noiseDbfs = acousticMonitor.levelDbfs?.toFloat()
                 update.lightLux = lightMonitor.lux?.toFloat() // SIMP-NOV22.4-S1
+                val isSeated = motionSentinel.isSeated && sensorBehaviour.allows(SIT_ALERT_STATUS) // Read before the stamp.
+                if (seatedRows.stamp(update, isSeated, SystemClock.elapsedRealtime())) { // ISSUE-NOV29.4-O173
+                    update.isCritical = true
+                    SystemLogger.i("Motion", "Sitting period end sent on row ${update.sequenceId}: seated ${update.sitForMs} ms, ended ${update.sitAgoMs} ms ago")
+                }
                 
                 val hasPhysicalMotion = update.vibrationG > 0.12f
                 // A fix older than FIX_CURRENT_MS is no longer the current position: send NO_FIX without one.

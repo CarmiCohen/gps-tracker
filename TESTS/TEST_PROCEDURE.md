@@ -1367,8 +1367,14 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **270.1 Automated:** `SequenceStartTest` (a fresh buffer starts at the clock floor, above any earlier install's numbers; a buffer with numbers continues them; an imported floor still wins). On the A15 an update kept `Next seq: 3095800`.
 *   **270.2 A15 with a Monitor (user present):** uninstall the Sensor, install it, pair it again without a settings import; its log shows `Next seq:` near `(now - 2026-01-01) / 100 ms` (about 287 million at Nov29); the Monitor keeps its older rows, asks once for the skipped range and then shows no missing rows.
 
+## Chapter 271 - Sit Alarm With Its End (Nov29.6)
+**Status: A / P** - 271.1 passed; 271.2 waits for the user at the chair, 271.3 also for the relay (ISSUE-NOV29.4-O173)
+*   **271.1 Automated:** `SeatedRowsTest`, `MotionSentinelTest.isSeatedFollowsThePeriodAndTurnsFalseOnlyAfterItsEnd`, `LocationRowWireTest.theSittingPeriodTravelsOnLiveRowsOnly`, `MotionAlarmTest` (the sit holds through the period), `MonitorEventsTest` (the end's length and time, the summary). On the A15 the debug Sensor Nov29.6 runs and sends rows.
+*   **271.2 A15 under the cushion (user present):** stream `REV_Motion`; sit about 1 min, moving a little, stand up, leave the chair empty 2.5 min. The log shows `Sit ended: seated 1 min` and then `Sitting period end sent on row N: seated ~60000 ms, ended ~120000 ms ago`.
+*   **271.3 With the S21FE Monitor and the relay:** the same sit raises `Tracker sit detected`; acknowledged while seated it stays quiet; after standing up the Events show under All `Ended: Tracker sit detected, for 1 min ...` dated to the stand-up, and under Alarms `ended hh:mm after 1 min ..., acknowledged hh:mm`.
+
 ---
-**Active Testing Chapters: 256 of 270**
+**Active Testing Chapters: 257 of 271**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

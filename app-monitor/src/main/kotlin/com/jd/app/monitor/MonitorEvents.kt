@@ -9,8 +9,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** An event to record: its level and text (ISSUE-NOV10.8-O84). */
-data class LoggedEvent(val level: EventLevel, val message: String)
+/** An event to record: its level and text (ISSUE-NOV10.8-O84), and its time if it happened before now (ISSUE-NOV29.4-O173). */
+data class LoggedEvent(val level: EventLevel, val message: String, val atMs: Long? = null)
 
 /**
  * The events between two alarm books (ISSUE-NOV10.8-O84): each newly raised alarm, and each condition that no longer
@@ -18,7 +18,9 @@ data class LoggedEvent(val level: EventLevel, val message: String)
  * alarm switched off or muted (ISSUE-NOV15.4-O98 part 2). Acknowledgements are recorded where the user gives them.
  * An end is a detail (ISSUE-NOV23.4-O139): the list shows the alarm, and its end only under All. The end of a state
  * alarm at [nowMs] says how long its condition held (ISSUE-NOV25.22-O147): `Ended: <type>, for 3 min 5 s`; an event
- * alarm's condition holds only for its one telemetry row, so its end names no length.
+ * alarm's condition holds only for its one telemetry row, so its end names no length. The sit's holds for the Sensor's
+ * sitting period (ISSUE-NOV29.4-O173): its end, which the Sensor finds minutes later, gives the Sensor's length and is
+ * dated to the stand-up or the last movement; a period without a reported end (a service restart) names no length.
  */
 fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<LoggedEvent> {
     val known = previous.alarms.mapTo(HashSet()) { it.type to it.raisedAtMs }
@@ -26,8 +28,13 @@ fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<Logg
         .map { LoggedEvent(EventLevel.ALARM, alarmMessage(it.type)) }
     val ended = previous.alarms.filter { it.isActive && it.type !in current.conditions }.sortedBy { it.type.ordinal }
         .map { alarm ->
-            val length = if (alarm.type.isEvent) "" else ", for ${durationText(nowMs - alarm.raisedAtMs)}"
-            LoggedEvent(EventLevel.DETAIL, "$ENDED_PREFIX${alarm.type.title}$length")
+            val sitEnd = current.sitEnd?.takeIf { alarm.type == AlarmType.SIT_ALERT }
+            val length = when {
+                sitEnd != null -> ", for ${durationText(sitEnd.lengthMs)}"
+                alarm.type.isEvent -> ""
+                else -> ", for ${durationText(nowMs - alarm.raisedAtMs)}"
+            }
+            LoggedEvent(EventLevel.DETAIL, "$ENDED_PREFIX${alarm.type.title}$length", sitEnd?.atMs?.coerceIn(alarm.raisedAtMs, nowMs))
         }
     return raised + ended + listOfNotNull(trackerLinkEvent(previous.isTrackerOnline, current.isTrackerOnline))
 }
@@ -71,8 +78,9 @@ fun echoedSensorAlarms(events: List<EventEntry>): Set<String> {
 
 /**
  * The one-line text of a Monitor alarm (SIMP-NOV25.0-S1), by event id: one both ended and acknowledged reads
- * `Alarm: <type>, ended hh:mm, acknowledged hh:mm`, a state alarm's end with its length (ISSUE-NOV25.22-O147:
- * `ended hh:mm after 3 min 5 s`); the newest state alarm of its type whose condition is among [activeTypes] reads
+ * `Alarm: <type>, ended hh:mm, acknowledged hh:mm`, a lasting alarm's end with its length (ISSUE-NOV25.22-O147:
+ * `ended hh:mm after 3 min 5 s`, the recorded end's length, the sit's since ISSUE-NOV29.4-O173); the newest lasting
+ * alarm ([AlarmType.lasts]) of its type whose condition is among [activeTypes] reads
  * `Alarm: <type>, still active`, with its acknowledgement if given. Its end and acknowledgement are the first of each,
  * for its type, after it and before the next alarm of that type; any other alarm keeps its own text. Display only:
  * under Alarms and Main the list shows this text, under All the separate events as recorded.
@@ -84,7 +92,7 @@ fun finishedAlarmTexts(
 ): Map<String, String> {
     val monitor = events.filter { it.source == EventSource.MONITOR }.sortedBy { it.timestampMs }
     val stateTitles = AlarmType.entries.filterNot { it.isEvent }.mapTo(HashSet()) { it.title }
-    val activeTitles = activeTypes.filterNot { it.isEvent }.mapTo(HashSet()) { it.title }
+    val activeTitles = activeTypes.filter { it.lasts }.mapTo(HashSet()) { it.title }
     val result = HashMap<String, String>()
     monitor.forEachIndexed { index, alarm ->
         if (alarm.level != EventLevel.ALARM || !alarm.message.startsWith(ALARM_PREFIX)) return@forEachIndexed
@@ -99,8 +107,10 @@ fun finishedAlarmTexts(
         val acknowledgedText = acknowledged?.let { ", acknowledged ${formatTime(it.timestampMs)}" }
         when {
             ended != null && acknowledged != null -> {
-                val length = if (title in stateTitles) " after ${durationText(ended.timestampMs - alarm.timestampMs)}" else ""
-                result[alarm.id] = "${alarm.message}, ended ${formatTime(ended.timestampMs)}$length${acknowledgedText.orEmpty()}"
+                val length = recordedLength(ended.message, title)
+                    ?: durationText(ended.timestampMs - alarm.timestampMs).takeIf { title in stateTitles } // Before O147.
+                val lengthText = length?.let { " after $it" }.orEmpty()
+                result[alarm.id] = "${alarm.message}, ended ${formatTime(ended.timestampMs)}$lengthText${acknowledgedText.orEmpty()}"
             }
             ended == null && title in activeTitles && after.size == later.size ->
                 result[alarm.id] = "${alarm.message}, still active${acknowledgedText.orEmpty()}"
@@ -112,6 +122,10 @@ fun finishedAlarmTexts(
 /** An end as recorded since ISSUE-NOV25.22-O147 (`Ended: <type>, for ...`) or before it (`Ended: <type>`). */
 private fun isEndOf(message: String, title: String): Boolean =
     message == "$ENDED_PREFIX$title" || message.startsWith("$ENDED_PREFIX$title, ")
+
+/** The length an end names (`Ended: <type>, for 3 min 5 s`), or null for an end recorded without one. */
+private fun recordedLength(message: String, title: String): String? =
+    "$ENDED_PREFIX$title, for ".let { prefix -> if (message.startsWith(prefix)) message.removePrefix(prefix) else null }
 
 private fun shortTime(timeMs: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timeMs))
 

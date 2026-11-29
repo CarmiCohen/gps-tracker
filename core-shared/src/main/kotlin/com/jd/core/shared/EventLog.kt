@@ -238,9 +238,12 @@ class EventLog(
         scope.launch { load() } // The single writer thread runs it before any later change.
     }
 
-    /** Adds an event of this phone now, of [kind] if given (see [EventEntry.kind]), and writes it to the debug log as well. */
-    fun record(level: EventLevel, message: String, kind: String? = null) {
-        val now = clock()
+    /**
+     * Adds an event of this phone, now or at [atMs] if it was found later (ISSUE-NOV29.4-O173), of [kind] if given (see
+     * [EventEntry.kind]), and writes it to the debug log as well.
+     */
+    fun record(level: EventLevel, message: String, kind: String? = null, atMs: Long? = null) {
+        val now = atMs ?: clock()
         SystemLogger.log(if (level == EventLevel.ALARM || level == EventLevel.WARNING) "W" else "I", "Event", message)
         val entry = EventEntry(newId(now), now, source, level, message, kind = kind)
         scope.launch { add(listOf(entry)) }

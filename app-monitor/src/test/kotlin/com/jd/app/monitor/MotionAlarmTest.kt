@@ -135,6 +135,30 @@ class MotionAlarmTest {
         assertEquals(AlarmType.SIT_ALERT, violationAlarm(SIT_ALERT_STATUS))
     }
 
+    /**
+     * ISSUE-NOV29.4-O173: the sit holds while the Sensor's rows say `seated`, so an acknowledged sit stays quiet
+     * through the period; the row with the period's end ends it and gives the book the Sensor's length.
+     */
+    @Test
+    fun `the sit holds through the sitting period and ends with the Sensor's end`() = runBlocking {
+        val watch = Watch(this)
+        watch.settings.emit(AlertSettings())
+        watch.ready()
+        watch.telemetry.emit(row(SIT_ALERT_STATUS, timestamp = 1L).apply { isSeated = true })
+        watch.awaitBook { it.needsSiren }
+        watch.acks.emit(Unit)
+        watch.awaitBook { !it.needsSiren }
+        // Unplugged as well: its power alarm shows the row was evaluated.
+        watch.telemetry.emit(row("VALID", timestamp = 2L).apply { isSeated = true; isCharging = false })
+        val seated = watch.awaitBook { book -> book.alarms.any { it.type == AlarmType.POWER_DISCONNECTED } }
+        val sit = seated.alarms.single { it.type == AlarmType.SIT_ALERT }
+        assertTrue("Still held, acknowledged, not raised again", sit.isActive && sit.isAcknowledged)
+        watch.telemetry.emit(row("VALID", timestamp = 3L).apply { sitForMs = 720_000L; sitAgoMs = 120_000L })
+        val ended = watch.awaitBook { book -> book.alarms.none { it.type == AlarmType.SIT_ALERT } }
+        assertEquals(SitEnd(lengthMs = 720_000L, atMs = 880_000L), ended.sitEnd)
+        watch.job.cancel()
+    }
+
     @Test
     fun `a vibration status raises the vibration alarm, not a GPS jump`() {
         assertEquals(listOf(AlarmType.VIBRATION_ALERT), pendingFor(VIBRATION_ALERT_STATUS))

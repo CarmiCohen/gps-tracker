@@ -104,4 +104,25 @@ class LocationRowWireTest {
         assertFalse(older.has("plg"))
         assertNull(LocationRowWire.decode(older).isPluggedIn)
     }
+
+    /** ISSUE-NOV29.4-O173: the sitting period travels on live rows only, and is absent from older Sensors' rows. */
+    @Test
+    fun theSittingPeriodTravelsOnLiveRowsOnly() {
+        val seated = LocationRowWire.decode(LocationRowWire.encode(row().apply { isSeated = true }, "S1", live = true))
+        assertTrue(seated.isSeated)
+        assertNull(seated.sitForMs)
+
+        val ended = row().apply { sitForMs = 720_000L; sitAgoMs = 120_000L }
+        val decoded = LocationRowWire.decode(LocationRowWire.encode(ended, "S1", live = true))
+        assertFalse(decoded.isSeated)
+        assertEquals(720_000L, decoded.sitForMs)
+        assertEquals(120_000L, decoded.sitAgoMs)
+
+        val backfill = LocationRowWire.encode(ended.apply { isSeated = true }, "S1", live = false)
+        listOf("seated", "sitFor", "sitAgo").forEach { assertFalse(it, backfill.has(it)) }
+        val older = LocationRowWire.decode(LocationRowWire.encode(row(), "S1", live = true))
+        assertFalse(older.isSeated)
+        assertNull(older.sitForMs)
+        assertNull(older.sitAgoMs)
+    }
 }

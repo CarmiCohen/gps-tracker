@@ -791,6 +791,24 @@ class MotionSentinelTest {
         assertTrue(seat.events.single().message { "" }, seat.events.single().message { "" }.startsWith("Sit confirmed: the sitter moved "))
     }
 
+    /** ISSUE-NOV29.4-O173: [MotionSentinel.isSeated] follows the period, and its end is reported while it still reads true. */
+    @Test
+    fun isSeatedFollowsThePeriodAndTurnsFalseOnlyAfterItsEnd() {
+        lateinit var sentinel: MotionSentinel
+        val seatedAtEvent = mutableListOf<Pair<SitPeriodEvent.Kind, Boolean>>()
+        sentinel = MotionSentinel(onSitPeriod = { seatedAtEvent += it.kind to sentinel.isSeated })
+        val phone = Phone(sentinel).apply { rest(MOTION_ARM_AFTER_STILL_MS + 1_000) }
+        assertFalse(sentinel.isSeated)
+        phone.cushion(0.0, 2.0)
+        assertTrue("The sit opens the period", sentinel.isSeated)
+        phone.rest(MOTION_ARM_AFTER_STILL_MS + 1_000, angleDeg = 2.0)
+        phone.cushion(2.0, 0.0, isDownFirst = false)
+        assertTrue("A stand-up alone does not end it", sentinel.isSeated)
+        phone.rest(SIT_STOOD_UP_EMPTY_MS + 5_000)
+        assertFalse(sentinel.isSeated)
+        assertEquals(SitPeriodEvent.Kind.ENDED_STOOD_UP to true, seatedAtEvent.last())
+    }
+
     @Test
     fun aStillSitterLeavesTheSitUnconfirmedAndThePeriodOpen() {
         val seat = SeatedPhone()

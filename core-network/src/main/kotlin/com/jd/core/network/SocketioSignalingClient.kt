@@ -551,7 +551,8 @@ object LocationRowWire {
 
     /**
      * One row as the Sensor sends it, live or as backfill. [live] adds what the forensic buffer does not keep:
-     * `noiseOff`, and `crit`, which tells the relay to push the row to the Monitors as well (ISSUE-NOV10.8-O86).
+     * `noiseOff`, the sitting period's `seated`, `sitFor` and `sitAgo` (ISSUE-NOV29.4-O173), and `crit`, which tells the
+     * relay to push the row to the Monitors as well (ISSUE-NOV10.8-O86).
      * Satellites, signal and noise travel on both since Nov17.3 (ISSUE-NOV15.5-O99 part 2); a value not known is left out.
      * Backfilled battery, charging and temperature are real since Nov17.7 (ISSUE-NOV17.3-O102); since Nov23.1 battery and
      * temperature are left out while not known, so every number sent is a reading (SIMP-NOV17.7-S1).
@@ -579,6 +580,9 @@ object LocationRowWire {
         if (live) {
             put("noiseOff", update.isNoiseDetectionOff)
             if (update.isCritical) put("crit", true)
+            if (update.isSeated) put("seated", true) // ISSUE-NOV29.4-O173
+            update.sitForMs?.let { put("sitFor", it) }
+            update.sitAgoMs?.let { put("sitAgo", it) }
         }
     }
 
@@ -606,7 +610,11 @@ object LocationRowWire {
             noiseDbfs = if (data.has("noise")) data.optDouble("noise").toFloat() else null,
             // Absent from Sensors before Nov22.11 and while not known (SIMP-NOV22.4-S1).
             lightLux = if (data.has("lux")) data.optDouble("lux").toFloat() else null,
-            vibrationG = data.optDouble("vib", 0.0).toFloat()
+            vibrationG = data.optDouble("vib", 0.0).toFloat(),
+            // Absent from Sensors before Nov29.6 and from backfill (ISSUE-NOV29.4-O173).
+            isSeated = data.optBoolean("seated", false),
+            sitForMs = if (data.has("sitFor")) data.optLong("sitFor") else null,
+            sitAgoMs = if (data.has("sitAgo")) data.optLong("sitAgo") else null
         )
     }
 
