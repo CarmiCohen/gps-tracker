@@ -27,7 +27,7 @@ class SensorPhoneSetupStepsTest {
             SensorSetupItem.NOTIFICATIONS to "1. Turn on the top switch 'Allow notifications'.",
             SensorSetupItem.BATTERY_UNRESTRICTED to "2. Tap 'Allow'.",
             SensorSetupItem.KEEP_WHEN_UNUSED to "2. Turn its switch off.",
-            SensorSetupItem.SAMSUNG_NEVER_SLEEPING to "3. Tick 'GPS Sensor' in the list and tap 'Add'.",
+            SensorSetupItem.SAMSUNG_NEVER_SLEEPING to "3. Tick 'GPS Sensor' in the list and tap 'Add'. If it is not listed, it is already Unrestricted (the battery item)",
             SensorSetupItem.NOTIFICATION_ACCESS to "1. Tap the button; the 'Notification access' list opens."
         )
         sensorSetupItems().forEach { item ->

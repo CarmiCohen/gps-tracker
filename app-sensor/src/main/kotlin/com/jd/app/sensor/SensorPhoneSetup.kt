@@ -232,7 +232,8 @@ internal fun SensorPhoneSetupOverlay(
                         "Samsung puts apps to sleep on its own. Android does not let the app read these lists, so this item always shows 'Check yourself'. The Samsung Battery page opens:\n" +
                             "1. Scroll down and tap 'Background usage limits'.\n" +
                             "2. Tap 'Never sleeping apps', then the '+' at the top of the screen.\n" +
-                            "3. Tick 'GPS Sensor' in the list and tap 'Add'.\n" +
+                            // ISSUE-NOV29.36-O178: One UI leaves an Unrestricted app out of this list.
+                            "3. Tick 'GPS Sensor' in the list and tap 'Add'. If it is not listed, it is already Unrestricted (the battery item), which keeps it awake too.\n" +
                             "4. Press Back, open 'Sleeping apps' and then 'Deep sleeping apps'. If 'GPS Sensor' is listed, tap the three dots at the top, tap 'Remove' and select it.\n" +
                             "5. Press Back until you return here.",
                         "Open Samsung Battery"

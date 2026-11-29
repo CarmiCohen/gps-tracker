@@ -81,7 +81,7 @@ class SetupNavigationTest {
             "3. Tap DONE when finished.",
             // ISSUE-NOV29.36-O177: the A15 is a Samsung on Android 11+, so both items are shown.
             "1. Find the row 'Pause app activity if unused'.",
-            "3. Tick 'GPS Monitor' in the list and tap 'Add'."
+            "3. Tick 'GPS Monitor' in the list and tap 'Add'. If it is not listed, it is already Unrestricted (the battery item)"
         ).forEach { step ->
             composeRule.onNodeWithText(step, substring = true).assertExists()
         }
