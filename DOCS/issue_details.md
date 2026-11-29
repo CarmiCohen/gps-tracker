@@ -63,8 +63,8 @@ Every chapter now has a `**Status:**` line under its heading in `TESTS/TEST_PROC
 ### ISSUE-NOV6.0-O26 (Medium) - The Sensor has never been run below API 35
 `minSdk` is 26, but the A15 runs API 36 and the only emulator image is API 36.1. Since Nov25.5 every build checks `core-shared` against API 26 (animal-sniffer); a run on a real older Android stays open. Needs a device or an API 34 emulator image (chapter 121.6). **User decision, 2026-11-06: do not download an image below API 35 yet; keep this issue open as a reminder. User decision, 2026-11-10: very low priority.**
 
-### ISSUE-NOV5.2-O16 (Low) - Sequence restarts after a fresh install
-Reinstalling the Sensor clears its buffer and restarts at 0, and the Monitor unique index can then replace older rows with the same sequence. The Nov6.0 sequence reservation does not cover this: it lives in the buffer file, which an uninstall removes. Nov10.7: the stale rows also stretch every backfill request to the old top (`Requested 9251 to 148258` on the S21FE; the A15 Monitor holds rows up to 497599). Nov16.1: avoided when the setup is restored from a settings file (ISSUE-NOV10.8-O80: the import sets a sequence floor); a reinstall without an import still restarts at 0. Nov16.2: an Auto Backup restore brings back the floor stored at the last backup (about daily), above 0 but possibly below the live top.
+### ISSUE-NOV5.2-O16 limits (Low) - What the clock floor gives up
+Since Nov29.5 a Sensor whose buffer holds no number starts at `(now - 2026-01-01) / 100 ms + 1000` (`SequenceStart.kt`), above any number an earlier install could have given at one per 100 ms. It trusts the phone's clock: a clock set back before the old install's last row, or a burst above ten rows a second beyond the 1 000 margin, could still repeat a number. The Monitor asks once per process for the skipped range (an empty answer). The fresh-install check on a phone is chapter 270.2 (needs the user to pair again, and the relay).
 
 ### ISSUE-NOV5.0-O7 (Low) - Zero-position rows are still stored and sent
 The sensor sends `(0,0)` until its first fix and the Monitor stores those rows. They are now filtered at display time only.

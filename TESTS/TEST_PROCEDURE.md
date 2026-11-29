@@ -1362,8 +1362,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **269.1 Automated:** `HudStateTest` (cell texts make the telemetry text; usual values fit their templates; LEDs in fixed slots), `HudLayoutAuditTest.monitorAndSensorFieldsStandInColumns` (333 dp, font scale 1.3: GPS, ID, battery, temperature, accuracy, age and speed at the same position in both lines, the Sensor's all `--`), `TextFitTest` (each cell whole).
 *   **269.2 S21FE (Monitor Nov29.1, its large font):** the two HUD lines form columns: the Sensor's GPS under the Monitor's GPS, the battery `%`, `°`, `m`, `s` and the speeds under each other, also while the Sensor's line is gray or `--`; nothing cut; the telemetry font is not smaller than before.
 
+## Chapter 270 - Sequence After A Fresh Install (Nov29.5)
+**Status: A / P** - 270.1 passed; 270.2 waits for the user (a reinstall unpairs the Sensor) and the relay (ISSUE-NOV5.2-O16)
+*   **270.1 Automated:** `SequenceStartTest` (a fresh buffer starts at the clock floor, above any earlier install's numbers; a buffer with numbers continues them; an imported floor still wins). On the A15 an update kept `Next seq: 3095800`.
+*   **270.2 A15 with a Monitor (user present):** uninstall the Sensor, install it, pair it again without a settings import; its log shows `Next seq:` near `(now - 2026-01-01) / 100 ms` (about 287 million at Nov29); the Monitor keeps its older rows, asks once for the skipped range and then shows no missing rows.
+
 ---
-**Active Testing Chapters: 255 of 269**
+**Active Testing Chapters: 256 of 270**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

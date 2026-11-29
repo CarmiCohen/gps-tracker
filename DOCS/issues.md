@@ -3,16 +3,16 @@
 *The one file read at a session's start. One line per item; the full text is in `DOCS/issue_details.md` under the item's ID (read only that section), device procedures in `DOCS/operational_notes.md`. What each version did is in its commit message (`git log`); the long texts before Nov27.5-docs are in tag Nov27.4.*
 
 ## ▶️ Resumption State
-- **Git**: Nov29.4 committed, tagged and pushed by Claude (event durations, O147; first tagged Nov28.4 by a slip, tag removed); relay v6.050 (`c460e25`) pushed earlier.
+- **Git**: Nov29.5 committed, tagged and pushed by Claude (fresh-install sequence floor, O16); relay v6.050 (`c460e25`) pushed earlier.
 - **Relay**: SUSPENDED (O133): after Render's reset (probably 2026-12-01) the user deploys relay v6.050; then the live checks of focus item 3.
 - **PC**: `Daemon compilation failed: null`: `gradlew --stop`, `gradlew clean`. Trust Gradle over the IDE's live analysis. `run_tests.ps1` takes about 100 s: run it in the background. `install_release.ps1 -NoBuild` after a version bump fails as a downgrade: build again.
 - **User decisions**: Rule 17; `//` = continue; O112 waits for the user's false-alarm notes; O122 last; O140 very low; vibration 4 hits in 10 s; noise 2 s within 3 s; MOVING by GPS only; device tests one step at a time, answered by `//`.
 - **Wire**: install both apps at Nov23.4 or later together; newer fields (`placeId`, `sit_learn`, `sit_examples`, `occupied`) are ignored by older apps.
-- **Phones**: A15 (`R58X40GV2AR`, `adb shell wm dismiss-keyguard`): debug Sensor (Nov29.1 code; Nov29.2 to Nov29.4 changed only the Monitor and core-ui) as `T`, under the chair cushion; no Monitor. S21FE (`R5CRC14PG4F`): release Monitor Nov27.2, `V`, `Tracker ID: T2` (do not re-pair), placement `Chair`, in personal use: check its foreground app before every tap. With both connected install pinned (`adb -s <serial> install -r`).
+- **Phones**: A15 (`R58X40GV2AR`, `adb shell wm dismiss-keyguard`): debug Sensor Nov29.5 as `T`, under the chair cushion; no Monitor. S21FE (`R5CRC14PG4F`): release Monitor Nov27.2, `V`, `Tracker ID: T2` (do not re-pair), placement `Chair`, in personal use: check its foreground app before every tap. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`). Sit data: stream `adb logcat -v time -s REV_Motion:* REV_Event:* REV_SitLearning:*` to a PC file.
 
-## 🟢 Status: PASSED (Nov29.4)
-- ISSUE-NOV25.22-O147: a Monitor state alarm's end reads `Ended: <alarm>, for 3 min 5 s`; under Alarms and Main `Alarm: <type>, ended hh:mm after 3 min 5 s, acknowledged hh:mm`, and an acknowledged one still holding `Alarm: <type>, still active`; Sensor (event) alarms hold for one row, so no length; `MonitorEventsTest`.
+## 🟢 Status: PASSED (Nov29.5)
+- ISSUE-NOV5.2-O16: a Sensor whose buffer holds no number (fresh install, reset buffer) starts at a clock floor above any earlier install's numbers, so the Monitor no longer replaces older rows; an update continues its numbers (A15: `Next seq: 3095800`); `SequenceStartTest`; chapter 270.2 (a real reinstall) waits for the user.
 
 ## 🎯 Next Resumption Focus
 1. With the user at hand: chapter 266.2 on the A15, O163 part 4 after 254.3's car recording, chapter 258.3, 257.3. Without the relay or the user only very low items are left (O138) or ones needing a discussion first (O145, O148, O152).
@@ -20,6 +20,7 @@
 3. O133: after the reset, deploy relay v6.050, then the live checks 182.2, 226.3, 227.4, 237.3, 237.4, 238.2, 240.3, 241.3, 244.3, 249.3, 250.3, 251.3, 253.2, 254.5, 258.4, 259.3, 263.2, 265.2; then O166 unless the relay leaves Render's free plan.
 4. Right after item 3, before new features: O72 in one dedicated version (`/effort high`, plan in its Open Gap).
 5. With the S21FE: chapters 268.2 (Setup dialog look, large font) and 269.2 (HUD columns); O112 once the user has noted false alarms.
+6. With the user and the relay: chapter 270.2 (a Sensor reinstall without import, O16).
 
 ## Work Queue
 Take one item at a time and display it before fixing it (Rule 1); read its section in `DOCS/issue_details.md` first.
@@ -46,7 +47,7 @@ One line each; the full text is in `DOCS/issue_details.md`. Active warning: Comp
 - **ISSUE-NOV22.5-O133 (High)**: relay suspended (Render free bandwidth); reset, deploy and checks of row 73.
 - **ISSUE-NOV5.0-O4 (Medium)**: test chapters needing a person or the S21FE still outstanding.
 - **ISSUE-NOV6.0-O26 (Medium)**: the Sensor never run below API 35 (row 18).
-- **ISSUE-NOV5.2-O16 (Low)**: sequence restarts at 0 after a fresh install without a settings import.
+- **ISSUE-NOV5.2-O16 limits (Low)**: the fresh-install clock floor trusts the phone clock (chapter 270.2).
 - **ISSUE-NOV5.0-O7 (Low)**: `(0,0)` rows stored and sent, filtered at display only.
 - **ISSUE-NOV5.1-O9 (Low)**: relay cold start longer than the 20 s connection timeout.
 - **ISSUE-NOV10.4-O72 (Low)**: Kotlin 1.9.24 kapt Gradle 9 deprecation; upgrade planned (focus 4).

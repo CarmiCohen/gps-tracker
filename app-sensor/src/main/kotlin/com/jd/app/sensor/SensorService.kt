@@ -242,8 +242,10 @@ class SensorService : Service(), SensorEventListener {
         initJob = serviceScope.launch(Dispatchers.IO) {
             try {
                 forensicBuffer.initialize()
-                // An imported settings file sets a floor, so a reinstalled Sensor does not restart at 0 (ISSUE-NOV10.8-O80).
-                sequenceIdCounter.set(maxOf(forensicBuffer.nextSequenceId(), sensorDataStore.sequenceFloor.first()))
+                // A reinstalled Sensor starts above its old numbers (ISSUE-NOV5.2-O16, ISSUE-NOV10.8-O80).
+                sequenceIdCounter.set(
+                    startSequence(forensicBuffer.nextSequenceId(), sensorDataStore.sequenceFloor.first(), System.currentTimeMillis())
+                )
                 serviceStatus.setNextSequence(sequenceIdCounter.get())
                 SystemLogger.i("SensorService", "ForensicBuffer initialized asynchronously. Next seq: ${sequenceIdCounter.get()}")
             } catch (e: Exception) {
