@@ -27,19 +27,27 @@ const val SENSOR_BEHAVIOUR_SET_ON_MONITOR_NOTE = "Set on the Monitor (Alerts & S
 /** Shown until the first message from the Monitor: the Sensor still uses its own earlier limits, or the defaults. */
 const val SENSOR_BEHAVIOUR_NOT_RECEIVED_NOTE = "Not received from the Monitor yet: the Sensor uses its earlier limits."
 
-/** One line of the read-only page, for example `Tilt: On, alert above 15°` or `Noise: Off`. */
+/** The end of a Sensor alarm's event whose kind is switched off on the Monitor (ISSUE-NOV25.9-O140). */
+const val SILENT_ON_MONITOR = " (silent on the Monitor)"
+
+/**
+ * One line of the read-only page, for example `Tilt: Siren, alert above 15°` or `Tilt: Silent, alert above 15°`: every
+ * kind is detected, and the Monitor's switch chooses siren or silent (ISSUE-NOV25.9-O140).
+ */
 fun sensorBehaviourLines(behaviour: SensorBehaviour): List<String> = listOf(
     // ISSUE-NOV25.22-O150; the placement chosen on the Monitor (ISSUE-NOV26.0-O163).
-    "Sit: " + if (behaviour.sitAlert) "On, placement ${behaviour.placement.label}" else "Off",
+    "Sit: ${sirenText(behaviour.sitAlert)}, placement ${behaviour.placement.label}",
     behaviourLine("Vibration", behaviour.vibrationAlert, vibrationLimitLabel(behaviour.vibrationSensitivity)),
     behaviourLine("Tilt", behaviour.tiltAlert, tiltLimitLabel(behaviour.tiltSensitivity)),
-    behaviourLine("Noise", behaviour.noiseAlert, noiseLimitLabel(behaviour.noiseSensitivity) + " over the background"),
+    if (behaviour.useMicrophone) behaviourLine("Noise", behaviour.noiseAlert, noiseLimitLabel(behaviour.noiseSensitivity) + " over the background")
+    else "Noise: Microphone not used",
     behaviourLine("Light", behaviour.lightAlert, lightLimitLabel(behaviour.lightSensitivity) + " the background"),
-    "Lift: " + if (behaviour.liftAlert) "On" else "Off"
+    "Lift: " + sirenText(behaviour.liftAlert)
 )
 
-private fun behaviourLine(name: String, isOn: Boolean, limit: String): String =
-    "$name: " + if (isOn) "On, alert above $limit" else "Off"
+private fun sirenText(isOn: Boolean): String = if (isOn) "Siren" else "Silent"
+
+private fun behaviourLine(name: String, isOn: Boolean, limit: String): String = "$name: ${sirenText(isOn)}, alert above $limit"
 
 /** The Sensor's detection settings, read-only: the Monitor sets them (ISSUE-NOV10.8-O83, user decision 2026-11-15). */
 @Composable

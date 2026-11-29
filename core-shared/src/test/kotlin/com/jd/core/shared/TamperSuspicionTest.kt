@@ -1,0 +1,88 @@
+package com.jd.core.shared
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** ISSUE-NOV25.9-O140: the Monitor's tamper score, one count per kind within 3 min, one finding per incident. */
+class TamperSuspicionTest {
+
+    private val limit = tamperLimitForSensitivity(DEFAULT_TAMPER_SENSITIVITY)
+
+    @Test
+    fun `each kind counts once, Home Points and GPS jumps not at all`() {
+        val watch = TamperWatch()
+            .onRow(VIBRATION_ALERT_STATUS, 0, 0L)
+            .onRow(VIBRATION_ALERT_STATUS, 0, 1_000L)
+            .onRow(GEOFENCE_BREACH_STATUS, 0, 2_000L)
+            .onRow("JUMP", 0, 3_000L)
+        assertEquals(listOf(TamperEvidence.VIBRATION), watch.evidence(3_000L))
+        assertEquals(1, watch.score(3_000L))
+    }
+
+    @Test
+    fun `the default limit needs two kinds`() {
+        assertEquals(1, limit)
+        val one = TamperWatch().onRow(SIT_ALERT_STATUS, 0, 0L)
+        assertNull(one.evaluate(0L, limit).second)
+        val finding = one.onRow(VIBRATION_ALERT_STATUS, 0, 1_000L).evaluate(1_000L, limit).second
+        assertEquals(listOf(TamperEvidence.SIT, TamperEvidence.VIBRATION), finding?.evidence)
+        assertEquals("Tamper evidence within 3 min: sit, vibration", finding?.text)
+    }
+
+    @Test
+    fun `held-back alerts count once there are two in the window`() {
+        val once = TamperWatch().onRow("VALID", 1, 0L)
+        assertTrue(once.evidence(0L).isEmpty())
+        assertEquals(listOf(TamperEvidence.REPEATS), once.onRow("VALID", 1, 1_000L).evidence(1_000L))
+        assertTrue("Expired", once.onRow("VALID", 1, 1_000L).evidence(TAMPER_WINDOW_MS + 1L).isEmpty())
+    }
+
+    @Test
+    fun `going offline counts only right after other evidence`() {
+        assertTrue(TamperWatch().onLink(true, 0L).evidence(0L).isEmpty())
+        val after = TamperWatch().onRow(LIFT_ALERT_STATUS, 0, 0L).onLink(true, 36_000L)
+        assertEquals(listOf(TamperEvidence.LIFT, TamperEvidence.OFFLINE), after.evidence(36_000L))
+        assertEquals(3, after.score(36_000L))
+        val before = TamperWatch().onLink(true, 0L).onLink(false, 10_000L).onRow(LIFT_ALERT_STATUS, 0, 20_000L)
+        assertEquals("Offline before the evidence", listOf(TamperEvidence.LIFT), before.evidence(20_000L))
+    }
+
+    @Test
+    fun `one finding per incident, again only when the score grows`() {
+        val two = TamperWatch().onRow(SIT_ALERT_STATUS, 0, 0L).onRow(VIBRATION_ALERT_STATUS, 0, 0L)
+        val (started, first) = two.evaluate(0L, limit)
+        assertNotNull(first)
+        val (held, none) = started.onRow(VIBRATION_ALERT_STATUS, 0, 5_000L).evaluate(5_000L, limit)
+        assertNull("Same score", none)
+        val (_, grown) = held.onRow(TILT_ALERT_STATUS, 0, 6_000L).evaluate(6_000L, limit)
+        assertEquals(3, grown?.evidence?.size)
+    }
+
+    @Test
+    fun `an incident ends once its evidence expires, and the next one is found again`() {
+        val (started, _) = TamperWatch().onRow(SIT_ALERT_STATUS, 0, 0L).onRow(NOISE_KIND, 0, 0L).evaluate(0L, limit)
+        val (ended, none) = started.evaluate(TAMPER_WINDOW_MS, limit)
+        assertNull(none)
+        assertNull(ended.incidentScore)
+        assertTrue("Expired evidence is dropped", ended.seenAtMs.isEmpty())
+        val again = ended.onRow(SIT_ALERT_STATUS, 0, TAMPER_WINDOW_MS).onRow(LIGHT_ALERT_STATUS, 0, TAMPER_WINDOW_MS)
+        assertNotNull(again.evaluate(TAMPER_WINDOW_MS, limit).second)
+    }
+
+    @Test
+    fun `the slider sets the limit`() {
+        assertEquals(2, tamperLimitForSensitivity(0.1f))
+        assertEquals(1, tamperLimitForSensitivity(0.5f))
+        assertEquals(0, tamperLimitForSensitivity(1.0f))
+        assertEquals("1 point", tamperLimitLabel(0.5f))
+        assertEquals("2 points", tamperLimitLabel(0.1f))
+        assertNotNull("Most sensitive: one kind", TamperWatch().onRow(TILT_ALERT_STATUS, 0, 0L).evaluate(0L, 0).second)
+    }
+
+    private companion object {
+        const val NOISE_KIND = ACOUSTIC_ALERT_STATUS
+    }
+}

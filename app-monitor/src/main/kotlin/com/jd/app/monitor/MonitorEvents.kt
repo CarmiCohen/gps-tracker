@@ -21,6 +21,7 @@ data class LoggedEvent(val level: EventLevel, val message: String, val atMs: Lon
  * alarm's condition holds only for its one telemetry row, so its end names no length. The sit's holds for the Sensor's
  * sitting period (ISSUE-NOV29.4-O173): its end, which the Sensor finds minutes later, gives the Sensor's length and is
  * dated to the stand-up or the last movement; a period without a reported end (a service restart) names no length.
+ * A tamper suspicion raised or grown is followed by its evidence (ISSUE-NOV25.9-O140).
  */
 fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<LoggedEvent> {
     val known = previous.alarms.mapTo(HashSet()) { it.type to it.raisedAtMs }
@@ -36,7 +37,10 @@ fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<Logg
             }
             LoggedEvent(EventLevel.DETAIL, "$ENDED_PREFIX${alarm.type.title}$length", sitEnd?.atMs?.coerceIn(alarm.raisedAtMs, nowMs))
         }
-    return raised + ended + listOfNotNull(trackerLinkEvent(previous.isTrackerOnline, current.isTrackerOnline))
+    val tamper = current.tamperFinding
+        ?.takeIf { it != previous.tamperFinding && AlarmType.TAMPER_SUSPECTED in current.conditions }
+        ?.let { LoggedEvent(EventLevel.INFO, it.text) }
+    return raised + listOfNotNull(tamper) + ended + listOfNotNull(trackerLinkEvent(previous.isTrackerOnline, current.isTrackerOnline))
 }
 
 /** A change of the tracker being heard; none before it is first heard, nor when a new pairing starts over. */

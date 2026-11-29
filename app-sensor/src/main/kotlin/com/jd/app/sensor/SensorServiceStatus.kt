@@ -107,7 +107,7 @@ enum class MicrophoneState {
     SILENCED,
     /** The phone has no usable microphone, or it failed. */
     UNAVAILABLE,
-    /** Noise detection is switched off on the Monitor, so the microphone stays closed (ISSUE-NOV10.8-O83). */
+    /** The Monitor does not use the microphone, so it stays closed (ISSUE-NOV25.9-O140). */
     TURNED_OFF;
 
     /**
@@ -150,7 +150,7 @@ data class MotionState(
     val isVibrationArmed: Boolean = false
 )
 
-/** The motion kinds [behaviour] switches off on the Monitor, in the order of the line's title (ISSUE-NOV15.2-O97). */
+/** The motion kinds silent on the Monitor, in the order of the line's title (ISSUE-NOV15.2-O97); they are still detected (ISSUE-NOV25.9-O140). */
 fun switchedOffMotionKinds(behaviour: SensorBehaviour): List<String> = listOfNotNull(
     "tilt".takeUnless { behaviour.tiltAlert },
     "lift".takeUnless { behaviour.liftAlert },
@@ -169,10 +169,9 @@ private fun List<String>.joinedWithAnd(): String =
 fun motionStatusText(state: MotionState, behaviour: SensorBehaviour = SensorBehaviour()): String {
     val rest = "after the phone rests ${com.jd.core.shared.MOTION_ARM_AFTER_STILL_MS / 1000} s"
     val off = switchedOffMotionKinds(behaviour)
-    val switchedOff = if (state.isRunning && off.size in 1..3) "; ${off.joinedWithAnd()} off on the Monitor" else ""
+    val switchedOff = if (state.isRunning && off.isNotEmpty()) "; ${off.joinedWithAnd()} silent on the Monitor" else ""
     return when {
         !state.isRunning -> "Off"
-        off.size == 4 -> "Off (switched off on the Monitor)"
         state.isArmed && state.isVibrationArmed ->
             "Armed (" + (if (state.hasBarometer) "accelerometer + barometer" else "accelerometer") + ")"
         state.isArmed -> "Tilt, lift and sit armed, vibration $rest"
@@ -189,6 +188,6 @@ fun microphoneStatusText(state: MicrophoneState): String = when (state) {
     MicrophoneState.LISTENING -> "Listening"
     MicrophoneState.SILENCED -> "Silenced by the system"
     MicrophoneState.UNAVAILABLE -> "Not available"
-    MicrophoneState.TURNED_OFF -> "Off (noise detection switched off on the Monitor)"
+    MicrophoneState.TURNED_OFF -> "Off (not used by the Monitor)"
 }
 

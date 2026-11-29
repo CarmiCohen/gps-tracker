@@ -126,9 +126,11 @@ class SensorService : Service(), SensorEventListener {
     private val pendingAlarms = PendingAlarms()
     // One alert per kind a minute, after each detector's own debouncing (ISSUE-NOV17.10-O111).
     private val alertCoolDown = AlertCoolDown()
+    // Alerts the cool-down held back since the last row, sent as tamper evidence (ISSUE-NOV25.9-O140).
+    private val heldBackAlerts = java.util.concurrent.atomic.AtomicInteger(0)
     // The Monitor's switches and limits (ISSUE-NOV10.8-O83): written by the behaviour collector, read on the sensor threads.
     @Volatile private var sensorBehaviour = SensorBehaviour()
-    // False until the stored behaviour is read, so a start does not open the microphone of a switched-off noise detection (ISSUE-NOV15.2-O97).
+    // False until the stored behaviour is read, so a start does not open a microphone the Monitor does not use (ISSUE-NOV15.2-O97).
     @Volatile private var isBehaviourRead = false
     // What the Monitor is told about this phone's setup (ISSUE-NOV10.8-O83 part 2); null until first read.
     private val setupReport = MutableStateFlow<SensorSetupReport?>(null)
@@ -433,19 +435,19 @@ class SensorService : Service(), SensorEventListener {
     }
 
     /**
-     * Main thread, after each start command and each change of the Monitor's noise switch (ISSUE-NOV10.8-O83): the
-     * microphone is refused only while noise detection is on, so a switched-off microphone posts no tap-to-enable notification.
+     * Main thread, after each start command and each change of the Monitor's `Use microphone` (ISSUE-NOV25.9-O140): the
+     * microphone is refused only while it is used, so an unused microphone posts no tap-to-enable notification.
      */
     private fun applyAccess() {
         if (!hasForegroundStart || !isBehaviourRead) return // The first read of the stored behaviour applies it.
-        val isNoiseOn = sensorBehaviour.noiseAlert
+        val isNoiseOn = sensorBehaviour.useMicrophone
         val refused = RefusedAccess(location = isLocationRefused, microphone = isNoiseOn && !hasMicrophoneType && hasMicrophonePermission())
         serviceStatus.setRefusedAccess(refused)
         updateMicrophone(isNoiseOn, hasMicrophoneType)
         updateRestartNotification(refused)
     }
 
-    /** Listens while noise detection is on and the foreground service holds the microphone type. */
+    /** Listens while the microphone is used and the foreground service holds the microphone type. */
     private fun updateMicrophone(isNoiseOn: Boolean, canUseMicrophone: Boolean) {
         when {
             !isNoiseOn -> {
@@ -500,9 +502,10 @@ class SensorService : Service(), SensorEventListener {
         queueAlert(ACOUSTIC_ALERT_STATUS, acousticAlertText(levelDbfs, referenceDbfs))
     }
 
+    /** Every kind is sent, also one silent on the Monitor, which counts it as tamper evidence (ISSUE-NOV25.9-O140). */
     private fun queueAlert(status: String, logLine: String) {
-        if (!sensorBehaviour.allows(status)) return // Switched off on the Monitor (ISSUE-NOV10.8-O83).
         if (!alertCoolDown.tryPass(status, SystemClock.elapsedRealtime())) {
+            heldBackAlerts.incrementAndGet()
             eventLog.record(EventLevel.DETAIL, "$logLine: not sent, the same kind alerted less than ${ALERT_COOL_DOWN_MS / 1000} s ago")
             return
         }
@@ -512,8 +515,8 @@ class SensorService : Service(), SensorEventListener {
 
     /**
      * Stores each detection setting the Monitor sends, and applies the stored one, also after a restart while offline
-     * (ISSUE-NOV10.8-O83): the Monitor's sliders set the tilt angle, the vibration limit and the noise jump, and its
-     * switches stop the detection of a kind (user decisions 2026-11-15).
+     * (ISSUE-NOV10.8-O83): the Monitor's sliders set the tilt angle, the vibration limit and the noise jump; every kind
+     * is detected, and only the microphone has a switch of its own (ISSUE-NOV25.9-O140).
      */
     /**
      * A settings file imported while the service runs raises the sequence numbering at once (ISSUE-NOV10.8-O80,
@@ -554,17 +557,16 @@ class SensorService : Service(), SensorEventListener {
                 isBehaviourRead = true
                 motionSentinel.tiltThresholdDegrees = tiltThresholdForSensitivity(behaviour.tiltSensitivity)
                 motionSentinel.vibrationThreshold = vibrationThresholdForSensitivity(behaviour.vibrationSensitivity)
-                motionSentinel.isSitEnabled = behaviour.sitAlert // No sitting period while sit is off (ISSUE-NOV25.23-O155).
                 acousticMonitor.jumpDb = noiseJumpForSensitivity(behaviour.noiseSensitivity)
                 lightMonitor.riseRatio = lightRatioForSensitivity(behaviour.lightSensitivity)
                 // Logged when the settings change, not on every start with the stored ones (ISSUE-NOV18.9-O121).
                 if (!isFirstRead && behaviour.revision != previous.revision) {
                     eventLog.record(EventLevel.INFO, "Detection settings applied (rev ${behaviour.revision}): ${sensorBehaviourLines(behaviour).joinToString("; ")}")
                 }
-                if (isFirstRead || behaviour.noiseAlert != previous.noiseAlert) withContext(Dispatchers.Main) { applyAccess() }
-                // Light needs no permission: it runs while switched on, from the first read of the stored behaviour.
-                if (isFirstRead || behaviour.lightAlert != previous.lightAlert) {
-                    if (behaviour.lightAlert) lightMonitor.start() else lightMonitor.stop()
+                if (isFirstRead || behaviour.useMicrophone != previous.useMicrophone) withContext(Dispatchers.Main) { applyAccess() }
+                // Light needs no permission: it always runs, from the first read of the stored behaviour (ISSUE-NOV25.9-O140).
+                if (isFirstRead) {
+                    lightMonitor.start()
                     if (!lightMonitor.hasSensor) SystemLogger.w("Light", "No light sensor: light detection cannot run")
                 }
             }
@@ -977,7 +979,6 @@ class SensorService : Service(), SensorEventListener {
      * (ISSUE-NOV29.4-O173); sensor times are on the elapsed-realtime clock. Motion sensor thread.
      */
     private fun onSitPeriodEvent(event: SitPeriodEvent) {
-        if (!sensorBehaviour.allows(SIT_ALERT_STATUS)) return
         seatedRows.onSitPeriod(event)
         if (event.isEnd) orchestrator.preemptLoop("sensing_loop")
         val wallOffsetMs = System.currentTimeMillis() - SystemClock.elapsedRealtime()
@@ -1023,7 +1024,8 @@ class SensorService : Service(), SensorEventListener {
                 }
                 update.noiseDbfs = acousticMonitor.levelDbfs?.toFloat()
                 update.lightLux = lightMonitor.lux?.toFloat() // SIMP-NOV22.4-S1
-                val isSeated = motionSentinel.isSeated && sensorBehaviour.allows(SIT_ALERT_STATUS) // Read before the stamp.
+                update.heldBackAlerts = heldBackAlerts.getAndSet(0) // ISSUE-NOV25.9-O140
+                val isSeated = motionSentinel.isSeated // Read before the stamp.
                 if (seatedRows.stamp(update, isSeated, SystemClock.elapsedRealtime())) { // ISSUE-NOV29.4-O173
                     update.isCritical = true
                     SystemLogger.i("Motion", "Sitting period end sent on row ${update.sequenceId}: seated ${update.sitForMs} ms, ended ${update.sitAgoMs} ms ago")
@@ -1103,7 +1105,9 @@ class SensorService : Service(), SensorEventListener {
         update.status = status
         update.isCritical = true
         lastAlarmElapsedMs = SystemClock.elapsedRealtime() // Every alarm restarts the alarm window (ISSUE-NOV22.8-O136).
-        eventLog.record(EventLevel.ALARM, logLine, kind = status) // The Monitor matches it with its own alarm (ISSUE-NOV23.4-O139).
+        // The Monitor matches an alarm with its own (ISSUE-NOV23.4-O139); a silent kind is no alarm (ISSUE-NOV25.9-O140).
+        if (sensorBehaviour.allows(status)) eventLog.record(EventLevel.ALARM, logLine, kind = status)
+        else eventLog.record(EventLevel.INFO, "$logLine$SILENT_ON_MONITOR", kind = status)
     }
 
     private fun startWatchdog() {

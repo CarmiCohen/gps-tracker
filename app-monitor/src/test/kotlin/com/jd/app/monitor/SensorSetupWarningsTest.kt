@@ -41,6 +41,7 @@ class SensorSetupWarningsTest {
 
     @Test
     fun `a microphone problem is a warning only while noise detection is switched on`() {
+        // Since ISSUE-NOV25.9-O140 the microphone's own choice, `Use microphone`, decides, not the noise alarm's switch.
         val report = SensorSetupReport(
             trackerId = "T",
             missing = listOf(SensorSetupItem.MICROPHONE, SensorSetupItem.NOTIFICATIONS),
@@ -49,10 +50,11 @@ class SensorSetupWarningsTest {
         assertEquals(4, sensorSetupWarnings(report, settings).size)
         assertEquals(
             listOf("Notifications: missing", SensorFault.LOCATION_NEEDS_TAP.text),
-            sensorSetupWarnings(report, settings.copy(acousticAlert = false))
+            sensorSetupWarnings(report, settings.copy(useMicrophone = false))
         )
+        assertEquals("A silent noise alarm still listens", 4, sensorSetupWarnings(report, settings.copy(acousticAlert = false)).size)
         SensorFault.entries.filter { it.isMicrophone }.forEach { fault ->
-            assertTrue("$fault", sensorSetupWarnings(SensorSetupReport(faults = listOf(fault)), settings.copy(acousticAlert = false)).isEmpty())
+            assertTrue("$fault", sensorSetupWarnings(SensorSetupReport(faults = listOf(fault)), settings.copy(useMicrophone = false)).isEmpty())
         }
     }
 
@@ -62,7 +64,7 @@ class SensorSetupWarningsTest {
         val report = SensorSetupReport(trackerId = "T", faults = listOf(SensorFault.NO_LIGHT_SENSOR))
         assertEquals(listOf("The Sensor phone has no light sensor"), sensorSetupWarnings(report, settings))
         assertTrue(sensorSetupWarnings(report, settings.copy(lightAlert = false)).isEmpty())
-        assertEquals("Noise off does not hide it", 1, sensorSetupWarnings(report, settings.copy(acousticAlert = false)).size)
+        assertEquals("Noise off does not hide it", 1, sensorSetupWarnings(report, settings.copy(useMicrophone = false)).size)
     }
 
     @Test

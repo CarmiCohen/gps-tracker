@@ -4,6 +4,9 @@ import com.jd.core.network.SensorSilence
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.SilenceCause
+import com.jd.core.shared.TamperFinding
+import com.jd.core.shared.TamperWatch
+import com.jd.core.shared.tamperLimitForSensitivity
 import com.jd.core.shared.isKnownPosition
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -55,8 +58,9 @@ private const val HIGH_TEMPERATURE_CLEARS_AT = 44f
  * alarm reports a condition that lasts, so it ends as soon as the condition clears (ISSUE-NOV17.10-O110).
  */
 enum class AlarmType(val title: String, val isEvent: Boolean = false) {
-    // First: the highest priority (ISSUE-NOV22.10-O137).
+    // First: the highest priority (ISSUE-NOV22.10-O137); next the combined evidence, above any one alarm (ISSUE-NOV25.9-O140).
     TRACKER_FORCED_OFFLINE("Tracker disconnected by force"),
+    TAMPER_SUSPECTED("Tamper suspected", isEvent = true),
     TRACKER_OFFLINE("Tracker no connection"),
     POWER_DISCONNECTED("Tracker power disconnected"),
     LOW_BATTERY("Tracker battery low"),
@@ -83,6 +87,7 @@ enum class AlarmType(val title: String, val isEvent: Boolean = false) {
 }
 
 fun AlertSettings.allows(type: AlarmType): Boolean = !globalMute && when (type) {
+    AlarmType.TAMPER_SUSPECTED -> tamperSuspicion // ISSUE-NOV25.9-O140
     AlarmType.TRACKER_FORCED_OFFLINE, AlarmType.TRACKER_OFFLINE -> serverConnection // "Peer Connection Offline"
     AlarmType.POWER_DISCONNECTED -> power
     AlarmType.LOW_BATTERY -> lowBattery
@@ -92,8 +97,7 @@ fun AlertSettings.allows(type: AlarmType): Boolean = !globalMute && when (type) 
     AlarmType.GPS_SIGNAL_LOSS -> signalLoss
     AlarmType.GPS_JUMP -> jammerDetection
     AlarmType.GEOFENCE_BREACH -> distance
-    // The five Sensor switches also stop the Sensor's detection once it has them (ISSUE-NOV10.8-O83); the alarm stays
-    // gated here for rows sent before the Sensor received the change.
+    // The Sensor always detects these; a switched-off one is silent, yet tamper evidence (ISSUE-NOV25.9-O140).
     AlarmType.ACOUSTIC_ALERT -> acousticAlert // "Acoustic / Microphone Noise Sensor"
     AlarmType.LIGHT_ALERT -> lightAlert // "Ambient Light Sensor" (ISSUE-NOV22.4-O130)
     AlarmType.TILT_ALERT -> tiltAlert // "Tilt Angle Detection Sensor"
@@ -121,7 +125,9 @@ data class TrackerReading(
     /** The Sensor's sitting period is open (ISSUE-NOV29.4-O173); false from a Sensor before Nov29.6. */
     val isSeated: Boolean = false,
     /** The sitting period's end this row reports, null on any other row (ISSUE-NOV29.4-O173). */
-    val sitEnd: SitEnd? = null
+    val sitEnd: SitEnd? = null,
+    /** Alerts the Sensor's cool-down held back since its previous row (ISSUE-NOV25.9-O140). */
+    val heldBackAlerts: Int = 0
 ) {
     /** A charger is connected; without the plugged-in flag, charging is the best guess. */
     val hasPower: Boolean get() = isPluggedIn ?: isCharging
@@ -141,7 +147,8 @@ fun LocationUpdate.toTrackerReading(receivedAtMs: Long) =
         isNoiseDetectionOff = isNoiseDetectionOff,
         isPluggedIn = isPluggedIn,
         isSeated = isSeated,
-        sitEnd = sitForMs?.let { SitEnd(lengthMs = it, atMs = receivedAtMs - (sitAgoMs ?: 0L)) }
+        sitEnd = sitForMs?.let { SitEnd(lengthMs = it, atMs = receivedAtMs - (sitAgoMs ?: 0L)) },
+        heldBackAlerts = heldBackAlerts
     )
 
 /** A sitting period's end as the Sensor measured it (ISSUE-NOV29.4-O173): how long the person sat, and when, Monitor time. */
@@ -251,8 +258,14 @@ data class Alarm(
  * [isTrackerOnline] tells whether the tracker is heard, whatever the alarm settings, so the Events log records its
  * going offline and returning also with the alarm muted (ISSUE-NOV15.4-O98 part 2); null until it is first heard.
  * [sitEnd] is the sitting period's end the newest row reports, for the sit alarm's end (ISSUE-NOV29.4-O173).
+ * [tamperFinding] is the evidence of the newest tamper suspicion raised or grown (ISSUE-NOV25.9-O140).
  */
-data class AlarmBook(val alarms: List<Alarm> = emptyList(), val isTrackerOnline: Boolean? = null, val sitEnd: SitEnd? = null) {
+data class AlarmBook(
+    val alarms: List<Alarm> = emptyList(),
+    val isTrackerOnline: Boolean? = null,
+    val sitEnd: SitEnd? = null,
+    val tamperFinding: TamperFinding? = null
+) {
     val conditions: Set<AlarmType> get() = alarms.filter { it.isActive }.mapTo(mutableSetOf()) { it.type }
     val pending: List<Alarm> get() = alarms.filter { !it.isAcknowledged }
     val needsSiren: Boolean get() = pending.isNotEmpty()
@@ -291,6 +304,10 @@ fun secondTicks(): Flow<Unit> = flow {
  * Each of [silences], the relay's notice that the tracker went silent, holds the tracker offline until a row newer
  * than the notice's last row arrives, on the tracker's clock (ISSUE-NOV10.8-O86). So the relay's replay of that last
  * row on joining does not end it, and a notice about rows this Monitor has already outrun is ignored.
+ *
+ * Tamper suspicion (ISSUE-NOV25.9-O140): each new row's detection and held-back alerts, and the tracker going unheard,
+ * are evidence of a [TamperWatch], also from silent alarms; its finding holds [AlarmType.TAMPER_SUSPECTED] for one
+ * evaluation, like an event row, so the alarm stays until acknowledged and an acknowledged one returns only on growth.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 fun alarmBooks(
@@ -318,8 +335,12 @@ fun alarmBooks(
         val next = when (event) {
             is BookEvent.Reading -> {
                 val reading = newerReading(state.reading, event.reading)
+                // A copy of a row already read (relay and push) is no new evidence.
+                val isNew = state.reading == null || event.reading.sensorTimeMs > state.reading.sensorTimeMs
                 state.copy(
                     reading = reading,
+                    tamper = if (isNew) state.tamper.onRow(event.reading.status, event.reading.heldBackAlerts, event.reading.receivedAtMs)
+                    else state.tamper,
                     noGpsSignalSinceMs = if (reading.hasGpsSignal()) null else state.noGpsSignalSinceMs ?: reading.receivedAtMs,
                     silence = state.silence?.takeIf { reading.sensorTimeMs <= it.lastSensorTimeMs },
                     lastSensorAlarmAtMs = if (event.reading.status in SENSOR_VIOLATION_ALARMS) event.reading.receivedAtMs
@@ -357,7 +378,15 @@ fun alarmBooks(
         )
         val isHeard = isTrackerHeard(next.reading, watchingSinceMs, nowMs, next.silence?.cause)
         val isOnline = if (isHeard) true else next.book.isTrackerOnline?.let { false }
-        next.copy(book = next.book.update(holding, alertSettings, nowMs).copy(isTrackerOnline = isOnline, sitEnd = next.reading?.sitEnd))
+        val isOffline = AlarmType.TRACKER_OFFLINE in holding || AlarmType.TRACKER_FORCED_OFFLINE in holding
+        val (tamper, finding) = next.tamper.onLink(isOffline, nowMs)
+            .evaluate(nowMs, tamperLimitForSensitivity(alertSettings.tamperSensitivity))
+        val withTamper = if (finding != null) holding + AlarmType.TAMPER_SUSPECTED else holding
+        next.copy(
+            tamper = tamper,
+            book = next.book.update(withTamper, alertSettings, nowMs)
+                .copy(isTrackerOnline = isOnline, sitEnd = next.reading?.sitEnd, tamperFinding = finding ?: next.book.tamperFinding)
+        )
     }.map { it.book }
 }.distinctUntilChanged()
 
@@ -374,7 +403,8 @@ private data class WatchState(
     /** The relay's silence notice while it holds; a row newer than its last row, on the tracker's clock, ends it. */
     val silence: SensorSilence? = null,
     /** When the newest Sensor alarm was heard, Monitor time (ISSUE-NOV22.10-O137). */
-    val lastSensorAlarmAtMs: Long? = null
+    val lastSensorAlarmAtMs: Long? = null,
+    val tamper: TamperWatch = TamperWatch()
 )
 
 private sealed interface BookEvent {

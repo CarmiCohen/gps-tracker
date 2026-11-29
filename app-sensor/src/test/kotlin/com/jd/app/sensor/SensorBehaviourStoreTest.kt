@@ -60,25 +60,27 @@ class SensorBehaviourStoreTest {
     @Test
     fun theReadOnlyPageShowsEachSwitchAndLimit() {
         val lines = sensorBehaviourLines(SensorBehaviour(tiltAlert = false, noiseSensitivity = 1.0f))
+        // ISSUE-NOV25.9-O140: every kind is detected; a switch chooses siren or silent, and the limit always applies.
         assertEquals(
             listOf(
-                "Sit: On, placement Chair", // ISSUE-NOV25.22-O150, ISSUE-NOV26.0-O163
-                "Vibration: On, alert above 0.13 g",
-                "Tilt: Off",
-                "Noise: On, alert above 15 dB over the background",
-                "Light: On, alert above 4× the background", // ISSUE-NOV22.4-O130
-                "Lift: On"
+                "Sit: Siren, placement Chair", // ISSUE-NOV25.22-O150, ISSUE-NOV26.0-O163
+                "Vibration: Siren, alert above 0.13 g",
+                "Tilt: Silent, alert above 15°",
+                "Noise: Siren, alert above 15 dB over the background",
+                "Light: Siren, alert above 4× the background", // ISSUE-NOV22.4-O130
+                "Lift: Siren"
             ),
             lines
         )
+        assertEquals("Noise: Microphone not used", sensorBehaviourLines(SensorBehaviour(useMicrophone = false))[3])
     }
 
     /** ISSUE-NOV26.0-O163: the page names the placement chosen on the Monitor, not while sit is off. */
     @Test
     fun theReadOnlyPageNamesTheSeatPlacement() {
         val car = SensorBehaviour(placement = SeatPlacement(id = 2L, name = "Driver", type = SeatType.CAR_SEAT))
-        assertEquals("Sit: On, placement Driver (car seat)", sensorBehaviourLines(car).first())
-        assertEquals("Sit: Off", sensorBehaviourLines(car.copy(sitAlert = false)).first())
+        assertEquals("Sit: Siren, placement Driver (car seat)", sensorBehaviourLines(car).first())
+        assertEquals("Sit: Silent, placement Driver (car seat)", sensorBehaviourLines(car.copy(sitAlert = false)).first())
         assertEquals("A placement survives the store", car, decodeSensorBehaviour(Json.encodeToString(car)))
     }
 
@@ -86,6 +88,6 @@ class SensorBehaviourStoreTest {
     fun noiseSwitchedOffOnTheMonitorIsNoFaultToWarnAbout() {
         assertFalse(MicrophoneState.TURNED_OFF.isNoiseDetectionOff)
         assertTrue(MicrophoneState.NO_PERMISSION.isNoiseDetectionOff)
-        assertEquals("Off (noise detection switched off on the Monitor)", microphoneStatusText(MicrophoneState.TURNED_OFF))
+        assertEquals("Off (not used by the Monitor)", microphoneStatusText(MicrophoneState.TURNED_OFF))
     }
 }

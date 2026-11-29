@@ -1389,8 +1389,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **274.1 Automated:** `MonitorBootReceiverTest` (a paired Monitor starts after a reboot or an update, an unpaired one does not, other broadcasts start nothing), `OwnTrailSessionTest` (on API 34+ the session's base type is `remoteMessaging`, never `dataSync`).
 *   **274.2 S21FE Monitor, paired:** reboot the phone and do not open the app; within a minute of unlocking, the session notification is back and `adb logcat -s BootReceiver:* MonitorService:*` shows `System reboot while paired` and `Foreground, location type: ...`; the Sensor's rows arrive on the next opening without a gap. Reinstalling the Monitor (`adb -s R5CRC14PG4F install -r`) starts the session the same way (`App update`).
 
+## Chapter 275 - Tamper Suspicion (Nov29.32)
+**Status: A / P** - 275.1 passed; 275.2 waits for the relay and both phones (ISSUE-NOV25.9-O140)
+*   **275.1 Automated:** `TamperSuspicionTest` (one count per kind in 3 min, held-back repeats, offline only right after evidence, one finding per incident and again on growth, the slider's limits), `TamperAlarmTest` (two kinds raise `Tamper suspected` also with both alarms silent, one kind does not, an acknowledged one returns only on growth, its switch and Global Mute silence it, the evidence line), `TamperWireTest` (`mic` and `held`), and the updated `SensorBehaviourStoreTest`, `SensorServiceStatusTest`, `SensorSetupWarningsTest`, `MotionAlarmTest`.
+*   **275.2 A15 Sensor and S21FE Monitor with the relay:** switch the sit and vibration alarms off; the Sensor's DETECTION SETTINGS read `Silent`. Sit on the seat, then knock: no sit or vibration siren, the Events show both as `(silent on the Monitor)` and the Monitor raises `Tamper suspected` with `Tamper evidence within 3 min: sit, vibration`. Acknowledge, knock again: no new siren; then switch the Sensor phone's network off: after about 35 s the forced disconnection and a second `Tamper suspected` (evidence grown). With `Use Microphone` off the Sensor's Microphone line reads `Off (not used by the Monitor)` and no microphone warning shows.
+
 ---
-**Active Testing Chapters: 260 of 274**
+**Active Testing Chapters: 261 of 275**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

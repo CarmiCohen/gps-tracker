@@ -154,7 +154,8 @@ class MonitorAlarmsTest {
     fun onlyTheEventAlarmsLatch() {
         val events = setOf(
             AlarmType.GPS_JUMP, AlarmType.GEOFENCE_BREACH, AlarmType.ACOUSTIC_ALERT, AlarmType.LIGHT_ALERT,
-            AlarmType.TILT_ALERT, AlarmType.LIFT_ALERT, AlarmType.VIBRATION_ALERT, AlarmType.SIT_ALERT
+            AlarmType.TILT_ALERT, AlarmType.LIFT_ALERT, AlarmType.VIBRATION_ALERT, AlarmType.SIT_ALERT,
+            AlarmType.TAMPER_SUSPECTED // ISSUE-NOV25.9-O140
         )
         assertEquals(events, AlarmType.entries.filter { it.isEvent }.toSet())
 

@@ -551,7 +551,8 @@ object LocationRowWire {
 
     /**
      * One row as the Sensor sends it, live or as backfill. [live] adds what the forensic buffer does not keep:
-     * `noiseOff`, the sitting period's `seated`, `sitFor` and `sitAgo` (ISSUE-NOV29.4-O173), and `crit`, which tells the
+     * `noiseOff`, the sitting period's `seated`, `sitFor` and `sitAgo` (ISSUE-NOV29.4-O173), the cool-down's `held`
+     * (ISSUE-NOV25.9-O140), and `crit`, which tells the
      * relay to push the row to the Monitors as well (ISSUE-NOV10.8-O86).
      * Satellites, signal and noise travel on both since Nov17.3 (ISSUE-NOV15.5-O99 part 2); a value not known is left out.
      * Backfilled battery, charging and temperature are real since Nov17.7 (ISSUE-NOV17.3-O102); since Nov23.1 battery and
@@ -583,6 +584,7 @@ object LocationRowWire {
             if (update.isSeated) put("seated", true) // ISSUE-NOV29.4-O173
             update.sitForMs?.let { put("sitFor", it) }
             update.sitAgoMs?.let { put("sitAgo", it) }
+            if (update.heldBackAlerts > 0) put("held", update.heldBackAlerts) // ISSUE-NOV25.9-O140
         }
     }
 
@@ -614,7 +616,8 @@ object LocationRowWire {
             // Absent from Sensors before Nov29.6 and from backfill (ISSUE-NOV29.4-O173).
             isSeated = data.optBoolean("seated", false),
             sitForMs = if (data.has("sitFor")) data.optLong("sitFor") else null,
-            sitAgoMs = if (data.has("sitAgo")) data.optLong("sitAgo") else null
+            sitAgoMs = if (data.has("sitAgo")) data.optLong("sitAgo") else null,
+            heldBackAlerts = data.optInt("held", 0) // Absent before Nov29.32 and from backfill (ISSUE-NOV25.9-O140).
         )
     }
 
@@ -681,6 +684,7 @@ internal object SensorBehaviourWire {
         put("light", behaviour.lightAlert)
         put("lightSens", behaviour.lightSensitivity.toDouble())
         put("sit", behaviour.sitAlert)
+        put("mic", behaviour.useMicrophone) // ISSUE-NOV25.9-O140
         // The active seat placement (ISSUE-NOV26.0-O163).
         put("placeId", behaviour.placement.id)
         put("placeName", behaviour.placement.name)
@@ -704,6 +708,8 @@ internal object SensorBehaviourWire {
                 lightSensitivity = data.optDouble("lightSens", DEFAULT_LIGHT_SENSITIVITY.toDouble()).toFloat(),
                 // Absent from Monitors before Nov25.23 (ISSUE-NOV25.22-O150): sit detection on.
                 sitAlert = data.optBoolean("sit", true),
+                // Absent from Monitors before Nov29.32 (ISSUE-NOV25.9-O140): the microphone is used.
+                useMicrophone = data.optBoolean("mic", true),
                 placement = decodePlacement(data),
                 revision = data.getLong("rev")
             )

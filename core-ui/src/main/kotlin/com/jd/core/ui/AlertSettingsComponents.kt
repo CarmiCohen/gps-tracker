@@ -17,6 +17,7 @@ import com.jd.core.shared.AlarmStyle
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.lightLimitLabel
 import com.jd.core.shared.noiseLimitLabel
+import com.jd.core.shared.tamperLimitLabel
 import com.jd.core.shared.tiltLimitLabel
 import com.jd.core.shared.vibrationLimitLabel
 
@@ -24,8 +25,16 @@ import com.jd.core.shared.vibrationLimitLabel
  * Revived Alarming & Alert Setup Overlays (R747 Locality Authority & R872 Stealth)
  */
 
-/** Under the Sensor's switches on the Monitor: they and the sliders are sent to the Sensor (ISSUE-NOV10.8-O83). */
-const val SENSOR_SETTINGS_SENT_NOTE = "Sent to the Sensor: a switched-off sensor is not used there, and the sliders set its limits."
+/**
+ * Under the Sensor's switches on the Monitor: they and the sliders are sent to the Sensor (ISSUE-NOV10.8-O83); every
+ * sensor is always used, and a switch chooses siren or silent (ISSUE-NOV25.9-O140).
+ */
+const val SENSOR_SETTINGS_SENT_NOTE =
+    "Sent to the Sensor: every sensor is always used; a switched-off one is silent here but counts for Tamper Suspected. The sliders set the limits."
+
+/** Under the Tamper Suspected switch (ISSUE-NOV25.9-O140). */
+const val TAMPER_SCORE_NOTE =
+    "Within 3 min each sensor kind scores 1 point, repeated alerts 1, the Sensor going offline right after them 2. One siren per incident, again only when it grows."
 
 /** The Monitor's Alerts & Sensors page; the Sensor shows its part read-only (ISSUE-NOV10.8-O83). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,7 +92,7 @@ fun AlertManagementOverlay(
                                     distance = true, power = true, lowBattery = true, batteryHealth = true,
                                     highTemperature = true, longTimeGap = true, tamperAlert = true,
                                     tiltAlert = true, acousticAlert = true, liftAlert = true, lightAlert = true,
-                                    sitAlert = true, systemStorageLow = true
+                                    sitAlert = true, systemStorageLow = true, tamperSuspicion = true
                                 )
                             )
                         },
@@ -100,7 +109,7 @@ fun AlertManagementOverlay(
                                     distance = false, power = false, lowBattery = false, batteryHealth = false,
                                     highTemperature = false, longTimeGap = false, tamperAlert = false,
                                     tiltAlert = false, acousticAlert = false, liftAlert = false, lightAlert = false,
-                                    sitAlert = false, systemStorageLow = false
+                                    sitAlert = false, systemStorageLow = false, tamperSuspicion = false
                                 )
                             )
                         },
@@ -184,7 +193,24 @@ fun AlertManagementOverlay(
 
             Spacer(Modifier.height(12.dp))
 
-            // Section 5: Sentinel Hardware Sensors
+            // Section 5: the combined evidence of the Sensor's detections (ISSUE-NOV25.9-O140)
+            Text("TAMPER SUSPICION", color = StatusRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            AlarmToggle("Tamper Suspected (combined evidence)", draftAlertSettings.tamperSuspicion) {
+                onUpdateAlertSettings(draftAlertSettings.copy(tamperSuspicion = it))
+            }
+            if (draftAlertSettings.tamperSuspicion) {
+                SensitivitySlider(
+                    label = "Tamper Score Threshold",
+                    value = draftAlertSettings.tamperSensitivity,
+                    limitLabel = ::tamperLimitLabel,
+                    onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(tamperSensitivity = it)) }
+                )
+            }
+            Text(TAMPER_SCORE_NOTE, color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp, bottom = 8.dp))
+
+            Spacer(Modifier.height(12.dp))
+
+            // Section 6: Sentinel Hardware Sensors; the limits apply also to a silent sensor (ISSUE-NOV25.9-O140).
             Text("SENTINEL HARDWARE MOTION SENSORS", color = StatusGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text(
                 SENSOR_SETTINGS_SENT_NOTE,
@@ -194,41 +220,39 @@ fun AlertManagementOverlay(
             AlarmToggle("Sit / Seat Occupied Sensor", draftAlertSettings.sitAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(sitAlert = it))
             }
-            if (draftAlertSettings.sitAlert) {
-                Text(
-                    placementLinkText(draftAlertSettings),
-                    color = BrandGold, fontSize = 13.sp,
-                    modifier = Modifier.fillMaxWidth().clickable { showPlacements = true }.padding(start = 12.dp, top = 4.dp, bottom = 10.dp)
-                )
-            }
+            Text(
+                placementLinkText(draftAlertSettings),
+                color = BrandGold, fontSize = 13.sp,
+                modifier = Modifier.fillMaxWidth().clickable { showPlacements = true }.padding(start = 12.dp, top = 4.dp, bottom = 10.dp)
+            )
             AlarmToggle("Tamper / Vibration Sensor", draftAlertSettings.tamperAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(tamperAlert = it))
             }
-            if (draftAlertSettings.tamperAlert) {
-                SensitivitySlider(
-                    label = "Vibration Sensitivity Threshold",
-                    value = draftAlertSettings.vibrationSensitivity,
-                    limitLabel = ::vibrationLimitLabel,
-                    onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(vibrationSensitivity = it)) }
-                )
-            }
+            SensitivitySlider(
+                label = "Vibration Sensitivity Threshold",
+                value = draftAlertSettings.vibrationSensitivity,
+                limitLabel = ::vibrationLimitLabel,
+                onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(vibrationSensitivity = it)) }
+            )
 
             AlarmToggle("Tilt Angle Detection Sensor", draftAlertSettings.tiltAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(tiltAlert = it))
             }
-            if (draftAlertSettings.tiltAlert) {
-                SensitivitySlider(
-                    label = "Tilt Sensitivity Threshold",
-                    value = draftAlertSettings.tiltSensitivity,
-                    limitLabel = ::tiltLimitLabel,
-                    onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(tiltSensitivity = it)) }
-                )
-            }
+            SensitivitySlider(
+                label = "Tilt Sensitivity Threshold",
+                value = draftAlertSettings.tiltSensitivity,
+                limitLabel = ::tiltLimitLabel,
+                onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(tiltSensitivity = it)) }
+            )
 
+            // The microphone has its own choice, for privacy; Android opens it after a restart only after a tap.
+            AlarmToggle("Use Microphone (Noise Detection)", draftAlertSettings.useMicrophone) {
+                onUpdateAlertSettings(draftAlertSettings.copy(useMicrophone = it))
+            }
             AlarmToggle("Acoustic / Microphone Noise Sensor", draftAlertSettings.acousticAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(acousticAlert = it))
             }
-            if (draftAlertSettings.acousticAlert) {
+            if (draftAlertSettings.useMicrophone) {
                 SensitivitySlider(
                     label = "Noise Sensitivity Threshold",
                     value = draftAlertSettings.noiseSensitivity,
@@ -240,14 +264,12 @@ fun AlertManagementOverlay(
             AlarmToggle("Ambient Light Sensor", draftAlertSettings.lightAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(lightAlert = it))
             }
-            if (draftAlertSettings.lightAlert) {
-                SensitivitySlider(
-                    label = "Light Sensitivity Threshold",
-                    value = draftAlertSettings.lightSensitivity,
-                    limitLabel = ::lightLimitLabel,
-                    onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(lightSensitivity = it)) }
-                )
-            }
+            SensitivitySlider(
+                label = "Light Sensitivity Threshold",
+                value = draftAlertSettings.lightSensitivity,
+                limitLabel = ::lightLimitLabel,
+                onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(lightSensitivity = it)) }
+            )
 
             AlarmToggle("Lift / Height Change Sensor", draftAlertSettings.liftAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(liftAlert = it))

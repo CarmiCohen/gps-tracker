@@ -170,7 +170,10 @@ class MotionAlarmTest {
         assertTrue(pendingFor(VIBRATION_ALERT_STATUS, AlertSettings(tamperAlert = false)).isEmpty())
     }
 
-    /** A rough pickup: the Sensor sends the vibration and the lift on successive ticks; both alarms are raised. */
+    /**
+     * A rough pickup: the Sensor sends the vibration and the lift on successive ticks; both alarms are raised, and the
+     * two kinds together are a tamper suspicion (ISSUE-NOV25.9-O140).
+     */
     @Test
     fun `a vibration and a lift are raised together`() = runBlocking {
         val watch = Watch(this)
@@ -180,7 +183,7 @@ class MotionAlarmTest {
         watch.awaitBook { book -> book.pending.any { it.type == AlarmType.VIBRATION_ALERT } }
         watch.telemetry.emit(row(LIFT_ALERT_STATUS, timestamp = 2L))
         val book = watch.awaitBook { book -> book.pending.any { it.type == AlarmType.LIFT_ALERT } }
-        assertEquals(setOf(AlarmType.VIBRATION_ALERT, AlarmType.LIFT_ALERT), book.pending.map { it.type }.toSet())
+        assertEquals(setOf(AlarmType.VIBRATION_ALERT, AlarmType.LIFT_ALERT, AlarmType.TAMPER_SUSPECTED), book.pending.map { it.type }.toSet())
         watch.job.cancel()
     }
 }

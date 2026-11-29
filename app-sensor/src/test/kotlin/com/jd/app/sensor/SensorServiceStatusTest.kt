@@ -134,27 +134,30 @@ class SensorServiceStatusTest {
         assertEquals(MotionState(), status.motion.value)
     }
 
-    /** Chapter 209 (ISSUE-NOV15.2-O97 item 1): the motion line names the kinds switched off on the Monitor. */
+    /**
+     * Chapter 209 (ISSUE-NOV15.2-O97 item 1): the motion line names the kinds switched off on the Monitor; since
+     * ISSUE-NOV25.9-O140 they are still detected, only silent there.
+     */
     @Test
     fun motionLineNamesTheKindsSwitchedOffOnTheMonitor() {
         val armed = MotionState(isRunning = true, isArmed = true, isVibrationArmed = true)
         val behaviour = com.jd.core.shared.SensorBehaviour()
         assertEquals("Armed (accelerometer)", motionStatusText(armed, behaviour))
         assertEquals(
-            "Armed (accelerometer); vibration off on the Monitor",
+            "Armed (accelerometer); vibration silent on the Monitor",
             motionStatusText(armed, behaviour.copy(vibrationAlert = false))
         )
         assertEquals(
-            "Arms after the phone rests 30 s; tilt and lift off on the Monitor",
+            "Arms after the phone rests 30 s; tilt and lift silent on the Monitor",
             motionStatusText(MotionState(isRunning = true), behaviour.copy(tiltAlert = false, liftAlert = false))
         )
         // ISSUE-NOV25.22-O150: sit is a motion kind too.
         assertEquals(
-            "Armed (accelerometer); tilt, sit and vibration off on the Monitor",
+            "Armed (accelerometer); tilt, sit and vibration silent on the Monitor",
             motionStatusText(armed, behaviour.copy(tiltAlert = false, sitAlert = false, vibrationAlert = false))
         )
         val allOff = behaviour.copy(tiltAlert = false, liftAlert = false, sitAlert = false, vibrationAlert = false)
-        assertEquals("Off (switched off on the Monitor)", motionStatusText(armed, allOff))
+        assertEquals("Armed (accelerometer); tilt, lift, sit and vibration silent on the Monitor", motionStatusText(armed, allOff))
         // A stopped service says Off, whatever the switches.
         assertEquals("Off", motionStatusText(MotionState(), allOff))
         // Noise is the microphone line's, not this one's.

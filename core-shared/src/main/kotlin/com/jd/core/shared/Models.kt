@@ -62,7 +62,9 @@ data class LocationUpdate(
      * last movement, and how long before this row that end was; `sitFor` and `sitAgo`, live rows only.
      */
     var sitForMs: Long? = null,
-    var sitAgoMs: Long? = null
+    var sitAgoMs: Long? = null,
+    /** Alerts the Sensor's cool-down held back since the previous row, tamper evidence (ISSUE-NOV25.9-O140); `held`, live rows only. */
+    var heldBackAlerts: Int = 0
 ) {
     /** Copy for holders that outlive a pooled instance, which is zeroed on release; every field is a value. */
     fun snapshot(): LocationUpdate = copy()
@@ -74,7 +76,7 @@ data class LocationUpdate(
         isBuffered = false; isHistoricalLkg = false; tempCelsius = null
         isThermalThrottled = false; cumulativeBytesSent = 0L; status = "VALID"; isNoiseDetectionOff = false; isCritical = false
         satsUsed = -1; satsInView = -1; meanCn0DbHz = null; noiseDbfs = null; lightLux = null; vibrationG = 0f
-        isSeated = false; sitForMs = null; sitAgoMs = null
+        isSeated = false; sitForMs = null; sitAgoMs = null; heldBackAlerts = 0
     }
 }
 
@@ -238,7 +240,14 @@ data class AlertSettings(
      * light, jump, geofence) sound, on top of the shared settings above (ISSUE-NOV22.10-O138); absent from older files: the defaults.
      */
     val stateStyle: AlarmStyle = AlarmStyle(),
-    val eventStyle: AlarmStyle = AlarmStyle()
+    val eventStyle: AlarmStyle = AlarmStyle(),
+    /**
+     * ISSUE-NOV25.9-O140: the Sensor always measures, and the switches above only choose siren or silent; the microphone
+     * is opened only with [useMicrophone] (privacy). [tamperSuspicion] and [tamperSensitivity] are the combined alarm.
+     */
+    val useMicrophone: Boolean = true,
+    val tamperSuspicion: Boolean = true,
+    val tamperSensitivity: Float = DEFAULT_TAMPER_SENSITIVITY
 ) {
     /** What the Sensor must do, from the Monitor's switches and sliders (ISSUE-NOV10.8-O83). */
     fun sensorBehaviour(): SensorBehaviour = SensorBehaviour(
@@ -252,6 +261,7 @@ data class AlertSettings(
         lightAlert = lightAlert,
         lightSensitivity = lightSensitivity,
         sitAlert = sitAlert,
+        useMicrophone = useMicrophone,
         placement = activePlacement(),
         revision = sensorRevision
     )
@@ -264,9 +274,10 @@ data class AlertSettings(
 }
 
 /**
- * The Sensor's detection settings, set on the Monitor and sent by relay like the geofence (ISSUE-NOV10.8-O83, user
- * decisions 2026-11-15): a switched-off kind is not detected at all (noise off closes the microphone, light off the
- * light sensor), and the sliders set the limits. Light came with ISSUE-NOV22.4-O130. [revision] is the Monitor's edit time: the Sensor keeps only the newest.
+ * The Sensor's detection settings, set on the Monitor and sent by relay like the geofence (ISSUE-NOV10.8-O83): the
+ * sliders set the limits. Every kind is always detected (ISSUE-NOV25.9-O140); a switched-off kind is silent on the
+ * Monitor, and the Sensor logs it so. The microphone is opened only with [useMicrophone]. [revision] is the Monitor's
+ * edit time: the Sensor keeps only the newest.
  */
 @Serializable
 data class SensorBehaviour(
@@ -283,9 +294,11 @@ data class SensorBehaviour(
     val sitAlert: Boolean = true,
     /** The active seat placement (ISSUE-NOV26.0-O163); a Monitor before Nov26.4 sends none: the default chair. */
     val placement: SeatPlacement = DEFAULT_SEAT_PLACEMENT,
-    val revision: Long = 0L
+    val revision: Long = 0L,
+    /** A Monitor before Nov29.32 sends none: the microphone is used (ISSUE-NOV25.9-O140). */
+    val useMicrophone: Boolean = true
 ) {
-    /** False for an alert [status] whose kind is switched off. */
+    /** False for an alert [status] whose kind is switched off: it is detected and sent, but silent on the Monitor. */
     fun allows(status: String): Boolean = when (status) {
         TILT_ALERT_STATUS -> tiltAlert
         VIBRATION_ALERT_STATUS -> vibrationAlert

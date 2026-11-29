@@ -406,7 +406,7 @@ fun MonitorScreen(
     var isBreachesVisible by rememberSaveable { mutableStateOf(true) }
     var showSetupDialog by rememberSaveable { mutableStateOf(false) }
     // What the Sensor phone lacks, as the Sensor reports it (ISSUE-NOV10.8-O83 part 2).
-    val setupWarnings = remember(sensorSetup, alertSettings.acousticAlert, alertSettings.lightAlert) { sensorSetupWarnings(sensorSetup, alertSettings) }
+    val setupWarnings = remember(sensorSetup, alertSettings.useMicrophone, alertSettings.lightAlert) { sensorSetupWarnings(sensorSetup, alertSettings) }
     var showSetupWarnings by rememberSaveable { mutableStateOf(false) }
     var showAlertsOverlay by rememberSaveable { mutableStateOf(false) }
     // The after-drive question's SEAT PLACEMENT opens that screen alone (ISSUE-NOV26.0-O163 part 1).
