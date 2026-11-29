@@ -184,6 +184,7 @@ class MonitorActivity : ComponentActivity() {
                         driveQuestion = driveQuestion,
                         onDriveQuestionAnswered = viewModel::dismissDriveQuestion,
                         events = events,
+                        activeAlarms = alarmBook.conditions,
                         onClearEvents = viewModel::clearEvents,
                         infoOverlay = { onClose -> MonitorInfoScreen(viewModel, onClose) },
                         graphsOverlay = { onClose -> MonitorGraphsScreen(viewModel, onClose) },
@@ -380,6 +381,8 @@ fun MonitorScreen(
     onClearTrails: (TrailClearChoice) -> Unit = {},
     sensorSetup: SensorSetupReport? = null,
     events: List<EventEntry> = emptyList(),
+    /** The alarms whose condition still holds, marked `still active` in the Events list (ISSUE-NOV25.22-O147). */
+    activeAlarms: Set<AlarmType> = emptySet(),
     onClearEvents: () -> Unit = {},
     /** The detailed Info screen (ISSUE-NOV10.8-O84 part 2), given its close action. */
     infoOverlay: @Composable (onClose: () -> Unit) -> Unit = {},
@@ -516,7 +519,7 @@ fun MonitorScreen(
                 events = events,
                 showSource = true,
                 detailIds = remember(events) { echoedSensorAlarms(events) }, // ISSUE-NOV23.4-O139
-                summaries = remember(events) { finishedAlarmTexts(events) }, // SIMP-NOV25.0-S1
+                summaries = remember(events, activeAlarms) { finishedAlarmTexts(events, activeAlarms) }, // SIMP-NOV25.0-S1, O147
                 onClear = onClearEvents,
                 onClose = closeEvents,
                 onShowGraphs = { timeMs ->

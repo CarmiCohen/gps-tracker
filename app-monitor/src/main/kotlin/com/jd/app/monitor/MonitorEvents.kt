@@ -4,6 +4,7 @@ import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.GeofenceConfig
+import com.jd.core.shared.durationText
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -15,14 +16,19 @@ data class LoggedEvent(val level: EventLevel, val message: String)
  * The events between two alarm books (ISSUE-NOV10.8-O84): each newly raised alarm, and each condition that no longer
  * holds, whether it cleared or its alarm was switched off; and the tracker going offline or returning, also with its
  * alarm switched off or muted (ISSUE-NOV15.4-O98 part 2). Acknowledgements are recorded where the user gives them.
- * An end is a detail (ISSUE-NOV23.4-O139): the list shows the alarm, and its end only under All.
+ * An end is a detail (ISSUE-NOV23.4-O139): the list shows the alarm, and its end only under All. The end of a state
+ * alarm at [nowMs] says how long its condition held (ISSUE-NOV25.22-O147): `Ended: <type>, for 3 min 5 s`; an event
+ * alarm's condition holds only for its one telemetry row, so its end names no length.
  */
-fun alarmEvents(previous: AlarmBook, current: AlarmBook): List<LoggedEvent> {
+fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<LoggedEvent> {
     val known = previous.alarms.mapTo(HashSet()) { it.type to it.raisedAtMs }
     val raised = current.alarms.filter { (it.type to it.raisedAtMs) !in known }
         .map { LoggedEvent(EventLevel.ALARM, alarmMessage(it.type)) }
-    val ended = (previous.conditions - current.conditions).sortedBy { it.ordinal }
-        .map { LoggedEvent(EventLevel.DETAIL, "$ENDED_PREFIX${it.title}") }
+    val ended = previous.alarms.filter { it.isActive && it.type !in current.conditions }.sortedBy { it.type.ordinal }
+        .map { alarm ->
+            val length = if (alarm.type.isEvent) "" else ", for ${durationText(nowMs - alarm.raisedAtMs)}"
+            LoggedEvent(EventLevel.DETAIL, "$ENDED_PREFIX${alarm.type.title}$length")
+        }
     return raised + ended + listOfNotNull(trackerLinkEvent(previous.isTrackerOnline, current.isTrackerOnline))
 }
 
@@ -64,29 +70,48 @@ fun echoedSensorAlarms(events: List<EventEntry>): Set<String> {
 }
 
 /**
- * The one-line text of each Monitor alarm that has both ended and been acknowledged (SIMP-NOV25.0-S1), by event id:
- * `Alarm: <type>, ended hh:mm, acknowledged hh:mm`. Its end and acknowledgement are the first of each, for its type,
- * after it and before the next alarm of that type; an alarm still waiting for either keeps its own text. Display only:
+ * The one-line text of a Monitor alarm (SIMP-NOV25.0-S1), by event id: one both ended and acknowledged reads
+ * `Alarm: <type>, ended hh:mm, acknowledged hh:mm`, a state alarm's end with its length (ISSUE-NOV25.22-O147:
+ * `ended hh:mm after 3 min 5 s`); the newest state alarm of its type whose condition is among [activeTypes] reads
+ * `Alarm: <type>, still active`, with its acknowledgement if given. Its end and acknowledgement are the first of each,
+ * for its type, after it and before the next alarm of that type; any other alarm keeps its own text. Display only:
  * under Alarms and Main the list shows this text, under All the separate events as recorded.
  */
-fun finishedAlarmTexts(events: List<EventEntry>, formatTime: (Long) -> String = ::shortTime): Map<String, String> {
+fun finishedAlarmTexts(
+    events: List<EventEntry>,
+    activeTypes: Set<AlarmType> = emptySet(),
+    formatTime: (Long) -> String = ::shortTime
+): Map<String, String> {
     val monitor = events.filter { it.source == EventSource.MONITOR }.sortedBy { it.timestampMs }
+    val stateTitles = AlarmType.entries.filterNot { it.isEvent }.mapTo(HashSet()) { it.title }
+    val activeTitles = activeTypes.filterNot { it.isEvent }.mapTo(HashSet()) { it.title }
     val result = HashMap<String, String>()
     monitor.forEachIndexed { index, alarm ->
         if (alarm.level != EventLevel.ALARM || !alarm.message.startsWith(ALARM_PREFIX)) return@forEachIndexed
         val title = alarm.message.removePrefix(ALARM_PREFIX)
-        val after = monitor.drop(index + 1).takeWhile { it.level != EventLevel.ALARM || it.message != alarm.message }
-        val ended = after.firstOrNull { it.level == EventLevel.DETAIL && it.message == "$ENDED_PREFIX$title" }
+        val later = monitor.drop(index + 1)
+        val after = later.takeWhile { it.level != EventLevel.ALARM || it.message != alarm.message }
+        val ended = after.firstOrNull { it.level == EventLevel.DETAIL && isEndOf(it.message, title) }
         val acknowledged = after.firstOrNull {
             it.level == EventLevel.DETAIL && it.message.startsWith(ACKNOWLEDGED_PREFIX) &&
                 title in it.message.removePrefix(ACKNOWLEDGED_PREFIX).split(", ")
         }
-        if (ended != null && acknowledged != null) {
-            result[alarm.id] = "${alarm.message}, ended ${formatTime(ended.timestampMs)}, acknowledged ${formatTime(acknowledged.timestampMs)}"
+        val acknowledgedText = acknowledged?.let { ", acknowledged ${formatTime(it.timestampMs)}" }
+        when {
+            ended != null && acknowledged != null -> {
+                val length = if (title in stateTitles) " after ${durationText(ended.timestampMs - alarm.timestampMs)}" else ""
+                result[alarm.id] = "${alarm.message}, ended ${formatTime(ended.timestampMs)}$length${acknowledgedText.orEmpty()}"
+            }
+            ended == null && title in activeTitles && after.size == later.size ->
+                result[alarm.id] = "${alarm.message}, still active${acknowledgedText.orEmpty()}"
         }
     }
     return result
 }
+
+/** An end as recorded since ISSUE-NOV25.22-O147 (`Ended: <type>, for ...`) or before it (`Ended: <type>`). */
+private fun isEndOf(message: String, title: String): Boolean =
+    message == "$ENDED_PREFIX$title" || message.startsWith("$ENDED_PREFIX$title, ")
 
 private fun shortTime(timeMs: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timeMs))
 
