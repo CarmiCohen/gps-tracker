@@ -72,9 +72,6 @@ fun AlertManagementOverlay(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             OverlayHeader(title = "ALERTS & SENSORS SETUP", color = MonitorBrown, onClose = onClose)
-
-            Spacer(Modifier.height(12.dp))
-
             // Quick Batch Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -119,9 +116,6 @@ fun AlertManagementOverlay(
                     }
                 }
             }
-
-            Spacer(Modifier.height(16.dp))
-
             // Master Global Mute Section
             Text("MASTER CONTROLS", color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             AlarmToggle("Global Mute (Suppress All Alarms)", draftAlertSettings.globalMute) {
@@ -129,11 +123,8 @@ fun AlertManagementOverlay(
             }
             Text(
                 "When enabled, all local and remote alert triggers are temporarily muted.",
-                color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp, bottom = 8.dp)
+                color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp)
             )
-
-            Spacer(Modifier.height(12.dp))
-
             // Section 1: Communication & Link
             Text("COMMUNICATION & LINK ALARMS", color = StatusRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             AlarmToggle("Local Internet Offline", draftAlertSettings.localInternet) {
@@ -151,9 +142,6 @@ fun AlertManagementOverlay(
             AlarmToggle("Jammer / GPS Jump Detection", draftAlertSettings.jammerDetection) {
                 onUpdateAlertSettings(draftAlertSettings.copy(jammerDetection = it))
             }
-
-            Spacer(Modifier.height(12.dp))
-
             // Section 2: Location & Geofence
             Text("LOCATION & GEOFENCE ALARMS", color = MonitorBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             AlarmToggle("Geofence Boundary Breach", draftAlertSettings.distance) {
@@ -165,9 +153,6 @@ fun AlertManagementOverlay(
             AlarmToggle("Long Telemetry Time Gap", draftAlertSettings.longTimeGap) {
                 onUpdateAlertSettings(draftAlertSettings.copy(longTimeGap = it))
             }
-
-            Spacer(Modifier.height(12.dp))
-
             // Section 3: Power & Device Health
             Text("POWER & DEVICE HEALTH ALARMS", color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             AlarmToggle("Power Disconnected / Unplugged", draftAlertSettings.power) {
@@ -182,17 +167,11 @@ fun AlertManagementOverlay(
             AlarmToggle("High Device Temperature (>46°C)", draftAlertSettings.highTemperature) {
                 onUpdateAlertSettings(draftAlertSettings.copy(highTemperature = it))
             }
-
-            Spacer(Modifier.height(12.dp))
-
             // Section 4: System Storage & Integrity
             Text("SYSTEM INTEGRITY ALARMS", color = StatusOrange, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             AlarmToggle("System Storage Space Low", draftAlertSettings.systemStorageLow) {
                 onUpdateAlertSettings(draftAlertSettings.copy(systemStorageLow = it))
             }
-
-            Spacer(Modifier.height(12.dp))
-
             // Section 5: the combined evidence of the Sensor's detections (ISSUE-NOV25.9-O140)
             Text("TAMPER SUSPICION", color = StatusRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             AlarmToggle("Tamper Suspected (combined evidence)", draftAlertSettings.tamperSuspicion) {
@@ -206,15 +185,12 @@ fun AlertManagementOverlay(
                     onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(tamperSensitivity = it)) }
                 )
             }
-            Text(TAMPER_SCORE_NOTE, color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp, bottom = 8.dp))
-
-            Spacer(Modifier.height(12.dp))
-
+            Text(TAMPER_SCORE_NOTE, color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp))
             // Section 6: Sentinel Hardware Sensors; the limits apply also to a silent sensor (ISSUE-NOV25.9-O140).
             Text("SENTINEL HARDWARE MOTION SENSORS", color = StatusGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text(
                 SENSOR_SETTINGS_SENT_NOTE,
-                color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp, bottom = 8.dp)
+                color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp)
             )
             // First: the most important Sensor alarm (ISSUE-NOV25.22-O150).
             AlarmToggle("Sit / Seat Occupied Sensor", draftAlertSettings.sitAlert) {
@@ -234,7 +210,6 @@ fun AlertManagementOverlay(
                 limitLabel = ::vibrationLimitLabel,
                 onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(vibrationSensitivity = it)) }
             )
-
             AlarmToggle("Tilt Angle Detection Sensor", draftAlertSettings.tiltAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(tiltAlert = it))
             }
@@ -260,7 +235,6 @@ fun AlertManagementOverlay(
                     onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(noiseSensitivity = it)) }
                 )
             }
-
             AlarmToggle("Ambient Light Sensor", draftAlertSettings.lightAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(lightAlert = it))
             }
@@ -270,7 +244,6 @@ fun AlertManagementOverlay(
                 limitLabel = ::lightLimitLabel,
                 onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(lightSensitivity = it)) }
             )
-
             AlarmToggle("Lift / Height Change Sensor", draftAlertSettings.liftAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(liftAlert = it))
             }
@@ -302,9 +275,6 @@ fun AlarmSoundOverlay(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             OverlayHeader(title = "SIREN & AUDIO SETUP", color = StatusOrange, onClose = onClose)
-
-            Spacer(Modifier.height(16.dp))
-
             // Test Siren Audio Section
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -319,12 +289,8 @@ fun AlarmSoundOverlay(
                     Text(if (isSirenPlaying) "STOP SIREN TEST" else "TEST SIREN AUDIO")
                 }
             }
-
-            Spacer(Modifier.height(20.dp))
-
             // Siren Type Choice Chips
             Text("SIREN SOUND WAVE TYPE", color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 sirenOptions.forEach { type ->
                     FilterChip(
@@ -334,9 +300,6 @@ fun AlarmSoundOverlay(
                     )
                 }
             }
-
-            Spacer(Modifier.height(20.dp))
-
             // Audio Behaviors
             Text("AUDIO & SIREN BEHAVIORS", color = MonitorBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             AlarmToggle("Enable Device Haptic Vibration", draftAlertSettings.vibrationEnabled) {
@@ -348,12 +311,8 @@ fun AlarmSoundOverlay(
             AlarmToggle("Force Maximum Hardware Audio Volume", draftAlertSettings.useMaxVolume) {
                 onUpdateAlertSettings(draftAlertSettings.copy(overrideSilence = true, useMaxVolume = it))
             }
-
-            Spacer(Modifier.height(20.dp))
-
             // Volume Mode & Custom Slider
             Text("VOLUME CONTROL MODE", color = MonitorBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 FilterChip(
                     selected = !draftAlertSettings.useCustomVolume,
@@ -370,7 +329,6 @@ fun AlarmSoundOverlay(
             }
 
             if (draftAlertSettings.useCustomVolume) {
-                Spacer(Modifier.height(16.dp))
                 Text("CUSTOM SIREN VOLUME", color = StatusRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Slider(
                     value = draftAlertSettings.alarmVolume,
@@ -384,16 +342,13 @@ fun AlarmSoundOverlay(
                     color = Slate500, fontSize = 11.sp
                 )
             } else {
-                Spacer(Modifier.height(8.dp))
                 Text("Using system alarm stream volume levels.", color = Slate500, fontSize = 11.sp)
             }
 
             // One style per alarm group (ISSUE-NOV22.10-O138)
-            Spacer(Modifier.height(20.dp))
             AlarmStyleSection("STATE ALARMS", "Connection, power, battery, temperature, GPS", draftAlertSettings.stateStyle) {
                 onUpdateAlertSettings(draftAlertSettings.copy(stateStyle = it))
             }
-            Spacer(Modifier.height(16.dp))
             AlarmStyleSection("EVENT ALARMS", "Sit, motion, noise, light, GPS jump, geofence", draftAlertSettings.eventStyle) {
                 onUpdateAlertSettings(draftAlertSettings.copy(eventStyle = it))
             }
