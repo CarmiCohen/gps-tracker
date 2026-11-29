@@ -3,7 +3,7 @@
 *The one file read at a session's start. One line per item; the full text is in `DOCS/issue_details.md` under the item's ID (read only that section), device procedures in `DOCS/operational_notes.md`. What each version did is in its commit message (`git log`); the long texts before Nov27.5-docs are in tag Nov27.4.*
 
 ## ▶️ Resumption State
-- **Git**: Nov29.6 committed, tagged and pushed by Claude (sit alarm with its end, O173); relay v6.050 (`c460e25`) pushed earlier.
+- **Git**: Nov29.7 committed, tagged and pushed by Claude (one no-position rule, O7); relay v6.050 (`c460e25`) pushed earlier.
 - **Relay**: SUSPENDED (O133): after Render's reset (probably 2026-12-01) the user deploys relay v6.050; then the live checks of focus item 3.
 - **PC**: `Daemon compilation failed: null`: `gradlew --stop`, `gradlew clean`. Trust Gradle over the IDE's live analysis. `run_tests.ps1` takes about 100 s: run it in the background. `install_release.ps1 -NoBuild` after a version bump fails as a downgrade: build again.
 - **User decisions**: Rule 17; `//` = continue; O112 waits for the user's false-alarm notes; O122 last; O140 very low; vibration 4 hits in 10 s; noise 2 s within 3 s; MOVING by GPS only; device tests one step at a time, answered by `//`.
@@ -11,8 +11,9 @@
 - **Phones**: A15 (`R58X40GV2AR`, `adb shell wm dismiss-keyguard`): debug Sensor Nov29.6 as `T`, under the chair cushion; no Monitor. S21FE (`R5CRC14PG4F`): release Monitor Nov27.2, `V`, `Tracker ID: T2` (do not re-pair), placement `Chair`, in personal use: check its foreground app before every tap. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`). Sit data: stream `adb logcat -v time -s REV_Motion:* REV_Event:* REV_SitLearning:*` to a PC file.
 
-## 🟢 Status: PASSED (Nov29.6)
-- ISSUE-NOV29.4-O173: the Sensor's rows say `seated` while its sitting period is open and give its length once it ends; the Monitor's sit holds through the period and its end reads `Ended: Tracker sit detected, for 12 min 5 s`, dated to the stand-up, summary `ended hh:mm after ...`; `SeatedRowsTest` and others; chapter 271.2 (a sit on the A15) waits for the user, 271.3 also for the relay.
+## 🟢 Status: PASSED (Nov29.7)
+- ISSUE-NOV5.0-O7 resolved by design (user decision 2026-11-29): no-fix rows stay, since they carry NO_FIX, battery and events; `(0,0)` is the one no-position marker, checked only through `isKnownPosition`/`hasPosition()` (`Position.kt`) at all 9 former hand checks; `PositionTest`.
+- Nov29.6, ISSUE-NOV29.4-O173: chapter 271.2 (a sit on the A15) waits for the user, 271.3 also for the relay.
 
 ## 🎯 Next Resumption Focus
 1. With the user at hand: chapters 271.2 and 266.2 on the A15, O163 part 4 after 254.3's car recording, chapter 258.3, 257.3. Without the relay or the user only very low items are left (O138) or ones needing a discussion first (O145, O148, O152).
@@ -47,7 +48,6 @@ One line each; the full text is in `DOCS/issue_details.md`. Active warning: Comp
 - **ISSUE-NOV5.0-O4 (Medium)**: test chapters needing a person or the S21FE still outstanding.
 - **ISSUE-NOV6.0-O26 (Medium)**: the Sensor never run below API 35 (row 18).
 - **ISSUE-NOV5.2-O16 limits (Low)**: the fresh-install clock floor trusts the phone clock (chapter 270.2).
-- **ISSUE-NOV5.0-O7 (Low)**: `(0,0)` rows stored and sent, filtered at display only.
 - **ISSUE-NOV5.1-O9 (Low)**: relay cold start longer than the 20 s connection timeout.
 - **ISSUE-NOV10.4-O72 (Low)**: Kotlin 1.9.24 kapt Gradle 9 deprecation; upgrade planned (focus 4).
 - **ISSUE-NOV17.12-O112 (Low)**: debounce constants not checked against the user's false alarms.

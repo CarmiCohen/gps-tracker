@@ -17,7 +17,7 @@ const val TRAIL_GAP_DISTANCE_M = 200.0
 fun TrailPoint.isJump(): Boolean = status == "JUMP" || status == "OUTLIER"
 
 /** Drawn in the trail line: a known position, not a jump, not coarser than [TRAIL_MAX_ACCURACY_M]. */
-fun TrailPoint.isLinePoint(): Boolean = (lat != 0.0 || lng != 0.0) && !isJump() && accuracy <= TRAIL_MAX_ACCURACY_M
+fun TrailPoint.isLinePoint(): Boolean = hasPosition() && !isJump() && accuracy <= TRAIL_MAX_ACCURACY_M
 
 /** Whether the line breaks between two successive line points (either time order). */
 fun breaksTrailLine(a: TrailPoint, b: TrailPoint): Boolean =

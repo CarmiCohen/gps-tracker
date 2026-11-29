@@ -205,7 +205,7 @@ fun monitorPhoneSection(
  * online). Its age uses the Monitor's clock against the Sensor's row time.
  */
 fun newestRowSection(row: LocationUpdate, nowMs: Long, isStale: Boolean): InfoSection {
-    val hasFix = row.lat != 0.0 || row.lng != 0.0
+    val hasFix = row.hasPosition()
     return InfoSection(
         "SENSOR'S NEWEST ROW",
         listOfNotNull(

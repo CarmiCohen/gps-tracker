@@ -11,6 +11,7 @@ import com.jd.core.shared.ReceivedSensorInfo
 import com.jd.core.shared.SENSOR_INFO_STALE_MS
 import com.jd.core.shared.SpatialMath
 import com.jd.core.shared.durationText
+import com.jd.core.shared.hasPosition
 import com.jd.core.shared.monitorPhoneSection
 import com.jd.core.shared.newestRowSection
 import com.jd.core.shared.satelliteSummary
@@ -56,7 +57,7 @@ fun monitorInfoScreen(
     val info = received?.info
     val sensorPosition = when {
         info != null && info.fixTimeMs > 0L -> MapPosition(info.lat, info.lng)
-        newestRow != null && (newestRow.lat != 0.0 || newestRow.lng != 0.0) -> MapPosition(newestRow.lat, newestRow.lng)
+        newestRow != null && newestRow.hasPosition() -> MapPosition(newestRow.lat, newestRow.lng)
         else -> null
     }
     val distance = if (sensorPosition != null && localFix != null) {

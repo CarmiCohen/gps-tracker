@@ -4,6 +4,7 @@ import com.jd.core.network.SensorSilence
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.SilenceCause
+import com.jd.core.shared.isKnownPosition
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -147,7 +148,7 @@ fun LocationUpdate.toTrackerReading(receivedAtMs: Long) =
 data class SitEnd(val lengthMs: Long, val atMs: Long)
 
 fun TrackerReading.hasGpsSignal(): Boolean =
-    (lat != 0.0 || lng != 0.0) && accuracy > 0f && status != "NO_FIX" && status != "GPS_SIGNAL_LOSS"
+    isKnownPosition(lat, lng) && accuracy > 0f && status != "NO_FIX" && status != "GPS_SIGNAL_LOSS"
 
 /** Keeps [current] unless [incoming] is at least as new on the tracker's clock, so a late queued update cannot undo a newer one. */
 fun newerReading(current: TrackerReading?, incoming: TrackerReading): TrackerReading =

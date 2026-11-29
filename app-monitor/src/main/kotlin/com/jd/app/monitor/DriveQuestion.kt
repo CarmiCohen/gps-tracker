@@ -8,6 +8,7 @@ import com.jd.core.shared.EventLog
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.activePlacement
 import com.jd.core.shared.asksAfterDrive
+import com.jd.core.shared.hasPosition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -79,7 +80,7 @@ internal fun driveEnds(rows: Flow<LocationUpdate>, target: suspend () -> String?
             drives = DriveWatch()
             watched = paired
         }
-        if (paired == null || row.deviceId != paired || (row.lat == 0.0 && row.lng == 0.0)) return@collect
+        if (paired == null || row.deviceId != paired || !row.hasPosition()) return@collect
         drives.onFix(row.timestamp, row.lat, row.lng, row.speed.takeIf { it >= 0f })?.let { emit(DriveEnd(paired, it)) }
     }
 }

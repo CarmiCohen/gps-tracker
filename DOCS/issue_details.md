@@ -64,9 +64,6 @@ Every chapter now has a `**Status:**` line under its heading in `TESTS/TEST_PROC
 ### ISSUE-NOV5.2-O16 limits (Low) - What the clock floor gives up
 Since Nov29.5 a Sensor whose buffer holds no number starts at `(now - 2026-01-01) / 100 ms + 1000` (`SequenceStart.kt`), above any number an earlier install could have given at one per 100 ms. It trusts the phone's clock: a clock set back before the old install's last row, or a burst above ten rows a second beyond the 1 000 margin, could still repeat a number. The Monitor asks once per process for the skipped range (an empty answer). The fresh-install check on a phone is chapter 270.2 (needs the user to pair again, and the relay).
 
-### ISSUE-NOV5.0-O7 (Low) - Zero-position rows are still stored and sent
-The sensor sends `(0,0)` until its first fix and the Monitor stores those rows. They are now filtered at display time only.
-
 ### ISSUE-NOV5.1-O9 (Low) - Relay cold start exceeds the app connection timeout
 The relay took 21-22s to answer after idling, longer than the 20s `setTimeout`. A relay restart recovered in about 4s. Nov6.2 saw recovery once on production. The relay's state before that timeout was not measured, so it is probably, not certainly, a cold start.
 

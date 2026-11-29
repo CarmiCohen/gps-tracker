@@ -2,6 +2,7 @@ package com.jd.app.monitor
 
 import com.jd.core.shared.TrailPoint
 import com.jd.core.shared.breaksTrailLine
+import com.jd.core.shared.hasPosition
 import com.jd.core.shared.isJump
 import com.jd.core.shared.isLinePoint
 
@@ -10,9 +11,9 @@ data class MapPosition(val lat: Double, val lng: Double)
 /** The three centering modes the Monitor can reach: AUTO at start, TRACKER or VIEWER from the HUD (SIMP-NOV22.5-S1). */
 enum class MapFollowMode { TRACKER, VIEWER, AUTO }
 
-/** Trail positions in stored order, without the (0,0) rows sent before the sensor had a fix. */
+/** Trail positions in stored order, without the rows sent before the sensor had a fix (ISSUE-NOV5.0-O7). */
 fun knownPositions(trail: List<TrailEntity>): List<MapPosition> =
-    trail.filter { it.lat != 0.0 || it.lng != 0.0 }.map { MapPosition(it.lat, it.lng) }
+    trail.filter { it.toTrailPoint().hasPosition() }.map { MapPosition(it.lat, it.lng) }
 
 /** The row as the shared trail rules see it (ISSUE-NOV27.1-O168). */
 fun TrailEntity.toTrailPoint() = TrailPoint(timestamp, lat, lng, accuracy, status)
@@ -38,11 +39,11 @@ fun trailSegments(trail: List<TrailEntity>): List<List<MapPosition>> {
 
 /** Trail rows the tracker marked as GPS jumps (JUMP, OUTLIER), shown as jump markers (ISSUE-NOV25.22-O149). */
 fun gpsJumps(trail: List<TrailEntity>): List<TrailEntity> =
-    trail.filter { it.toTrailPoint().isJump() && (it.lat != 0.0 || it.lng != 0.0) }
+    trail.filter { it.toTrailPoint().let { point -> point.isJump() && point.hasPosition() } }
 
 /** Trail rows where the tracker reported leaving every Home Point, shown as OUT markers (ISSUE-NOV8.13-O51). */
 fun geofenceBreaches(trail: List<TrailEntity>): List<TrailEntity> =
-    trail.filter { it.status == com.jd.core.shared.GEOFENCE_BREACH_STATUS && (it.lat != 0.0 || it.lng != 0.0) }
+    trail.filter { it.status == com.jd.core.shared.GEOFENCE_BREACH_STATUS && it.toTrailPoint().hasPosition() }
 
 /**
  * Selects the device the map should center on, or null when no real position is known.

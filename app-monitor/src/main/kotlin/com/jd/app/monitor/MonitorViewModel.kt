@@ -27,6 +27,7 @@ import com.jd.core.shared.SensorSetupReport
 import com.jd.core.shared.SettingsFileException
 import com.jd.core.shared.settingsFileName
 import com.jd.core.shared.atUiRate
+import com.jd.core.shared.hasPosition
 import com.jd.core.ui.HudLed
 import com.jd.core.ui.HudState
 import com.jd.core.ui.gpsLed
@@ -444,7 +445,7 @@ class MonitorViewModel @Inject constructor(
         val lastTs = latest?.timestamp ?: 0L
         val ageSec = if (lastTs > 0) (now - lastTs) / 1000 else -1L
         val isTrackerPresent = lastTs > 0 && (now - lastTs) < TRACKER_PRESENT_MS
-        val isGpsActive = latest != null && (latest.lat != 0.0 || latest.lng != 0.0)
+        val isGpsActive = latest != null && latest.hasPosition()
         val speedMps = latest?.takeIf { isGpsActive && it.speed >= 0f }?.speed
         val speedKmh = speedMps?.let(::metersPerSecondToKmh)
         if (target != sensorMovementTarget) {
