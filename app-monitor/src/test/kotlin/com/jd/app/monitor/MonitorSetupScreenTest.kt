@@ -40,6 +40,20 @@ class MonitorSetupScreenTest {
         assertFalse(MonitorSetupScreen.entries.any { it.action == Settings.ACTION_MANAGE_OVERLAY_PERMISSION })
     }
 
+    /** ISSUE-NOV29.36-O176: the Location button asks for `Allow all the time` only where the request opens a page. */
+    @Test
+    fun locationAsksForAllTheTimeAfterAFirstGrant() {
+        assertEquals(LocationSetupAction.ASK_ALL_THE_TIME, locationSetupAction(36, hasLocation = true, hasBackgroundLocation = false))
+        assertEquals(LocationSetupAction.ASK_ALL_THE_TIME, locationSetupAction(29, hasLocation = true, hasBackgroundLocation = false))
+    }
+
+    @Test
+    fun locationOpensAppInfoWithoutAFirstGrantOrOnceGranted() {
+        assertEquals(LocationSetupAction.APP_INFO, locationSetupAction(36, hasLocation = false, hasBackgroundLocation = false))
+        assertEquals(LocationSetupAction.APP_INFO, locationSetupAction(36, hasLocation = true, hasBackgroundLocation = true))
+        assertEquals(LocationSetupAction.APP_INFO, locationSetupAction(28, hasLocation = true, hasBackgroundLocation = false))
+    }
+
     @Test
     fun doNotDisturbAccessHasOnlyTheSystemList() {
         assertEquals(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, MonitorSetupScreen.DND_ACCESS.action)

@@ -30,6 +30,11 @@ open class MonitorLocationSource @Inject constructor(
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
 
+    /** `Allow all the time` (ISSUE-NOV29.36-O176); below Android 10 any location grant is one. */
+    open fun hasBackgroundPermission(): Boolean =
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) hasPermission()
+        else ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+
     @SuppressLint("MissingPermission")
     open fun fixes(): Flow<LocalFix> = callbackFlow {
         val locationManager = context.getSystemService(LocationManager::class.java)

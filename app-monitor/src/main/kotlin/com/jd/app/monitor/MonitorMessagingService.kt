@@ -1,6 +1,5 @@
 package com.jd.app.monitor
 
-import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -67,7 +66,7 @@ class MonitorMessagingService : FirebaseMessagingService() {
         // Android lets a high-priority push start a foreground service from the background; one that it delivered
         // at normal priority may not, and then the row is raised only if the session is already running.
         try {
-            ContextCompat.startForegroundService(this, Intent(this, MonitorSessionService::class.java))
+            ContextCompat.startForegroundService(this, MonitorSessionService.backgroundStartIntent(this))
         } catch (e: IllegalStateException) {
             SystemLogger.w("Push", "The push was not allowed to start the session: ${e.message}")
         }

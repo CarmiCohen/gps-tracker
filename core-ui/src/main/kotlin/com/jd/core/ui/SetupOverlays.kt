@@ -134,7 +134,7 @@ fun CleanSetupOverlay(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PhoneSetupOverlay(
-    onOpenAppInfo: () -> Unit,
+    onOpenLocationSettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onOpenDndSettings: () -> Unit,
@@ -172,14 +172,14 @@ fun PhoneSetupOverlay(
             // Each item names the exact steps on the screen its button opens (ISSUE-NOV25.25-O159).
             SetupGuideSection(
                 title = "1. Location",
-                // While in use only: the Monitor declares no background location (ISSUE-NOV29.35-O175).
-                description = "For this phone's own trail while the Monitor runs. On the App info page:\n" +
-                    "1. Tap 'Permissions', then 'Location'.\n" +
-                    "2. Choose 'Allow only while using the app'.\n" +
+                // All the time: the session started after a reboot records the own trail with the app closed (ISSUE-NOV29.36-O176).
+                description = "For this phone's own trail, also after a reboot while the Monitor stays closed.\n" +
+                    "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap 'Permissions', then 'Location'.\n" +
+                    "2. Choose 'Allow all the time'.\n" +
                     "3. Turn on 'Use precise location'.\n" +
                     "4. Press Back until you return here.",
-                buttonText = "Open App Info",
-                onClick = onOpenAppInfo,
+                buttonText = "Allow All the Time",
+                onClick = onOpenLocationSettings,
                 icon = Icons.Default.Info
             )
 
@@ -189,7 +189,7 @@ fun PhoneSetupOverlay(
                 title = "2. Battery Unrestricted",
                 description = "Keeps Android from putting the Monitor to sleep in the background.\n" +
                     "1. Tap the button. If a dialog opens, tap 'Allow'. No dialog means it is already allowed.\n" +
-                    "2. To check, open App info (item 1), tap 'Battery' and look for 'Unrestricted'.",
+                    "2. To check, open Settings, 'Apps', 'GPS Monitor', tap 'Battery' and look for 'Unrestricted'.",
                 buttonText = "Allow Unrestricted",
                 onClick = onOpenBatterySettings,
                 icon = Icons.Default.Settings

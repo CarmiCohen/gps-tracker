@@ -19,7 +19,8 @@ import kotlinx.coroutines.launch
  * Starts [MonitorSessionService] after a reboot or an app update while the Monitor is paired (ISSUE-NOV27.30-O172), so
  * the relay link, the own trail and the after-drive question do not wait for a push or the screen. Both broadcasts may
  * start a foreground service from the background; the session's base type on API 34+ is `remoteMessaging`, which
- * Android 15 still allows from `BOOT_COMPLETED`, and a location type it refuses here is simply left out.
+ * Android 15 still allows from `BOOT_COMPLETED`. The location type is taken only with `Allow all the time`
+ * (ISSUE-NOV29.36-O176), else the own trail waits for the app to be opened.
  */
 class MonitorBootReceiver : BroadcastReceiver() {
 
@@ -39,7 +40,7 @@ class MonitorBootReceiver : BroadcastReceiver() {
                 val targetId = identityManager.targetId.first()
                 if (startsSessionOn(intent.action, targetId)) {
                     SystemLogger.i("BootReceiver", "$reason while paired with $targetId: starting the session")
-                    ContextCompat.startForegroundService(context, Intent(context, MonitorSessionService::class.java))
+                    ContextCompat.startForegroundService(context, MonitorSessionService.backgroundStartIntent(context))
                 } else {
                     SystemLogger.i("BootReceiver", "$reason while not paired: no session")
                 }

@@ -43,6 +43,28 @@ class OwnTrailSessionTest {
         }
     }
 
+    /** ISSUE-NOV29.36-O176: a boot, push or sticky start takes location only with `Allow all the time`. */
+    @Test
+    fun aBackgroundStartTakesLocationOnlyWithAllTheTime() {
+        for (sdk in listOf(30, 34, 36)) {
+            assertTrue(MonitorSessionService.takesLocation(sdk, true, hasBackgroundLocation = true, startedInBackground = true))
+            assertFalse(MonitorSessionService.takesLocation(sdk, true, hasBackgroundLocation = false, startedInBackground = true))
+        }
+    }
+
+    @Test
+    fun aStartFromTheScreenTakesLocationWithAnyGrant() {
+        assertTrue(MonitorSessionService.takesLocation(36, true, hasBackgroundLocation = false, startedInBackground = false))
+        assertFalse(MonitorSessionService.takesLocation(36, false, hasBackgroundLocation = false, startedInBackground = false))
+    }
+
+    /** Android 10 has no while-in-use limit for a location service started in the background. */
+    @Test
+    fun belowAndroid11ABackgroundStartNeedsNoAllTheTime() {
+        assertTrue(MonitorSessionService.takesLocation(29, true, hasBackgroundLocation = false, startedInBackground = true))
+        assertFalse(MonitorSessionService.takesLocation(29, false, hasBackgroundLocation = false, startedInBackground = true))
+    }
+
     @Test
     fun noRowsAreFiledUnderAPlaceholderId() {
         assertFalse(OwnTrailRecorder.isRealMonitorId("PENDING_IDENTITY"))

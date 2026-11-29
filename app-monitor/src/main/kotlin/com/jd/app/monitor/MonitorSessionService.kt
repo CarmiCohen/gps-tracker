@@ -60,7 +60,8 @@ class MonitorSessionService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForegroundTyped()
+        // A sticky restart (null intent) also comes from the background.
+        startForegroundTyped(startedInBackground = intent == null || intent.getBooleanExtra(EXTRA_BACKGROUND_START, false))
         
         startSignaling()
         alarmEngine.watch(serviceScope)
@@ -72,11 +73,10 @@ class MonitorSessionService : Service() {
 
     /**
      * Starts or raises the foreground state (ISSUE-NOV27.2-O170): with the location type, so this phone's own fixes keep
-     * coming in the background, when the app holds a location permission and Android allows it now (a start from the
-     * screen; a push start from the background is refused it on Android 14). An already foreground service keeps its
-     * type when a later start cannot get location, and needs no new call.
+     * coming in the background, when [takesLocation] allows it. An already foreground service keeps its type when a
+     * later start cannot get location, and needs no new call.
      */
-    private fun startForegroundTyped() {
+    private fun startForegroundTyped(startedInBackground: Boolean) {
         val notification = buildSessionNotification(this)
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
             if (foregroundType == null) startForeground(1001, notification)
@@ -85,7 +85,13 @@ class MonitorSessionService : Service() {
         }
         val current = foregroundType
         if (current != null && (current and LOCATION_TYPE) != 0) return
-        for (type in sessionForegroundTypes(android.os.Build.VERSION.SDK_INT, locationSource.hasPermission(), isForeground = current != null)) {
+        val sdkInt = android.os.Build.VERSION.SDK_INT
+        val hasLocation = locationSource.hasPermission()
+        val withLocation = takesLocation(sdkInt, hasLocation, locationSource.hasBackgroundPermission(), startedInBackground)
+        if (hasLocation && !withLocation) {
+            SystemLogger.i("MonitorService", "Started in the background without 'Allow all the time': the own trail waits for the app to be opened")
+        }
+        for (type in sessionForegroundTypes(sdkInt, withLocation, isForeground = current != null)) {
             try {
                 startForeground(1001, notification, type)
                 foregroundType = type
@@ -210,16 +216,29 @@ class MonitorSessionService : Service() {
         private const val LOCATION_TYPE = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         @android.annotation.SuppressLint("InlinedApi") // A compile-time int, inlined; used only on API 34+.
         private const val REMOTE_MESSAGING_TYPE = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING
+        private const val EXTRA_BACKGROUND_START = "com.jd.app.monitor.BACKGROUND_START"
+
+        /** The start used by the boot receiver and the push, both from the background (ISSUE-NOV29.36-O176). */
+        fun backgroundStartIntent(context: android.content.Context): Intent =
+            Intent(context, MonitorSessionService::class.java).putExtra(EXTRA_BACKGROUND_START, true)
 
         /**
-         * The service types to try in order (ISSUE-NOV27.2-O170): with location first when the app holds a location
-         * permission, then the base type alone, which an already foreground service does not need again. The base is
+         * Whether a start may take the location type (ISSUE-NOV29.36-O176). From the background (boot, push, sticky
+         * restart) Android 11+ gives a location service fixes only with `Allow all the time`, and Android 14+ refuses the
+         * type outright; without it the service leaves location out, so the next start from the screen adds it.
+         */
+        internal fun takesLocation(sdkInt: Int, hasLocationPermission: Boolean, hasBackgroundLocation: Boolean, startedInBackground: Boolean): Boolean =
+            hasLocationPermission && (!startedInBackground || hasBackgroundLocation || sdkInt < android.os.Build.VERSION_CODES.R)
+
+        /**
+         * The service types to try in order (ISSUE-NOV27.2-O170): with location first when [takesLocation] allows it,
+         * then the base type alone, which an already foreground service does not need again. The base is
          * `remoteMessaging` on API 34+, as in the Sensor: Android 15 forbids a `dataSync` start from `BOOT_COMPLETED`
          * for `targetSdk` 35+ and limits it to 6 hours a day (ISSUE-NOV27.30-O172); below API 34 it is `dataSync`.
          */
-        internal fun sessionForegroundTypes(sdkInt: Int, hasLocationPermission: Boolean, isForeground: Boolean): List<Int> = buildList {
+        internal fun sessionForegroundTypes(sdkInt: Int, withLocation: Boolean, isForeground: Boolean): List<Int> = buildList {
             val base = if (sdkInt >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) REMOTE_MESSAGING_TYPE else DATA_SYNC_TYPE
-            if (hasLocationPermission) add(base or LOCATION_TYPE)
+            if (withLocation) add(base or LOCATION_TYPE)
             if (!isForeground) add(base)
         }
     }

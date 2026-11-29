@@ -72,8 +72,8 @@ class SetupNavigationTest {
     fun phoneSetupItemsListTheStepsOnTheOpenedPage() {
         openPhoneSetup()
         listOf(
-            "1. Tap 'Permissions', then 'Location'.",
-            "2. Choose 'Allow only while using the app'.",
+            "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap 'Permissions', then 'Location'.",
+            "2. Choose 'Allow all the time'.",
             "1. Tap the button. If a dialog opens, tap 'Allow'.",
             "1. Turn on the top switch 'Allow notifications'.",
             "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed.",
@@ -132,9 +132,11 @@ class SetupNavigationTest {
         openPhoneSetup()
         composeRule.onNodeWithText("Phone Setup & Capabilities").assertDoesNotExist()
         composeRule.onNodeWithText("Test Remote Alarm Overlay").assertDoesNotExist()
-        composeRule.onNodeWithText("2. Choose 'Allow only while using the app'.", substring = true).assertExists()
-        // ISSUE-NOV29.35-O175: neither permission the Monitor does not declare is asked for.
-        composeRule.onNodeWithText("Allow all the time", substring = true).assertDoesNotExist()
+        // ISSUE-NOV29.36-O176: location all the time, for the own trail after a reboot.
+        composeRule.onNodeWithText("2. Choose 'Allow all the time'.", substring = true).assertExists()
+        composeRule.onNodeWithText("Allow only while using the app", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Allow All the Time").assertExists()
+        // ISSUE-NOV29.35-O175: no overlay permission, which the Monitor does not declare.
         composeRule.onNodeWithText("Open Appear on Top").assertDoesNotExist()
         composeRule.onNodeWithText("Allow Unrestricted").assertExists()
         composeRule.onNodeWithText("Open Notification Settings").assertExists()

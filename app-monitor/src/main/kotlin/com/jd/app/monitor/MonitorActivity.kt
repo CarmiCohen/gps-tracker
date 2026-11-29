@@ -398,6 +398,8 @@ fun MonitorScreen(
     onDriveQuestionAnswered: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    // Phone Setup item 1 (ISSUE-NOV29.36-O176): the request opens this app's Location permission page.
+    val backgroundLocationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var isMapButtonsVisible by rememberSaveable { mutableStateOf(true) }
     // The FENCE button shows or hides the geofence circles (ISSUE-NOV17.7-O108); editing Home Points always shows them.
     var isFenceVisible by rememberSaveable { mutableStateOf(true) }
@@ -585,7 +587,19 @@ fun MonitorScreen(
     if (showPhoneSetupOverlay) {
         com.jd.core.ui.PhoneSetupOverlay(
             homePointsCount = geofence.points.size,
-            onOpenAppInfo = { context.openSetupScreen(MonitorSetupScreen.APP_INFO) },
+            onOpenLocationSettings = {
+                fun granted(permission: String) =
+                    androidx.core.content.ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                val action = locationSetupAction(
+                    android.os.Build.VERSION.SDK_INT,
+                    hasLocation = MonitorLocationSource.LOCATION_PERMISSIONS.any(::granted),
+                    hasBackgroundLocation = granted(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                )
+                when (action) {
+                    LocationSetupAction.ASK_ALL_THE_TIME -> backgroundLocationLauncher.launch(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                    LocationSetupAction.APP_INFO -> context.openSetupScreen(MonitorSetupScreen.APP_INFO)
+                }
+            },
             onOpenBatterySettings = { context.openSetupScreen(MonitorSetupScreen.BATTERY_UNRESTRICTED) },
             onOpenNotificationSettings = { context.openSetupScreen(MonitorSetupScreen.NOTIFICATIONS) },
             onOpenDndSettings = { context.openSetupScreen(MonitorSetupScreen.DND_ACCESS) },
