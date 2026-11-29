@@ -83,14 +83,15 @@ private fun InfoLineRow(line: InfoLine, isStale: Boolean, onOpenSatellites: () -
             .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.Top
     ) {
-        Text(line.label, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, modifier = Modifier.weight(0.4f))
+        // The short label keeps its own width on one line; the value takes the rest and wraps if needed (ISSUE-NOV25.25-O160).
+        Text(line.label, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 8.dp))
         Text(
             line.value + if (opens) "  ›" else "",
             color = if (isStale) Slate500 else toneColor(line.tone),
             fontSize = 12.sp,
             fontWeight = if (line.tone == InfoTone.WARN || line.tone == InfoTone.BAD) FontWeight.Bold else FontWeight.Normal,
             textAlign = TextAlign.End,
-            modifier = Modifier.weight(0.6f)
+            modifier = Modifier.weight(1f)
         )
     }
 }

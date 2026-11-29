@@ -3,19 +3,19 @@
 *The one file read at a session's start. One line per item; the full text is in `DOCS/issue_details.md` under the item's ID (read only that section), device procedures in `DOCS/operational_notes.md`. What each version did is in its commit message (`git log`); the long texts before Nov27.5-docs are in tag Nov27.4.*
 
 ## ▶️ Resumption State
-- **Git**: Nov29.1 committed, tagged and pushed by Claude (HUD columns, O158); relay v6.050 (`c460e25`) pushed earlier.
+- **Git**: Nov29.2 committed, tagged and pushed by Claude (Info label on one line, O160); relay v6.050 (`c460e25`) pushed earlier.
 - **Relay**: SUSPENDED (O133): after Render's reset (probably 2026-12-01) the user deploys relay v6.050; then the live checks of focus item 3.
 - **PC**: `Daemon compilation failed: null`: `gradlew --stop`, `gradlew clean`. Trust Gradle over the IDE's live analysis. `run_tests.ps1` takes about 100 s: run it in the background. `install_release.ps1 -NoBuild` after a version bump fails as a downgrade: build again.
 - **User decisions**: Rule 17; `//` = continue; O112 waits for the user's false-alarm notes; O122 last; O140 very low; vibration 4 hits in 10 s; noise 2 s within 3 s; MOVING by GPS only; device tests one step at a time, answered by `//`.
 - **Wire**: install both apps at Nov23.4 or later together; newer fields (`placeId`, `sit_learn`, `sit_examples`, `occupied`) are ignored by older apps.
-- **Phones**: A15 (`R58X40GV2AR`, `adb shell wm dismiss-keyguard`): debug Sensor (Nov29.1 code) as `T`, under the chair cushion; no Monitor. S21FE (`R5CRC14PG4F`): release Monitor Nov27.2, `V`, `Tracker ID: T2` (do not re-pair), placement `Chair`, in personal use: check its foreground app before every tap. With both connected install pinned (`adb -s <serial> install -r`).
+- **Phones**: A15 (`R58X40GV2AR`, `adb shell wm dismiss-keyguard`): debug Sensor (Nov29.1 code; Nov29.2 changed only the Monitor's Info screen) as `T`, under the chair cushion; no Monitor. S21FE (`R5CRC14PG4F`): release Monitor Nov27.2, `V`, `Tracker ID: T2` (do not re-pair), placement `Chair`, in personal use: check its foreground app before every tap. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`). Sit data: stream `adb logcat -v time -s REV_Motion:* REV_Event:* REV_SitLearning:*` to a PC file.
 
-## 🟢 Status: PASSED (Nov29.1)
-- ISSUE-NOV25.25-O158: the HUD lines form columns: a fixed-width cell per field, LEDs in fixed slots (the Sensor's GPS under the Monitor's), the telemetry font fitted to a template; ages from 10000 s in whole hours; `HudStateTest`, `HudLayoutAuditTest`, `TextFitTest` on the A15; chapter 269.2 on the S21FE.
+## 🟢 Status: PASSED (Nov29.2)
+- ISSUE-NOV25.25-O160: an Info label keeps its own width on one line, the value takes the rest; `TextFitTest.infoLabelsStayOnOneLineInPortrait` on the A15 (320 dp, font 1.3).
 
 ## 🎯 Next Resumption Focus
-1. Row 93 O160 (next in queue order without the relay or the user); with the user at hand instead: chapter 266.2 on the A15, O163 part 4 after 254.3's car recording, chapter 258.3, 257.3.
+1. Row 94 O161 (next in queue order without the relay or the user); with the user at hand instead: chapter 266.2 on the A15, O163 part 4 after 254.3's car recording, chapter 258.3, 257.3.
 2. SIMP-NOV25.0-S1's look on the S21FE waits for O133 (an alarm both ended and acknowledged).
 3. O133: after the reset, deploy relay v6.050, then the live checks 182.2, 226.3, 227.4, 237.3, 237.4, 238.2, 240.3, 241.3, 244.3, 249.3, 250.3, 251.3, 253.2, 254.5, 258.4, 259.3, 263.2, 265.2; then O166 unless the relay leaves Render's free plan.
 4. Right after item 3, before new features: O72 in one dedicated version (`/effort high`, plan in its Open Gap).
@@ -37,7 +37,6 @@ Take one item at a time and display it before fixing it (Rule 1); read its secti
 | 83 | ISSUE-NOV25.22-O150 | Sit detection: car seat 254.3, barometer 254.4, relay 254.5 | The user in a parked car |
 | 85 | ISSUE-NOV25.22-O152 | English or Hebrew (RTL) | Large; decide whether worth it |
 | 92 | ISSUE-NOV25.25-O159 | Monitor Phone Setup: title, buttons, steps, test button | core-ui; the S21FE |
-| 93 | ISSUE-NOV25.25-O160 | Info: `Distance to Sensor` on one line | core-ui |
 | 94 | ISSUE-NOV25.25-O161 | Graphs in landscape with a side column | core-ui |
 | 96 | ISSUE-NOV26.0-O163 | Sit for many seats: part 4, Feedback, left | `/effort high`; after 254.3 |
 | 99 | ISSUE-NOV27.1-O166 | Relay traffic meter (Sensor keeps the month) | Relay, wire; `/effort medium`; after O133 |

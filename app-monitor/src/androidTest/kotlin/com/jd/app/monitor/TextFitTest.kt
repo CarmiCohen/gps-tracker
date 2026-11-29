@@ -19,11 +19,16 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.GeofenceConfig
 import com.jd.core.shared.HomePoint
+import com.jd.core.shared.InfoLine
+import com.jd.core.shared.InfoScreenState
+import com.jd.core.shared.InfoSection
+import com.jd.core.ui.DeviceInfoOverlay
 import com.jd.core.ui.HudState
 import com.jd.core.ui.HudStatusBar
 import com.jd.core.ui.LedState
 import com.jd.core.ui.ownLeds
 import com.jd.core.ui.RevolutionTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -91,6 +96,38 @@ class TextFitTest {
         // One cell per field since ISSUE-NOV25.25-O158.
         listOf(state.batteryText, state.chargeMark, state.temperatureText, state.accuracyText, state.ageText)
             .forEach { composeRule.onNodeWithText(it).assertTextFits() }
+    }
+
+    /** ISSUE-NOV25.25-O160: a 40% label column wrapped `Distance to Sensor` in portrait. */
+    @Test
+    fun infoLabelsStayOnOneLineInPortrait() {
+        val lines = listOf(
+            InfoLine("Distance to Sensor", "1.23 km"),
+            InfoLine("Detection settings", "rev 12"),
+            InfoLine("Satellites", "12 used / 30 in view", opensSatellites = true)
+        )
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
+                RevolutionTheme {
+                    androidx.compose.foundation.layout.Box(Modifier.width(320.dp)) {
+                        DeviceInfoOverlay("INFO", InfoScreenState(sections = listOf(InfoSection("MONITOR", lines))), onClose = {})
+                    }
+                }
+            }
+        }
+        lines.forEach { line ->
+            composeRule.onNodeWithText(line.label).assertTextFits()
+            assertEquals("'${line.label}' wraps", 1, composeRule.onNodeWithText(line.label).lineCount())
+        }
+        composeRule.onNodeWithText("1.23 km").assertTextFits()
+        composeRule.onNodeWithText("12 used / 30 in view  ›").assertTextFits()
+    }
+
+    private fun SemanticsNodeInteraction.lineCount(): Int {
+        val layouts = mutableListOf<TextLayoutResult>()
+        fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        return layouts.single().lineCount
     }
 
     @Test

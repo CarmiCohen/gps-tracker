@@ -38,9 +38,6 @@ English or Hebrew (with RTL). Found 2026-11-25: no `strings.xml` in the split ap
 ### ISSUE-NOV25.25-O159 (row 92)
 Monitor Phone Setup (user request 2026-11-25): (1) title `Phone Setup`: `& Capabilities` is left from the pre-split app's Hardware Capabilities page, the page shows only the detected device (`SetupNavigationTest`, `UnpairConfirmationTest` match the title text); (2) each button checked on the S21FE (SM-G990E) for the screen it opens and fixed where it does not fit its item (chapter 256); suspected: item 2 (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`) opens the all-apps list, not this app's `Unrestricted` choice; item 4 opens App info, not the Notifications page; (3) each item gets exact steps (`Permissions > Location > Allow all the time`); (4) the red `Test Remote Alarm Overlay` only turns the siren sound on until tapped again (`toggleSirenTest`, no overlay, nothing remote, the SIREN screen's test does the same): rename or remove. **Needs**: core-ui `SetupOverlays.kt`, Monitor intents; the S21FE.
 
-### ISSUE-NOV25.25-O160 (row 93)
-Info: the label `Distance to Sensor` on one line in portrait too (it wraps today). **Needs**: core-ui Info screen.
-
 ### ISSUE-NOV25.25-O161 (row 94)
 Graphs in landscape like the Events list since Nov25.25 (O156: `BoxWithConstraints`, a 150 dp side column in `EventLogOverlay`): periods, panel switches, Export and Clear in a side column, more room for the panels. **Needs**: core-ui Graphs.
 
