@@ -138,4 +138,30 @@ class BackfillLedgerTest {
 
         assertEquals(all, ledger.gapsToRequest("U", all, 0L))
     }
+
+    /** SIMP-NOV22.8-S1: one row kept per 10 s leaves 9-row holes; they become one request. */
+    @Test
+    fun holesSeparatedByFewRowsAreRequestedAsOne() {
+        val thinned = (9 downTo 0).map { SequenceGap(it * 10L + 1, it * 10L + 9) } // Rows 0, 10, ..., 90 stored.
+        assertEquals(listOf(SequenceGap(1, 99)), mergeNearGaps(thinned))
+    }
+
+    @Test
+    fun holesFarApartStayApart() {
+        val far = listOf(SequenceGap(200, 210), SequenceGap(100, 150))
+        assertEquals(far, mergeNearGaps(far, bridgeRows = 20))
+        assertEquals(listOf(SequenceGap(100, 210)), mergeNearGaps(far, bridgeRows = 49))
+    }
+
+    @Test
+    fun theRowsStillMissingAfterAMergedAnswerAreNotCountedOpen() {
+        val raw = listOf(SequenceGap(11, 19), SequenceGap(1, 9))
+        val request = send(mergeNearGaps(raw)).single()
+        assertEquals(1L, request.startSequenceId)
+        assertEquals(19L, request.endSequenceId)
+        ledger.onRequestComplete(request.requestId)
+
+        assertEquals(0L, ledger.openRows("T", raw))
+        assertEquals(emptyList<SequenceGap>(), ledger.gapsToRequest("T", mergeNearGaps(raw), 1_000L))
+    }
 }

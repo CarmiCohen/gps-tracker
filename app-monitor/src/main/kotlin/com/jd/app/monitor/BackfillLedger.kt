@@ -2,6 +2,27 @@ package com.jd.app.monitor
 
 import com.jd.core.shared.BackfillRequest
 
+/** At most this many stored rows between two holes make them one request (SIMP-NOV22.8-S1). */
+const val GAP_MERGE_BRIDGE_ROWS = 20L
+
+/**
+ * Joins holes, newest first, that at most [bridgeRows] stored rows separate, so a Sensor that sent one row per 10 s
+ * while no Monitor watched costs one request, not one per row (SIMP-NOV22.8-S1). The bridging rows come again and
+ * replace their stored copies.
+ */
+fun mergeNearGaps(gaps: List<SequenceGap>, bridgeRows: Long = GAP_MERGE_BRIDGE_ROWS): List<SequenceGap> {
+    val merged = mutableListOf<SequenceGap>()
+    for (gap in gaps) {
+        val newer = merged.lastOrNull()
+        if (newer != null && newer.firstMissing > gap.lastMissing && newer.firstMissing - gap.lastMissing - 1 <= bridgeRows) {
+            merged[merged.lastIndex] = SequenceGap(gap.firstMissing, newer.lastMissing)
+        } else {
+            merged += gap
+        }
+    }
+    return merged
+}
+
 /**
  * BackfillLedger: Decides which missing ranges to request (ISSUE-NOV6.3-O32).
  *

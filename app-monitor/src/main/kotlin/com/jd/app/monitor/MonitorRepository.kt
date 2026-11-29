@@ -257,7 +257,7 @@ class MonitorRepository @Inject constructor(
 
         ledgerMutex.withLock {
             val now = System.currentTimeMillis()
-            val toRequest = ledger.gapsToRequest(deviceId, gaps, now)
+            val toRequest = ledger.gapsToRequest(deviceId, mergeNearGaps(gaps), now)
             missingRows = ledger.openRows(deviceId, gaps)
             openRowsByDevice[deviceId] = missingRows
             if (toRequest.isNotEmpty()) {

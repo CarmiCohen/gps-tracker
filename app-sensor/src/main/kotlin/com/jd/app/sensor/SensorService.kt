@@ -148,6 +148,8 @@ class SensorService : Service(), SensorEventListener {
     private lateinit var lightMonitor: LightMonitor
     @Volatile private var selfId = ""
     @Volatile private var isMonitorOnline = false
+    @Volatile private var isRelayConnected = false
+    private val rowPacing = UnwatchedRowPacing() // SIMP-NOV22.8-S1
 
     // The minute's peaks for the Graphs (ISSUE-NOV10.8-O84 part 3): offered on the motion sensor thread, taken each minute.
     private val vibrationPeaks = PeakTracker()
@@ -610,6 +612,7 @@ class SensorService : Service(), SensorEventListener {
         signalingClient.isConnected.linkChanges().onEach { record(relayLinkEvent(it)) }.launchIn(serviceScope)
         signalingClient.viewerStatusFlow.linkChanges().onEach { record(monitorLinkEvent(it)) }.launchIn(serviceScope)
         signalingClient.viewerStatusFlow.onEach { isMonitorOnline = it }.launchIn(serviceScope)
+        signalingClient.isConnected.onEach { isRelayConnected = it }.launchIn(serviceScope)
         // Each Monitor once per run: two Monitors with open screens take turns as the one heard last (ISSUE-NOV22.7-O135).
         val heardMonitors = mutableSetOf<String>()
         signalingClient.monitorIdFlow.filterNotNull()
@@ -1076,7 +1079,9 @@ class SensorService : Service(), SensorEventListener {
                 if (pendingAlarms.isNotEmpty()) orchestrator.preemptLoop("sensing_loop")
                 
                 forensicBuffer.writeTrace(update)
-                signalingClient.sendTelemetry(update)
+                if (rowPacing.shouldSend(isRelayConnected, isMonitorOnline, update.isCritical, SystemClock.elapsedRealtime())) {
+                    signalingClient.sendTelemetry(update)
+                }
                 refreshSamplingRate(preempt = false) // An alarm starts the window at once; its end is seen within a second.
 
                 if (System.currentTimeMillis() % 10000 < currentIntervalMs) {
