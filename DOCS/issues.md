@@ -8,7 +8,7 @@
 - **PC**: `Daemon compilation failed: null`: `gradlew --stop`, `gradlew clean`. Trust Gradle over the IDE's live analysis. `run_tests.ps1` takes about 100 s: run it in the background. `install_release.ps1 -NoBuild` after a version bump fails as a downgrade: build again.
 - **User decisions**: Rule 17; `//` = continue; O112 waits for the user's false-alarm notes; O122 last; vibration 4 hits in 10 s; noise 2 s within 3 s; MOVING by GPS only; device tests one step at a time, answered by `//`.
 - **Wire**: install both apps at Nov23.4 or later together; newer fields (`placeId`, `sit_learn`, `sit_examples`, `occupied`, the rows' `seated`, `sitFor`, `sitAgo`) are ignored by older apps.
-- **Phones**: A15 (`R58X40GV2AR`, `adb shell wm dismiss-keyguard`): debug Sensor Nov29.35 as `T` (installed over Nov29.6, data kept), debug Monitor Nov29.40 (unpaired, `Allow all the time` granted, notifications on; rebooted for 274.3). S21FE (`R5CRC14PG4F`): release Monitor Nov29.36, `V`, `Tracker ID: T2` (do not re-pair), placement `Chair`, full-screen alarms and Do not disturb access granted (Nov29.36), in personal use: check its foreground app before every tap. With both connected install pinned (`adb -s <serial> install -r`).
+- **Phones**: A15 (`R58X40GV2AR`, `adb shell wm dismiss-keyguard`): debug Sensor Nov29.35 as `T` (installed over Nov29.6, data kept), debug Monitor Nov29.40 (unpaired, `Allow all the time` granted, notifications on; rebooted for 274.3). S21FE (`R5CRC14PG4F`): release Monitor Nov29.40 (`Allow all the time` granted), `V`, `Tracker ID: T2` (do not re-pair), placement `Chair`, full-screen alarms and Do not disturb access granted (Nov29.36), in personal use: check its foreground app before every tap. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`). Sit data: stream `adb logcat -v time -s REV_Motion:* REV_Event:* REV_SitLearning:*` to a PC file.
 
 ## 🟢 Status: PASSED (Nov29.40)
@@ -23,7 +23,6 @@
 - Nov29.8, ISSUE-NOV22.10-O138: SIREN & AUDIO SETUP has STATE ALARMS and EVENT ALARMS, each with Sound, Vibration and a volume share (defaults: as before); several pending groups sound with the strongest style; `SirenSoundTest`; chapter 272.2 waits for the S21FE.
 
 ## 🎯 Next Resumption Focus
-0. With the S21FE: install the release Monitor Nov29.40, choose `Allow All the Time` in Phone Setup item 1 (chapter 256.4).
 1. With the user at hand: the device audit of Nov29.32 and Nov29.33 on the A15 (SensorService and MonitorSessionService changed; skipped to leave the A15's Sensor untouched), chapters 271.2 and 266.2 on the A15, O163 part 4 after 254.3's car recording, chapter 258.3, 257.3. Without the relay or the user: O174 (a test fix, the A15 by `am instrument` only); otherwise only items needing a discussion first (O145, O148, O152).
 2. SIMP-NOV25.0-S1's look on the S21FE waits for O133 (an alarm both ended and acknowledged, with O147's `after 3 min 5 s`, and an acknowledged one `still active`).
 3. O133: after the reset, deploy relay v6.050, then the live checks 182.2, 226.3, 227.4, 237.3, 237.4, 238.2, 240.3, 241.3, 244.3, 249.3, 250.3, 251.3, 253.2, 254.5, 258.4, 259.3, 263.2, 265.2, 271.3, 273.2, 275.2, 276.2; then O166 unless the relay leaves Render's free plan.
