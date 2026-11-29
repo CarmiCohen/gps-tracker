@@ -24,6 +24,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
 /**
@@ -46,11 +47,13 @@ class OwnTrailRecordingTest {
     /** Fixes the test sends; replayed to a late collector, so no fix is lost before the recorder subscribes. */
     private val fixes = MutableSharedFlow<LocalFix>(replay = 16)
     private var permitted = true
+    /** How often the recorder has (re)started the source; it restarts it for each new Monitor ID. */
+    private val sourceStarts = AtomicInteger(0)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val source = object : MonitorLocationSource(ApplicationProvider.getApplicationContext<Context>()) {
         override fun hasPermission() = permitted
-        override fun fixes(): Flow<LocalFix> = this@OwnTrailRecordingTest.fixes
+        override fun fixes(): Flow<LocalFix> = this@OwnTrailRecordingTest.fixes.also { sourceStarts.incrementAndGet() }
     }
 
     private lateinit var recorder: OwnTrailRecorder
@@ -108,6 +111,8 @@ class OwnTrailRecordingTest {
         awaitOwnRows(FIRST_ID, 1)
 
         identityManager.setSelfId(SECOND_ID)
+        // O179: a fix sent before the recorder has switched still belongs to the old ID, so wait for the switch.
+        withTimeout(5_000) { while (sourceStarts.get() < 2) delay(POLL_MS) }
         // The source restarts for the new ID and begins with the fix it had, as the real one does with its last known fix.
         fixes.emit(fix(2))
 

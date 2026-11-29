@@ -606,6 +606,8 @@ fun MonitorScreen(
             // The item is shown on Android 14+ only, where this page exists.
             onOpenFullScreenIntentSettings = { context.openSetupScreen(MonitorSetupScreen.FULL_SCREEN_INTENT) },
             onOpenMap = { isEditingHome = true },
+            onOpenAppInfo = { context.openSetupScreen(MonitorSetupScreen.APP_INFO) },
+            onOpenSamsungBattery = { context.openSetupScreen(MonitorSetupScreen.SAMSUNG_BATTERY) },
             onClose = { showPhoneSetupOverlay = false }
         )
         return

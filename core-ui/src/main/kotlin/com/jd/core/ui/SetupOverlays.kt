@@ -131,6 +131,32 @@ fun CleanSetupOverlay(
     }
 }
 
+/** The Monitor's Phone Setup items, in screen order. */
+enum class MonitorSetupItem {
+    LOCATION, BATTERY_UNRESTRICTED, KEEP_WHEN_UNUSED, SAMSUNG_NEVER_SLEEPING, NOTIFICATIONS, DND_ACCESS,
+    FULL_SCREEN_INTENT, HOME_POINTS
+}
+
+/**
+ * The items this phone shows (ISSUE-NOV29.36-O177): the unused-app pause exists from Android 11, the full-screen page
+ * from Android 14, the sleeping-apps lists on Samsung only; an item without an action is left out (ISSUE-NOV10.8-O76).
+ */
+fun monitorSetupItems(
+    sdkInt: Int = Build.VERSION.SDK_INT,
+    manufacturer: String = Build.MANUFACTURER,
+    hasAppInfo: Boolean = true,
+    hasSamsungBattery: Boolean = true,
+    hasMap: Boolean = true
+): List<MonitorSetupItem> = MonitorSetupItem.entries.filter { item ->
+    when (item) {
+        MonitorSetupItem.KEEP_WHEN_UNUSED -> hasAppInfo && sdkInt >= Build.VERSION_CODES.R
+        MonitorSetupItem.SAMSUNG_NEVER_SLEEPING -> hasSamsungBattery && manufacturer.equals("samsung", ignoreCase = true)
+        MonitorSetupItem.FULL_SCREEN_INTENT -> sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        MonitorSetupItem.HOME_POINTS -> hasMap
+        else -> true
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PhoneSetupOverlay(
@@ -142,12 +168,17 @@ fun PhoneSetupOverlay(
     onClose: () -> Unit,
     // An item or button is shown only when its action is given, so no app shows a button that does nothing (ISSUE-NOV10.8-O76).
     homePointsCount: Int = 0,
-    onOpenMap: (() -> Unit)? = null
+    onOpenMap: (() -> Unit)? = null,
+    onOpenAppInfo: (() -> Unit)? = null,
+    onOpenSamsungBattery: (() -> Unit)? = null
 ) {
     val manufacturer = remember { Build.MANUFACTURER.uppercase() }
     val model = remember { Build.MODEL.uppercase() }
-    val hasFullScreenItem = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-    val lastItemNumber = if (hasFullScreenItem) 6 else 5
+    val items = monitorSetupItems(
+        hasAppInfo = onOpenAppInfo != null,
+        hasSamsungBattery = onOpenSamsungBattery != null,
+        hasMap = onOpenMap != null
+    )
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -170,86 +201,98 @@ fun PhoneSetupOverlay(
             Spacer(Modifier.height(16.dp))
 
             // Each item names the exact steps on the screen its button opens (ISSUE-NOV25.25-O159).
-            SetupGuideSection(
-                title = "1. Location",
-                // All the time: the session started after a reboot records the own trail with the app closed (ISSUE-NOV29.36-O176).
-                description = "For this phone's own trail, also after a reboot while the Monitor stays closed.\n" +
-                    "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap 'Permissions', then 'Location'.\n" +
-                    "2. Choose 'Allow all the time'.\n" +
-                    "3. Turn on 'Use precise location'.\n" +
-                    "4. Press Back until you return here.",
-                buttonText = "Allow All the Time",
-                onClick = onOpenLocationSettings,
-                icon = Icons.Default.Info
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            SetupGuideSection(
-                title = "2. Battery Unrestricted",
-                description = "Keeps Android from putting the Monitor to sleep in the background.\n" +
-                    "1. Tap the button. If a dialog opens, tap 'Allow'. No dialog means it is already allowed.\n" +
-                    "2. To check, open Settings, 'Apps', 'GPS Monitor', tap 'Battery' and look for 'Unrestricted'.",
-                buttonText = "Allow Unrestricted",
-                onClick = onOpenBatterySettings,
-                icon = Icons.Default.Settings
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            // No "Appear on top" item: the alarm screen opens by its full-screen notification (item 5), not an overlay (ISSUE-NOV29.35-O175).
-            SetupGuideSection(
-                title = "3. Notifications",
-                description = "Shows the running session and the alarms. The 'GPS Monitor' notification page opens:\n" +
-                    "1. Turn on the top switch 'Allow notifications'.\n" +
-                    "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed.\n" +
-                    "3. Press Back until you return here.",
-                buttonText = "Open Notification Settings",
-                onClick = onOpenNotificationSettings,
-                icon = Icons.Default.Notifications
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            SetupGuideSection(
-                title = "4. Do Not Disturb Access",
-                description = "Lets the siren sound in Do not disturb mode. The 'Do not disturb access' list opens:\n" +
-                    "1. Scroll to 'GPS Monitor'.\n" +
-                    "2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears.\n" +
-                    "3. Press Back to return here.",
-                buttonText = "Open Do Not Disturb Access",
-                onClick = onOpenDndSettings,
-                icon = Icons.Default.Star
-            )
-
-            if (hasFullScreenItem) {
-                Spacer(Modifier.height(12.dp))
-                SetupGuideSection(
-                    title = "5. Full-Screen Alarms",
-                    description = "Lets an alarm open its screen over the lock screen. The 'Full screen notifications' page opens:\n" +
-                        "1. Turn on the switch 'Allow permission' under the GPS Monitor name.\n" +
-                        "2. Press Back to return here.",
-                    buttonText = "Open Full-Screen Setting",
-                    onClick = onOpenFullScreenIntentSettings,
-                    icon = Icons.Default.Lock
-                )
-            }
-
-            if (onOpenMap != null) {
-                Spacer(Modifier.height(12.dp))
-                SetupGuideSection(
-                    title = "$lastItemNumber. Home Points & Geofence Definition",
-                    description = "Define secure zones on the map. Current defined home points: $homePointsCount.\n" +
-                        "1. Tap the button; the map opens in home-point editing.\n" +
-                        "2. Tap the map to add a point, or tap a point to remove it.\n" +
-                        "3. Tap DONE when finished.",
-                    buttonText = "Open Map",
-                    onClick = {
-                        onClose()
-                        onOpenMap()
-                    },
-                    icon = Icons.Default.LocationOn
-                )
+            items.forEachIndexed { index, item ->
+                if (index > 0) Spacer(Modifier.height(12.dp))
+                val n = index + 1
+                when (item) {
+                    MonitorSetupItem.LOCATION -> SetupGuideSection(
+                        title = "$n. Location",
+                        // All the time: the session started after a reboot records the own trail with the app closed (ISSUE-NOV29.36-O176).
+                        description = "For this phone's own trail, also after a reboot while the Monitor stays closed.\n" +
+                            "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap 'Permissions', then 'Location'.\n" +
+                            "2. Choose 'Allow all the time'.\n" +
+                            "3. Turn on 'Use precise location'.\n" +
+                            "4. Press Back until you return here.",
+                        buttonText = "Allow All the Time",
+                        onClick = onOpenLocationSettings,
+                        icon = Icons.Default.Info
+                    )
+                    MonitorSetupItem.BATTERY_UNRESTRICTED -> SetupGuideSection(
+                        title = "$n. Battery Unrestricted",
+                        description = "Keeps Android from putting the Monitor to sleep in the background.\n" +
+                            "1. Tap the button. If a dialog opens, tap 'Allow'. No dialog means it is already allowed.\n" +
+                            "2. To check, open Settings, 'Apps', 'GPS Monitor', tap 'Battery' and look for 'Unrestricted'.",
+                        buttonText = "Allow Unrestricted",
+                        onClick = onOpenBatterySettings,
+                        icon = Icons.Default.Settings
+                    )
+                    // O177: a Monitor left unopened for months would otherwise lose its permissions or be put to sleep.
+                    MonitorSetupItem.KEEP_WHEN_UNUSED -> SetupGuideSection(
+                        title = "$n. Keep the Monitor When Unused",
+                        description = "If the Monitor is not opened for a few months, Android would remove its permissions. On the App info page:\n" +
+                            "1. Find the row 'Pause app activity if unused'. On Samsung it is the row whose second line reads 'Remove permissions if app is unused', in the first group of rows.\n" +
+                            "2. Turn its switch off.\n" +
+                            "3. Press Back to return here.",
+                        buttonText = "Open App Info",
+                        onClick = { onOpenAppInfo?.invoke() },
+                        icon = Icons.Default.Refresh
+                    )
+                    MonitorSetupItem.SAMSUNG_NEVER_SLEEPING -> SetupGuideSection(
+                        title = "$n. Samsung 'Never sleeping apps'",
+                        description = "Samsung puts apps to sleep on its own. The Samsung Battery page opens:\n" +
+                            "1. Scroll down and tap 'Background usage limits'.\n" +
+                            "2. Tap 'Never sleeping apps', then the '+' at the top of the screen.\n" +
+                            "3. Tick 'GPS Monitor' in the list and tap 'Add'.\n" +
+                            "4. Press Back, open 'Sleeping apps' and then 'Deep sleeping apps'. If 'GPS Monitor' is listed, tap the three dots at the top, tap 'Remove' and select it.\n" +
+                            "5. Press Back until you return here.",
+                        buttonText = "Open Samsung Battery",
+                        onClick = { onOpenSamsungBattery?.invoke() },
+                        icon = Icons.Default.Settings
+                    )
+                    // No "Appear on top" item: the alarm screen opens by its full-screen notification, not an overlay (ISSUE-NOV29.35-O175).
+                    MonitorSetupItem.NOTIFICATIONS -> SetupGuideSection(
+                        title = "$n. Notifications",
+                        description = "Shows the running session and the alarms. The 'GPS Monitor' notification page opens:\n" +
+                            "1. Turn on the top switch 'Allow notifications'.\n" +
+                            "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed.\n" +
+                            "3. Press Back until you return here.",
+                        buttonText = "Open Notification Settings",
+                        onClick = onOpenNotificationSettings,
+                        icon = Icons.Default.Notifications
+                    )
+                    MonitorSetupItem.DND_ACCESS -> SetupGuideSection(
+                        title = "$n. Do Not Disturb Access",
+                        description = "Lets the siren sound in Do not disturb mode. The 'Do not disturb access' list opens:\n" +
+                            "1. Scroll to 'GPS Monitor'.\n" +
+                            "2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears.\n" +
+                            "3. Press Back to return here.",
+                        buttonText = "Open Do Not Disturb Access",
+                        onClick = onOpenDndSettings,
+                        icon = Icons.Default.Star
+                    )
+                    MonitorSetupItem.FULL_SCREEN_INTENT -> SetupGuideSection(
+                        title = "$n. Full-Screen Alarms",
+                        description = "Lets an alarm open its screen over the lock screen. The 'Full screen notifications' page opens:\n" +
+                            "1. Turn on the switch 'Allow permission' under the GPS Monitor name.\n" +
+                            "2. Press Back to return here.",
+                        buttonText = "Open Full-Screen Setting",
+                        onClick = onOpenFullScreenIntentSettings,
+                        icon = Icons.Default.Lock
+                    )
+                    MonitorSetupItem.HOME_POINTS -> SetupGuideSection(
+                        title = "$n. Home Points & Geofence Definition",
+                        description = "Define secure zones on the map. Current defined home points: $homePointsCount.\n" +
+                            "1. Tap the button; the map opens in home-point editing.\n" +
+                            "2. Tap the map to add a point, or tap a point to remove it.\n" +
+                            "3. Tap DONE when finished.",
+                        buttonText = "Open Map",
+                        onClick = {
+                            onClose()
+                            onOpenMap?.invoke()
+                        },
+                        icon = Icons.Default.LocationOn
+                    )
+                }
             }
 
             // No siren test here: the SIREN screen has it (ISSUE-NOV25.25-O159). No Close button: Back closes the screen (ISSUE-NOV25.22-O151).

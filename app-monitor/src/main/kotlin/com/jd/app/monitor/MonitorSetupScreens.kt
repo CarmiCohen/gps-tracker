@@ -22,7 +22,9 @@ enum class MonitorSetupScreen(val action: String, val target: SetupTarget) {
     BATTERY_UNRESTRICTED(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, SetupTarget.PACKAGE_URI),
     NOTIFICATIONS(Settings.ACTION_APP_NOTIFICATION_SETTINGS, SetupTarget.PACKAGE_EXTRA),
     DND_ACCESS(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, SetupTarget.LIST),
-    FULL_SCREEN_INTENT(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, SetupTarget.PACKAGE_URI);
+    FULL_SCREEN_INTENT(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, SetupTarget.PACKAGE_URI),
+    // Samsung's Battery page, with its sleeping-apps lists (ISSUE-NOV29.36-O177); other phones get App info.
+    SAMSUNG_BATTERY("com.samsung.android.sm.ACTION_BATTERY", SetupTarget.LIST);
 
     fun intent(packageName: String): Intent = when (target) {
         SetupTarget.PACKAGE_URI -> Intent(action, Uri.parse("package:$packageName"))

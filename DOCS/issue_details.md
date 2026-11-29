@@ -38,9 +38,6 @@ Relay traffic meter (user request 2026-11-27), to see a Render free-plan cut (O1
 ### ISSUE-NOV27.30-O172 limits
 The Monitor restarts its session after a reboot or an update while paired (`MonitorBootReceiver`, base type `remoteMessaging` on API 34+). Since Nov29.40 (O176) a background start (boot, push, sticky restart) takes the `location` type when `Allow all the time` is granted; without it the own trail (O170) waits for the app to be opened. Before the first unlock after a reboot no `BOOT_COMPLETED` arrives yet. Publishing on Play needs a background-location declaration for the Monitor. Chapter 274.2 on the S21FE.
 
-### ISSUE-NOV29.40-O179 (Low) - A flaky own-trail test
-`OwnTrailRecordingTest#aNewMonitorIdTakesTheNextFixes` failed 1 of 4 runs on the A15 (Nov29.40): `The old ID keeps its row expected:<1> but was:<2>`: the fix emitted right after `setSelfId(SECOND_ID)` was filed under the first ID, as `OwnTrailRecorder` had not yet switched. Decide whether the recorder should read the ID per fix (a product fix) or the test should wait for the switch.
-
 
 ## Active Warning
 
@@ -105,9 +102,6 @@ Recorded by `MonitorSessionService` with the location type; a session started fr
 
 ### SIMP-NOV22.8-S2 limits (Low) - What rows by the Monitor's screen give up (Nov29.33)
 (1) While no Monitor is on screen the Sensor sends one row per 10 s, and the Monitor keeps those holes for good (user decision 2026-11-29): the trail of a background spell has one point per 10 s (at 50 km/h about 140 m apart), the live HUD and Graphs of that spell too; only holes of lost rows are filled. (2) Always sent: alarm rows, held alerts, and a change of status, charger, charging, microphone or sit; a Monitor alarm read from another field (battery level, temperature) may come up to 10 s late. (3) The Monitor repeats its view every 30 s; the Sensor trusts a `foreground` 75 s, so a Monitor frozen on screen keeps every row coming that long. (4) A Monitor before Nov29.33 sends no view and counts as watching, but only until a newer Monitor of the room is heard. (5) The paced spans are stored in the Monitor's DataStore at each paced row (one write per 10 s in the background), at most 500, one tracker. (6) `BackfillContentionTest#pacedHolesAreNotRequestedButALostRowsHoleIs` runs on the A15 only. Field check: chapter 276.2.
-
-### ISSUE-NOV29.36-O177 (Low) - The Monitor's Phone Setup lacks two Sensor items
-The Sensor's Setup has "Pause app activity if unused" (`KEEP_WHEN_UNUSED`) and Samsung "Never sleeping apps" (`SAMSUNG_NEVER_SLEEPING`); the Monitor's has neither. On the A15 the Monitor's App info shows "Restrict app if unused" on, and GPS Monitor is offered in Samsung's Never sleeping apps picker, so a Monitor left unopened for months could lose its permissions or be put to sleep. To do: add both items to `PhoneSetupOverlay` (same steps as the Sensor's), tests, chapter 256.
 
 ### ISSUE-NOV29.36-O178 (Low) - Samsung's Never sleeping apps picker does not list GPS Sensor
 On the A15 (Nov29) Battery > Background usage limits > Never sleeping apps > `+`, searched for "GPS", listed only GPS Monitor, not GPS Sensor, while GPS Sensor is Unrestricted (`dumpsys deviceidle whitelist`). Suspected: One UI leaves Unrestricted apps out of the picker, as they never sleep anyway. To check: on the A15 set GPS Sensor to Optimized, look in the picker, restore Unrestricted. Then reword the Sensor's Samsung step ("if GPS Sensor is not offered, item 'Battery Unrestricted' already covers it") or drop it; `SensorPhoneSetupStepsTest`, chapter 256. Also check step 4's untried wording on the A15 (Sleeping or Deep sleeping apps, three dots, `Remove`, then select): open the menu and the selection screen, read them, Back without removing.
