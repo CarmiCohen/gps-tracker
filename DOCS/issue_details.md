@@ -44,6 +44,9 @@ Relay traffic meter (user request 2026-11-27), to see a Render free-plan cut (O1
 ### ISSUE-NOV27.30-O172 (row 100)
 Monitor restart after a reboot while paired (user request 2026-11-27, very low priority). Today only an alarm push or opening the app restarts `MonitorSessionService` after a reboot; until then the live relay link, the Monitor's own trail (O170), the after-drive question and alarms outside the push (O88) are missing. A plain `BOOT_COMPLETED` receiver as the Sensor's is not enough: Android 15 forbids starting a `dataSync` foreground service from it, and the `location` type from the background needs "Allow all the time". Choose a permitted service type or a WorkManager start; tests; a reboot check on the S21FE. **Needs**: Monitor manifest and service; the S21FE; `/effort medium`.
 
+### ISSUE-NOV29.4-O173 (row 101)
+Sit alarm with its end (user request 2026-11-29). Today the Monitor sees a sit as one telemetry row, so it never learns when the person stood up (O155 limits; O147 gave lengths only to state alarms). Proposal: the Sensor sends the end of its sitting period as a new status or field (`stood up`), and the Monitor records `Ended: Tracker sit detected, for 12 min` and shows `ended 14:15 after 12 min` in the summary. The sit stays an event alarm: the siren lasts until acknowledged even if the person stands up first. Limits carried over: an end found only by the 15-min end comes late, and a period lost on a service restart sends no end. Older apps ignore the new field. **Needs**: Sensor, wire and Monitor; tests; a sit check on the A15; `/effort medium`.
+
 ## Active Warning
 
 ### Compose SnapshotStateList lock verification
