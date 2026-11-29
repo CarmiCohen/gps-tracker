@@ -1290,7 +1290,7 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **255.2 Device (a Monitor with a trail holding jumps):** no straight trail lines to far points; each jump is a small magenta square with a faint magenta accuracy circle (tap: time and accuracy); OUT dots have a red circle; JUMPS and OUTS hide and show their markers and keep their state on rotation.
 
 ## Chapter 256 - Phone Setup Buttons Open the Right Screen (Nov25.25)
-**Status: A / P** - 256.0 passed (Nov29.31, ISSUE-NOV25.25-O159); 256.1 waits for the S21FE
+**Status: A / P** - 256.0 passed (Nov29.31, ISSUE-NOV25.25-O159); 256.1 passed on the S21FE (Nov29.34, all 7 buttons)
 *   **256.0 Automated:** `MonitorSetupScreenTest` (battery opens this app's Unrestricted dialog, never the all-apps list; notifications open this app's notification page; App info, Appear on top and full-screen name the app; Do not disturb is the system list), `SetupNavigationTest` (title `Phone Setup`, the steps shown, no siren test button).
 *   **256.1 Device (S21FE Monitor, check its foreground app first):** open Setup, PHONE (title `Phone Setup`, no red test button), and tap each button; check that the item's steps can be done on the screen it opens. Expected: 1 `Open App Info`: the Monitor's App info (Permissions > Location); 2 `Allow Unrestricted`: the dialog `Let app always run in background?` (none if already allowed; App info > Battery shows `Unrestricted` after Allow); 3 `Open Appear on Top`: the `Appear on top` list with GPS Monitor; 4 `Open Notification Settings`: the Monitor's notification page; 5 `Open Do Not Disturb Access`: the Do not disturb permission list with GPS Monitor; 6 `Open Full-Screen Setting` (Android 14+): the Monitor's `Full screen notifications` switch; 7 `Open Map`: the map in home point editing. Back returns to Phone Setup each time; note any step wording that differs on the S21FE's One UI.
 
@@ -1354,12 +1354,12 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **267.2 Two phones (relay back, both on Nov27.9):** the Monitor's Graphs (Hour) show `Monitor - Sensor connection` above the sections: green while both are online; the Sensor in airplane mode for 3 minutes turns those minutes red once it is back and its samples arrive; the newest minutes stay empty until the Sensor's sample of them arrives. The Sensor's own Graphs show no strip.
 
 ## Chapter 268 - Monitor Setup Identity Group (Nov27.30)
-**Status: A / P** - 268.1 passed (3 instrumented classes on the A15); 268.2 waits for the S21FE (ISSUE-NOV25.25-O157)
+**Status: A / P** - 268.1 passed (3 instrumented classes on the A15); 268.2 passed on the S21FE (Nov29.34; layout and Back; a tap outside the dialog not tried) (ISSUE-NOV25.25-O157)
 *   **268.1 Automated:** `UnpairConfirmationTest` (no Close, Back closes; Monitor ID, Sensor ID and Relay URL each with one action, two EDIT and one UNPAIR; the relay URL edits in place, Cancel keeps it, Save hands it over; UNPAIR still asks), `SetupNavigationTest`, `TextFitTest` (UNPAIR reachable at font scale 2).
 *   **268.2 S21FE (Monitor Nov27.30, its large font):** the Setup dialog shows no Close button; the three lines sit in one framed group with a background, each action button at the line's end; the Relay URL wraps beside its EDIT without pushing it out; a tap outside and Back both close the dialog.
 
 ## Chapter 269 - HUD Columns (Nov29.1)
-**Status: A / P** - 269.1 passed (unit tests, 2 instrumented classes on the A15); 269.2 waits for the S21FE (ISSUE-NOV25.25-O158)
+**Status: A / P** - 269.1 passed (unit tests, 2 instrumented classes on the A15); 269.2 passed on the S21FE (Nov29.34, Sensor line `--`) (ISSUE-NOV25.25-O158)
 *   **269.1 Automated:** `HudStateTest` (cell texts make the telemetry text; usual values fit their templates; LEDs in fixed slots), `HudLayoutAuditTest.monitorAndSensorFieldsStandInColumns` (333 dp, font scale 1.3: GPS, ID, battery, temperature, accuracy, age and speed at the same position in both lines, the Sensor's all `--`), `TextFitTest` (each cell whole).
 *   **269.2 S21FE (Monitor Nov29.1, its large font):** the two HUD lines form columns: the Sensor's GPS under the Monitor's GPS, the battery `%`, `°`, `m`, `s` and the speeds under each other, also while the Sensor's line is gray or `--`; nothing cut; the telemetry font is not smaller than before.
 
@@ -1375,7 +1375,7 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **271.3 With the S21FE Monitor and the relay:** the same sit raises `Tracker sit detected`; acknowledged while seated it stays quiet; after standing up the Events show under All `Ended: Tracker sit detected, for 1 min ...` dated to the stand-up, and under Alarms `ended hh:mm after 1 min ..., acknowledged hh:mm`.
 
 ## Chapter 272 - Alert Style Per Alarm Group (Nov29.8)
-**Status: A / P** - 272.1 passed; 272.2 waits for the S21FE (ISSUE-NOV22.10-O138)
+**Status: A / P** - 272.1 passed; 272.2 layout passed on the S21FE (Nov29.34); the tilt and power behaviour (Sound off) waits for the Sensor and relay (ISSUE-NOV22.10-O138)
 *   **272.1 Automated:** `SirenSoundTest` (default styles sound as before; each group takes its own style; a quiet group never mutes a louder one pending with it; a group without sound or vibration raises no siren; styles survive the settings file, older files get the defaults).
 *   **272.2 S21FE Monitor (large font):** SIREN & AUDIO SETUP shows STATE ALARMS and EVENT ALARMS, each with Sound, Vibration and a volume share, nothing cut. Set EVENT ALARMS to Sound off: a tilt only vibrates (`Siren started: ... audible false`), a power disconnect still sounds; TEST SIREN AUDIO still sounds.
 
@@ -1385,7 +1385,7 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **273.2 A15 Sensor and S21FE Monitor with the relay:** with the Monitor's relay link down (airplane mode) for 3 min, the relay log shows the Sensor's rows about every 10 s; with the link back the rows come every second again, the Monitor's Backfill log shows one or a few requests (not one per hole), and the trail of those 3 min is complete.
 
 ## Chapter 274 - Monitor Restart After A Reboot (Nov29.30)
-**Status: A / P** - 274.1 passed; 274.2 waits for the S21FE (ISSUE-NOV27.30-O172)
+**Status: A / P** - 274.1 passed; 274.2 update part passed on the S21FE (Nov29.34: `App update while paired`, `remoteMessaging` type); the reboot part waits for the user's consent and the rows for the relay (ISSUE-NOV27.30-O172)
 *   **274.1 Automated:** `MonitorBootReceiverTest` (a paired Monitor starts after a reboot or an update, an unpaired one does not, other broadcasts start nothing), `OwnTrailSessionTest` (on API 34+ the session's base type is `remoteMessaging`, never `dataSync`).
 *   **274.2 S21FE Monitor, paired:** reboot the phone and do not open the app; within a minute of unlocking, the session notification is back and `adb logcat -s BootReceiver:* MonitorService:*` shows `System reboot while paired` and `Foreground, location type: ...`; the Sensor's rows arrive on the next opening without a gap. Reinstalling the Monitor (`adb -s R5CRC14PG4F install -r`) starts the session the same way (`App update`).
 
