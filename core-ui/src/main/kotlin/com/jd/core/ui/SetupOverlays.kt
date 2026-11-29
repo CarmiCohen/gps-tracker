@@ -136,7 +136,6 @@ fun CleanSetupOverlay(
 fun PhoneSetupOverlay(
     onOpenAppInfo: () -> Unit,
     onOpenBatterySettings: () -> Unit,
-    onOpenOverlayPermission: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onOpenDndSettings: () -> Unit,
     onOpenFullScreenIntentSettings: () -> Unit,
@@ -148,7 +147,7 @@ fun PhoneSetupOverlay(
     val manufacturer = remember { Build.MANUFACTURER.uppercase() }
     val model = remember { Build.MODEL.uppercase() }
     val hasFullScreenItem = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-    val lastItemNumber = if (hasFullScreenItem) 7 else 6
+    val lastItemNumber = if (hasFullScreenItem) 6 else 5
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -173,9 +172,10 @@ fun PhoneSetupOverlay(
             // Each item names the exact steps on the screen its button opens (ISSUE-NOV25.25-O159).
             SetupGuideSection(
                 title = "1. Location",
-                description = "For this phone's own trail, also after a reboot. On the App info page:\n" +
+                // While in use only: the Monitor declares no background location (ISSUE-NOV29.35-O175).
+                description = "For this phone's own trail while the Monitor runs. On the App info page:\n" +
                     "1. Tap 'Permissions', then 'Location'.\n" +
-                    "2. Choose 'Allow all the time'.\n" +
+                    "2. Choose 'Allow only while using the app'.\n" +
                     "3. Turn on 'Use precise location'.\n" +
                     "4. Press Back until you return here.",
                 buttonText = "Open App Info",
@@ -197,21 +197,9 @@ fun PhoneSetupOverlay(
 
             Spacer(Modifier.height(12.dp))
 
+            // No "Appear on top" item: the alarm screen opens by its full-screen notification (item 5), not an overlay (ISSUE-NOV29.35-O175).
             SetupGuideSection(
-                title = "3. Appear on Top",
-                description = "Lets an alarm open its screen over other apps. The 'Appear on top' list opens:\n" +
-                    "1. Scroll to 'GPS Monitor'.\n" +
-                    "2. Turn on the switch at the end of its row. If the row has no switch, tap the name and turn on 'Allow permission'.\n" +
-                    "3. Press Back to return here.",
-                buttonText = "Open Appear on Top",
-                onClick = onOpenOverlayPermission,
-                icon = Icons.Default.Build
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            SetupGuideSection(
-                title = "4. Notifications",
+                title = "3. Notifications",
                 description = "Shows the running session and the alarms. The 'GPS Monitor' notification page opens:\n" +
                     "1. Turn on the top switch 'Allow notifications'.\n" +
                     "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed.\n" +
@@ -224,7 +212,7 @@ fun PhoneSetupOverlay(
             Spacer(Modifier.height(12.dp))
 
             SetupGuideSection(
-                title = "5. Do Not Disturb Access",
+                title = "4. Do Not Disturb Access",
                 description = "Lets the siren sound in Do not disturb mode. The 'Do not disturb access' list opens:\n" +
                     "1. Scroll to 'GPS Monitor'.\n" +
                     "2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears.\n" +
@@ -237,7 +225,7 @@ fun PhoneSetupOverlay(
             if (hasFullScreenItem) {
                 Spacer(Modifier.height(12.dp))
                 SetupGuideSection(
-                    title = "6. Full-Screen Alarms",
+                    title = "5. Full-Screen Alarms",
                     description = "Lets an alarm open its screen over the lock screen. The 'Full screen notifications' page opens:\n" +
                         "1. Turn on the switch 'Allow permission' under the GPS Monitor name.\n" +
                         "2. Press Back to return here.",

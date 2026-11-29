@@ -14,9 +14,9 @@ Accessible via configuration settings in both applications, `CleanSetupOverlay` 
 **Monitor** (`PhoneSetupOverlay`) guides users through essential device-specific permissions, hardware hardening, and background execution requirements:
 - **Device Identification**: Automatically detects and displays device manufacturer and model (e.g., Samsung A15 budget tier vs Samsung S21FE flagship).
 - Title `Phone Setup`; each item names the exact steps on the screen its button opens (`MonitorSetupScreen`, ISSUE-NOV25.25-O159), and a phone without that screen gets the Monitor's App info.
-- **Location**: App info > Permissions > Location > 'Allow all the time', and 'Use precise location'.
+- **Location**: App info > Permissions > Location > 'Allow only while using the app', and 'Use precise location'. The Monitor declares no background location (ISSUE-NOV29.35-O175).
 - **Battery Unrestricted**: the system's one-tap dialog for this app (Allow = Unrestricted).
-- **Appear on Top** and **Do Not Disturb Access**: the system lists (Android shows no per-app page); tap GPS Monitor.
+- **Do Not Disturb Access**: the system list (Android shows no per-app page); tap GPS Monitor. No Appear on Top item since Nov29.36: the Monitor does not declare `SYSTEM_ALERT_WINDOW`; its alarm screen opens by a full-screen notification.
 - **Notifications**: the Monitor's own notification page. **Full-Screen Alarms** (Android 14+): its own switch.
 - Home Points item (`Open Map` opens the home point editor). The siren test is on the SIREN screen only.
 - Removed in Nov12.3 (ISSUE-NOV10.8-O76): Exact Alarms (none used), `Refresh Status` and `Diagnostics` (did nothing).

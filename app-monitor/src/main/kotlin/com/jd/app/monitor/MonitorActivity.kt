@@ -587,7 +587,6 @@ fun MonitorScreen(
             homePointsCount = geofence.points.size,
             onOpenAppInfo = { context.openSetupScreen(MonitorSetupScreen.APP_INFO) },
             onOpenBatterySettings = { context.openSetupScreen(MonitorSetupScreen.BATTERY_UNRESTRICTED) },
-            onOpenOverlayPermission = { context.openSetupScreen(MonitorSetupScreen.OVERLAY) },
             onOpenNotificationSettings = { context.openSetupScreen(MonitorSetupScreen.NOTIFICATIONS) },
             onOpenDndSettings = { context.openSetupScreen(MonitorSetupScreen.DND_ACCESS) },
             // The item is shown on Android 14+ only, where this page exists.

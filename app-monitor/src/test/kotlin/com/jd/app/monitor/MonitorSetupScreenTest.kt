@@ -27,12 +27,17 @@ class MonitorSetupScreenTest {
     fun appOwnPagesNameThisApp() {
         mapOf(
             MonitorSetupScreen.APP_INFO to Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            MonitorSetupScreen.OVERLAY to Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
             MonitorSetupScreen.FULL_SCREEN_INTENT to Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT
         ).forEach { (screen, action) ->
             assertEquals(action, screen.action)
             assertEquals(SetupTarget.PACKAGE_URI, screen.target)
         }
+    }
+
+    /** ISSUE-NOV29.35-O175: no button opens the overlay list, where the Monitor (no SYSTEM_ALERT_WINDOW) is never listed. */
+    @Test
+    fun noButtonOpensTheOverlayList() {
+        assertFalse(MonitorSetupScreen.entries.any { it.action == Settings.ACTION_MANAGE_OVERLAY_PERMISSION })
     }
 
     @Test
