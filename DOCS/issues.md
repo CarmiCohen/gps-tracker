@@ -22,6 +22,7 @@
 - Nov29.8, ISSUE-NOV22.10-O138: SIREN & AUDIO SETUP has STATE ALARMS and EVENT ALARMS, each with Sound, Vibration and a volume share (defaults: as before); several pending groups sound with the strongest style; `SirenSoundTest`; chapter 272.2 waits for the S21FE.
 
 ## 🎯 Next Resumption Focus
+0. Next version (user decision 2026-11-29): O176, the Monitor's own trail after a reboot without opening the app (`/effort high`).
 1. With the user at hand: the device audit of Nov29.32 and Nov29.33 on the A15 (SensorService and MonitorSessionService changed; skipped to leave the A15's Sensor untouched), chapters 271.2 and 266.2 on the A15, O163 part 4 after 254.3's car recording, chapter 258.3, 257.3. Without the relay or the user: O174 (a test fix, the A15 by `am instrument` only); otherwise only items needing a discussion first (O145, O148, O152).
 2. SIMP-NOV25.0-S1's look on the S21FE waits for O133 (an alarm both ended and acknowledged, with O147's `after 3 min 5 s`, and an acknowledged one `still active`).
 3. O133: after the reset, deploy relay v6.050, then the live checks 182.2, 226.3, 227.4, 237.3, 237.4, 238.2, 240.3, 241.3, 244.3, 249.3, 250.3, 251.3, 253.2, 254.5, 258.4, 259.3, 263.2, 265.2, 271.3, 273.2, 275.2, 276.2; then O166 unless the relay leaves Render's free plan.
@@ -42,6 +43,7 @@ Take one item at a time and display it before fixing it (Rule 1); read its secti
 | 83 | ISSUE-NOV25.22-O150 | Sit detection: car seat 254.3, barometer 254.4, relay 254.5 | The user in a parked car |
 | 85 | ISSUE-NOV25.22-O152 | English or Hebrew (RTL) | Large; decide whether worth it |
 | 96 | ISSUE-NOV26.0-O163 | Sit for many seats: part 4, Feedback, left | `/effort high`; after 254.3 |
+| 100 | ISSUE-NOV29.36-O176 | Monitor's own trail after a reboot, app in the background | `/effort high`; next version; S21FE reboot consent |
 | 99 | ISSUE-NOV27.1-O166 | Relay traffic meter (Sensor keeps the month) | Relay, wire; `/effort medium`; after O133 |
 
 ## Open Gaps
@@ -65,6 +67,9 @@ One line each; the full text is in `DOCS/issue_details.md`. Active warning: Comp
 - **ISSUE-NOV22.10-O138 limits (Low)**: two alert styles (state, event), the strongest wins; chapter 272.2 on the S21FE.
 - **SIMP-NOV22.8-S1 limits (Low)**: rows older than the Sensor's 10,000-row buffer reach a returning Monitor only one per 10 s; the saving needs the Monitor really gone (its link is permanent, O122).
 - **ISSUE-NOV25.9-O140 limits (Low)**: every detector runs (battery, pushes of silent kinds), the score's fixed points, no new siren while unacknowledged; chapter 275.2.
+- **ISSUE-NOV29.36-O176 (Medium)**: after a reboot the Monitor's own trail waits for the app to be opened; the user wants it collected in the background (row 100, reverses O172's limit).
+- **ISSUE-NOV29.36-O177 (Low)**: the Monitor's Phone Setup has no "Pause app activity if unused" and no Samsung "Never sleeping apps" item, which the Sensor's has.
+- **ISSUE-NOV29.36-O178 (Low)**: Samsung's Never sleeping apps picker on the A15 does not list GPS Sensor, so the Sensor's step "Tick 'GPS Sensor' … Add" cannot be followed there.
 - **ISSUE-NOV27.30-O172 limits (Low)**: no location type from the boot start: the Monitor declares no background location (user decision 2026-11-29, O175), so its own trail waits for an opening; chapter 274.2.
 - **SIMP-NOV22.8-S2 limits (Low)**: a background spell's trail keeps one point per 10 s; fields outside the state set may alarm up to 10 s late; chapter 276.2.
 - **ISSUE-NOV29.33-O174 (Low)**: `BackfillContentionTest#testBackfillDeduplicationWithLatency` times out on the A15, also at Nov29.32.
