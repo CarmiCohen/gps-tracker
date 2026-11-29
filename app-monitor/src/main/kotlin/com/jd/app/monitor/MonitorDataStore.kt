@@ -59,6 +59,8 @@ class MonitorDataStore(private val context: Context) {
     private val trailThinnedTrackerKey = stringPreferencesKey("trail_thinned_tracker")
     private val trailThinnedUpToKey = longPreferencesKey("trail_thinned_up_to_ms")
     private val notifiedSetupWarningsKey = stringSetPreferencesKey("notified_setup_warnings")
+    private val pacedTrackerKey = stringPreferencesKey("paced_tracker")
+    private val pacedSpansKey = stringPreferencesKey("paced_spans")
 
     /**
      * The Sensor phone warnings the last setup notification covered, so each one is notified once, also across
@@ -106,6 +108,23 @@ class MonitorDataStore(private val context: Context) {
                 prefs[trailThinnedTrackerKey] = mark.trackerId
                 prefs[trailThinnedUpToKey] = mark.upToMs
             }
+        }
+    }
+
+    /** The Sensor's spans of rows paced on purpose, or null (SIMP-NOV22.8-S2). */
+    val pacedSpans: Flow<PacedSpans?> = context.monitorDataStore.data.map { prefs ->
+        val trackerId = prefs[pacedTrackerKey]
+        val spans = prefs[pacedSpansKey]
+        if (trackerId != null && spans != null) PacedSpans(trackerId, decodeSpans(spans)) else null
+    }
+
+    /** Adds the paced rows between [fromSeq] and [toSeq] of [trackerId] in one read and write, as [withPaced] does. */
+    suspend fun addPacedSpan(trackerId: String, fromSeq: Long, toSeq: Long, keepFromSeq: Long) {
+        context.monitorDataStore.edit { prefs ->
+            val stored = prefs[pacedTrackerKey]?.let { id -> PacedSpans(id, decodeSpans(prefs[pacedSpansKey].orEmpty())) }
+            val updated = stored.withPaced(trackerId, fromSeq, toSeq, keepFromSeq)
+            prefs[pacedTrackerKey] = updated.trackerId
+            prefs[pacedSpansKey] = updated.encodeSpans()
         }
     }
 

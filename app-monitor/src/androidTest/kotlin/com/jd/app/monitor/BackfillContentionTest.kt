@@ -136,6 +136,27 @@ class BackfillContentionTest {
         val secondReq = requestCapture.first { it.startSequenceId == 106L }
         assertEquals(109L, secondReq.endSequenceId)
     }
+
+    /** SIMP-NOV22.8-S2: holes the Sensor's pacing left are not asked for; the hole of a lost paced row is. */
+    @Test
+    fun pacedHolesAreNotRequestedButALostRowsHoleIs() = runBlocking {
+        val mockClient = signalingClient as FakeSignalingClient
+        val requests = MutableSharedFlow<BackfillRequest>(extraBufferCapacity = 10)
+        mockClient.onRequestBackfill = { requests.tryEmit(it) }
+        val device = "test-sensor-paced"
+        val startMs = System.currentTimeMillis()
+        fun row(seq: Long, pacedFrom: Long?) =
+            LocationUpdate(deviceId = device, sequenceId = seq, timestamp = startMs + seq * 1000L, lat = 1.0, lng = 1.0, pacedFromSeq = pacedFrom)
+
+        mockClient.emitTelemetry(row(1L, null))
+        mockClient.emitTelemetry(row(11L, 1L))
+        mockClient.emitTelemetry(row(21L, 11L))
+        mockClient.emitTelemetry(row(41L, 31L)) // Row 31 was lost.
+
+        val request = withTimeout(10_000) { requests.first() }
+        assertEquals(22L, request.startSequenceId)
+        assertEquals(40L, request.endSequenceId)
+    }
 }
 
 @Module
@@ -275,6 +296,8 @@ class FakeSignalingClient : SignalingClient {
     override suspend fun requestSitLearning(targetId: String, request: com.jd.core.shared.SitLearnRequest): Boolean = true
     override val sitExamplesFlow: StateFlow<Pair<String, com.jd.core.shared.SitExampleReport>?> = MutableStateFlow(null)
     override suspend fun sendSitExamples(report: com.jd.core.shared.SitExampleReport): Boolean = true
+    override val monitorViewFlow: Flow<com.jd.core.network.MonitorView> = MutableSharedFlow()
+    override suspend fun sendMonitorView(targetId: String, isForeground: Boolean): Boolean = true
 
     fun emitTelemetry(update: LocationUpdate) = deliver(_telemetryFlow, update)
 

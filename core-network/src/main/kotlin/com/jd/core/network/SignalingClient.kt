@@ -227,4 +227,13 @@ interface SignalingClient {
 
     /** Sensor: sends its sit examples to the Monitors of its room (ISSUE-NOV26.0-O163 part 2). Returns false when not connected. */
     suspend fun sendSitExamples(report: com.jd.core.shared.SitExampleReport): Boolean
+
+    /** Sensor: each view a Monitor of its room sends (SIMP-NOV22.8-S2). */
+    val monitorViewFlow: Flow<MonitorView>
+
+    /**
+     * Monitor: tells the tracker [targetId] whether this app is on the phone's screen (SIMP-NOV22.8-S2). Returns false
+     * when not connected.
+     */
+    suspend fun sendMonitorView(targetId: String, isForeground: Boolean): Boolean
 }

@@ -64,7 +64,12 @@ data class LocationUpdate(
     var sitForMs: Long? = null,
     var sitAgoMs: Long? = null,
     /** Alerts the Sensor's cool-down held back since the previous row, tamper evidence (ISSUE-NOV25.9-O140); `held`, live rows only. */
-    var heldBackAlerts: Int = 0
+    var heldBackAlerts: Int = 0,
+    /**
+     * The previous row sent, when the rows between it and this one were left out on purpose while the room's Monitors
+     * were in the background (SIMP-NOV22.8-S2): a Monitor does not ask for them; `pf`, live rows only.
+     */
+    var pacedFromSeq: Long? = null
 ) {
     /** Copy for holders that outlive a pooled instance, which is zeroed on release; every field is a value. */
     fun snapshot(): LocationUpdate = copy()
@@ -76,7 +81,7 @@ data class LocationUpdate(
         isBuffered = false; isHistoricalLkg = false; tempCelsius = null
         isThermalThrottled = false; cumulativeBytesSent = 0L; status = "VALID"; isNoiseDetectionOff = false; isCritical = false
         satsUsed = -1; satsInView = -1; meanCn0DbHz = null; noiseDbfs = null; lightLux = null; vibrationG = 0f
-        isSeated = false; sitForMs = null; sitAgoMs = null; heldBackAlerts = 0
+        isSeated = false; sitForMs = null; sitAgoMs = null; heldBackAlerts = 0; pacedFromSeq = null
     }
 }
 

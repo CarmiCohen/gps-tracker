@@ -152,6 +152,8 @@ class SensorService : Service(), SensorEventListener {
     @Volatile private var isMonitorOnline = false
     @Volatile private var isRelayConnected = false
     private val rowPacing = UnwatchedRowPacing() // SIMP-NOV22.8-S1
+    private val monitorViewers = MonitorViewers() // SIMP-NOV22.8-S2
+    private var wasWatched: Boolean? = null // Sensing loop only.
 
     // The minute's peaks for the Graphs (ISSUE-NOV10.8-O84 part 3): offered on the motion sensor thread, taken each minute.
     private val vibrationPeaks = PeakTracker()
@@ -613,7 +615,11 @@ class SensorService : Service(), SensorEventListener {
     private fun setupEventReporting() {
         signalingClient.isConnected.linkChanges().onEach { record(relayLinkEvent(it)) }.launchIn(serviceScope)
         signalingClient.viewerStatusFlow.linkChanges().onEach { record(monitorLinkEvent(it)) }.launchIn(serviceScope)
-        signalingClient.viewerStatusFlow.onEach { isMonitorOnline = it }.launchIn(serviceScope)
+        signalingClient.viewerStatusFlow.onEach {
+            if (!it) monitorViewers.onRoomEmpty()
+            isMonitorOnline = it
+        }.launchIn(serviceScope)
+        signalingClient.monitorViewFlow.onEach { monitorViewers.onView(it.monitorId, it.isForeground, SystemClock.elapsedRealtime()) }.launchIn(serviceScope)
         signalingClient.isConnected.onEach { isRelayConnected = it }.launchIn(serviceScope)
         // Each Monitor once per run: two Monitors with open screens take turns as the one heard last (ISSUE-NOV22.7-O135).
         val heardMonitors = mutableSetOf<String>()
@@ -1081,7 +1087,14 @@ class SensorService : Service(), SensorEventListener {
                 if (pendingAlarms.isNotEmpty()) orchestrator.preemptLoop("sensing_loop")
                 
                 forensicBuffer.writeTrace(update)
-                if (rowPacing.shouldSend(isRelayConnected, isMonitorOnline, update.isCritical, SystemClock.elapsedRealtime())) {
+                val nowElapsedMs = SystemClock.elapsedRealtime()
+                val isMonitorInRoom = isMonitorOnline
+                val isWatched = monitorViewers.isWatched(isMonitorInRoom, nowElapsedMs)
+                if (isWatched != wasWatched) {
+                    SystemLogger.i("SensorService", "Rows: ${if (isWatched) "every row, a Monitor is on screen" else "one per 10 s, no Monitor on screen"} (Monitor in room: $isMonitorInRoom)")
+                    wasWatched = isWatched
+                }
+                if (rowPacing.shouldSend(update, isRelayConnected, isMonitorInRoom, isWatched, nowElapsedMs)) {
                     signalingClient.sendTelemetry(update)
                 }
                 refreshSamplingRate(preempt = false) // An alarm starts the window at once; its end is seen within a second.

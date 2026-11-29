@@ -209,11 +209,19 @@ class MonitorRepository @Inject constructor(
         val entity = update.toEntity()
         if (!dataStore.trailClear.first().keeps(entity)) return
 
+        // Rows the Sensor left out while no Monitor was on screen are not asked for (SIMP-NOV22.8-S2); stored before
+        // the row, so no scan sees the hole first.
+        val pacedFrom = update.pacedFromSeq
+        if (pacedFrom != null && pacedFrom < update.sequenceId - 1) {
+            dataStore.addPacedSpan(update.deviceId, pacedFrom, update.sequenceId, trailDao.getFirstSequenceId(update.deviceId) ?: Long.MIN_VALUE)
+        }
+
         // Stored first: a hole can only be read from the table once a newer row exists.
         trailDao.insert(entity)
         liveRows.incrementAndGet()
 
-        val isSequenceJump = update.sequenceId > lastSeq + 1
+        val isPacedJump = pacedFrom != null && pacedFrom <= lastSeq
+        val isSequenceJump = update.sequenceId > lastSeq + 1 && !isPacedJump
         if (isSequenceJump || System.currentTimeMillis() - lastScanMs >= GAP_RESCAN_MS) {
             gapScans.trySend(update.deviceId)
         }
@@ -234,11 +242,13 @@ class MonitorRepository @Inject constructor(
      * The holes worth requesting. A table at the cap has been pruned by time, so neither its missing start nor a
      * hole ending at its oldest row by time is a gap: after a Sensor counter reset the run above the low rows is the
      * oldest, and each prune widens that hole past the range already answered (ISSUE-NOV15.6-O100 part 6). Holes,
-     * and a missing start, older than the thinned-up-to mark were made by thinning (ISSUE-NOV27.1-O168).
+     * and a missing start, older than the thinned-up-to mark were made by thinning (ISSUE-NOV27.1-O168), holes inside a paced span by
+     * the Sensor's pacing (SIMP-NOV22.8-S2).
      */
     private suspend fun findGaps(deviceId: String): List<SequenceGap> {
         val thinnedUpToMs = dataStore.trailThinned.first().upToMsOf(deviceId) ?: Long.MIN_VALUE
-        val gaps = trailDao.getSequenceGaps(deviceId, thinnedUpToMs)
+        val paced = dataStore.pacedSpans.first()
+        val gaps = trailDao.getSequenceGaps(deviceId, thinnedUpToMs).filterNot { paced.covers(deviceId, it) }
         val first = trailDao.getFirstSequenceId(deviceId) ?: return gaps
         if ((trailDao.getFirstSequenceTime(deviceId) ?: Long.MAX_VALUE) < thinnedUpToMs) return gaps
 

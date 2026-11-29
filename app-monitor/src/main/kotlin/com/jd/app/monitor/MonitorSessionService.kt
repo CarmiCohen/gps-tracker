@@ -6,6 +6,7 @@ import android.os.IBinder
 import com.google.firebase.messaging.FirebaseMessaging
 import com.jd.core.network.ForensicIdentityManager
 import com.jd.core.network.SignalingClient
+import com.jd.core.network.monitorViewReports
 import com.jd.core.network.peerDeliveries
 import com.jd.core.shared.EventLog
 import com.jd.core.shared.ForensicIdentity
@@ -45,6 +46,7 @@ class MonitorSessionService : Service() {
     @Inject lateinit var driveQuestion: DriveQuestion
     @Inject lateinit var ownTrail: OwnTrailRecorder
     @Inject lateinit var locationSource: MonitorLocationSource
+    @Inject lateinit var foreground: MonitorForeground
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var signalingJob: Job? = null
@@ -149,6 +151,12 @@ class MonitorSessionService : Service() {
                         val sent = signalingClient.requestSensorEvents(targetId, afterMs)
                         SystemLogger.i("MonitorService", "Sensor events missed: asked for those after $afterMs: $sent")
                     }
+                }
+            }
+            // The Sensor sends every row only while a Monitor is on screen (SIMP-NOV22.8-S2).
+            launch {
+                monitorViewReports(foreground.isForeground, signalingClient.isConnected).collect { isForeground ->
+                    signalingClient.sendMonitorView(targetId, isForeground)
                 }
             }
             launch {

@@ -109,6 +109,9 @@ class SocketioSignalingClient @Inject constructor(
     private val _sitExamplesFlow = MutableStateFlow<Pair<String, com.jd.core.shared.SitExampleReport>?>(null) // ISSUE-NOV26.0-O163
     override val sitExamplesFlow: StateFlow<Pair<String, com.jd.core.shared.SitExampleReport>?> = _sitExamplesFlow.asStateFlow()
 
+    private val _monitorViewFlow = MutableSharedFlow<MonitorView>(extraBufferCapacity = 16) // SIMP-NOV22.8-S2
+    override val monitorViewFlow: SharedFlow<MonitorView> = _monitorViewFlow.asSharedFlow()
+
     private val _monitorIdFlow = MutableStateFlow<String?>(null) // ISSUE-NOV22.7-O135; disconnect keeps it.
     override val monitorIdFlow: StateFlow<String?> = _monitorIdFlow.asStateFlow()
 
@@ -243,7 +246,8 @@ class SocketioSignalingClient @Inject constructor(
                 val data = args.getOrNull(0) as? JSONObject ?: return@on
                 // One decoder reads the type once (SIMP-NOV15.3-S1).
                 val message = SettingsWire.decode(data)
-                SettingsWire.monitorIdOf(data, message)?.takeIf { it != currentDeviceId }?.let { _monitorIdFlow.value = it }
+                val monitorId = SettingsWire.monitorIdOf(data, message)
+                monitorId?.takeIf { it != currentDeviceId }?.let { _monitorIdFlow.value = it }
                 when (message) {
                     is SettingsMessage.Geofence -> _geofenceFlow.tryEmit(message.config)
                     is SettingsMessage.Behaviour -> _sensorBehaviourFlow.tryEmit(message.behaviour)
@@ -256,6 +260,7 @@ class SocketioSignalingClient @Inject constructor(
                     is SettingsMessage.GraphSamples -> _graphSamplesFlow.tryEmit(message.batch)
                     is SettingsMessage.SitLearn -> _sitLearnRequestFlow.tryEmit(message.request)
                     is SettingsMessage.SitExamples -> _sitExamplesFlow.value = message.sensorId to message.report
+                    is SettingsMessage.View -> _monitorViewFlow.tryEmit(MonitorView(monitorId.orEmpty(), message.isForeground))
                     null -> Unit
                 }
             }
@@ -508,6 +513,9 @@ class SocketioSignalingClient @Inject constructor(
     override suspend fun sendSitExamples(report: com.jd.core.shared.SitExampleReport): Boolean =
         emitFromSensor { deviceId -> SitExamplesWire.encode(deviceId, report) }
 
+    override suspend fun sendMonitorView(targetId: String, isForeground: Boolean): Boolean =
+        emitFromMonitor { MonitorViewWire.encode(targetId, isForeground) }
+
     /**
      * The one sender of every data event (SIMP-NOV22.9-S1): the payload leaves and its size counts towards
      * [bytesSent], so no event can be sent uncounted. Only the push-token control messages bypass it.
@@ -552,7 +560,7 @@ object LocationRowWire {
     /**
      * One row as the Sensor sends it, live or as backfill. [live] adds what the forensic buffer does not keep:
      * `noiseOff`, the sitting period's `seated`, `sitFor` and `sitAgo` (ISSUE-NOV29.4-O173), the cool-down's `held`
-     * (ISSUE-NOV25.9-O140), and `crit`, which tells the
+     * (ISSUE-NOV25.9-O140), the pacing's `pf` (SIMP-NOV22.8-S2), and `crit`, which tells the
      * relay to push the row to the Monitors as well (ISSUE-NOV10.8-O86).
      * Satellites, signal and noise travel on both since Nov17.3 (ISSUE-NOV15.5-O99 part 2); a value not known is left out.
      * Backfilled battery, charging and temperature are real since Nov17.7 (ISSUE-NOV17.3-O102); since Nov23.1 battery and
@@ -585,6 +593,7 @@ object LocationRowWire {
             update.sitForMs?.let { put("sitFor", it) }
             update.sitAgoMs?.let { put("sitAgo", it) }
             if (update.heldBackAlerts > 0) put("held", update.heldBackAlerts) // ISSUE-NOV25.9-O140
+            update.pacedFromSeq?.let { put("pf", it) } // SIMP-NOV22.8-S2
         }
     }
 
@@ -617,7 +626,8 @@ object LocationRowWire {
             isSeated = data.optBoolean("seated", false),
             sitForMs = if (data.has("sitFor")) data.optLong("sitFor") else null,
             sitAgoMs = if (data.has("sitAgo")) data.optLong("sitAgo") else null,
-            heldBackAlerts = data.optInt("held", 0) // Absent before Nov29.32 and from backfill (ISSUE-NOV25.9-O140).
+            heldBackAlerts = data.optInt("held", 0), // Absent before Nov29.32 and from backfill (ISSUE-NOV25.9-O140).
+            pacedFromSeq = if (data.has("pf")) data.optLong("pf") else null // Absent before Nov29.33 and from backfill.
         )
     }
 

@@ -1,15 +1,30 @@
 package com.jd.app.sensor
 
+import com.jd.core.shared.LocationUpdate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** SIMP-NOV22.8-S1: while no Monitor watches, one row per 10 s goes to the relay; alarm rows always go. */
+/**
+ * SIMP-NOV22.8-S1, SIMP-NOV22.8-S2: while nobody looks at a Monitor one row per 10 s goes to the relay; alarm rows,
+ * held-back alerts and state changes always go; rows left out while a Monitor was in the room are named as paced.
+ */
 class UnwatchedRowPacingTest {
 
-    private fun sentOf(pacing: UnwatchedRowPacing, seconds: IntRange, connected: Boolean = true, watched: Boolean = false) =
-        seconds.count { pacing.shouldSend(connected, watched, isCritical = false, nowMs = it * 1000L) }
+    private fun row(seq: Long) = LocationUpdate(sequenceId = seq)
+
+    private fun UnwatchedRowPacing.send(
+        row: LocationUpdate,
+        atS: Int,
+        connected: Boolean = true,
+        inRoom: Boolean = true,
+        watched: Boolean = false
+    ) = shouldSend(row, connected, inRoom, watched, nowMs = atS * 1000L)
+
+    private fun sentOf(pacing: UnwatchedRowPacing, seconds: IntRange, connected: Boolean = true, inRoom: Boolean = true, watched: Boolean = false) =
+        seconds.count { pacing.send(row(it.toLong()), it, connected, inRoom, watched) }
 
     @Test
     fun whileWatchedEveryRowGoes() {
@@ -19,6 +34,7 @@ class UnwatchedRowPacingTest {
     @Test
     fun whileUnwatchedOneRowPerTenSecondsGoes() {
         assertEquals(6, sentOf(UnwatchedRowPacing(), 0 until 60))
+        assertEquals(6, sentOf(UnwatchedRowPacing(), 0 until 60, inRoom = false))
     }
 
     @Test
@@ -29,18 +45,65 @@ class UnwatchedRowPacingTest {
     @Test
     fun anAlarmRowAlwaysGoesAndRestartsTheInterval() {
         val pacing = UnwatchedRowPacing()
-        assertTrue(pacing.shouldSend(true, false, isCritical = false, nowMs = 0L))
-        assertTrue(pacing.shouldSend(true, false, isCritical = true, nowMs = 3_000L))
-        assertFalse(pacing.shouldSend(true, false, isCritical = false, nowMs = 12_000L))
-        assertTrue(pacing.shouldSend(true, false, isCritical = false, nowMs = 13_000L))
+        assertTrue(pacing.send(row(0), 0))
+        assertTrue(pacing.send(row(3).apply { isCritical = true }, 3))
+        assertFalse(pacing.send(row(12), 12))
+        assertTrue(pacing.send(row(13), 13))
+    }
+
+    @Test
+    fun aRowWithHeldBackAlertsAlwaysGoes() {
+        val pacing = UnwatchedRowPacing()
+        assertTrue(pacing.send(row(0), 0))
+        assertTrue(pacing.send(row(2).apply { heldBackAlerts = 2 }, 2))
+    }
+
+    @Test
+    fun aChangedStateGoesAtOnce() {
+        val pacing = UnwatchedRowPacing()
+        assertTrue(pacing.send(row(0).apply { isPluggedIn = true }, 0))
+        assertFalse(pacing.send(row(1).apply { isPluggedIn = true }, 1))
+        assertTrue("Charger pulled", pacing.send(row(2).apply { isPluggedIn = false }, 2))
+        assertTrue("Fix lost", pacing.send(row(3).apply { isPluggedIn = false; status = "NO_FIX" }, 3))
+        assertFalse(pacing.send(row(4).apply { isPluggedIn = false; status = "NO_FIX" }, 4))
     }
 
     @Test
     fun aMonitorComingBackGetsTheNextRowAtOnce() {
         val pacing = UnwatchedRowPacing()
-        assertTrue(pacing.shouldSend(true, false, false, 0L))
-        assertFalse(pacing.shouldSend(true, false, false, 1_000L))
-        assertTrue(pacing.shouldSend(true, true, false, 2_000L))
-        assertTrue(pacing.shouldSend(true, true, false, 3_000L))
+        assertTrue(pacing.send(row(0), 0))
+        assertFalse(pacing.send(row(1), 1))
+        assertTrue(pacing.send(row(2), 2, watched = true))
+        assertTrue(pacing.send(row(3), 3, watched = true))
+    }
+
+    @Test
+    fun rowsLeftOutWhileAMonitorIsInTheRoomAreNamedAsPaced() {
+        val pacing = UnwatchedRowPacing()
+        assertTrue(pacing.send(row(100), 0))
+        for (s in 1..9) assertFalse(pacing.send(row(100L + s), s))
+        val next = row(110)
+        assertTrue(pacing.send(next, 10))
+        assertEquals(100L, next.pacedFromSeq)
+    }
+
+    @Test
+    fun aRowAfterNoneLeftOutIsNotPaced() {
+        val pacing = UnwatchedRowPacing()
+        assertTrue(pacing.send(row(1), 0, watched = true))
+        val next = row(2)
+        assertTrue(pacing.send(next, 1, watched = true))
+        assertNull(next.pacedFromSeq)
+    }
+
+    @Test
+    fun rowsLeftOutWhileTheRoomWasEmptyAreNotPacedSoAReturningMonitorFillsThem() {
+        val pacing = UnwatchedRowPacing()
+        assertTrue(pacing.send(row(100), 0))
+        assertFalse(pacing.send(row(101), 1, inRoom = false))
+        assertFalse(pacing.send(row(102), 2))
+        val next = row(103)
+        assertTrue(pacing.send(next, 3, watched = true))
+        assertNull(next.pacedFromSeq)
     }
 }

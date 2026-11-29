@@ -42,6 +42,9 @@ sealed interface SettingsMessage {
 
     /** The Sensor [sensorId]'s sit examples (ISSUE-NOV26.0-O163 part 2). */
     data class SitExamples(val sensorId: String, val report: com.jd.core.shared.SitExampleReport) : SettingsMessage
+
+    /** A Monitor's app is or is not on its phone's screen (SIMP-NOV22.8-S2). */
+    data class View(val isForeground: Boolean) : SettingsMessage
 }
 
 /**
@@ -63,6 +66,7 @@ object SettingsWire {
         GraphSamplesWire.TYPE -> GraphSamplesWire.decode(data)?.let(SettingsMessage::GraphSamples)
         SitLearnWire.TYPE -> SitLearnWire.decode(data)?.let(SettingsMessage::SitLearn)
         SitExamplesWire.TYPE -> SitExamplesWire.decode(data)?.let { (id, report) -> SettingsMessage.SitExamples(id, report) }
+        MonitorViewWire.TYPE -> MonitorViewWire.decode(data)?.let(SettingsMessage::View)
         else -> null
     }
 
@@ -79,7 +83,7 @@ object SettingsWire {
     fun monitorIdOf(data: JSONObject, message: SettingsMessage?): String? = when (message) {
         is SettingsMessage.Geofence, is SettingsMessage.Behaviour, is SettingsMessage.EventsRequest,
         is SettingsMessage.InfoRequest, is SettingsMessage.GraphRequest,
-        is SettingsMessage.SitLearn -> data.optString(FROM).takeIf { it.isNotBlank() }
+        is SettingsMessage.SitLearn, is SettingsMessage.View -> data.optString(FROM).takeIf { it.isNotBlank() }
         else -> null
     }
 }

@@ -1,22 +1,61 @@
 package com.jd.app.sensor
 
+import com.jd.core.shared.LocationUpdate
+
 /**
- * Which rows go to the relay (SIMP-NOV22.8-S1). While the relay says no Monitor is in the room, a live row reaches
- * nobody, so only one row per [intervalMs] goes, enough for the relay's last state and its silence watch; alarm rows
- * always go. Every row is still stored in the forensic buffer, and a Monitor that comes back fills the holes by
- * backfill. While offline every row is queued as before: the viewer status is unknown then.
+ * Which rows go to the relay (SIMP-NOV22.8-S1, SIMP-NOV22.8-S2). While nobody looks at a Monitor (no Monitor in the
+ * room, or all of them in the background), a live row reaches no eye, so only one row per [intervalMs] goes, enough for
+ * the relay's last state, its silence watch and a background Monitor's alarms. Always sent: alarm rows, rows with
+ * alerts held back by the cool-down, and a row whose state differs from the last row sent, so a state alarm (charger,
+ * fix, microphone, sit) starts without the interval's delay. Every row is still stored in the forensic buffer.
+ *
+ * Rows left out while a Monitor was in the room are paced on purpose: the next row sent names the previous one
+ * ([LocationUpdate.pacedFromSeq]) and the Monitor does not ask for them. Rows left out while the room was empty are
+ * not named, so a Monitor that comes back fills them by backfill. While offline every row is queued as before.
  *
  * Not thread safe: the sensing loop alone calls it.
  */
 class UnwatchedRowPacing(private val intervalMs: Long = UNWATCHED_ROW_INTERVAL_MS) {
     private var lastSentMs: Long? = null
+    private var lastSentSeq: Long? = null
+    private var lastSentState: RowState? = null
+    private var hasSkipped = false
+    private var hasSkippedWithoutMonitor = false
 
-    /** Whether the row taken at [nowMs] (monotonic) goes to the relay; a row that goes restarts the interval. */
-    fun shouldSend(isConnected: Boolean, isWatched: Boolean, isCritical: Boolean, nowMs: Long): Boolean {
+    /**
+     * Whether [update], taken at [nowMs] (monotonic), goes to the relay; a row that goes restarts the interval and may
+     * get [LocationUpdate.pacedFromSeq].
+     */
+    fun shouldSend(update: LocationUpdate, isConnected: Boolean, isMonitorInRoom: Boolean, isWatched: Boolean, nowMs: Long): Boolean {
+        val state = RowState.of(update)
         val last = lastSentMs
-        val send = !isConnected || isWatched || isCritical || last == null || nowMs - last >= intervalMs
-        if (send) lastSentMs = nowMs
-        return send
+        val send = !isConnected || isWatched || update.isCritical || update.heldBackAlerts > 0 ||
+            last == null || nowMs - last >= intervalMs || state != lastSentState
+        if (!send) {
+            hasSkipped = true
+            if (!isMonitorInRoom) hasSkippedWithoutMonitor = true
+            return false
+        }
+        if (hasSkipped && !hasSkippedWithoutMonitor) update.pacedFromSeq = lastSentSeq
+        lastSentMs = nowMs
+        lastSentSeq = update.sequenceId
+        lastSentState = state
+        hasSkipped = false
+        hasSkippedWithoutMonitor = false
+        return true
+    }
+
+    /** What the Monitor's state alarms read from a row. */
+    private data class RowState(
+        val status: String,
+        val isPluggedIn: Boolean?,
+        val isCharging: Boolean,
+        val isNoiseDetectionOff: Boolean,
+        val isSeated: Boolean
+    ) {
+        companion object {
+            fun of(row: LocationUpdate) = RowState(row.status, row.isPluggedIn, row.isCharging, row.isNoiseDetectionOff, row.isSeated)
+        }
     }
 
     companion object {

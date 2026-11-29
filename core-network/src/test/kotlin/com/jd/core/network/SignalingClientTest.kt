@@ -77,6 +77,8 @@ class SignalingClientTest {
             override suspend fun requestSitLearning(targetId: String, request: com.jd.core.shared.SitLearnRequest) = true
             override val sitExamplesFlow = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, com.jd.core.shared.SitExampleReport>?>(null)
             override suspend fun sendSitExamples(report: com.jd.core.shared.SitExampleReport) = true
+            override val monitorViewFlow = kotlinx.coroutines.flow.emptyFlow<MonitorView>()
+            override suspend fun sendMonitorView(targetId: String, isForeground: Boolean) = true
         }
 
         assertFalse("Should start disconnected", mockClient.isConnected.first())
