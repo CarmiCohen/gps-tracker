@@ -179,27 +179,40 @@ internal fun SensorPhoneSetupOverlay(
                 when (item) {
                     SensorSetupItem.PRECISE_LOCATION -> SetupStatusItem(
                         "$number. ${item.label}", granted,
-                        "Tracking needs precise location. In App info > Permissions > Location, turn on 'Use precise location'.",
+                        "Tracking needs precise location. On the App info page:\n" +
+                            "1. Tap 'Permissions', then 'Location'.\n" +
+                            "2. Turn on the switch 'Use precise location'.\n" +
+                            "3. Press Back until you return here.",
                         "Open App Info"
                     ) { open(appInfo()) }
                     SensorSetupItem.BACKGROUND_LOCATION -> SetupStatusItem(
                         "$number. ${item.label}", granted,
-                        "Lets a Sensor restarted after a reboot track at once, without a tap on its notification.",
+                        "Lets a Sensor restarted after a reboot track at once, without a tap on its notification.\n" +
+                            "1. Tap the button; the 'Location permission' page opens.\n" +
+                            "2. Choose 'Allow all the time'.\n" +
+                            "3. Press Back to return here.",
                         "Allow All the Time"
                     ) { backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
                     SensorSetupItem.MICROPHONE -> SetupStatusItem(
                         "$number. ${item.label}", granted,
-                        "Used to detect noise. Without it the Sensor runs without noise detection.",
+                        "Used to detect noise. Without it the Sensor runs without noise detection.\n" +
+                            "1. Tap the button; a question opens.\n" +
+                            "2. Tap 'While using the app'.",
                         "Grant Microphone"
                     ) { microphoneLauncher.launch(OPTIONAL_MICROPHONE_PERMISSION) }
                     SensorSetupItem.NOTIFICATIONS -> SetupStatusItem(
                         "$number. ${item.label}", granted,
-                        "Android shows the running Sensor as a notification; after a reboot, a tap on it lets the Sensor take location and the microphone.",
+                        "Android shows the running Sensor as a notification; after a reboot, a tap on it lets the Sensor take location and the microphone. The 'GPS Sensor' notification page opens:\n" +
+                            "1. Turn on the top switch 'Allow notifications'.\n" +
+                            "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed.\n" +
+                            "3. Press Back until you return here.",
                         "Open Notification Settings"
                     ) { open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
                     SensorSetupItem.BATTERY_UNRESTRICTED -> SetupStatusItem(
                         "$number. ${item.label}", granted,
-                        "Keeps Android from putting the Sensor to sleep in the background.",
+                        "Keeps Android from putting the Sensor to sleep in the background.\n" +
+                            "1. Tap the button; a question 'Let app always run in background?' opens.\n" +
+                            "2. Tap 'Allow'.",
                         "Allow Unrestricted"
                     ) {
                         @android.annotation.SuppressLint("BatteryLife") // The Sensor must run all the time.
@@ -208,12 +221,20 @@ internal fun SensorPhoneSetupOverlay(
                     }
                     SensorSetupItem.KEEP_WHEN_UNUSED -> SetupStatusItem(
                         "$number. ${item.label}", granted,
-                        "The Sensor is rarely opened. In App info, turn off 'Pause app activity if unused' (on some phones 'Remove permissions if app is unused'), or Android stops it after a few months.",
+                        "The Sensor is rarely opened; Android would stop it after a few months. On the App info page:\n" +
+                            "1. Find the row 'Pause app activity if unused'. On Samsung it is the row whose second line reads 'Remove permissions if app is unused', in the first group of rows.\n" +
+                            "2. Turn its switch off.\n" +
+                            "3. Press Back to return here.",
                         "Open App Info"
                     ) { open(appInfo()) }
                     SensorSetupItem.SAMSUNG_NEVER_SLEEPING -> SetupStatusItem(
                         "$number. ${item.label}", granted,
-                        "Samsung puts apps to sleep on its own. In Battery > Background usage limits, add GPS Sensor to 'Never sleeping apps' and keep it out of 'Sleeping apps' and 'Deep sleeping apps'. Android does not let the app read this list: check it yourself.",
+                        "Samsung puts apps to sleep on its own. Android does not let the app read these lists, so this item always shows 'Check yourself'. The Samsung Battery page opens:\n" +
+                            "1. Scroll down and tap 'Background usage limits'.\n" +
+                            "2. Tap 'Never sleeping apps', then the '+' at the top of the screen.\n" +
+                            "3. Tick 'GPS Sensor' in the list and tap 'Add'.\n" +
+                            "4. Press Back, open 'Sleeping apps' and then 'Deep sleeping apps'. If 'GPS Sensor' is listed, tap the three dots at the top, tap 'Remove' and select it.\n" +
+                            "5. Press Back until you return here.",
                         "Open Samsung Battery"
                     ) {
                         try {
@@ -224,7 +245,10 @@ internal fun SensorPhoneSetupOverlay(
                     }
                     SensorSetupItem.NOTIFICATION_ACCESS -> SetupStatusItem(
                         "$number. ${item.label}", granted,
-                        "Lets the Sensor tell a silent notification's vibration from a knock at the highest sensitivity settings. Only the fact that a notification vibrates is used; its content is not read.",
+                        "Lets the Sensor tell a silent notification's vibration from a knock at the highest sensitivity settings. Only the fact that a notification vibrates is used; its content is not read.\n" +
+                            "1. Tap the button; the 'Notification access' list opens.\n" +
+                            "2. Turn on the switch at the end of the 'GPS Sensor' row, and tap 'Allow' if a question appears.\n" +
+                            "3. Press Back to return here.",
                         "Grant Notification Access"
                     ) { open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                 }

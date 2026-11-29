@@ -1,0 +1,19 @@
+Nov29.35 - EXACT PHONE SETUP STEPS (ISSUE-NOV25.25-O159)
+
+Each item of the Monitor's and the Sensor's Phone Setup now lists numbered steps,
+written from the real pages on the A15 (Sensor, Samsung Battery) and the S21FE
+(Monitor), both One UI in Hebrew:
+- Appear on top and Do not disturb: the switch is in the app's list row, no tap on
+  the name needed; full screen: the switch is `Allow permission`.
+- Notifications: top switch `Allow notifications`, then `Notification categories`.
+- Samsung `Never sleeping apps`: Battery > Background usage limits > Never sleeping
+  apps > `+` > tick GPS Sensor > Add; Sleeping and Deep sleeping apps: three dots >
+  Remove.
+- Location: Permissions > Location > `Allow all the time`, `Use precise location`.
+Unverified on a phone: the Sensor's microphone question (`While using the app`), the
+Do not disturb confirmation, the categories page, the Remove selection (chapter 256.2).
+
+Tests: SetupNavigationTest.phoneSetupItemsListTheStepsOnTheOpenedPage (new) and
+phoneSetupNamesStepsAndHasNoSirenTest (wording updated), 10 tests on the A15;
+SensorPhoneSetupStepsTest.everyShownItemNamesItsSteps (new) on the A15; full unit
+suite 1498 passed (run_tests.ps1).

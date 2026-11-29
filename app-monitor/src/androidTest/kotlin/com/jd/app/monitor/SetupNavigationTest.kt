@@ -67,6 +67,24 @@ class SetupNavigationTest {
 
     private fun openPhoneSetup() = openFromSetup("PHONE", phoneSetupTitle)
 
+    /** Each Phone Setup item lists the exact steps to take on the page its button opens (ISSUE-NOV25.25-O159). */
+    @Test
+    fun phoneSetupItemsListTheStepsOnTheOpenedPage() {
+        openPhoneSetup()
+        listOf(
+            "1. Tap 'Permissions', then 'Location'.",
+            "2. Choose 'Allow all the time'.",
+            "1. Tap the button. If a dialog opens, tap 'Allow'.",
+            "2. Turn on the switch at the end of its row. If the row has no switch, tap the name and turn on 'Allow permission'.",
+            "1. Turn on the top switch 'Allow notifications'.",
+            "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed.",
+            "2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears.",
+            "3. Tap DONE when finished."
+        ).forEach { step ->
+            composeRule.onNodeWithText(step, substring = true).assertExists()
+        }
+    }
+
     private fun assertBackOnMap(title: String = phoneSetupTitle) {
         composeRule.onNodeWithText(title).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Setup").assertExists()
@@ -115,7 +133,7 @@ class SetupNavigationTest {
         openPhoneSetup()
         composeRule.onNodeWithText("Phone Setup & Capabilities").assertDoesNotExist()
         composeRule.onNodeWithText("Test Remote Alarm Overlay").assertDoesNotExist()
-        composeRule.onNodeWithText("Permissions > Location > 'Allow all the time'", substring = true).assertExists()
+        composeRule.onNodeWithText("2. Choose 'Allow all the time'.", substring = true).assertExists()
         composeRule.onNodeWithText("Allow Unrestricted").assertExists()
         composeRule.onNodeWithText("Open Notification Settings").assertExists()
         Espresso.pressBack()

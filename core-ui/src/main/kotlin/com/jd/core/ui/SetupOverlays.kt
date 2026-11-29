@@ -173,8 +173,11 @@ fun PhoneSetupOverlay(
             // Each item names the exact steps on the screen its button opens (ISSUE-NOV25.25-O159).
             SetupGuideSection(
                 title = "1. Location",
-                description = "For this phone's own trail, also after a reboot. In App info: Permissions > Location > " +
-                    "'Allow all the time', and turn on 'Use precise location'.",
+                description = "For this phone's own trail, also after a reboot. On the App info page:\n" +
+                    "1. Tap 'Permissions', then 'Location'.\n" +
+                    "2. Choose 'Allow all the time'.\n" +
+                    "3. Turn on 'Use precise location'.\n" +
+                    "4. Press Back until you return here.",
                 buttonText = "Open App Info",
                 onClick = onOpenAppInfo,
                 icon = Icons.Default.Info
@@ -184,8 +187,9 @@ fun PhoneSetupOverlay(
 
             SetupGuideSection(
                 title = "2. Battery Unrestricted",
-                description = "Keeps Android from putting the Monitor to sleep in the background. Tap 'Allow' in the dialog " +
-                    "that opens; no dialog means it is already allowed. To check: App info > Battery > 'Unrestricted'.",
+                description = "Keeps Android from putting the Monitor to sleep in the background.\n" +
+                    "1. Tap the button. If a dialog opens, tap 'Allow'. No dialog means it is already allowed.\n" +
+                    "2. To check, open App info (item 1), tap 'Battery' and look for 'Unrestricted'.",
                 buttonText = "Allow Unrestricted",
                 onClick = onOpenBatterySettings,
                 icon = Icons.Default.Settings
@@ -195,8 +199,10 @@ fun PhoneSetupOverlay(
 
             SetupGuideSection(
                 title = "3. Appear on Top",
-                description = "Lets an alarm open its screen over other apps. In the list that opens, tap GPS Monitor " +
-                    "and turn on 'Allow permission' (on Samsung the switch beside GPS Monitor).",
+                description = "Lets an alarm open its screen over other apps. The 'Appear on top' list opens:\n" +
+                    "1. Scroll to 'GPS Monitor'.\n" +
+                    "2. Turn on the switch at the end of its row. If the row has no switch, tap the name and turn on 'Allow permission'.\n" +
+                    "3. Press Back to return here.",
                 buttonText = "Open Appear on Top",
                 onClick = onOpenOverlayPermission,
                 icon = Icons.Default.Build
@@ -206,8 +212,10 @@ fun PhoneSetupOverlay(
 
             SetupGuideSection(
                 title = "4. Notifications",
-                description = "Shows the running session and the alarms. On the page that opens, turn on 'Allow notifications' " +
-                    "and keep every category on.",
+                description = "Shows the running session and the alarms. The 'GPS Monitor' notification page opens:\n" +
+                    "1. Turn on the top switch 'Allow notifications'.\n" +
+                    "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed.\n" +
+                    "3. Press Back until you return here.",
                 buttonText = "Open Notification Settings",
                 onClick = onOpenNotificationSettings,
                 icon = Icons.Default.Notifications
@@ -217,8 +225,10 @@ fun PhoneSetupOverlay(
 
             SetupGuideSection(
                 title = "5. Do Not Disturb Access",
-                description = "Lets the siren sound in Do not disturb mode. In the list that opens, tap GPS Monitor " +
-                    "and turn on 'Allow Do not disturb'.",
+                description = "Lets the siren sound in Do not disturb mode. The 'Do not disturb access' list opens:\n" +
+                    "1. Scroll to 'GPS Monitor'.\n" +
+                    "2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears.\n" +
+                    "3. Press Back to return here.",
                 buttonText = "Open Do Not Disturb Access",
                 onClick = onOpenDndSettings,
                 icon = Icons.Default.Star
@@ -228,8 +238,9 @@ fun PhoneSetupOverlay(
                 Spacer(Modifier.height(12.dp))
                 SetupGuideSection(
                     title = "6. Full-Screen Alarms",
-                    description = "Lets an alarm open its screen over the lock screen. On the page that opens, turn on " +
-                        "'Allow full screen notifications'.",
+                    description = "Lets an alarm open its screen over the lock screen. The 'Full screen notifications' page opens:\n" +
+                        "1. Turn on the switch 'Allow permission' under the GPS Monitor name.\n" +
+                        "2. Press Back to return here.",
                     buttonText = "Open Full-Screen Setting",
                     onClick = onOpenFullScreenIntentSettings,
                     icon = Icons.Default.Lock
@@ -240,7 +251,10 @@ fun PhoneSetupOverlay(
                 Spacer(Modifier.height(12.dp))
                 SetupGuideSection(
                     title = "$lastItemNumber. Home Points & Geofence Definition",
-                    description = "Define secure zones on the map. Current defined home points: $homePointsCount",
+                    description = "Define secure zones on the map. Current defined home points: $homePointsCount.\n" +
+                        "1. Tap the button; the map opens in home-point editing.\n" +
+                        "2. Tap the map to add a point, or tap a point to remove it.\n" +
+                        "3. Tap DONE when finished.",
                     buttonText = "Open Map",
                     onClick = {
                         onClose()
