@@ -83,7 +83,7 @@ class MonitorSessionService : Service() {
         }
         val current = foregroundType
         if (current != null && (current and LOCATION_TYPE) != 0) return
-        for (type in sessionForegroundTypes(locationSource.hasPermission(), isForeground = current != null)) {
+        for (type in sessionForegroundTypes(android.os.Build.VERSION.SDK_INT, locationSource.hasPermission(), isForeground = current != null)) {
             try {
                 startForeground(1001, notification, type)
                 foregroundType = type
@@ -200,14 +200,19 @@ class MonitorSessionService : Service() {
     companion object {
         private const val DATA_SYNC_TYPE = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         private const val LOCATION_TYPE = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+        @android.annotation.SuppressLint("InlinedApi") // A compile-time int, inlined; used only on API 34+.
+        private const val REMOTE_MESSAGING_TYPE = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING
 
         /**
          * The service types to try in order (ISSUE-NOV27.2-O170): with location first when the app holds a location
-         * permission, then data sync alone, which an already foreground service does not need again.
+         * permission, then the base type alone, which an already foreground service does not need again. The base is
+         * `remoteMessaging` on API 34+, as in the Sensor: Android 15 forbids a `dataSync` start from `BOOT_COMPLETED`
+         * for `targetSdk` 35+ and limits it to 6 hours a day (ISSUE-NOV27.30-O172); below API 34 it is `dataSync`.
          */
-        internal fun sessionForegroundTypes(hasLocationPermission: Boolean, isForeground: Boolean): List<Int> = buildList {
-            if (hasLocationPermission) add(DATA_SYNC_TYPE or LOCATION_TYPE)
-            if (!isForeground) add(DATA_SYNC_TYPE)
+        internal fun sessionForegroundTypes(sdkInt: Int, hasLocationPermission: Boolean, isForeground: Boolean): List<Int> = buildList {
+            val base = if (sdkInt >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) REMOTE_MESSAGING_TYPE else DATA_SYNC_TYPE
+            if (hasLocationPermission) add(base or LOCATION_TYPE)
+            if (!isForeground) add(base)
         }
     }
 }

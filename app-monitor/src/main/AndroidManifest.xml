@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- The session records this phone's own trail in the background too (ISSUE-NOV27.2-O170). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- The session's base type on API 34+, also allowed after a reboot (ISSUE-NOV27.30-O172). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".MonitorApp"
@@ -56,8 +59,17 @@
 
         <service
             android:name=".MonitorSessionService"
-            android:foregroundServiceType="dataSync|location"
+            android:foregroundServiceType="dataSync|location|remoteMessaging"
             android:exported="false" />
+
+        <receiver
+            android:name=".MonitorBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- MonitorApp supplies the WorkManager configuration, so the default start-up is removed. -->
         <provider

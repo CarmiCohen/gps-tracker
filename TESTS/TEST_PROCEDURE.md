@@ -1383,8 +1383,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **273.1 Automated:** `UnwatchedRowPacingTest` (every row while a Monitor watches or the relay is offline, one per 10 s otherwise, alarm rows always), `BackfillLedgerTest` (holes a few rows apart are requested as one; rows still missing after a merged answer are not counted open).
 *   **273.2 A15 Sensor and S21FE Monitor with the relay:** with the Monitor's relay link down (airplane mode) for 3 min, the relay log shows the Sensor's rows about every 10 s; with the link back the rows come every second again, the Monitor's Backfill log shows one or a few requests (not one per hole), and the trail of those 3 min is complete.
 
+## Chapter 274 - Monitor Restart After A Reboot (Nov29.30)
+**Status: A / P** - 274.1 passed; 274.2 waits for the S21FE (ISSUE-NOV27.30-O172)
+*   **274.1 Automated:** `MonitorBootReceiverTest` (a paired Monitor starts after a reboot or an update, an unpaired one does not, other broadcasts start nothing), `OwnTrailSessionTest` (on API 34+ the session's base type is `remoteMessaging`, never `dataSync`).
+*   **274.2 S21FE Monitor, paired:** reboot the phone and do not open the app; within a minute of unlocking, the session notification is back and `adb logcat -s BootReceiver:* MonitorService:*` shows `System reboot while paired` and `Foreground, location type: ...`; the Sensor's rows arrive on the next opening without a gap. Reinstalling the Monitor (`adb -s R5CRC14PG4F install -r`) starts the session the same way (`App update`).
+
 ---
-**Active Testing Chapters: 259 of 273**
+**Active Testing Chapters: 260 of 274**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

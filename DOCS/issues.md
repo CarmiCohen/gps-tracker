@@ -3,7 +3,7 @@
 *The one file read at a session's start. One line per item; the full text is in `DOCS/issue_details.md` under the item's ID (read only that section), device procedures in `DOCS/operational_notes.md`. What each version did is in its commit message (`git log`); the long texts before Nov27.5-docs are in tag Nov27.4.*
 
 ## ▶️ Resumption State
-- **Git**: Nov29.9 committed, tagged and pushed by Claude (fewer rows while nobody watches, SIMP-NOV22.8-S1); relay v6.050 (`c460e25`) pushed earlier.
+- **Git**: Nov29.30 committed, tagged and pushed by Claude (Monitor restart after a reboot, ISSUE-NOV27.30-O172); relay v6.050 (`c460e25`) pushed earlier.
 - **Relay**: SUSPENDED (O133): after Render's reset (probably 2026-12-01) the user deploys relay v6.050; then the live checks of focus item 3.
 - **PC**: `Daemon compilation failed: null`: `gradlew --stop`, `gradlew clean`. Trust Gradle over the IDE's live analysis. `run_tests.ps1` takes about 100 s: run it in the background. `install_release.ps1 -NoBuild` after a version bump fails as a downgrade: build again.
 - **User decisions**: Rule 17; `//` = continue; O112 waits for the user's false-alarm notes; O122 last; O140 very low; vibration 4 hits in 10 s; noise 2 s within 3 s; MOVING by GPS only; device tests one step at a time, answered by `//`.
@@ -11,8 +11,9 @@
 - **Phones**: A15 (`R58X40GV2AR`, `adb shell wm dismiss-keyguard`): debug Sensor Nov29.6 as `T`, under the chair cushion; no Monitor. S21FE (`R5CRC14PG4F`): release Monitor Nov27.2, `V`, `Tracker ID: T2` (do not re-pair), placement `Chair`, in personal use: check its foreground app before every tap. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`). Sit data: stream `adb logcat -v time -s REV_Motion:* REV_Event:* REV_SitLearning:*` to a PC file.
 
-## 🟢 Status: PASSED (Nov29.9)
-- SIMP-NOV22.8-S1: while no Monitor is in the relay room the Sensor sends one row per 10 s (alarm rows always, all rows stored); the Monitor requests holes a few rows apart as one backfill; chapter 273.2 waits for the relay.
+## 🟢 Status: PASSED (Nov29.30)
+- Nov29.30, ISSUE-NOV27.30-O172: `MonitorBootReceiver` starts the session after a reboot or an update while paired; the session's base type is `remoteMessaging` on API 34+; chapter 274.2 waits for the S21FE.
+- Nov29.9, SIMP-NOV22.8-S1: while no Monitor is in the relay room the Sensor sends one row per 10 s (alarm rows always, all rows stored); the Monitor requests holes a few rows apart as one backfill; chapter 273.2 waits for the relay.
 - Nov29.8, ISSUE-NOV22.10-O138: SIREN & AUDIO SETUP has STATE ALARMS and EVENT ALARMS, each with Sound, Vibration and a volume share (defaults: as before); several pending groups sound with the strongest style; `SirenSoundTest`; chapter 272.2 waits for the S21FE.
 - Nov29.6, ISSUE-NOV29.4-O173: chapter 271.2 (a sit on the A15) waits for the user, 271.3 also for the relay.
 
@@ -21,7 +22,7 @@
 2. SIMP-NOV25.0-S1's look on the S21FE waits for O133 (an alarm both ended and acknowledged, with O147's `after 3 min 5 s`, and an acknowledged one `still active`).
 3. O133: after the reset, deploy relay v6.050, then the live checks 182.2, 226.3, 227.4, 237.3, 237.4, 238.2, 240.3, 241.3, 244.3, 249.3, 250.3, 251.3, 253.2, 254.5, 258.4, 259.3, 263.2, 265.2, 271.3, 273.2; then O166 unless the relay leaves Render's free plan.
 4. Right after item 3, before new features: O72 in one dedicated version (`/effort high`, plan in its Open Gap).
-5. With the S21FE: chapters 268.2 (Setup dialog look, large font), 269.2 (HUD columns) and 272.2 (alert styles); O112 once the user has noted false alarms.
+5. With the S21FE: chapters 268.2 (Setup dialog look, large font), 269.2 (HUD columns), 272.2 (alert styles) and 274.2 (restart after a reboot); O112 once the user has noted false alarms.
 6. With the user and the relay: chapter 270.2 (a Sensor reinstall without import, O16).
 
 ## Work Queue
@@ -40,7 +41,6 @@ Take one item at a time and display it before fixing it (Rule 1); read its secti
 | 92 | ISSUE-NOV25.25-O159 | Monitor Phone Setup: title, buttons, steps, test button | core-ui; the S21FE |
 | 96 | ISSUE-NOV26.0-O163 | Sit for many seats: part 4, Feedback, left | `/effort high`; after 254.3 |
 | 99 | ISSUE-NOV27.1-O166 | Relay traffic meter (Sensor keeps the month) | Relay, wire; `/effort medium`; after O133 |
-| 100 | ISSUE-NOV27.30-O172 | Monitor: restart after a reboot while paired | Very low; the S21FE |
 
 ## Open Gaps
 One line each; the full text is in `DOCS/issue_details.md`. Active warning: Compose `SnapshotStateList` lock verification (monitored).
@@ -62,6 +62,7 @@ One line each; the full text is in `DOCS/issue_details.md`. Active warning: Comp
 - **ISSUE-NOV29.4-O173 limits (Low)**: what the sit's end gives up (late quiet end, no length after a restart or a missed end row).
 - **ISSUE-NOV22.10-O138 limits (Low)**: two alert styles (state, event), the strongest wins; chapter 272.2 on the S21FE.
 - **SIMP-NOV22.8-S1 limits (Low)**: rows older than the Sensor's 10,000-row buffer reach a returning Monitor only one per 10 s; the saving needs the Monitor really gone (its link is permanent, O122).
+- **ISSUE-NOV27.30-O172 limits (Low)**: no location type from the boot start without "Allow all the time" (own trail waits for an opening); chapter 274.2.
 - **ISSUE-NOV11.1-O88 (Low)**: what the alarm push does not yet cover.
 
 ## Strategic Simplification Ideas
