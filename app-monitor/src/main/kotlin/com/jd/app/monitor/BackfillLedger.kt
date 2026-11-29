@@ -50,15 +50,23 @@ class BackfillLedger(
         gaps.filterNot { gap -> answered.any { gap.isInside(it, deviceId) } }
             .sumOf { it.lastMissing - it.firstMissing + 1 }
 
-    /** Returns the gaps to request now, in the given order. The rest wait for a free slot. */
-    fun gapsToRequest(deviceId: String, gaps: List<SequenceGap>, nowMs: Long): List<SequenceGap> {
+    /**
+     * Returns the gaps to request now, in the given order. The rest wait for a free slot. [merge] joins only the holes
+     * not yet asked, so an answered or pending hole is never bridged into a new request (ISSUE-NOV29.33-O174).
+     */
+    fun gapsToRequest(
+        deviceId: String,
+        gaps: List<SequenceGap>,
+        nowMs: Long,
+        merge: (List<SequenceGap>) -> List<SequenceGap> = { it }
+    ): List<SequenceGap> {
         active.values.removeAll { nowMs - it.lastActivityMs >= timeoutMs }
         answered.removeAll { request -> request.deviceId == deviceId && gaps.none { it.overlaps(request) } }
 
         val open = gaps.filterNot { gap ->
             answered.any { gap.isInside(it, deviceId) } || active.values.any { gap.isInside(it.request, deviceId) }
         }
-        return open.take(maxActive - active.size)
+        return merge(open).take(maxActive - active.size)
     }
 
     /** Whether a request for [deviceId] is still waiting for its answer (ISSUE-NOV27.1-O168). */

@@ -20,7 +20,6 @@ import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -30,7 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -69,9 +67,12 @@ class BackfillContentionTest {
         kotlinx.coroutines.runBlocking { dataStore.saveTrailClear(null) }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
+    /**
+     * Real time throughout: the repository works on Dispatchers.IO with real delays, which runTest's virtual clock
+     * does not see. The second hole lies within the merge bridge of the answered first one (ISSUE-NOV29.33-O174).
+     */
     @Test
-    fun testBackfillDeduplicationWithLatency() = runTest {
+    fun testBackfillDeduplicationWithLatency() = runBlocking {
         val mockClient = signalingClient as FakeSignalingClient
         
         // Use a list to capture all backfill requests sent by the repository
@@ -95,7 +96,7 @@ class BackfillContentionTest {
         mockClient.emitTelemetry(update100)
         
         // Wait for the first request (1..99)
-        val firstReq = requestCapture.first()
+        val firstReq = withTimeout(10_000) { requestCapture.first() }
         assertEquals(1L, firstReq.startSequenceId)
         assertEquals(99L, firstReq.endSequenceId)
 
@@ -133,7 +134,7 @@ class BackfillContentionTest {
         mockClient.emitTelemetry(update110)
         
         // This should trigger a backfill for 106..109 (since 105 was the last from the repeat loop)
-        val secondReq = requestCapture.first { it.startSequenceId == 106L }
+        val secondReq = withTimeout(10_000) { requestCapture.first { it.startSequenceId == 106L } }
         assertEquals(109L, secondReq.endSequenceId)
     }
 

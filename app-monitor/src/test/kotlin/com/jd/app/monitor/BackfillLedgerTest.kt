@@ -164,4 +164,29 @@ class BackfillLedgerTest {
         assertEquals(0L, ledger.openRows("T", raw))
         assertEquals(emptyList<SequenceGap>(), ledger.gapsToRequest("T", mergeNearGaps(raw), 1_000L))
     }
+
+    /** ISSUE-NOV29.33-O174: a new hole near an answered one is asked alone, not merged with the answered range. */
+    @Test
+    fun aNewHoleNearAnAnsweredOneIsRequestedAlone() {
+        val old = send(listOf(SequenceGap(1, 99))).single()
+        ledger.onRequestComplete(old.requestId)
+
+        val gaps = listOf(SequenceGap(106, 109), SequenceGap(1, 99)) // Rows 100..105 stored between them.
+        assertEquals(listOf(SequenceGap(106, 109)), ledger.gapsToRequest("T", gaps, 1_000L, ::mergeNearGaps))
+    }
+
+    /** ISSUE-NOV29.33-O174: a pending hole is not asked again inside a merged request. */
+    @Test
+    fun aNewHoleNearAPendingOneIsRequestedAlone() {
+        send(listOf(SequenceGap(1, 99)))
+
+        val gaps = listOf(SequenceGap(106, 109), SequenceGap(1, 99))
+        assertEquals(listOf(SequenceGap(106, 109)), ledger.gapsToRequest("T", gaps, 1_000L, ::mergeNearGaps))
+    }
+
+    @Test
+    fun unaskedNearHolesAreStillMerged() {
+        val gaps = listOf(SequenceGap(106, 109), SequenceGap(1, 99))
+        assertEquals(listOf(SequenceGap(1, 109)), ledger.gapsToRequest("T", gaps, 0L, ::mergeNearGaps))
+    }
 }
