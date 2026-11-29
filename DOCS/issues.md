@@ -3,7 +3,7 @@
 *The one file read at a session's start. One line per item; the full text is in `DOCS/issue_details.md` under the item's ID (read only that section), device procedures in `DOCS/operational_notes.md`. What each version did is in its commit message (`git log`); the long texts before Nov27.5-docs are in tag Nov27.4.*
 
 ## ▶️ Resumption State
-- **Git**: Nov29.7 committed, tagged and pushed by Claude (one no-position rule, O7); relay v6.050 (`c460e25`) pushed earlier.
+- **Git**: Nov29.8 committed, tagged and pushed by Claude (alert style per alarm group, O138); relay v6.050 (`c460e25`) pushed earlier.
 - **Relay**: SUSPENDED (O133): after Render's reset (probably 2026-12-01) the user deploys relay v6.050; then the live checks of focus item 3.
 - **PC**: `Daemon compilation failed: null`: `gradlew --stop`, `gradlew clean`. Trust Gradle over the IDE's live analysis. `run_tests.ps1` takes about 100 s: run it in the background. `install_release.ps1 -NoBuild` after a version bump fails as a downgrade: build again.
 - **User decisions**: Rule 17; `//` = continue; O112 waits for the user's false-alarm notes; O122 last; O140 very low; vibration 4 hits in 10 s; noise 2 s within 3 s; MOVING by GPS only; device tests one step at a time, answered by `//`.
@@ -11,16 +11,17 @@
 - **Phones**: A15 (`R58X40GV2AR`, `adb shell wm dismiss-keyguard`): debug Sensor Nov29.6 as `T`, under the chair cushion; no Monitor. S21FE (`R5CRC14PG4F`): release Monitor Nov27.2, `V`, `Tracker ID: T2` (do not re-pair), placement `Chair`, in personal use: check its foreground app before every tap. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`). Sit data: stream `adb logcat -v time -s REV_Motion:* REV_Event:* REV_SitLearning:*` to a PC file.
 
-## 🟢 Status: PASSED (Nov29.7)
-- ISSUE-NOV5.0-O7 resolved by design (user decision 2026-11-29): no-fix rows stay, since they carry NO_FIX, battery and events; `(0,0)` is the one no-position marker, checked only through `isKnownPosition`/`hasPosition()` (`Position.kt`) at all 9 former hand checks; `PositionTest`.
+## 🟢 Status: PASSED (Nov29.8)
+- ISSUE-NOV22.10-O138: SIREN & AUDIO SETUP has STATE ALARMS and EVENT ALARMS, each with Sound, Vibration and a volume share (defaults: as before); several pending groups sound with the strongest style; `SirenSoundTest`; chapter 272.2 waits for the S21FE.
+- Nov29.7, ISSUE-NOV5.0-O7: resolved by design (one no-position rule, `Position.kt`).
 - Nov29.6, ISSUE-NOV29.4-O173: chapter 271.2 (a sit on the A15) waits for the user, 271.3 also for the relay.
 
 ## 🎯 Next Resumption Focus
-1. With the user at hand: chapters 271.2 and 266.2 on the A15, O163 part 4 after 254.3's car recording, chapter 258.3, 257.3. Without the relay or the user only very low items are left (O138) or ones needing a discussion first (O145, O148, O152).
+1. With the user at hand: chapters 271.2 and 266.2 on the A15, O163 part 4 after 254.3's car recording, chapter 258.3, 257.3. Without the relay or the user only items needing a discussion first are left (O145, O148, O152), and O140 (very low, `/effort high`).
 2. SIMP-NOV25.0-S1's look on the S21FE waits for O133 (an alarm both ended and acknowledged, with O147's `after 3 min 5 s`, and an acknowledged one `still active`).
 3. O133: after the reset, deploy relay v6.050, then the live checks 182.2, 226.3, 227.4, 237.3, 237.4, 238.2, 240.3, 241.3, 244.3, 249.3, 250.3, 251.3, 253.2, 254.5, 258.4, 259.3, 263.2, 265.2, 271.3; then O166 unless the relay leaves Render's free plan.
 4. Right after item 3, before new features: O72 in one dedicated version (`/effort high`, plan in its Open Gap).
-5. With the S21FE: chapters 268.2 (Setup dialog look, large font) and 269.2 (HUD columns); O112 once the user has noted false alarms.
+5. With the S21FE: chapters 268.2 (Setup dialog look, large font), 269.2 (HUD columns) and 272.2 (alert styles); O112 once the user has noted false alarms.
 6. With the user and the relay: chapter 270.2 (a Sensor reinstall without import, O16).
 
 ## Work Queue
@@ -31,7 +32,6 @@ Take one item at a time and display it before fixing it (Rule 1); read its secti
 | 18 | ISSUE-NOV6.0-O26 | Run the Sensor on the Redmi Note 9 (API 31) | The user; relay live; before O72 |
 | 72 | ISSUE-NOV19.0-O122 | Monitor battery use with its permanent relay link | Very low; last |
 | 73 | ISSUE-NOV22.5-O133 | Bring the relay back (deploy v6.050, checks) | Blocked until Render's reset |
-| 75 | ISSUE-NOV22.10-O138 | An alert style per alarm type | Very low |
 | 76 | ISSUE-NOV25.9-O140 | Tamper suspicion: weighted evidence, one siren | Very low; `/effort high` |
 | 78 | ISSUE-NOV25.22-O145 | Trails: automatic daily save to a folder | Discussion first |
 | 81 | ISSUE-NOV25.22-O148 | Live audio or video, playback | Very low; discussion only |
@@ -60,6 +60,7 @@ One line each; the full text is in `DOCS/issue_details.md`. Active warning: Comp
 - **ISSUE-NOV25.22-O144 limits (Low)**: the limit lines read at the minute's end (chapter 266.2).
 - **ISSUE-NOV25.22-O146 limits (Low)**: the connection strip is empty, not red, while the Sensor is offline (chapter 267.2).
 - **ISSUE-NOV29.4-O173 limits (Low)**: what the sit's end gives up (late quiet end, no length after a restart or a missed end row).
+- **ISSUE-NOV22.10-O138 limits (Low)**: two alert styles (state, event), the strongest wins; chapter 272.2 on the S21FE.
 - **ISSUE-NOV11.1-O88 (Low)**: what the alarm push does not yet cover.
 
 ## Strategic Simplification Ideas

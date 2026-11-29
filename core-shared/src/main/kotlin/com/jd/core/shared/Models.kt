@@ -181,6 +181,17 @@ data class GeofenceConfig(
 }
 
 /**
+ * One alarm group's style (ISSUE-NOV22.10-O138): whether it sounds and vibrates, and its share of the siren volume.
+ * The defaults change nothing against the shared settings.
+ */
+@Serializable
+data class AlarmStyle(val sound: Boolean = true, val vibrate: Boolean = true, val volume: Float = 1f) {
+    /** The style that sounds and vibrates whenever either does, at the louder volume: several groups pending at once. */
+    fun strongest(other: AlarmStyle) =
+        AlarmStyle(sound || other.sound, vibrate || other.vibrate, maxOf(if (sound) volume else 0f, if (other.sound) other.volume else 0f))
+}
+
+/**
  * Master Alarming & Alert Setup Configuration (R747 Locality Authority & R872 Stealth)
  */
 @Serializable
@@ -221,7 +232,13 @@ data class AlertSettings(
     val activePlacementId: Long = DEFAULT_SEAT_PLACEMENT.id,
     /** The revision of the Sensor's part ([sensorBehaviour]), stamped by the Monitor's store on each change (ISSUE-NOV10.8-O83). */
     val sensorRevision: Long = 0L,
-    val sirenType: String = "Siren"
+    val sirenType: String = "Siren",
+    /**
+     * How the state alarms (connection, power, battery, temperature, GPS) and the event alarms (sit, motion, noise,
+     * light, jump, geofence) sound, on top of the shared settings above (ISSUE-NOV22.10-O138); absent from older files: the defaults.
+     */
+    val stateStyle: AlarmStyle = AlarmStyle(),
+    val eventStyle: AlarmStyle = AlarmStyle()
 ) {
     /** What the Sensor must do, from the Monitor's switches and sliders (ISSUE-NOV10.8-O83). */
     fun sensorBehaviour(): SensorBehaviour = SensorBehaviour(

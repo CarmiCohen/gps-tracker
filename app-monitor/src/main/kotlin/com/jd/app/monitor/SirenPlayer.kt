@@ -11,6 +11,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import com.jd.core.shared.AlarmStyle
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.SystemLogger
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,13 +24,14 @@ import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
 
-/** How the siren sounds, taken from the Siren & Audio settings. */
+/** How the siren sounds, taken from the Siren & Audio settings; [audible] false: it only vibrates (ISSUE-NOV22.10-O138). */
 data class SirenSound(
     val waveType: String,
     val gain: Float,
     val useAlarmStream: Boolean,
     val forceMaxVolume: Boolean,
-    val vibrate: Boolean
+    val vibrate: Boolean,
+    val audible: Boolean = true
 )
 
 /**
@@ -44,6 +46,26 @@ fun AlertSettings.sirenSound() = SirenSound(
     forceMaxVolume = useMaxVolume,
     vibrate = vibrationEnabled
 )
+
+fun AlertSettings.styleOf(type: AlarmType): AlarmStyle = if (type.isEvent) eventStyle else stateStyle
+
+/**
+ * The siren for the [pending] alarms (ISSUE-NOV22.10-O138): the strongest of their groups' styles over the shared
+ * settings, so a quieter group never mutes a louder one pending with it; null when it neither sounds nor vibrates.
+ * A style's volume scales the shared gain; with "Force Maximum" the stream is at maximum and the style still scales it.
+ */
+fun AlertSettings.sirenSoundFor(pending: Collection<AlarmType>): SirenSound? {
+    val style = pending.map(::styleOf).reduceOrNull(AlarmStyle::strongest) ?: return null
+    val base = sirenSound()
+    val vibrate = base.vibrate && style.vibrate
+    if (!style.sound && !vibrate) return null
+    return base.copy(
+        gain = base.gain * style.volume.coerceIn(0f, 1f),
+        forceMaxVolume = base.forceMaxVolume && style.sound,
+        vibrate = vibrate,
+        audible = style.sound
+    )
+}
 
 private const val SAMPLE_RATE = 22_050
 
@@ -113,42 +135,46 @@ class SirenPlayer @Inject constructor(@ApplicationContext private val context: C
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         try {
-            if (sound.forceMaxVolume) {
-                restoreAlarmVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
-                audioManager.setStreamVolume(AudioManager.STREAM_ALARM, audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
-            }
-            focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
-                .setAudioAttributes(attributes)
-                .build()
-                .also { audioManager.requestAudioFocus(it) }
-
-            val wave = sirenWave(sound.waveType)
-            track = AudioTrack.Builder()
-                .setAudioAttributes(attributes)
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(SAMPLE_RATE)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build()
-                )
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .setBufferSizeInBytes(wave.size * 2)
-                .build()
-                .apply {
-                    write(wave, 0, wave.size)
-                    setLoopPoints(0, wave.size, -1)
-                    setVolume(sound.gain)
-                    play()
-                }
+            if (sound.audible) startAudio(sound, attributes)
             if (sound.vibrate) vibrate()
             playing = sound
             _isPlaying.value = true
-            SystemLogger.i("Siren", "Siren started: ${sound.waveType}, alarm stream ${sound.useAlarmStream}, max ${sound.forceMaxVolume}")
+            SystemLogger.i("Siren", "Siren started: ${sound.waveType}, audible ${sound.audible}, alarm stream ${sound.useAlarmStream}, max ${sound.forceMaxVolume}")
         } catch (e: Exception) {
             SystemLogger.e("Siren", "Siren failed to start: ${e.message}")
             stop()
         }
+    }
+
+    private fun startAudio(sound: SirenSound, attributes: AudioAttributes) {
+        if (sound.forceMaxVolume) {
+            restoreAlarmVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
+            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+        }
+        focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+            .setAudioAttributes(attributes)
+            .build()
+            .also { audioManager.requestAudioFocus(it) }
+
+        val wave = sirenWave(sound.waveType)
+        track = AudioTrack.Builder()
+            .setAudioAttributes(attributes)
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(SAMPLE_RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(wave.size * 2)
+            .build()
+            .apply {
+                write(wave, 0, wave.size)
+                setLoopPoints(0, wave.size, -1)
+                setVolume(sound.gain)
+                play()
+            }
     }
 
     @Synchronized

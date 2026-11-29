@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jd.core.shared.AlarmStyle
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.lightLimitLabel
 import com.jd.core.shared.noiseLimitLabel
@@ -365,8 +366,37 @@ fun AlarmSoundOverlay(
                 Text("Using system alarm stream volume levels.", color = Slate500, fontSize = 11.sp)
             }
 
+            // One style per alarm group (ISSUE-NOV22.10-O138)
+            Spacer(Modifier.height(20.dp))
+            AlarmStyleSection("STATE ALARMS", "Connection, power, battery, temperature, GPS", draftAlertSettings.stateStyle) {
+                onUpdateAlertSettings(draftAlertSettings.copy(stateStyle = it))
+            }
+            Spacer(Modifier.height(16.dp))
+            AlarmStyleSection("EVENT ALARMS", "Sit, motion, noise, light, GPS jump, geofence", draftAlertSettings.eventStyle) {
+                onUpdateAlertSettings(draftAlertSettings.copy(eventStyle = it))
+            }
+
             Spacer(Modifier.height(32.dp))
         }
+    }
+}
+
+/** One alarm group's style: sound, vibration and its share of the siren volume (ISSUE-NOV22.10-O138). */
+@Composable
+private fun AlarmStyleSection(title: String, members: String, style: AlarmStyle, onChange: (AlarmStyle) -> Unit) {
+    Text(title, color = MonitorBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    Text(members, color = Slate500, fontSize = 11.sp)
+    AlarmToggle("Sound", style.sound) { onChange(style.copy(sound = it)) }
+    AlarmToggle("Vibration", style.vibrate) { onChange(style.copy(vibrate = it)) }
+    if (style.sound) {
+        Slider(
+            value = style.volume,
+            onValueChange = { onChange(style.copy(volume = it)) },
+            valueRange = 0.1f..1f,
+            modifier = Modifier.padding(horizontal = 8.dp),
+            colors = SliderDefaults.colors(thumbColor = StatusOrange, activeTrackColor = StatusOrange)
+        )
+        Text("Share of the siren volume: ${(style.volume * 100).toInt()}%", color = Slate500, fontSize = 11.sp)
     }
 }
 

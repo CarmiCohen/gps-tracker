@@ -102,12 +102,17 @@ class MonitorAlarmEngine @Inject constructor(
             }.launchIn(this)
 
             combine(
-                _alarms.map { it.needsSiren }.distinctUntilChanged(),
+                _alarms.map { book -> book.pending.mapTo(mutableSetOf()) { it.type } }.distinctUntilChanged(),
                 sirenTimedOut,
                 sirenTest,
                 dataStore.alertSettings
-            ) { needsSiren, timedOut, testing, settings ->
-                if ((needsSiren && !timedOut) || testing) settings.sirenSound() else null
+            ) { pending, timedOut, testing, settings ->
+                // The test plays the shared settings; an alarm its group's style (ISSUE-NOV22.10-O138).
+                when {
+                    testing -> settings.sirenSound()
+                    timedOut -> null
+                    else -> settings.sirenSoundFor(pending)
+                }
             }.distinctUntilChanged().onEach { sound ->
                 if (sound != null) siren.play(sound) else siren.stop()
             }.launchIn(this)

@@ -1373,8 +1373,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **271.2 A15 under the cushion (user present):** stream `REV_Motion`; sit about 1 min, moving a little, stand up, leave the chair empty 2.5 min. The log shows `Sit ended: seated 1 min` and then `Sitting period end sent on row N: seated ~60000 ms, ended ~120000 ms ago`.
 *   **271.3 With the S21FE Monitor and the relay:** the same sit raises `Tracker sit detected`; acknowledged while seated it stays quiet; after standing up the Events show under All `Ended: Tracker sit detected, for 1 min ...` dated to the stand-up, and under Alarms `ended hh:mm after 1 min ..., acknowledged hh:mm`.
 
+## Chapter 272 - Alert Style Per Alarm Group (Nov29.8)
+**Status: A / P** - 272.1 passed; 272.2 waits for the S21FE (ISSUE-NOV22.10-O138)
+*   **272.1 Automated:** `SirenSoundTest` (default styles sound as before; each group takes its own style; a quiet group never mutes a louder one pending with it; a group without sound or vibration raises no siren; styles survive the settings file, older files get the defaults).
+*   **272.2 S21FE Monitor (large font):** SIREN & AUDIO SETUP shows STATE ALARMS and EVENT ALARMS, each with Sound, Vibration and a volume share, nothing cut. Set EVENT ALARMS to Sound off: a tilt only vibrates (`Siren started: ... audible false`), a power disconnect still sounds; TEST SIREN AUDIO still sounds.
+
 ---
-**Active Testing Chapters: 257 of 271**
+**Active Testing Chapters: 258 of 272**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 
