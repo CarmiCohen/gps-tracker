@@ -3,6 +3,8 @@ package com.jd.core.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -48,7 +50,9 @@ import java.util.Locale
  * the Sensor's service was stopped its graphs are shaded gray and the stops are listed with their reasons
  * (ISSUE-NOV15.6-O100 part 3), so a remaining gap means the Monitor did not receive those samples yet. A limit line is
  * dashed red, and the battery's green background marks charging. Opened from an event, the period is centred on the
- * event's time, marked by a dashed white line, and [onNow] returns to the period ending now (part 4).
+ * event's time, marked by a dashed white line, and [onNow] returns to the period ending now (part 4). When wider than
+ * tall the header, periods, notes and service stops form a side column beside the graphs, as in the Events list
+ * (ISSUE-NOV25.25-O161).
  */
 @Composable
 fun GraphsOverlay(
@@ -59,56 +63,91 @@ fun GraphsOverlay(
     onClose: () -> Unit,
     onNow: () -> Unit = {}
 ) {
+    // A period centred on an older event needs its date as well.
+    val withDate = period.durationMs >= DAY_MS || state.focusMs != null
+    val timeFormat = remember(withDate) { SimpleDateFormat(if (withDate) "dd/MM HH:mm" else "HH:mm", Locale.getDefault()) }
+    // Ticks and their labels on the time axis (ISSUE-NOV25.17-O143): clock times, days on 7 d.
+    val ticks = remember(period, state.startMs, state.endMs) { graphTicks(period, state.startMs, state.endMs) }
+    val tickFormat = remember(period) { SimpleDateFormat(if (period == ViewPeriod.WEEK) "dd/MM" else "HH:mm", Locale.getDefault()) }
+    val tickLabels = remember(ticks, tickFormat) { ticks.map { it.fraction to tickFormat.format(Date(it.timeMs)) } }
+    val notes = @Composable {
+        state.focusMs?.let {
+            Text(
+                "Around the event of " + SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault()).format(Date(it)),
+                color = Color.White,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        state.note?.let { Text(it, color = BrandGold, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)) }
+        ServiceStopList(state.serviceStops) { timeFormat.format(Date(it)) }
+    }
     // English labels and a time axis running left to right, also on a right-to-left phone (as the Events list).
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Surface(modifier = Modifier.fillMaxSize(), color = Slate900, contentColor = Color.White) {
-            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
-                OverlayHeader(title = title, color = MonitorBrown, onClose = onClose, fontSize = 18.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ViewPeriod.entries.forEach { option ->
-                        EventChip(option.label, isOn = option == period, onClick = { onPeriod(option) })
-                    }
-                    if (state.focusMs != null) {
-                        Spacer(Modifier.weight(1f))
-                        EventChip("Now", isOn = false, onClick = onNow)
-                    }
-                }
-                state.focusMs?.let {
-                    Text(
-                        "Around the event of " + SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault()).format(Date(it)),
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-                state.note?.let { Text(it, color = BrandGold, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)) }
-                // A period centred on an older event needs its date as well.
-                val withDate = period.durationMs >= DAY_MS || state.focusMs != null
-                val timeFormat = remember(withDate) { SimpleDateFormat(if (withDate) "dd/MM HH:mm" else "HH:mm", Locale.getDefault()) }
-                // Ticks and their labels on the time axis (ISSUE-NOV25.17-O143): clock times, days on 7 d.
-                val ticks = remember(period, state.startMs, state.endMs) { graphTicks(period, state.startMs, state.endMs) }
-                val tickFormat = remember(period) { SimpleDateFormat(if (period == ViewPeriod.WEEK) "dd/MM" else "HH:mm", Locale.getDefault()) }
-                val tickLabels = remember(ticks, tickFormat) { ticks.map { it.fraction to tickFormat.format(Date(it.timeMs)) } }
-                ServiceStopList(state.serviceStops) { timeFormat.format(Date(it)) }
-                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    state.connectionStrip?.let { strip ->
-                        item(key = "connection-strip") { ConnectionStripView(strip, state.focusFraction, tickLabels) }
-                    }
-                    state.sections.forEach { section ->
-                        item(key = "section-${section.title}") {
-                            Text(
-                                section.title,
-                                color = MonitorBrown,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
-                            )
+            BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                if (maxWidth > maxHeight) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier.width(SIDE_COLUMN_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            OverlayHeader(title = title, color = MonitorBrown, onClose = onClose, fontSize = 18.sp)
+                            ViewPeriod.entries.chunked(2).forEach { pair ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    pair.forEach { option ->
+                                        EventChip(option.label, isOn = option == period, modifier = Modifier.weight(1f), onClick = { onPeriod(option) })
+                                    }
+                                }
+                            }
+                            if (state.focusMs != null) {
+                                EventChip("Now", isOn = false, modifier = Modifier.fillMaxWidth(), onClick = onNow)
+                            }
+                            notes()
                         }
-                        items(section.panels, key = { "${section.title}-${it.title}" }) { panel ->
-                            GraphPanelView(panel, section.stoppedSpans, state.focusFraction, tickLabels)
+                        Spacer(Modifier.width(8.dp))
+                        GraphList(state, tickLabels, Modifier.weight(1f).fillMaxHeight())
+                    }
+                } else {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        OverlayHeader(title = title, color = MonitorBrown, onClose = onClose, fontSize = 18.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ViewPeriod.entries.forEach { option ->
+                                EventChip(option.label, isOn = option == period, onClick = { onPeriod(option) })
+                            }
+                            if (state.focusMs != null) {
+                                Spacer(Modifier.weight(1f))
+                                EventChip("Now", isOn = false, onClick = onNow)
+                            }
                         }
+                        notes()
+                        GraphList(state, tickLabels, Modifier.weight(1f).fillMaxWidth())
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The connection strip and each section's panels, scrolling. */
+@Composable
+private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, String>>, modifier: Modifier) {
+    LazyColumn(modifier = modifier) {
+        state.connectionStrip?.let { strip ->
+            item(key = "connection-strip") { ConnectionStripView(strip, state.focusFraction, tickLabels) }
+        }
+        state.sections.forEach { section ->
+            item(key = "section-${section.title}") {
+                Text(
+                    section.title,
+                    color = MonitorBrown,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
+                )
+            }
+            items(section.panels, key = { "${section.title}-${it.title}" }) { panel ->
+                GraphPanelView(panel, section.stoppedSpans, state.focusFraction, tickLabels)
             }
         }
     }

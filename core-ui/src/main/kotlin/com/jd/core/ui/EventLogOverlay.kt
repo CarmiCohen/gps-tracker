@@ -375,8 +375,11 @@ const val EVENTS_STATE_KEY = "events"
 
 private const val NOW_REFRESH_MS = 30_000L
 
-/** The landscape side column's width (ISSUE-NOV25.25-O156): two period chips a row, the S21FE's large font included. */
-private val SIDE_COLUMN_WIDTH = 150.dp
+/**
+ * The landscape side column's width of the Events list and the Graphs (ISSUE-NOV25.25-O156, O161): two period chips a
+ * row, the S21FE's large font included.
+ */
+internal val SIDE_COLUMN_WIDTH = 150.dp
 
 /** The least room between the periods and the filters on one line, and between the two lines when they wrap. */
 private val FILTER_GAP = 8.dp
