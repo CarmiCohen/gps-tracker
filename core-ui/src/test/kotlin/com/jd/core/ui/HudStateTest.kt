@@ -113,4 +113,43 @@ class HudStateTest {
         assertEquals("±13m", accuracy(12.5f))
         assertEquals("±96m", accuracy(96f))
     }
+
+    /** O158: the cells' texts, joined, are the telemetry text; the charge mark only with a known level. */
+    @Test
+    fun cellTextsMakeTheTelemetryText() {
+        val charging = HudState(batteryLevel = 7, isCharging = true, tempCelsius = 42f, accuracyMeters = 5f, telemetryAgeSec = 3)
+        assertEquals(listOf("7%", "⚡", "42°", "±5.0m", "3s"),
+            listOf(charging.batteryText, charging.chargeMark, charging.temperatureText, charging.accuracyText, charging.ageText))
+        assertEquals("7%⚡ 42° ±5.0m 3s", charging.telemetryText)
+
+        val unknown = HudState(isCharging = true)
+        assertEquals("", unknown.chargeMark)
+        assertEquals("-- -- -- --", unknown.telemetryText)
+    }
+
+    /** O158: usual values fit their cell's template, so the two HUD lines keep their columns. */
+    @Test
+    fun usualValuesFitTheirCellTemplates() {
+        fun fits(text: String, template: String) = assertTrue("$text wider than $template", text.length <= template.length)
+        listOf(0, 7, 55, 100).forEach { fits(HudState(batteryLevel = it).batteryText, HUD_BATTERY_TEMPLATE) }
+        listOf(-9f, 0f, 34f, 99f).forEach { fits(HudState(tempCelsius = it).temperatureText, HUD_TEMPERATURE_TEMPLATE) }
+        listOf(0.1f, 9.94f, 13f, 999f).forEach { fits(HudState(accuracyMeters = it).accuracyText, HUD_ACCURACY_TEMPLATE) }
+        listOf(0L, 59L, 3600L, 9999L, 10_000L, 400_000L).forEach { fits(HudState(telemetryAgeSec = it).ageText, HUD_AGE_TEMPLATE) }
+        assertEquals("9999s", HudState(telemetryAgeSec = 9999L).ageText)
+        assertEquals("2h", HudState(telemetryAgeSec = 10_000L).ageText)
+        assertEquals("111h", HudState(telemetryAgeSec = 400_000L).ageText)
+        listOf(0f, 12.3f, 999.9f).forEach { fits(HudState(speedKmh = it).speedNumberText, HUD_SPEED_TEMPLATE) }
+        fits(NO_VALUE, HUD_TEMPERATURE_TEMPLATE)
+        assertEquals("100%⚡ 99° ±99.9m 9999s", HUD_TELEMETRY_TEMPLATE)
+    }
+
+    /** O158: LEDs take fixed slots; the Sensor's lone GPS on the Monitor stands under the Monitor's GPS. */
+    @Test
+    fun ledsTakeFixedSlots() {
+        val own = ownLeds(isInternet = true, isRelayConnected = true, gps = LedState.OK, peerLabel = "TRK", peer = LedState.OK)
+        assertEquals(listOf("INT", "SRV", "GPS", "TRK"), ledSlots(own).map { it?.label })
+        assertEquals(listOf(null, null, "GPS", null), ledSlots(listOf(HudLed("GPS", LedState.OK))).map { it?.label })
+        assertEquals(listOf(null, null, null, "VWR"), ledSlots(listOf(HudLed("VWR", LedState.OK))).map { it?.label })
+        assertEquals(List(HUD_LED_SLOTS) { null }, ledSlots(emptyList()))
+    }
 }

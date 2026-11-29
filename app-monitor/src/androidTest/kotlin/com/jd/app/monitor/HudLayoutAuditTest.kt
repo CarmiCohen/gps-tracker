@@ -1,6 +1,17 @@
 package com.jd.app.monitor
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import com.jd.core.ui.HUD_TAG_ACCURACY
+import com.jd.core.ui.HUD_TAG_AGE
+import com.jd.core.ui.HUD_TAG_BATTERY
+import com.jd.core.ui.HUD_TAG_ID
+import com.jd.core.ui.HUD_TAG_SPEED
+import com.jd.core.ui.HUD_TAG_TEMPERATURE
+import com.jd.core.ui.HudLed
+import org.junit.Assert.assertEquals
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -97,6 +108,42 @@ class HudLayoutAuditTest {
             "Compact HUD must be under 60% of the standard height",
             (compact.bottom - compact.top).value < (standard.bottom - standard.top).value * 0.6f
         )
+    }
+
+    /**
+     * ISSUE-NOV25.25-O158: the Monitor's and the Sensor's lines form columns, also with the Sensor's line all `--`,
+     * GPS its only LED, on a narrow phone at the capped large font.
+     */
+    @Test
+    fun monitorAndSensorFieldsStandInColumns() {
+        val monitor = monitorLine.copy(selfId = "V", batteryLevel = 100, isCharging = true, tempCelsius = 29f,
+            accuracyMeters = 5f, telemetryAgeSec = 1234L, speedKmh = 12.3f)
+        val sensor = HudState(selfId = "T2", leds = listOf(HudLed("GPS", LedState.UNKNOWN)))
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                RevolutionTheme {
+                    Column(Modifier.width(333.dp)) {
+                        HudStatusBar(monitor, compact = true)
+                        HudStatusBar(sensor, compact = true)
+                    }
+                }
+            }
+        }
+
+        val gps = composeRule.onAllNodesWithText("GPS")
+        assertEquals("GPS left", gps[0].getUnclippedBoundsInRoot().left.value, gps[1].getUnclippedBoundsInRoot().left.value, 0.5f)
+        val leftAligned = listOf(HUD_TAG_ID)
+        val rightAligned = listOf(HUD_TAG_BATTERY, HUD_TAG_TEMPERATURE, HUD_TAG_ACCURACY, HUD_TAG_AGE, HUD_TAG_SPEED)
+        leftAligned.forEach { tag ->
+            val (a, b) = composeRule.onAllNodesWithTag(tag).let { it[0].getUnclippedBoundsInRoot() to it[1].getUnclippedBoundsInRoot() }
+            assertEquals("$tag left", a.left.value, b.left.value, 0.5f)
+        }
+        rightAligned.forEach { tag ->
+            val (a, b) = composeRule.onAllNodesWithTag(tag).let { it[0].getUnclippedBoundsInRoot() to it[1].getUnclippedBoundsInRoot() }
+            assertEquals("$tag right", a.right.value, b.right.value, 0.5f)
+            assertTrue("$tag on screen", a.right.value <= 333f && b.right.value <= 333f)
+        }
     }
 
     private val monitorLine = HudState(

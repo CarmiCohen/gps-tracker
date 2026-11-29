@@ -8,8 +8,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -24,9 +28,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * HudStatusBar: Standardized HUD status bar composable for Monitor and Sensor apps.
@@ -82,81 +84,129 @@ private fun HudStatusBarContent(
                 .padding(horizontal = 4.dp, vertical = verticalGap),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // The ID is a few characters and always shown whole; a long telemetry text wraps instead
-            // (ISSUE-NOV18.9-O117).
-            Text(
-                text = hudState.idText,
-                color = Color.Gray,
-                fontSize = 9.sp,
-                fontFamily = FontFamily.Monospace,
-                maxLines = 1,
-                softWrap = false
-            )
+            // Every field has a fixed-width cell, so the Monitor's and the Sensor's lines form columns
+            // (ISSUE-NOV25.25-O158). The ID is always shown whole (ISSUE-NOV18.9-O117).
+            HudCell(hudState.idText, HUD_ID_TEMPLATE, HUD_TAG_ID, Color.Gray, 9.sp, alignment = Alignment.CenterStart)
             Spacer(modifier = Modifier.width(4.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                hudState.leds.forEach { led -> StatusBadge(label = led.label, state = led.state) }
+                ledSlots(hudState.leds).forEach { led ->
+                    if (led != null) StatusBadge(label = led.label, state = led.state)
+                    else StatusBadge("INT", LedState.UNKNOWN, Modifier.alpha(0f).clearAndSetSemantics {})
+                }
             }
             Spacer(modifier = Modifier.width(4.dp))
-            OneLineFitText(
-                text = hudState.telemetryText,
-                color = Color.LightGray,
-                maxFontSize = 9.sp,
-                modifier = Modifier.weight(1f)
-            )
+            TelemetryCells(hudState, maxFontSize = 9.sp, modifier = Modifier.weight(1f))
             Spacer(modifier = Modifier.width(4.dp))
-            Text(
+            HudCell(
                 text = speedAnnotated(hudState.speedNumberText),
+                template = speedAnnotated(HUD_SPEED_TEMPLATE),
+                tag = HUD_TAG_SPEED,
                 color = hudState.speedColor,
                 fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
-                maxLines = 1,
-                softWrap = false
+                fontWeight = FontWeight.Bold
             )
         }
     }
 }
 
+// Test tags of the HUD cells; each line has one of each.
+const val HUD_TAG_ID = "hud_id"
+const val HUD_TAG_BATTERY = "hud_battery"
+const val HUD_TAG_CHARGE = "hud_charge"
+const val HUD_TAG_TEMPERATURE = "hud_temperature"
+const val HUD_TAG_ACCURACY = "hud_accuracy"
+const val HUD_TAG_AGE = "hud_age"
+const val HUD_TAG_SPEED = "hud_speed"
+
 /**
- * Monospace text kept on one line (Nov19.6): the font shrinks in half-sp steps from [maxFontSize] down to
- * [MIN_HUD_FONT_SP] until the text fits the width it is given; only below that is it cut with an ellipsis.
+ * The telemetry cells, one space apart, at the end of the space they are given. The font shrinks in half-sp steps
+ * from [maxFontSize] down to [MIN_HUD_FONT_SP] until [HUD_TELEMETRY_TEMPLATE] fits: fitted to the template, not to
+ * the values, so lines of the same width get the same font and their cells stay in columns.
  * (Compose's own `autoSize` needs a newer BOM than this project's 2023.10.01.)
  */
 @Composable
-private fun OneLineFitText(
-    text: String,
-    color: Color,
-    maxFontSize: TextUnit,
-    modifier: Modifier = Modifier,
-) {
+private fun TelemetryCells(hudState: HudState, maxFontSize: TextUnit, modifier: Modifier) {
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.CenterEnd) {
         val measurer = rememberTextMeasurer()
         val baseStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace)
         val maxWidthPx = constraints.maxWidth
-        val fontSize = remember(text, maxWidthPx, baseStyle) {
+        val fontSize = remember(maxWidthPx, baseStyle) {
             var size = maxFontSize.value
             while (size > MIN_HUD_FONT_SP &&
-                measurer.measure(text, baseStyle.copy(fontSize = size.sp), maxLines = 1, softWrap = false).size.width > maxWidthPx
+                measurer.measure(HUD_TELEMETRY_TEMPLATE, baseStyle.copy(fontSize = size.sp), maxLines = 1, softWrap = false)
+                    .size.width > maxWidthPx
             ) size -= 0.5f
             size.sp
         }
-        Text(
-            text = text,
-            color = color,
-            fontSize = fontSize,
-            fontFamily = FontFamily.Monospace,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+        val gap = with(LocalDensity.current) {
+            measurer.measure(" ", baseStyle.copy(fontSize = fontSize)).size.width.toDp()
+        }
+        val color = Color.LightGray
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            HudCell(hudState.batteryText, HUD_BATTERY_TEMPLATE, HUD_TAG_BATTERY, color, fontSize)
+            HudCell(hudState.chargeMark, CHARGE_MARK, HUD_TAG_CHARGE, color, fontSize, alignment = Alignment.CenterStart)
+            Spacer(Modifier.width(gap))
+            HudCell(hudState.temperatureText, HUD_TEMPERATURE_TEMPLATE, HUD_TAG_TEMPERATURE, color, fontSize)
+            Spacer(Modifier.width(gap))
+            HudCell(hudState.accuracyText, HUD_ACCURACY_TEMPLATE, HUD_TAG_ACCURACY, color, fontSize)
+            Spacer(Modifier.width(gap))
+            HudCell(hudState.ageText, HUD_AGE_TEMPLATE, HUD_TAG_AGE, color, fontSize)
+        }
     }
 }
 
 private const val MIN_HUD_FONT_SP = 6f
+
+@Composable
+private fun HudCell(
+    text: String,
+    template: String,
+    tag: String,
+    color: Color,
+    fontSize: TextUnit,
+    fontWeight: FontWeight? = null,
+    alignment: Alignment = Alignment.CenterEnd,
+) = HudCell(AnnotatedString(text), AnnotatedString(template), tag, color, fontSize, fontWeight, alignment)
+
+/**
+ * One HUD field: an invisible [template] holds the cell's width, [text] is drawn over it at [alignment] (numbers at
+ * the right, so their units line up). A text longer than the template widens the cell.
+ */
+@Composable
+private fun HudCell(
+    text: AnnotatedString,
+    template: AnnotatedString,
+    tag: String,
+    color: Color,
+    fontSize: TextUnit,
+    fontWeight: FontWeight? = null,
+    alignment: Alignment = Alignment.CenterEnd,
+) {
+    Box(contentAlignment = alignment) {
+        Text(
+            text = template,
+            modifier = Modifier.alpha(0f).clearAndSetSemantics {},
+            fontSize = fontSize,
+            fontWeight = fontWeight,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            softWrap = false
+        )
+        Text(
+            text = text,
+            modifier = Modifier.testTag(tag),
+            color = color,
+            fontSize = fontSize,
+            fontWeight = fontWeight,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
 
 /** The speed with its unit in a tiny font (Nov19.6); the text stays `12.3 km/h` for tests and accessibility. */
 private fun speedAnnotated(number: String): AnnotatedString = buildAnnotatedString {

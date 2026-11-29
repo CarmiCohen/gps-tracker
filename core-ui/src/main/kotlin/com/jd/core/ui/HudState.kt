@@ -56,15 +56,50 @@ data class HudState(
      * apart, `42%⚡ 34° ±5.0m 0s` (spaces, not pipes, since Nov25.4). An accuracy of [WHOLE_METER_ACCURACY] or more drops its decimal: `±13m`.
      */
     val telemetryText: String
-        get() {
-            val battery = batteryLevel?.let { "$it%${if (isCharging) "⚡" else ""}" } ?: NO_VALUE
-            val temperature = tempCelsius?.let { String.format(Locale.US, "%.0f°", it) } ?: NO_VALUE
-            val accuracy = when {
-                accuracyMeters <= 0f -> NO_VALUE
-                accuracyMeters >= WHOLE_METER_ACCURACY -> String.format(Locale.US, "±%.0fm", accuracyMeters)
-                else -> String.format(Locale.US, "±%.1fm", accuracyMeters)
-            }
-            val age = if (telemetryAgeSec >= 0) "${telemetryAgeSec}s" else NO_VALUE
-            return "$battery $temperature $accuracy $age"
+        get() = "$batteryText$chargeMark $temperatureText $accuracyText $ageText"
+
+    // One text per HUD cell (ISSUE-NOV25.25-O158): HudStatusBar draws each in its own fixed-width cell.
+    val batteryText: String
+        get() = batteryLevel?.let { "$it%" } ?: NO_VALUE
+
+    /** The charging mark after the battery, empty when not charging or the level is not known. */
+    val chargeMark: String
+        get() = if (batteryLevel != null && isCharging) CHARGE_MARK else ""
+
+    val temperatureText: String
+        get() = tempCelsius?.let { String.format(Locale.US, "%.0f°", it) } ?: NO_VALUE
+
+    val accuracyText: String
+        get() = when {
+            accuracyMeters <= 0f -> NO_VALUE
+            accuracyMeters >= WHOLE_METER_ACCURACY -> String.format(Locale.US, "±%.0fm", accuracyMeters)
+            else -> String.format(Locale.US, "±%.1fm", accuracyMeters)
+        }
+
+    /** Seconds, whole hours from [AGE_HOURS_FROM_SEC] on (a Monitor standing still), so the age keeps its cell. */
+    val ageText: String
+        get() = when {
+            telemetryAgeSec < 0 -> NO_VALUE
+            telemetryAgeSec < AGE_HOURS_FROM_SEC -> "${telemetryAgeSec}s"
+            else -> "${telemetryAgeSec / 3600}h"
         }
 }
+
+const val CHARGE_MARK = "⚡"
+
+const val AGE_HOURS_FROM_SEC = 10_000L
+
+/**
+ * The widest usual value of each HUD field (ISSUE-NOV25.25-O158): every line gives the field a cell this wide, so the
+ * Monitor's and the Sensor's fields stand in columns, also when a value is `--`. A longer value widens its cell.
+ */
+const val HUD_ID_TEMPLATE = "WWW"
+const val HUD_BATTERY_TEMPLATE = "100%"
+const val HUD_TEMPERATURE_TEMPLATE = "99°"
+const val HUD_ACCURACY_TEMPLATE = "±99.9m"
+const val HUD_AGE_TEMPLATE = "9999s"
+const val HUD_SPEED_TEMPLATE = "999.9"
+
+/** The telemetry cells side by side, one space apart; the telemetry font is fitted to this, not to the values. */
+const val HUD_TELEMETRY_TEMPLATE =
+    "$HUD_BATTERY_TEMPLATE$CHARGE_MARK $HUD_TEMPERATURE_TEMPLATE $HUD_ACCURACY_TEMPLATE $HUD_AGE_TEMPLATE"

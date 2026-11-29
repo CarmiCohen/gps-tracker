@@ -1357,8 +1357,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **268.1 Automated:** `UnpairConfirmationTest` (no Close, Back closes; Monitor ID, Sensor ID and Relay URL each with one action, two EDIT and one UNPAIR; the relay URL edits in place, Cancel keeps it, Save hands it over; UNPAIR still asks), `SetupNavigationTest`, `TextFitTest` (UNPAIR reachable at font scale 2).
 *   **268.2 S21FE (Monitor Nov27.30, its large font):** the Setup dialog shows no Close button; the three lines sit in one framed group with a background, each action button at the line's end; the Relay URL wraps beside its EDIT without pushing it out; a tap outside and Back both close the dialog.
 
+## Chapter 269 - HUD Columns (Nov29.1)
+**Status: A / P** - 269.1 passed (unit tests, 2 instrumented classes on the A15); 269.2 waits for the S21FE (ISSUE-NOV25.25-O158)
+*   **269.1 Automated:** `HudStateTest` (cell texts make the telemetry text; usual values fit their templates; LEDs in fixed slots), `HudLayoutAuditTest.monitorAndSensorFieldsStandInColumns` (333 dp, font scale 1.3: GPS, ID, battery, temperature, accuracy, age and speed at the same position in both lines, the Sensor's all `--`), `TextFitTest` (each cell whole).
+*   **269.2 S21FE (Monitor Nov29.1, its large font):** the two HUD lines form columns: the Sensor's GPS under the Monitor's GPS, the battery `%`, `°`, `m`, `s` and the speeds under each other, also while the Sensor's line is gray or `--`; nothing cut; the telemetry font is not smaller than before.
+
 ---
-**Active Testing Chapters: 254 of 268**
+**Active Testing Chapters: 255 of 269**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

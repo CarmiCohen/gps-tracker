@@ -88,7 +88,9 @@ class TextFitTest {
             RevolutionTheme { HudStatusBar(hudState = state, modifier = Modifier.width(360.dp)) }
         }
         composeRule.onNodeWithText(state.idText).assertTextFits()
-        composeRule.onNodeWithText(state.telemetryText).assertTextFits()
+        // One cell per field since ISSUE-NOV25.25-O158.
+        listOf(state.batteryText, state.chargeMark, state.temperatureText, state.accuracyText, state.ageText)
+            .forEach { composeRule.onNodeWithText(it).assertTextFits() }
     }
 
     @Test

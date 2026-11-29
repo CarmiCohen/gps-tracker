@@ -79,3 +79,20 @@ fun ownLeds(isInternet: Boolean, isRelayConnected: Boolean, gps: LedState, peerL
     HudLed("GPS", gps),
     HudLed(peerLabel, peer)
 )
+
+/** The fixed LED order of [ownLeds]; any other label is the peer LED, in the last slot. */
+private val LED_SLOT_LABELS = listOf("INT", "SRV", "GPS")
+const val HUD_LED_SLOTS = 4
+
+/**
+ * The [leds] in their [HUD_LED_SLOTS] fixed slots, null for an empty one (ISSUE-NOV25.25-O158): the Sensor's line on
+ * the Monitor, GPS alone, puts it under the Monitor's own GPS, and the fields after the LEDs line up.
+ */
+fun ledSlots(leds: List<HudLed>): List<HudLed?> {
+    val slots = arrayOfNulls<HudLed>(HUD_LED_SLOTS)
+    leds.forEach { led ->
+        val index = LED_SLOT_LABELS.indexOf(led.label).takeIf { it >= 0 } ?: (HUD_LED_SLOTS - 1)
+        slots[index] = led
+    }
+    return slots.toList()
+}
