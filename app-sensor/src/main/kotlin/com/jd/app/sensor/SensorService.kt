@@ -934,6 +934,8 @@ class SensorService : Service(), SensorEventListener {
 
     /** The seated step's stillness windows become the placement's occupied envelope (ISSUE-NOV26.0-O163 part 2). Motion sensor thread. */
     private fun onStillnessWindow(window: StillnessMeter.Window) {
+        // ISSUE-NOV26.0-O163: every window, to compare an occupied seat with an empty one without a sit or stand-up.
+        SystemLogger.i("Stillness", window.describe())
         val (placementId, envelope) = sitLearner.onWindow(window, SystemClock.elapsedRealtime(), System.currentTimeMillis()) ?: return
         serviceScope.launch {
             val book = sensorDataStore.updateSitExamples { it.withOccupied(placementId, envelope, Build.MODEL, hasBarometer) }

@@ -718,6 +718,16 @@ class MotionSentinelTest {
         assertTrue("${phone.alerts}", phone.sits.isEmpty())
     }
 
+    /** ISSUE-NOV26.0-O163: a gentle sit on a springy office chair or a car seat jolts the phone only 0.21 to 0.24 g. */
+    @Test
+    fun aGentleSitOf021GIsASit() {
+        val phone = armedPhone()
+        phone.sink(0.021, overMs = 200) // Down first, 0.21 g, as the A15 on the office chair (Nov30).
+        phone.rest(3_000)
+        assertEquals(1, phone.sits.size)
+        assertTrue(phone.sits.single().detail, phone.sits.single().detail.contains("jolt 0.2"))
+    }
+
     @Test
     fun aSitBeforeThePhoneHasRestedIsNotDetected() {
         val phone = Phone()
@@ -927,7 +937,7 @@ class MotionSentinelTest {
 
     @Test
     fun aGentleSitLearnedAsASitAlerts() {
-        val gentle: Phone.() -> Unit = { sink(0.015, overMs = 200) } // 0.15 g, under the fixed rule's 0.25 g.
+        val gentle: Phone.() -> Unit = { sink(0.015, overMs = 200) } // 0.15 g, under the fixed rule's 0.20 g.
         val learned = featuresOf(gentle)
         val notes = mutableListOf<String>()
         val phone = Phone(MotionSentinel(onNote = { notes += it })).apply { rest(MOTION_ARM_AFTER_STILL_MS + 1_000) }
@@ -936,7 +946,7 @@ class MotionSentinelTest {
         phone.rest(SIT_WINDOW_MS)
         val detail = phone.sits.single().detail
         assertTrue(detail, detail.startsWith("Chair, close to a learned sit: "))
-        assertTrue("$notes", notes.any { it.startsWith("Sit by the learned examples (the fixed rule: jolt under 0.25 g)") })
+        assertTrue("$notes", notes.any { it.startsWith("Sit by the learned examples (the fixed rule: jolt under 0.20 g)") })
     }
 
     /** A car door or a push on the seat may look like a sit to the fixed rule; learned as a bump, it does not alert. */

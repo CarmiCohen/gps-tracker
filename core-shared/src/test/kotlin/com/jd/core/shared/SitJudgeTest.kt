@@ -28,7 +28,7 @@ class SitJudgeTest {
         assertNull(none.judge(sit, SitVerdict.NONE).text)
     }
 
-    /** A gentle sit the fixed rule misses (under 0.25 g), learned at this seat. */
+    /** A gentle sit the fixed rule misses (under 0.20 g), learned at this seat. */
     @Test
     fun nearALearnedSitIsASitWhateverTheRuleSaid() {
         val j = learned.judge(sit.copy(joltG = 0.47), SitVerdict.NONE)

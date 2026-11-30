@@ -1349,7 +1349,7 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **265.2 Two phones (relay back, the S21FE Monitor paired to `T` for 2 days or more):** `adb logcat -s REV_Pruning:* REV_Backfill:*` shows `Trail cleanup finished. Rows removed: N` every 15 min with N above 0 once rows are a day old, and no `Requested` line for rows older than a day after a Monitor restart; the map's trail of 2 days ago draws without new breaks. After a relay outage longer than a day, its hole is still requested (`Requested a to b`) before the mark moves on.
 
 ## Chapter 266 - Noise And Light Limit Lines (Nov27.8)
-**Status: A / P** - 266.1 passed (unit tests); 266.2 waits for a Sensor running Nov27.8 for an hour or more (ISSUE-NOV25.22-O144)
+**Status: A / P** - 266.1 passed (unit tests); 266.2 on the A15 (Nov30.1, Sensor up 1 h 25 min): Light passed (dashed Limit about 4 times the background, three scale labels); Noise's dashed Limit lay near -40 dBFS with many peaks above it: to be checked against the expected 30 dB over the background peaks; the noise-off step waits for the relay; the S21FE's large font not seen (ISSUE-NOV25.22-O144)
 *   **266.1 Unit tests:** `GraphsTest`, `AcousticDetectorTest`, `LightDetectorTest`, `SensorGraphsTest`.
 *   **266.2 A15 (Sensor Nov27.8, noise and light on):** after an hour, the Sensor's Graphs (Hour) show a dashed `Limit` line in Noise (about 30 dB above the background peaks at the middle slider) and in Light (4 times the background, at least 20 lx more); switching noise off on the Monitor ends the Noise limit line from the next minute. Every panel's scale shows three values: top, middle (at the middle grid line) and bottom; with the S21FE's large font the three labels do not overlap.
 
@@ -1374,7 +1374,7 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **270.2 A15 with a Monitor (user present):** uninstall the Sensor, install it, pair it again without a settings import; its log shows `Next seq:` near `(now - 2026-01-01) / 100 ms` (about 287 million at Nov29); the Monitor keeps its older rows, asks once for the skipped range and then shows no missing rows.
 
 ## Chapter 271 - Sit Alarm With Its End (Nov29.6)
-**Status: A / P** - 271.1 passed; 271.2 waits for the user at the chair, 271.3 also for the relay (ISSUE-NOV29.4-O173)
+**Status: A / P** - 271.1 passed; 271.2 passed on the A15 (Nov30.1: `Sit ended: seated 1 min (10:46 to 10:48)`, `seated 89240 ms, ended 121817 ms ago`); 271.3 waits for the relay (ISSUE-NOV29.4-O173)
 *   **271.1 Automated:** `SeatedRowsTest`, `MotionSentinelTest.isSeatedFollowsThePeriodAndTurnsFalseOnlyAfterItsEnd`, `LocationRowWireTest.theSittingPeriodTravelsOnLiveRowsOnly`, `MotionAlarmTest` (the sit holds through the period), `MonitorEventsTest` (the end's length and time, the summary). On the A15 the debug Sensor Nov29.6 runs and sends rows.
 *   **271.2 A15 under the cushion (user present):** stream `REV_Motion`; sit about 1 min, moving a little, stand up, leave the chair empty 2.5 min. The log shows `Sit ended: seated 1 min` and then `Sitting period end sent on row N: seated ~60000 ms, ended ~120000 ms ago`.
 *   **271.3 With the S21FE Monitor and the relay:** the same sit raises `Tracker sit detected`; acknowledged while seated it stays quiet; after standing up the Events show under All `Ended: Tracker sit detected, for 1 min ...` dated to the stand-up, and under Alarms `ended hh:mm after 1 min ..., acknowledged hh:mm`.

@@ -231,7 +231,6 @@ class MotionSentinel(
         }
         if (!isSitEnabled) sitPeriod = null
         stillness.onSample(x, y, z, vibration, nowMs)?.let { window ->
-            if (sitPeriod != null) onNote("Stillness 10 s: ${window.describe()}") // For tuning, only while seated.
             onStillnessWindow(window, nowMs)
             onWindow(window)
         }
@@ -755,8 +754,11 @@ const val SIT_NOTE_JOLT_MS2 = 0.1 * STANDARD_GRAVITY
 /** The seat has taken the weight once the phone has rested this long. */
 const val SIT_REST_MS = 500L
 
-/** A jolt this strong (m/s², 0.25 g) may be a sit: sits measured 0.37 to 0.53 g, knocks on the chair 0.11 to 0.18 (A15, Nov25.23). */
-const val SIT_JOLT_MS2 = 0.25 * STANDARD_GRAVITY
+/**
+ * A jolt this strong (m/s², 0.20 g) may be a sit (ISSUE-NOV26.0-O163): gentle sits on a springy office chair and a car
+ * seat give 0.21 to 0.24 g, knocks on the chair 0.11 to 0.18; the first move down still sets a sit apart.
+ */
+const val SIT_JOLT_MS2 = 0.20 * STANDARD_GRAVITY
 
 /**
  * A jolt stronger than this (m/s², 1.0 g) is a knock or a blow, not a sit, which the cushion damps: sits measured 0.28 to
@@ -776,9 +778,12 @@ const val SIT_BARO_MAX_M = 0.5
  * A 10 s stillness window with this slow tilt (degrees) or [SIT_MOVEMENT_OVER_20MG] samples over 20 mg is a sitter's
  * movement (ISSUE-NOV25.23-O155). A15 under the cushion, Nov26.3: the empty chair and a still sitter at most 0.21 deg
  * and 2 samples; sitting naturally, half the windows 0.39 to 0.91 deg or 5 to 117 samples, quiet gaps up to 50 s.
+ * Also a breathing band across the gravity of [SIT_MOVEMENT_BREATH_ACROSS_MG] (ISSUE-NOV26.0-O163): the empty office
+ * chair at most 1.29 mg, a sitter moving a little 1.47 mg and more, where the two other measures missed some windows.
  */
 const val SIT_MOVEMENT_TILT_DEG = 0.3
 const val SIT_MOVEMENT_OVER_20MG = 5
+const val SIT_MOVEMENT_BREATH_ACROSS_MG = 1.4
 
 /** A sit is confirmed by a movement within this long, or reported unconfirmed (ISSUE-NOV25.23-O155, user decision 2026-11-26). */
 const val SIT_CONFIRM_MS = 60_000L
