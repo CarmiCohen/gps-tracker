@@ -30,6 +30,84 @@ class AcousticDetectorTest {
         assertEquals("At the limit", 1, quietRoom().feed(limit, 5_000, ACOUSTIC_CONFIRM_MS).size)
     }
 
+    /** ISSUE-NOV30.2-O181: in a loud room the limit is capped below full scale, yet stays 10 dB over the background. */
+    @Test
+    fun theLimitIsCappedInALoudRoom() {
+        assertEquals("A quiet night is unchanged", -43.0, noiseAlertLimitDbfs(-73.0, 30.0), 0.0)
+        assertEquals("A daytime room: the ceiling", ACOUSTIC_LIMIT_CEILING_DBFS, noiseAlertLimitDbfs(-55.0, 30.0), 0.0)
+        assertEquals("The morning's room: 10 dB over it", -35.0, noiseAlertLimitDbfs(-45.0, 30.0), 0.0)
+        assertEquals("A very loud room: 10 dB over it", -15.0, noiseAlertLimitDbfs(-25.0, 30.0), 0.0)
+        assertEquals("A small jump stays below the ceiling", -45.0, noiseAlertLimitDbfs(-60.0, 15.0), 0.0)
+    }
+
+    /** ISSUE-NOV30.2-O181: the A15's room at -45 dBFS needed -15 dBFS; now -35 for two seconds alerts. */
+    @Test
+    fun aLoudNoiseInADaytimeRoomAlerts() {
+        val detector = AcousticDetector().apply { feed(-45.0, 0, 5_000) }
+        assertEquals(listOf(confirmedAt(5_000)), detector.feed(-35.0, 5_000, ACOUSTIC_CONFIRM_MS))
+        val room = AcousticDetector().apply { feed(-45.0, 0, 5_000) }
+        assertTrue("Just under the limit", room.feed(-36.0, 5_000, 3_000).isEmpty())
+    }
+
+    /** ISSUE-NOV30.2-O181: a lasting loud room raises no alert of its own: the limit stays 10 dB over it. */
+    @Test
+    fun aLastingLoudRoomDoesNotAlert() {
+        val detector = AcousticDetector().apply { feed(-25.0, 0, 5_000) }
+        assertTrue(detector.feed(-22.0, 5_000, 60_000).isEmpty())
+    }
+
+    /** ISSUE-NOV30.2-O181: a noise loud for 2 s but under the limit is reported once it has ended, once. */
+    @Test
+    fun aNoiseUnderTheLimitIsANearMiss() {
+        val detector = AcousticDetector().apply { feed(-55.0, 0, 5_000) }
+        assertTrue(detector.feed(-43.0, 5_000, 2_500).isEmpty())
+        detector.feed(-55.0, 7_500, ACOUSTIC_CONFIRM_WINDOW_MS)
+        assertNull("Not before the window has passed", detector.takeNearMiss())
+        detector.feed(-55.0, 7_500 + ACOUSTIC_CONFIRM_WINDOW_MS, ACOUSTIC_FRAME_MS)
+        val miss = detector.takeNearMiss()!!
+        assertEquals(-43.0, miss.loudestDbfs, 0.0)
+        assertEquals(-55.0, miss.referenceDbfs, 0.5)
+        assertEquals(ACOUSTIC_LIMIT_CEILING_DBFS, miss.limitDbfs, 0.0)
+        assertEquals(0L, miss.aboveLimitMs)
+        assertNull("Once", detector.takeNearMiss())
+        assertEquals(
+            "Acoustic near miss: loudest -43 dBFS, background -55 dBFS, limit -40 dBFS, above it 0.0 s",
+            acousticNearMissText(miss.copy(referenceDbfs = -55.0))
+        )
+    }
+
+    /** ISSUE-NOV30.2-O181: a short bang over the limit is a near miss that tells how long it reached the limit. */
+    @Test
+    fun aShortBangOverTheLimitTellsItsTimeAboveIt() {
+        val detector = AcousticDetector().apply { feed(-55.0, 0, 5_000) }
+        detector.feed(-20.0, 5_000, 500)
+        detector.feed(-43.0, 5_500, 2_000)
+        detector.feed(-55.0, 7_500, 4_000)
+        val miss = detector.takeNearMiss()!!
+        assertEquals(-20.0, miss.loudestDbfs, 0.0)
+        assertEquals(500L, miss.aboveLimitMs)
+    }
+
+    /** ISSUE-NOV30.2-O181: a lasting sound under the limit is reported once the background has caught up with it. */
+    @Test
+    fun aLastingSoundIsANearMissOnceItBecomesTheRoom() {
+        val detector = AcousticDetector().apply { feed(-55.0, 0, 5_000) }
+        assertTrue(detector.feed(-43.0, 5_000, 120_000).isEmpty())
+        assertEquals(-55.0, detector.takeNearMiss()!!.referenceDbfs, 0.5)
+        assertNull("The room itself is no new noise", detector.takeNearMiss())
+    }
+
+    /** ISSUE-NOV30.2-O181: a noise that alerts is no near miss, nor is a quiet one. */
+    @Test
+    fun anAlertOrAQuietRoomIsNoNearMiss() {
+        val detector = quietRoom()
+        assertEquals(1, detector.feed(-35.0, 5_000, 3_000).size)
+        detector.feed(-70.0, 8_000, 5_000)
+        assertNull(detector.takeNearMiss())
+        detector.feed(-65.0, 13_000, 10_000)
+        assertNull(detector.takeNearMiss())
+    }
+
     @Test
     fun aJumpOf30DbAboveTheBackgroundForTwoSecondsAlerts() {
         val detector = quietRoom()

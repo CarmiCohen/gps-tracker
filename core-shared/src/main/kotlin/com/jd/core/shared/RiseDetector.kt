@@ -24,6 +24,9 @@ class RiseDetector(
     /** The background the last alert was compared against. Null before the first alert. */
     val alertReference: Double? get() = confirmer.alertReference
 
+    /** True while the background is first learned (no alerts); see [LearnedBackground.isWarmingUp]. */
+    fun isWarmingUp(nowMs: Long): Boolean = background.isWarmingUp(nowMs)
+
     /**
      * Feeds [value], held for [durationMs] up to [endMs]; returns true when it completes an alert. The first value only
      * starts the background at [endMs], whatever its duration.

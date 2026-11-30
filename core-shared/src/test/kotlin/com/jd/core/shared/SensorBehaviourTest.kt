@@ -69,12 +69,12 @@ class SensorBehaviourTest {
     @Test
     fun `a slider change applies to a listening detector at once`() {
         val detector = AcousticDetector(warmUpMs = 0L)
-        detector.onLevel(-60.0, 0L)
-        assertFalse("20 dB is below the default 30 dB jump", detector.onLevel(-40.0, 100L))
+        detector.onLevel(-70.0, 0L) // Quiet enough that the O181 ceiling (-40 dBFS) does not apply.
+        assertFalse("20 dB is below the default 30 dB jump", detector.onLevel(-50.0, 100L))
         detector.jumpDb = 15.0
         // Loud for ACOUSTIC_CONFIRM_MS (ISSUE-NOV17.10-O111, 2 s since ISSUE-NOV17.12-O112): the last loud frame alerts.
         val frames = ACOUSTIC_CONFIRM_MS / ACOUSTIC_FRAME_MS
-        val alerts = (2L until 2L + frames).map { it * ACOUSTIC_FRAME_MS }.filter { detector.onLevel(-40.0, it) }
+        val alerts = (2L until 2L + frames).map { it * ACOUSTIC_FRAME_MS }.filter { detector.onLevel(-50.0, it) }
         assertEquals(listOf((1L + frames) * ACOUSTIC_FRAME_MS), alerts)
     }
 }

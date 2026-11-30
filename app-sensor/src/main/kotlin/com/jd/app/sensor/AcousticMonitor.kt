@@ -15,6 +15,7 @@ import com.jd.core.shared.AcousticDetector
 import com.jd.core.shared.PeakTracker
 import com.jd.core.shared.SystemLogger
 import com.jd.core.shared.acousticLevelDbfs
+import com.jd.core.shared.acousticNearMissText
 import com.jd.core.shared.noiseAlertLimitDbfs
 import kotlin.math.max
 
@@ -138,6 +139,8 @@ class AcousticMonitor(
                 floorDbfs = floor
                 detector.jumpDb = jumpDb // A slider change applies at once, without relearning the background.
                 if (detector.onLevel(level, nowMs) && !isOwnSoundActive) detector.alertReferenceDbfs?.let { onAlert(level, it) }
+                // ISSUE-NOV30.2-O181: a loud noise that raised no alert, so a missed alert can be explained.
+                detector.takeNearMiss()?.let { if (!isOwnSoundActive) SystemLogger.i("Acoustic", acousticNearMissText(it)) }
             }
         } catch (e: Exception) {
             SystemLogger.e("Acoustic", "Microphone error: ${e.message}")

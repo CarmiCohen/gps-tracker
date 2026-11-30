@@ -2,6 +2,7 @@ package com.jd.core.shared
 
 import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
@@ -43,9 +44,75 @@ class AcousticDetector(
      */
     val alertReferenceDbfs: Double? get() = rise.alertReference
 
+    /**
+     * ISSUE-NOV30.2-O181: a noise loud for [ACOUSTIC_CONFIRM_MS] at [ACOUSTIC_MIN_JUMP_DB] over the background that
+     * raised no alert, so a missed alert can be explained. A noise runs from its first frame that loud over the
+     * background at that frame; it ends when quiet for [ACOUSTIC_CONFIRM_WINDOW_MS] (no alert can complete from it
+     * after that) or when the background has caught up with it (a lasting sound became the room).
+     */
+    private val near = RiseConfirmer(ACOUSTIC_CONFIRM_MS, ACOUSTIC_CONFIRM_WINDOW_MS) { level, reference ->
+        level >= nearLimitDbfs(reference)
+    }
+    private var noise: AcousticNearMiss? = null // The noise in progress, from its first loud frame.
+    private var isNoiseConfirmed = false
+    private var isNoiseAlerted = false
+    private var noiseQuietSinceMs: Long? = null
+    private var readyNear: AcousticNearMiss? = null
+
     /** Returns true when [levelDbfs] at [nowMs] is an alert. */
-    fun onLevel(levelDbfs: Double, nowMs: Long): Boolean = rise.onSpan(levelDbfs, nowMs, ACOUSTIC_FRAME_MS)
+    fun onLevel(levelDbfs: Double, nowMs: Long): Boolean {
+        val floor = rise.backgroundLevel
+        val isWarm = floor != null && !rise.isWarmingUp(nowMs)
+        val isAlert = rise.onSpan(levelDbfs, nowMs, ACOUSTIC_FRAME_MS)
+        if (isWarm && floor != null) trackNearMiss(levelDbfs, nowMs, floor, isAlert)
+        return isAlert
+    }
+
+    /** The newest near miss whose noise has ended, once; null when there is none. */
+    fun takeNearMiss(): AcousticNearMiss? = readyNear.also { readyNear = null }
+
+    private fun nearLimitDbfs(referenceDbfs: Double): Double = max(referenceDbfs + ACOUSTIC_MIN_JUMP_DB, minAlertDbfs)
+
+    private fun trackNearMiss(levelDbfs: Double, nowMs: Long, floor: Double, isAlert: Boolean) {
+        val isConfirmed = near.onSpan(levelDbfs, nowMs, ACOUSTIC_FRAME_MS, floor)
+        var current = noise
+        if (current == null) {
+            if (levelDbfs < nearLimitDbfs(floor)) return
+            current = AcousticNearMiss(levelDbfs, floor, noiseAlertLimitDbfs(floor, jumpDb, minAlertDbfs), 0L)
+            isNoiseConfirmed = false
+            isNoiseAlerted = false
+            noiseQuietSinceMs = null
+        }
+        if (isConfirmed) isNoiseConfirmed = true
+        if (isAlert) isNoiseAlerted = true
+        val isEnded = if (levelDbfs >= nearLimitDbfs(current.referenceDbfs)) {
+            noiseQuietSinceMs = null
+            current = current.copy(
+                loudestDbfs = max(current.loudestDbfs, levelDbfs),
+                aboveLimitMs = current.aboveLimitMs + if (levelDbfs >= current.limitDbfs) ACOUSTIC_FRAME_MS else 0L
+            )
+            floor >= current.referenceDbfs + ACOUSTIC_MIN_JUMP_DB
+        } else {
+            nowMs - (noiseQuietSinceMs ?: nowMs.also { noiseQuietSinceMs = it }) >= ACOUSTIC_CONFIRM_WINDOW_MS
+        }
+        noise = current
+        if (!isEnded) return
+        if (isNoiseConfirmed && !isNoiseAlerted) readyNear = current
+        noise = null
+    }
 }
+
+/**
+ * A noise that was loud for [ACOUSTIC_CONFIRM_MS] but raised no alert (ISSUE-NOV30.2-O181): its loudest frame, the
+ * background it was compared against, the alert limit over that background, and how long its frames reached the limit.
+ */
+data class AcousticNearMiss(val loudestDbfs: Double, val referenceDbfs: Double, val limitDbfs: Double, val aboveLimitMs: Long)
+
+/** The Sensor's near-miss line, for example `Acoustic near miss: loudest -33 dBFS, background -46 dBFS, limit -30 dBFS, above it 0.0 s`. */
+fun acousticNearMissText(miss: AcousticNearMiss): String =
+    "Acoustic near miss: loudest ${kotlin.math.round(miss.loudestDbfs).toInt()} dBFS, " +
+        "background ${kotlin.math.round(miss.referenceDbfs).toInt()} dBFS, limit ${kotlin.math.round(miss.limitDbfs).toInt()} dBFS, " +
+        "above it ${"%.1f".format(java.util.Locale.ROOT, miss.aboveLimitMs / 1000.0)} s"
 
 /** The jump above the background that counts as an alert (user decision, 2026-11-08); the slider's middle. */
 const val ACOUSTIC_JUMP_DB = 30.0
@@ -76,9 +143,25 @@ fun acousticAlertText(levelDbfs: Double, referenceDbfs: Double): String =
 /** A jump that stays quieter than this is ignored, so a microphone near digital silence cannot alert on a whisper. */
 const val ACOUSTIC_MIN_ALERT_DBFS = -50.0
 
-/** The level that alerts over [backgroundDbfs]: [jumpDb] above it, and never quieter than [minAlertDbfs] (ISSUE-NOV25.22-O144). */
-fun noiseAlertLimitDbfs(backgroundDbfs: Double, jumpDb: Double, minAlertDbfs: Double = ACOUSTIC_MIN_ALERT_DBFS): Double =
-    max(backgroundDbfs + jumpDb, minAlertDbfs)
+/**
+ * The level that alerts over [backgroundDbfs]: [jumpDb] above it, never quieter than [minAlertDbfs] (ISSUE-NOV25.22-O144).
+ * In a loud room the jump would push the limit near the microphone's full scale, so it is capped at
+ * [ACOUSTIC_LIMIT_CEILING_DBFS], yet stays at least [ACOUSTIC_MIN_JUMP_DB] over the background so the room's own lasting
+ * sound never alerts (ISSUE-NOV30.2-O181).
+ */
+fun noiseAlertLimitDbfs(backgroundDbfs: Double, jumpDb: Double, minAlertDbfs: Double = ACOUSTIC_MIN_ALERT_DBFS): Double {
+    val capped = min(backgroundDbfs + jumpDb, max(ACOUSTIC_LIMIT_CEILING_DBFS, backgroundDbfs + ACOUSTIC_MIN_JUMP_DB))
+    return max(capped, minAlertDbfs)
+}
+
+/**
+ * The loudest limit a jump may set while the background is quieter than it (ISSUE-NOV30.2-O181): a shout 2 to 3 m from
+ * the A15 reaches about -43 dBFS, so a ceiling above that would miss a voice across the room.
+ */
+const val ACOUSTIC_LIMIT_CEILING_DBFS = -40.0
+
+/** The smallest jump over the background that alerts, and that a near miss needs (ISSUE-NOV30.2-O181). */
+const val ACOUSTIC_MIN_JUMP_DB = 10.0
 
 /**
  * How long a noise must be loud to alert (ISSUE-NOV17.10-O111); its loud frames may have gaps, like speech. 2 s since
