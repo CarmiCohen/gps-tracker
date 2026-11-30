@@ -3,15 +3,16 @@
 *The one file read at a session's start. One line per item; the full text is in `DOCS/issue_details.md` under the item's ID (read only that section), device procedures in `DOCS/operational_notes.md`. What each version did is in its commit message (`git log`); the long texts before Nov27.5-docs are in tag Nov27.4.*
 
 ## ▶️ Resumption State
-- **Git**: Nov29.46 (O178) committed, tagged and pushed by Claude; Nov29.45 (O177, O179) too; Nov29.44 (O174) and Nov29.42 (compact Alerts and Siren setup screens) committed, tagged and pushed by Claude; Nov29.40 (the Monitor's own trail after a reboot, O176) committed, tagged and pushed by Claude; Nov29.36 was Phone Setup asking only for what the Monitor declares; relay v6.050 (`c460e25`) pushed earlier, unchanged.
+- **Git**: Nov30.0 (device audit, documentation only) committed, tagged and pushed by Claude; Nov29.46 (O178) committed, tagged and pushed by Claude; Nov29.45 (O177, O179) too; Nov29.44 (O174) and Nov29.42 (compact Alerts and Siren setup screens) committed, tagged and pushed by Claude; Nov29.40 (the Monitor's own trail after a reboot, O176) committed, tagged and pushed by Claude; Nov29.36 was Phone Setup asking only for what the Monitor declares; relay v6.050 (`c460e25`) pushed earlier, unchanged.
 - **Relay**: SUSPENDED (O133): after Render's reset (probably 2026-12-01) the user deploys relay v6.050; then the live checks of focus item 3.
 - **PC**: `Daemon compilation failed: null`: `gradlew --stop`, `gradlew clean`. Trust Gradle over the IDE's live analysis. `run_tests.ps1` takes about 100 s: run it in the background. `install_release.ps1 -NoBuild` after a version bump fails as a downgrade: build again.
 - **User decisions**: Rule 17; `//` = continue; O112 waits for the user's false-alarm notes; O122 last; vibration 4 hits in 10 s; noise 2 s within 3 s; MOVING by GPS only; device tests one step at a time, answered by `//`.
 - **Wire**: install both apps at Nov23.4 or later together; newer fields (`placeId`, `sit_learn`, `sit_examples`, `occupied`, the rows' `seated`, `sitFor`, `sitAgo`) are ignored by older apps.
-- **Phones**: A15 (`R58X40GV2AR`, `adb shell wm dismiss-keyguard`): debug Sensor and debug Monitor with Nov29.46's code (still named Nov29.45; installed over, data kept; Sensor as `T`, Unrestricted; Monitor unpaired, `Allow all the time` granted, notifications on; rebooted for 274.3). S21FE (`R5CRC14PG4F`): release Monitor Nov29.40 (`Allow all the time` granted), `V`, `Tracker ID: T2` (do not re-pair), placement `Chair`, full-screen alarms and Do not disturb access granted (Nov29.36), in personal use: check its foreground app before every tap. With both connected install pinned (`adb -s <serial> install -r`).
+- **Phones**: A15 (`R58X40GV2AR`, `adb shell wm dismiss-keyguard`): debug Sensor and debug Monitor Nov29.46 (reinstalled after Nov30.0's release audit, data kept; Sensor as `T`, Unrestricted; Monitor unpaired, `Allow all the time` granted, notifications on; rebooted for 274.3). S21FE (`R5CRC14PG4F`): release Monitor Nov29.40 (`Allow all the time` granted), `V`, `Tracker ID: T2` (do not re-pair), placement `Chair`, full-screen alarms and Do not disturb access granted (Nov29.36), in personal use: check its foreground app before every tap. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`). Sit data: stream `adb logcat -v time -s REV_Motion:* REV_Event:* REV_SitLearning:*` to a PC file.
 
-## 🟢 Status: PASSED (Nov29.46)
+## 🟢 Status: PASSED (Nov30.0)
+- Nov30.0 (documentation only): Nov29.32 and Nov29.33's device audit passed on the A15 (release builds, both apps clean); debug builds restored.
 - Nov29.46, ISSUE-NOV29.36-O178: on the A15 One UI's Never sleeping apps picker leaves an Unrestricted app out (GPS Sensor appeared once Optimized; restored); step 3 of both apps' Samsung item says so; step 4's Remove path read on the A15; `SensorPhoneSetupStepsTest`, `SetupNavigationTest` (A15); chapter 256.6.
 - Nov29.45, ISSUE-NOV29.36-O177 and ISSUE-NOV29.40-O179: the Monitor's Phone Setup adds `Keep the Monitor When Unused` (Android 11+) and Samsung `Never sleeping apps`, numbered from one item list; `MonitorSetupItemsTest`, `SetupNavigationTest` (A15); chapter 256.5's buttons wait for the S21FE. `OwnTrailRecordingTest` waits for the recorder's ID switch (6 of 6 runs passed on the A15).
 - Nov29.44, ISSUE-NOV29.33-O174: the Monitor's backfill merges only holes not yet asked, so an answered or pending hole is never bridged into a new request; `BackfillLedgerTest`, `BackfillContentionTest` (A15, real time instead of `runTest`).
@@ -26,7 +27,7 @@
 - Nov29.30, ISSUE-NOV27.30-O172: `MonitorBootReceiver` starts the session after a reboot or an update while paired; the session's base type is `remoteMessaging` on API 34+; chapter 274.2 waits for the S21FE.
 
 ## 🎯 Next Resumption Focus
-1. With the user at hand: the device audit of Nov29.32 and Nov29.33 on the A15 (SensorService and MonitorSessionService changed; skipped to leave the A15's Sensor untouched), chapters 271.2 and 266.2 on the A15, O163 part 4 after 254.3's car recording, chapter 258.3, 257.3. Without the relay or the user: only items needing a discussion first (O145, O148, O152); SIMP-NOV23.9-S1 once its 7 days are up.
+1. With the user at hand: chapters 271.2 and 266.2 on the A15, O163 part 4 after 254.3's car recording, chapter 258.3, 257.3. Without the relay or the user: only items needing a discussion first (O145, O148, O152).
 2. SIMP-NOV25.0-S1's look on the S21FE waits for O133 (an alarm both ended and acknowledged, with O147's `after 3 min 5 s`, and an acknowledged one `still active`).
 3. O133: after the reset, deploy relay v6.050, then the live checks 182.2, 226.3, 227.4, 237.3, 237.4, 238.2, 240.3, 241.3, 244.3, 249.3, 250.3, 251.3, 253.2, 254.5, 258.4, 259.3, 263.2, 265.2, 271.3, 273.2, 275.2, 276.2; then O166 unless the relay leaves Render's free plan.
 4. Right after item 3, before new features: O72 in one dedicated version (`/effort high`, plan in its Open Gap).
@@ -75,6 +76,6 @@ One line each; the full text is in `DOCS/issue_details.md`. Active warning: Comp
 
 ## Strategic Simplification Ideas
 One line each; the full text is in `DOCS/issue_details.md`.
-- **SIMP-NOV23.9-S1**: drop the event prefix fallback once both phones ran Nov23.9+ for 7 days.
+- **SIMP-NOV23.9-S1** (very low, user decision 2026-11-30): drop the event prefix fallback (its 7 days are up).
 - **SIMP-NOV19.6-S1**: Compose `autoSize` for the HUD; blocked by O72.
 - **SIMP-NOV9.3-S1** (low): R8 for the release builds, after O72.
