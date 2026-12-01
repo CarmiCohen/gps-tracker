@@ -10,7 +10,10 @@ import android.os.SystemClock
 import com.jd.core.shared.LIGHT_RISE_RATIO
 import com.jd.core.shared.LIGHT_TICK_MS
 import com.jd.core.shared.LightDetector
+import com.jd.core.shared.LightSaturation
 import com.jd.core.shared.PeakTracker
+import com.jd.core.shared.SAMSUNG_LIGHT_CCT_LUX_INDEX
+import com.jd.core.shared.SAMSUNG_LIGHT_CCT_TYPE
 import com.jd.core.shared.SystemLogger
 import com.jd.core.shared.lightAlertLimitLux
 
@@ -19,14 +22,20 @@ import com.jd.core.shared.lightAlertLimitLux
  * (ISSUE-NOV22.4-O130), like [AcousticMonitor] for noise. It runs only while light detection is switched on, so a
  * switched-off detection keeps the sensor closed. The sensor reports only on a change, so the held reading is fed
  * again every [LIGHT_TICK_MS]: a light that stays on still completes its confirmation, and each minute has a peak.
+ * A sensor that saturates to 0 lx under a strong light is recognised by [LightSaturation] (ISSUE-DEC1.0-O182), with
+ * Samsung's colour sensor on the same chip as its second reading where the phone has one.
  */
 class LightMonitor(
     private val sensorManager: SensorManager,
-    /** Called with the light and the background the rise was compared against. */
-    private val onAlert: (lux: Double, referenceLux: Double) -> Unit
+    /** Called with the light, the background the rise was compared against, and whether the sensor was saturated. */
+    private val onAlert: (lux: Double, referenceLux: Double, saturated: Boolean) -> Unit
 ) {
     private val lock = Any()
     private val sensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)
+
+    /** Samsung's colour sensor on the same chip, whose lux tells a saturated 0 from darkness (ISSUE-DEC1.0-O182). */
+    private val secondSensor: Sensor? = sensorManager.getSensorList(Sensor.TYPE_ALL)
+        .firstOrNull { it.stringType == SAMSUNG_LIGHT_CCT_TYPE }
     @Volatile private var run: Run? = null
 
     /** False on a phone without a light sensor, which the Monitor is told (ISSUE-NOV22.4-O130). */
@@ -62,6 +71,7 @@ class LightMonitor(
             val started = Run(thread, Handler(thread.looper), LightDetector(riseRatio = riseRatio))
             run = started
             sensorManager.registerListener(started, light, SensorManager.SENSOR_DELAY_NORMAL, started.handler)
+            secondSensor?.let { sensorManager.registerListener(started, it, SensorManager.SENSOR_DELAY_NORMAL, started.handler) }
             started.handler.postDelayed(started, LIGHT_TICK_MS)
             SystemLogger.i("Light", "Measuring (alert at ${riseRatio}x the background)")
         }
@@ -84,29 +94,42 @@ class LightMonitor(
     private inner class Run(val thread: HandlerThread, val handler: Handler, private val detector: LightDetector) :
         SensorEventListener, Runnable {
         private var heldLux: Double? = null // The newest reading; this run's thread only.
+        private val saturation = LightSaturation() // ISSUE-DEC1.0-O182: a 0 lx that means too bright.
 
         override fun onSensorChanged(event: SensorEvent) {
+            val nowMs = SystemClock.elapsedRealtime()
+            if (event.sensor.type != Sensor.TYPE_LIGHT) { // The second reading, fed again by the tick.
+                event.values.getOrNull(SAMSUNG_LIGHT_CCT_LUX_INDEX)?.let { saturation.onSecondLux(it.toDouble(), nowMs) }
+                return
+            }
             val reading = event.values[0].toDouble()
             heldLux = reading
-            offer(reading)
+            if (saturation.onReading(reading, detector.floorLux, riseRatio, nowMs)) {
+                SystemLogger.i("Light", "Sensor saturated after ${saturation.brightLux.toInt()} lx: a 0 lx reading taken as brighter light")
+            } else if (reading == 0.0) {
+                saturation.freshSecondLux(nowMs)?.let { SystemLogger.i("Light", "A 0 lx reading replaced by the second reading: ${it.toInt()} lx") }
+            }
+            offer(reading, nowMs)
         }
 
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
         /** The tick: the held reading again. */
         override fun run() {
-            heldLux?.let(::offer)
+            heldLux?.let { offer(it, SystemClock.elapsedRealtime()) }
             handler.postDelayed(this, LIGHT_TICK_MS)
         }
 
-        private fun offer(reading: Double) {
+        private fun offer(reading: Double, nowMs: Long) {
             if (run !== this) return // Stopped.
-            lux = reading
-            luxPeaks.offer(reading)
+            val saturated = saturation.isGuessedSaturation(reading, nowMs)
+            val shown = saturation.shownLux(reading, nowMs)
+            lux = shown
+            luxPeaks.offer(shown)
             detector.riseRatio = riseRatio // A slider change applies at once, without relearning the background.
-            val isAlert = detector.onLux(reading, SystemClock.elapsedRealtime())
+            val isAlert = detector.onLux(saturation.fedLux(reading, nowMs), nowMs)
             floorLux = detector.floorLux
-            if (isAlert && !isOwnLightActive) detector.alertReferenceLux?.let { onAlert(reading, it) }
+            if (isAlert && !isOwnLightActive) detector.alertReferenceLux?.let { onAlert(shown, it, saturated) }
         }
     }
 }

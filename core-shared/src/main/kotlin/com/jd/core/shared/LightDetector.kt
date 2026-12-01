@@ -84,8 +84,13 @@ private fun factorText(factor: Double): String {
     return if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}"
 }
 
-/** The Sensor's light alert line: the light, the background it was compared against, and the factor between them. */
-fun lightAlertText(lux: Double, referenceLux: Double): String {
-    val factor = if (referenceLux > 0.0) ", ${factorText(lux / referenceLux)}×" else ""
-    return "Light alert: ${round(lux).toInt()} lx, background ${round(referenceLux).toInt()} lx$factor"
+/**
+ * The Sensor's light alert line: the light, the background it was compared against, and the factor between them; no
+ * factor over a background shown as 0 lx, and a [saturated] sensor's light as more than its last reading (O182).
+ */
+fun lightAlertText(lux: Double, referenceLux: Double, saturated: Boolean = false): String {
+    val background = round(referenceLux).toInt()
+    if (saturated) return "Light alert: over ${round(lux).toInt()} lx (sensor saturated), background $background lx"
+    val factor = if (background >= 1) ", ${factorText(lux / referenceLux)}×" else ""
+    return "Light alert: ${round(lux).toInt()} lx, background $background lx$factor"
 }

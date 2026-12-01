@@ -1,0 +1,201 @@
+package com.jd.core.shared
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * ISSUE-DEC1.0-O182: a light sensor that reports 0 lx when a torch saturates it (the A15's TCS3701, readings recorded
+ * 2026-12-01: room 224 lx, torch 471 and 472 lx, then 0 lx for 29 s) still alerts on the torch, keeps the room's
+ * background and does not alert when the torch is taken away; its short glitch zeros in a steady room are ignored; a
+ * lamp switched off is darkness after the glitch time. With Samsung's `light_cct` second reading (unclamped: 119,589 to
+ * 194,722 lx under the torch, 211 lx in a glitch, 0 to 8 lx covered) a 0 is replaced by it.
+ */
+class LightSaturationTest {
+
+    /** The light path of the Sensor's `LightMonitor`: readings, the held one fed again every tick. */
+    private class LightPath {
+        val detector = LightDetector()
+        val saturation = LightSaturation()
+        val alerts = mutableListOf<Long>()
+        var shown = 0.0
+        private var held = 0.0
+
+        fun reading(lux: Double, nowMs: Long) {
+            saturation.onReading(lux, detector.floorLux, detector.riseRatio, nowMs)
+            held = lux
+            offer(nowMs)
+        }
+
+        /** Ticks from [fromMs] to [untilMs]; with [second], a second reading of that lux arrives just before each. */
+        fun ticks(fromMs: Long, untilMs: Long, second: Double? = null) {
+            for (t in fromMs until untilMs step LIGHT_TICK_MS) {
+                second?.let { saturation.onSecondLux(it, t) }
+                offer(t)
+            }
+        }
+
+        private fun offer(nowMs: Long) {
+            shown = saturation.shownLux(held, nowMs)
+            if (detector.onLux(saturation.fedLux(held, nowMs), nowMs)) alerts += nowMs
+        }
+    }
+
+    private fun room(lux: Double): LightPath = LightPath().apply {
+        reading(lux, 0)
+        ticks(LIGHT_TICK_MS, 20_000)
+    }
+
+    @Test
+    fun theA15TorchAlertsWhileTheSensorReadsZero() {
+        val path = room(224.0)
+        path.reading(226.0, 20_000)
+        path.reading(471.0, 20_204)
+        path.reading(472.0, 20_463)
+        path.reading(0.0, 21_227)
+        path.ticks(21_227 + LIGHT_TICK_MS, 50_000)
+        assertEquals("One alert, about 2 s into the saturation", 1, path.alerts.size)
+        assertTrue(path.alerts.single() in 21_227 + LIGHT_CONFIRM_MS..21_227 + LIGHT_CONFIRM_MS + LIGHT_TICK_MS)
+        assertEquals("The Info shows the last measured light", 472.0, path.shown, 0.0)
+        assertTrue("The background did not learn darkness", path.detector.floorLux!! > 200.0)
+
+        path.reading(225.0, 50_000) // The torch taken away: the room again.
+        path.ticks(50_000 + LIGHT_TICK_MS, 70_000)
+        assertEquals("No alert when the torch is taken away", 1, path.alerts.size)
+        assertEquals(225.0, path.shown, 0.0)
+    }
+
+    @Test
+    fun theA15GlitchZerosInASteadyRoomAreIgnored() {
+        val path = room(212.0)
+        path.reading(0.0, 20_000) // Recorded 2026-12-01 12:28:50.454, no torch.
+        path.ticks(20_000 + LIGHT_TICK_MS, 21_224)
+        assertFalse("A glitch, no saturation", path.saturation.isSaturated(21_000))
+        assertEquals("The room's light is still shown", 212.0, path.shown, 0.0)
+        path.reading(212.0, 21_224)
+        path.reading(216.0, 21_641)
+        path.reading(212.0, 21_744)
+        path.ticks(21_744 + LIGHT_TICK_MS, 24_440)
+        path.reading(0.0, 24_440) // 12:28:54.894.
+        path.ticks(24_440 + LIGHT_TICK_MS, 26_000)
+        path.reading(212.0, 26_000)
+        path.ticks(26_000 + LIGHT_TICK_MS, 40_000)
+        assertTrue("No alert from the room's own light", path.alerts.isEmpty())
+        assertTrue("The background did not learn darkness", path.detector.floorLux!! > 200.0)
+    }
+
+    @Test
+    fun aLampSwitchedOffIsDarknessAfterTheGlitchTime() {
+        val path = room(224.0)
+        path.reading(0.0, 20_000)
+        path.ticks(20_000 + LIGHT_TICK_MS, 20_000 + LIGHT_ZERO_GLITCH_MS)
+        assertEquals("Held as a glitch first", 224.0, path.shown, 0.0)
+        path.ticks(20_000 + LIGHT_ZERO_GLITCH_MS, 35_000)
+        assertFalse(path.saturation.isHeld(35_000))
+        assertEquals(0.0, path.shown, 0.0)
+        assertTrue("The background follows the dark", path.detector.floorLux!! < 5.0)
+        assertTrue(path.alerts.isEmpty())
+    }
+
+    @Test
+    fun aDimLightBeforeZeroIsDarkness() {
+        val path = room(20.0)
+        path.reading(90.0, 20_000) // Over 1.5 times the background but under 100 lx.
+        path.reading(0.0, 20_300)
+        assertFalse("Neither saturation nor glitch", path.saturation.isHeld(20_300))
+    }
+
+    @Test
+    fun aTorchTakenAwayInTheDarkEndsAfterTheLongestSaturation() {
+        val path = room(2.0)
+        path.reading(300.0, 20_000)
+        path.reading(0.0, 20_500) // Saturated; the torch is later taken away, and the 0 stays without a new event.
+        path.ticks(20_500 + LIGHT_TICK_MS, 20_500 + LIGHT_SATURATION_MAX_MS + 10_000)
+        assertEquals("The torch alerted once", 1, path.alerts.size)
+        assertFalse(path.saturation.isSaturated(20_500 + LIGHT_SATURATION_MAX_MS))
+        assertEquals(0.0, path.shown, 0.0)
+        assertTrue("Darkness learned again", path.detector.floorLux!! < 5.0)
+
+        val lampAt = 20_500 + LIGHT_SATURATION_MAX_MS + 10_000
+        path.reading(300.0, lampAt)
+        path.ticks(lampAt + LIGHT_TICK_MS, lampAt + 4_000)
+        assertEquals("A lamp switched on later alerts", 2, path.alerts.size)
+    }
+
+    @Test
+    fun withTheSecondReadingATorchThatSaturatesAtOnceAlerts() {
+        val path = room(212.0)
+        path.ticks(20_000 - 2_000, 20_000, second = 212.0)
+        path.reading(0.0, 20_000) // Straight from the room to 0, as on the A15 at 12:34:34.
+        path.ticks(20_000 + LIGHT_TICK_MS, 25_000, second = 194_722.0)
+        assertEquals("The torch alerts while on", 1, path.alerts.size)
+        assertEquals("The unclamped light is shown", 194_722.0, path.shown, 0.0)
+        assertFalse("Measured, not guessed", path.saturation.isGuessedSaturation(0.0, 25_000))
+
+        path.ticks(25_000, 30_000, second = 212.0) // Taken away: the 0 stands, the second reading is the room again.
+        path.reading(211.0, 30_000)
+        path.ticks(30_000 + LIGHT_TICK_MS, 40_000, second = 211.0)
+        assertEquals("No alert when it is taken away", 1, path.alerts.size)
+    }
+
+    @Test
+    fun withTheSecondReadingAGlitchShowsTheRoom() {
+        val path = room(212.0)
+        path.ticks(20_000 - 2_000, 20_000, second = 212.0)
+        path.reading(0.0, 20_000)
+        path.ticks(20_000 + LIGHT_TICK_MS, 30_000, second = 211.0)
+        assertEquals(211.0, path.shown, 0.0)
+        assertTrue(path.alerts.isEmpty())
+        assertTrue(path.detector.floorLux!! > 200.0)
+    }
+
+    @Test
+    fun withTheSecondReadingDarknessIsDarkness() {
+        val path = room(212.0)
+        path.ticks(20_000 - 2_000, 20_000, second = 212.0)
+        path.reading(0.0, 20_000) // A hand over the sensor.
+        path.ticks(20_000 + LIGHT_TICK_MS, 25_000, second = 2.0)
+        assertEquals(2.0, path.shown, 0.0)
+        assertTrue("Darkness learned within seconds", path.detector.floorLux!! < 10.0)
+        assertTrue(path.alerts.isEmpty())
+    }
+
+    @Test
+    fun allZeroSecondReadingsAreNoMeasurement() {
+        val path = room(212.0)
+        path.ticks(20_000 - 2_000, 20_000, second = 212.0)
+        path.ticks(20_000, 21_100, second = 0.0) // Pitch black: only all-zero frames, so the 212 goes stale.
+        path.reading(0.0, 21_100)
+        path.ticks(21_100 + LIGHT_TICK_MS, 40_000, second = 0.0)
+        assertEquals("The rule without a second reading: darkness after the glitch time", 0.0, path.shown, 0.0)
+        assertTrue(path.alerts.isEmpty())
+    }
+
+    @Test
+    fun anyLightEndsTheSaturation() {
+        val saturation = LightSaturation()
+        saturation.onReading(500.0, 100.0, LIGHT_RISE_RATIO, 0)
+        assertTrue(saturation.onReading(0.0, 100.0, LIGHT_RISE_RATIO, 500))
+        assertTrue(saturation.isSaturated(1_000))
+        assertEquals(500.0, saturation.brightLux, 0.0)
+        assertEquals("Twice the brighter of the reading and the alert limit", 1_000.0, saturation.feedLux, 0.0)
+        assertFalse(saturation.onReading(3.0, 100.0, LIGHT_RISE_RATIO, 1_000))
+        assertFalse(saturation.isSaturated(1_000))
+    }
+
+    @Test
+    fun noSaturationBeforeTheBackgroundIsKnown() {
+        val saturation = LightSaturation()
+        saturation.onReading(500.0, null, LIGHT_RISE_RATIO, 0)
+        assertFalse(saturation.onReading(0.0, null, LIGHT_RISE_RATIO, 500))
+    }
+
+    @Test
+    fun theAlertLineOfASaturatedSensor() {
+        assertEquals(
+            "Light alert: over 472 lx (sensor saturated), background 224 lx",
+            lightAlertText(472.0, 224.0, saturated = true)
+        )
+    }
+}

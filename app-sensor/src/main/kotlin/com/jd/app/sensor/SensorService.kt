@@ -261,7 +261,7 @@ class SensorService : Service(), SensorEventListener {
         }
         
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        lightMonitor = LightMonitor(sensorManager) { lux, referenceLux -> queueAlert(LIGHT_ALERT_STATUS, lightAlertText(lux, referenceLux)) }
+        lightMonitor = LightMonitor(sensorManager) { lux, referenceLux, saturated -> queueAlert(LIGHT_ALERT_STATUS, lightAlertText(lux, referenceLux, saturated)) }
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
     }

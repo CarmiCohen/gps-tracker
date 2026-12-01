@@ -126,6 +126,7 @@ class LightDetectorTest {
         assertEquals("Light alert: 300 lx, background 2 lx, 150×", lightAlertText(300.0, 2.0))
         assertEquals("Light alert: 420 lx, background 100 lx, 4.2×", lightAlertText(420.0, 100.0))
         assertEquals("Light alert: 25 lx, background 0 lx", lightAlertText(25.0, 0.0))
+        assertEquals("No factor over a background shown as 0 lx (O182)", "Light alert: 224 lx, background 0 lx", lightAlertText(224.0, 1e-6))
     }
 
     @Test
