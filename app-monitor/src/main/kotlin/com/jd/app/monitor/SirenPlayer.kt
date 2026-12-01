@@ -102,7 +102,7 @@ private fun tones(frequencies: List<Double>, toneSeconds: Double, decay: Boolean
  * A forced maximum volume is restored when the siren stops.
  */
 @Singleton
-class SirenPlayer @Inject constructor(@ApplicationContext private val context: Context) {
+class SirenPlayer @Inject constructor(@param:ApplicationContext private val context: Context) {
 
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

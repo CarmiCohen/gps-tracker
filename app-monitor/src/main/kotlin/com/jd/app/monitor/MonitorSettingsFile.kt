@@ -79,7 +79,7 @@ fun readMonitorSettings(input: InputStream): MonitorSettingsFile {
 /** Writes and reads the Monitor's settings file at a place the user picked (ISSUE-NOV10.8-O80). */
 @Singleton
 class MonitorSettingsTransfer @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val dataStore: MonitorDataStore,
     private val identityManager: ForensicIdentityManager,
     private val database: MonitorDatabase

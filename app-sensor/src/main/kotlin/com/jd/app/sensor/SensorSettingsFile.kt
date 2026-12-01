@@ -85,7 +85,7 @@ fun readSensorSettings(input: InputStream): SensorSettingsFile {
 /** Writes and reads the Sensor's settings file at a place the user picked (ISSUE-NOV10.8-O80). */
 @Singleton
 class SensorSettingsTransfer @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val dataStore: SensorDataStore,
     private val identityManager: ForensicIdentityManager,
     private val serviceStatus: SensorServiceStatus

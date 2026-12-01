@@ -49,6 +49,7 @@ fun RevolutionTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
+            @Suppress("DEPRECATION") // Still drawn while targetSdk < 35; edge-to-edge replaces it at 35.
             window.statusBarColor = colorScheme.primary.toArgb()
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = darkTheme
         }

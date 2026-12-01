@@ -654,7 +654,7 @@ fun MonitorScreen(
     // The map centers once per start or return to the foreground, not on every new position, so the user can pan
     // freely (Nov22.5). SENSOR and LOCAL still center on demand; the menu's Map icon is gone (Nov22.5, user request).
     var needsCenter by remember(mapView) { mutableStateOf(true) }
-    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_START) needsCenter = true

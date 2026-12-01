@@ -48,7 +48,7 @@ import kotlin.time.Duration.Companion.seconds
  */
 @Singleton
 class MonitorAlarmEngine @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val signalingClient: SignalingClient,
     private val identityManager: ForensicIdentityManager,
     private val dataStore: MonitorDataStore,

@@ -64,7 +64,7 @@ class AcousticDetector(
         val floor = rise.backgroundLevel
         val isWarm = floor != null && !rise.isWarmingUp(nowMs)
         val isAlert = rise.onSpan(levelDbfs, nowMs, ACOUSTIC_FRAME_MS)
-        if (isWarm && floor != null) trackNearMiss(levelDbfs, nowMs, floor, isAlert)
+        if (isWarm) trackNearMiss(levelDbfs, nowMs, floor, isAlert)
         return isAlert
     }
 

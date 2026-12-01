@@ -73,7 +73,7 @@ class MonitorViewModel @Inject constructor(
     private val trailTransfer: MonitorTrailTransfer,
     private val setupReports: SensorSetupReports,
     private val driveQuestion: DriveQuestion,
-    @ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context
 ) : ViewModel() {
 
     private val _transferMessages = MutableSharedFlow<String>(extraBufferCapacity = 1)

@@ -55,7 +55,7 @@ fun setupNotice(warnings: List<String>, notified: Set<String>): SetupNotice = wh
  */
 @Singleton
 class SensorSetupReports @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val identityManager: ForensicIdentityManager,
     private val dataStore: MonitorDataStore
 ) {

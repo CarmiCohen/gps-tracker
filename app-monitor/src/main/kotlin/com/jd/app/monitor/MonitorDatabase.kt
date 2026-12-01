@@ -66,21 +66,22 @@ interface TrailDao {
      * what is missing, so a hole stays findable until it is filled (ISSUE-NOV6.3-O32).
      * A hole with both sides older than [thinnedUpToMs] was made by thinning and is left out (ISSUE-NOV27.1-O168).
      * Uses the unique index. Window functions are avoided: they need API 30 and minSdk is 26.
+     * The alias `kept` must not be an SQLite keyword (`stored` is one; Room's parser rejects it, O72).
      */
     @Query(
         """
         SELECT firstMissing, lastMissing FROM (
-            SELECT stored.sequenceId + 1 AS firstMissing, stored.timestamp AS lowerMs,
+            SELECT kept.sequenceId + 1 AS firstMissing, kept.timestamp AS lowerMs,
                 (SELECT MIN(later.sequenceId) FROM trails later
                  WHERE later.trackerId = :id AND later.isLocalUser = 0
-                 AND later.sequenceId > stored.sequenceId) - 1 AS lastMissing
-            FROM trails stored
-            WHERE stored.trackerId = :id AND stored.isLocalUser = 0
-            AND stored.sequenceId < (SELECT MAX(sequenceId) FROM trails WHERE trackerId = :id AND isLocalUser = 0)
+                 AND later.sequenceId > kept.sequenceId) - 1 AS lastMissing
+            FROM trails kept
+            WHERE kept.trackerId = :id AND kept.isLocalUser = 0
+            AND kept.sequenceId < (SELECT MAX(sequenceId) FROM trails WHERE trackerId = :id AND isLocalUser = 0)
             AND NOT EXISTS (
                 SELECT 1 FROM trails adjacent
                 WHERE adjacent.trackerId = :id AND adjacent.isLocalUser = 0
-                AND adjacent.sequenceId = stored.sequenceId + 1
+                AND adjacent.sequenceId = kept.sequenceId + 1
             )
         ) hole
         WHERE hole.lowerMs >= :thinnedUpToMs OR (

@@ -26,7 +26,7 @@ object MonitorModule {
             MonitorDatabase::class.java,
             "monitor_db"
         )
-        .fallbackToDestructiveMigration() // Revol30.3: Allow schema changes for sequenceId
+        .fallbackToDestructiveMigration(dropAllTables = false) // A schema change rebuilds Room's own tables.
         .build()
     }
 

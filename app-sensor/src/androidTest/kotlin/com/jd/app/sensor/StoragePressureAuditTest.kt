@@ -31,7 +31,7 @@ class StoragePressureAuditTest {
     @Before
     fun setup() {
         hiltRule.inject()
-        testDir = File(File(System.getProperty("java.io.tmpdir")), "storage_pressure_audit")
+        testDir = File(File(checkNotNull(System.getProperty("java.io.tmpdir"))), "storage_pressure_audit")
         testDir.deleteRecursively()
         testDir.mkdirs()
         buffer = ForensicBuffer(testDir)

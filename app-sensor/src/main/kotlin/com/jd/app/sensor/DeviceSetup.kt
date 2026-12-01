@@ -34,7 +34,7 @@ data class HardwareCapabilities(
 
 @Singleton
 class DeviceHardeningStrategy @Inject constructor(
-    @ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context
 ) {
     private var lastForegroundExitRt = 0L
     private val BACKGROUND_ESCALATION_WINDOW_MS = 60_000L

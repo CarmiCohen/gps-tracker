@@ -50,7 +50,7 @@ class SensorViewModel @Inject constructor(
     private val infoSource: SensorInfoSource,
     private val graphHistory: GraphHistory,
     private val settingsTransfer: SensorSettingsTransfer,
-    @ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context
 ) : ViewModel() {
 
     val selfId = identityManager.selfId

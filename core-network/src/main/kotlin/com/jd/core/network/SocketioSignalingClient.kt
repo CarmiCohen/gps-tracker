@@ -50,7 +50,7 @@ import javax.inject.Singleton
 @Singleton
 class SocketioSignalingClient @Inject constructor(
     private val socketFactory: SocketFactory,
-    @com.jd.core.network.IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    @param:com.jd.core.network.IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : SignalingClient {
 
     private var socket: Socket? = null

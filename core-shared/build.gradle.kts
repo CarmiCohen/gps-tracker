@@ -5,7 +5,7 @@
 }
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
 
     // SIMP-NOV6.0-S1: the Android API of the apps' minSdk (26), see the animalsniffer block below.
@@ -27,7 +27,8 @@ val apiCheck = tasks.named("animalsnifferMain")
 tasks.jar { dependsOn(apiCheck) }
 
 // TrackingDocumentIntegrityTest (ISSUE-NOV8.2-O46), VersionSourceTest (SIMP-NOV7.0-S1), BaselineIndexTest
-// (ISSUE-NOV8.5-O47) and AndroidMinSdkSignatureTest (SIMP-NOV6.0-S1) read these files and the git tags, so a change
+// (ISSUE-NOV8.5-O47), AndroidMinSdkSignatureTest (SIMP-NOV6.0-S1) and BuildToolchainTest (ISSUE-NOV10.4-O72) read these
+// files and the git tags, so a change
 // to one, or a moved tag, must re-run the tests.
 tasks.test {
     dependsOn(apiCheck)
@@ -41,6 +42,8 @@ tasks.test {
         rootProject.file(".git/packed-refs"),
         rootProject.fileTree(".git/refs/tags"),
         rootProject.file("gradle.properties"),
+        rootProject.file("gradle/libs.versions.toml"),
+        rootProject.file("build.gradle.kts"),
         rootProject.file("app-monitor/build.gradle.kts"),
         rootProject.file("app-sensor/build.gradle.kts"),
         rootProject.file("core-network/build.gradle.kts"),

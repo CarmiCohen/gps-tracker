@@ -33,7 +33,7 @@ class StorageIntegrityTest {
     @Before
     fun setup() {
         hiltRule.inject()
-        testDir = File(File(System.getProperty("java.io.tmpdir")), "storage_integrity_test")
+        testDir = File(File(checkNotNull(System.getProperty("java.io.tmpdir"))), "storage_integrity_test")
         testDir.deleteRecursively()
         testDir.mkdirs()
         buffer = ForensicBuffer(testDir)

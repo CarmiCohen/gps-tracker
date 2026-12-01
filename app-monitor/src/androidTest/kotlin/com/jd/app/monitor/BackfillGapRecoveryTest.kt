@@ -97,13 +97,18 @@ class BackfillGapRecoveryTest {
         assertTrue("Took ${elapsed}ms", elapsed < 1_000)
     }
 
-    /** The field test: 13 holes, three more than the request limit. */
+    /**
+     * The field test: 13 holes, three more than the request limit. They lie further apart than [GAP_MERGE_BRIDGE_ROWS],
+     * so each is its own request, not one merged range.
+     */
     @Test
     fun everyHoleIsRefilledWhenThereAreMoreThanTheLimit() = runBlocking {
-        val holes = (1L..13L).map { it * 10L }
-        trailDao.insertAll(rows((1L..140L) - holes.toSet()))
+        val spacing = GAP_MERGE_BRIDGE_ROWS + 10
+        val holes = (1L..13L).map { it * spacing }
+        val newest = holes.last() + spacing
+        trailDao.insertAll(rows((1L..newest) - holes.toSet()))
 
-        client.emitTelemetry(update(142L))
+        client.emitTelemetry(update(newest + 2))
         awaitRequests(BackfillLedger.MAX_ACTIVE_REQUESTS)
         delay(500)
         assertEquals("The limit still applies", BackfillLedger.MAX_ACTIVE_REQUESTS, requests.size)
@@ -119,7 +124,7 @@ class BackfillGapRecoveryTest {
             while (trailDao.getSequenceGaps("T").isNotEmpty()) delay(50)
         }
 
-        assertEquals(142L, trailDao.countRows("T").toLong())
+        assertEquals(newest + 2, trailDao.countRows("T").toLong())
     }
 
     @Test
@@ -152,12 +157,15 @@ class BackfillGapRecoveryTest {
         delay(3_000)
         assertEquals("Nothing could be sent", 0, requests.size)
 
+        // More stored rows than GAP_MERGE_BRIDGE_ROWS between the two holes, so they stay two requests.
+        val above = 11L..(11L + GAP_MERGE_BRIDGE_ROWS)
+        trailDao.insertAll(rows(above))
         relayReachable = true
-        client.emitTelemetry(update(12L))
+        client.emitTelemetry(update(above.last + 2))
         awaitRequests(2)
 
         assertEquals(
-            listOf(11L to 11L, 4L to 9L),
+            listOf((above.last + 1) to (above.last + 1), 4L to 9L),
             requests.map { it.startSequenceId to it.endSequenceId }
         )
     }

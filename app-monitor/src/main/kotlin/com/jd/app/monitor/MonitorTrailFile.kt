@@ -76,7 +76,7 @@ fun TrailClear?.clearedStartOf(deviceId: String): Boolean = this?.trackerId == d
 /** Saves and loads the trail file at a place the user picked (ISSUE-NOV17.7-O107). */
 @Singleton
 class MonitorTrailTransfer @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val identityManager: ForensicIdentityManager,
     private val database: MonitorDatabase
 ) {

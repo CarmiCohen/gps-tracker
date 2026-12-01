@@ -24,7 +24,7 @@ import javax.inject.Inject
  * [OwnTrailRecorder] its own fixes: a mock GPS provider would reach every app on the test phone, the Sensor too.
  */
 open class MonitorLocationSource @Inject constructor(
-    @ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context
 ) {
     open fun hasPermission(): Boolean = LOCATION_PERMISSIONS.any {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
