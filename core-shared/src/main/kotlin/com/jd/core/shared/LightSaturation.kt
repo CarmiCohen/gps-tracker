@@ -18,13 +18,21 @@ package com.jd.core.shared
  * - otherwise it is a glitch: the reading before it is held for at most [LIGHT_ZERO_GLITCH_MS], after which a 0 that
  *   stays (a lamp switched off) is darkness.
  * The Info and the Graphs show the last measured reading, [brightLux], meanwhile. Any reading above 0 ends either.
+ *
+ * On a phone with a second reading, a 0 while the second reading measures nothing (blank frames or none) is a sensor
+ * not measuring, not darkness (ISSUE-DEC1.3-O187): a light that rises slowly past the A15's limit leaves both at 0, and
+ * its firmware may keep them there after the light falls again, so the last light above 0 is held, with no time limit,
+ * until either measures again. Darkness still gives the second reading a few lux.
  * Not thread-safe: one sensor thread owns it.
  */
 class LightSaturation(
     private val maxMs: Long = LIGHT_SATURATION_MAX_MS,
-    private val glitchMs: Long = LIGHT_ZERO_GLITCH_MS
+    private val glitchMs: Long = LIGHT_ZERO_GLITCH_MS,
+    /** True on a phone with a second reading, even before its first frame (ISSUE-DEC1.3-O187). */
+    private var hasSecondReading: Boolean = false
 ) {
     private var lastRaw: Double? = null
+    private var lastLightLux: Double? = null // The last reading above 0.
     private var zeroSinceMs: Long? = null // The start of a 0 that is not taken as darkness.
     private var isSaturation = false
     private var secondLux = 0.0
@@ -44,13 +52,27 @@ class LightSaturation(
     /** True while a 0 is not taken as darkness: a saturation or a glitch, judged without a second reading. */
     fun isHeld(nowMs: Long): Boolean = zeroSinceMs?.let { nowMs - it < if (isSaturation) maxMs else glitchMs } ?: false
 
+    /**
+     * True while the [held] 0 at [nowMs] is no measurement: the second reading has none either (ISSUE-DEC1.3-O187).
+     * Needs a light measured before it, so a sensor that starts in a dark room learns the dark.
+     */
+    fun isUnmeasured(held: Double, nowMs: Long): Boolean =
+        held == 0.0 && hasSecondReading && lastLightLux != null && freshSecondLux(nowMs) == null
+
+    /** The light held while [isUnmeasured]: the last reading above 0. */
+    val heldLightLux: Double get() = lastLightLux ?: 0.0
+
     /** True when the [held] reading's light at [nowMs] is a guessed saturation, more than [brightLux]. */
     fun isGuessedSaturation(held: Double, nowMs: Long): Boolean = held == 0.0 && freshSecondLux(nowMs) == null && isSaturated(nowMs)
 
     /** The light to show for the [held] reading at [nowMs]. */
     fun shownLux(held: Double, nowMs: Long): Double = when {
         held > 0.0 -> held
-        else -> freshSecondLux(nowMs) ?: if (isHeld(nowMs)) brightLux else held
+        else -> freshSecondLux(nowMs) ?: when {
+            isHeld(nowMs) -> brightLux
+            isUnmeasured(held, nowMs) -> heldLightLux
+            else -> held
+        }
     }
 
     /** The light to feed the detector for the [held] reading at [nowMs]. */
@@ -59,12 +81,14 @@ class LightSaturation(
         else -> freshSecondLux(nowMs) ?: when {
             isSaturated(nowMs) -> feedLux
             isHeld(nowMs) -> brightLux
+            isUnmeasured(held, nowMs) -> heldLightLux
             else -> held
         }
     }
 
     /** Takes the second reading's [lux] at [nowMs]; a 0 there (some frames are all zeros) is no measurement. */
     fun onSecondLux(lux: Double, nowMs: Long) {
+        hasSecondReading = true
         if (lux <= 0.0) return
         secondLux = lux
         secondMs = nowMs
@@ -78,6 +102,7 @@ class LightSaturation(
         val prev = lastRaw
         lastRaw = raw
         if (raw > 0.0) {
+            lastLightLux = raw
             zeroSinceMs = null
             return false
         }

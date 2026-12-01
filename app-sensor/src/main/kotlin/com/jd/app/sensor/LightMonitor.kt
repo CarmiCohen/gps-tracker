@@ -73,7 +73,11 @@ class LightMonitor(
             sensorManager.registerListener(started, light, SensorManager.SENSOR_DELAY_NORMAL, started.handler)
             secondSensor?.let { sensorManager.registerListener(started, it, SensorManager.SENSOR_DELAY_NORMAL, started.handler) }
             started.handler.postDelayed(started, LIGHT_TICK_MS)
-            SystemLogger.i("Light", "Measuring (alert at ${riseRatio}x the background)")
+            SystemLogger.i(
+                "Light",
+                "Measuring (alert at ${riseRatio}x the background, sensor range ${light.maximumRange.toInt()} lx, " +
+                    "second reading ${if (secondSensor != null) "yes" else "no"})"
+            )
         }
     }
 
@@ -94,7 +98,9 @@ class LightMonitor(
     private inner class Run(val thread: HandlerThread, val handler: Handler, private val detector: LightDetector) :
         SensorEventListener, Runnable {
         private var heldLux: Double? = null // The newest reading; this run's thread only.
-        private val saturation = LightSaturation() // ISSUE-DEC1.0-O182: a 0 lx that means too bright.
+        // ISSUE-DEC1.0-O182, ISSUE-DEC1.3-O187: a 0 lx that means too bright.
+        private val saturation = LightSaturation(hasSecondReading = secondSensor != null)
+        private var wasUnmeasured = false
 
         override fun onSensorChanged(event: SensorEvent) {
             val nowMs = SystemClock.elapsedRealtime()
@@ -123,6 +129,15 @@ class LightMonitor(
         private fun offer(reading: Double, nowMs: Long) {
             if (run !== this) return // Stopped.
             val saturated = saturation.isGuessedSaturation(reading, nowMs)
+            val unmeasured = saturation.isUnmeasured(reading, nowMs)
+            if (unmeasured != wasUnmeasured) {
+                wasUnmeasured = unmeasured
+                SystemLogger.i(
+                    "Light",
+                    if (unmeasured) "Sensor not measuring (0 lx, no second reading): ${saturation.heldLightLux.toInt()} lx held"
+                    else "Sensor measuring again"
+                )
+            }
             val shown = saturation.shownLux(reading, nowMs)
             lux = shown
             luxPeaks.offer(shown)
