@@ -11,6 +11,8 @@ import kotlin.test.assertTrue
  * ISSUE-NOV10.4-O72: kapt (Kotlin 1.9's `Kapt3GradleSubplugin`) used a Gradle API deprecated for Gradle 9, so
  * annotation processing runs on KSP and Compose on the Kotlin 2 Compose compiler plugin. These checks keep kapt
  * and the old `composeOptions` compiler pin from coming back, and keep KSP and the Compose BOM in step.
+ * ISSUE-DEC2.0-O189: AGP 9 on Gradle 9 compiles Kotlin itself (built-in Kotlin), so `kotlin-android` must stay
+ * out, and it needs KSP 2.3.6+ and Hilt 2.59.2+; it fails on a keep file that does not exist.
  */
 class BuildToolchainTest {
 
@@ -21,6 +23,19 @@ class BuildToolchainTest {
     private fun buildScript(module: String) = read("$module/build.gradle.kts")
     private val catalog by lazy { read("gradle/libs.versions.toml") }
 
+    private fun version(text: String) = text.substringBefore('-').split('.').map { it.toInt() }
+
+    private fun atLeast(actual: String, minimum: String): Boolean {
+        val a = version(actual)
+        val m = version(minimum)
+        for (i in 0 until maxOf(a.size, m.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = m.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return true
+    }
+
     private fun catalogVersion(name: String) = assertNotNull(
         Regex("""(?m)^$name\s*=\s*"([^"]+)"""").find(catalog)?.groupValues?.get(1),
         "libs.versions.toml must declare the version $name"
@@ -30,7 +45,7 @@ class BuildToolchainTest {
     fun noBuildScriptUsesKapt() {
         val scripts = modules.associateWith { buildScript(it) } + ("root" to read("build.gradle.kts")) + ("catalog" to catalog)
         for ((name, script) in scripts) {
-            assertFalse(Regex("""kotlin-kapt|kotlin\.kapt|\bkapt(AndroidTest|Test)?\s*[({]""").containsMatchIn(script), "$name must not use kapt; annotation processors run on KSP (O72)")
+            assertFalse(Regex("""kotlin-kapt|kotlin\.kapt|legacy-kapt|\bkapt(AndroidTest|Test)?\s*[({]""").containsMatchIn(script), "$name must not use kapt; annotation processors run on KSP (O72)")
         }
     }
 
@@ -54,12 +69,50 @@ class BuildToolchainTest {
     }
 
     @Test
-    fun kotlinIsVersion2AndKspMatchesIt() {
+    fun kotlinIsVersion2AndKspFitsBuiltInKotlin() {
         val kotlin = catalogVersion("kotlin")
-        assertTrue(kotlin.substringBefore('.').toInt() >= 2, "Kotlin must be 2.x (O72), found $kotlin")
+        assertTrue(atLeast(kotlin, "2.2.10"), "AGP 9's built-in Kotlin needs KGP 2.2.10 or later, found $kotlin")
         assertEquals(kotlin, catalogVersion("jetbrainsKotlinJvm"), "the JVM module must use the same Kotlin as the Android modules")
         val ksp = catalogVersion("ksp")
-        assertTrue(ksp.startsWith("$kotlin-"), "KSP $ksp must be the release built for Kotlin $kotlin")
+        assertFalse('-' in ksp, "KSP $ksp must be a 2.3+ release, no longer tied to one Kotlin version")
+        assertTrue(atLeast(ksp, "2.3.6"), "AGP 9's built-in Kotlin needs KSP 2.3.6 or later, found $ksp")
+    }
+
+    @Test
+    fun agpAndGradleAreVersion9() {
+        val agp = catalogVersion("agp")
+        assertTrue(atLeast(agp, "9.0.0"), "AGP must be 9.x (O189), found $agp")
+        val wrapper = read("gradle/wrapper/gradle-wrapper.properties")
+        val gradle = assertNotNull(Regex("""gradle-([\d.]+)-bin\.zip""").find(wrapper)?.groupValues?.get(1), "the wrapper must name a gradle-<version>-bin.zip")
+        assertTrue(atLeast(gradle, "9.1.0"), "AGP 9 needs Gradle 9.1 or later, found $gradle")
+    }
+
+    @Test
+    fun noBuildScriptAppliesKotlinAndroid() {
+        val scripts = modules.associateWith { buildScript(it) } + ("root" to read("build.gradle.kts")) + ("catalog" to catalog)
+        for ((name, script) in scripts) {
+            assertFalse(Regex(""""kotlin-android"|org\.jetbrains\.kotlin\.android|kotlin\.android\)""").containsMatchIn(script), "$name must not apply kotlin-android; AGP 9 compiles Kotlin itself (O189)")
+        }
+    }
+
+    @Test
+    fun hiltIsOneVersionFitForAgp9() {
+        val hilt = catalogVersion("hilt")
+        assertTrue(atLeast(hilt, "2.59.2"), "AGP 9 needs Hilt 2.59.2 or later, found $hilt")
+        for (module in listOf("app-sensor", "app-monitor", "core-network")) {
+            val used = Regex("""com\.google\.dagger:hilt-[a-z-]+:([^"]+)""").findAll(buildScript(module)).map { it.groupValues[1] }.toSet()
+            assertEquals(setOf(hilt), used, "$module must use the catalog's Hilt $hilt")
+        }
+    }
+
+    @Test
+    fun everyNamedKeepFileExists() {
+        for (module in modules) {
+            for (name in Regex(""""([^"/]+\.pro)"""").findAll(buildScript(module)).map { it.groupValues[1] }) {
+                if (name.startsWith("proguard-android")) continue // AGP's own default file
+                assertTrue(File("../$module/$name").isFile, "$module names the keep file $name, which does not exist; AGP 9 fails the build")
+            }
+        }
     }
 
     @Test

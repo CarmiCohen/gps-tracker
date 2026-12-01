@@ -1,8 +1,5 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
-    id("com.android.library")
-    id("kotlin-android")
+    id("com.android.library") // O189: AGP 9 compiles Kotlin itself (built-in Kotlin), no kotlin-android.
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -21,12 +18,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-}
-
-kotlin {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
