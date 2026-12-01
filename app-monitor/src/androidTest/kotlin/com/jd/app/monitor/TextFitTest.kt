@@ -64,20 +64,25 @@ class TextFitTest {
         }
     }
 
-    /** Chapter 232.3: the S21FE (about 333 dp at its display zoom) cut the motion label to `STATION` in Nov19.5. */
+    /**
+     * Chapter 232.3: the S21FE (about 333 dp at its display zoom) cut the motion label to `STATION` in Nov19.5; since
+     * ISSUE-DEC1.2-O185 MOVING is a chip of the map's state strip, which must stay whole on a narrow phone too.
+     */
     @Test
     fun theMotionLabelStaysWholeInANarrowMenuBar() {
         composeRule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
                 RevolutionTheme {
-                    androidx.compose.foundation.layout.Box(Modifier.width(320.dp)) {
-                        MonitorMenuBar("STATIONARY", true, {}, {}, {}, {})
+                    androidx.compose.foundation.layout.Column(Modifier.width(320.dp)) {
+                        MonitorMenuBar({}, {}, {}, {})
+                        StateStrip(listOf(StateChip("SITTING 125m", ChipStyle.SITTING), StateChip("MOVING", ChipStyle.MOVING)), onTap = {})
                     }
                 }
             }
         }
-        composeRule.onNodeWithText(com.jd.core.ui.motionLabelText("STATIONARY")).assertTextFits()
+        composeRule.onNodeWithText("MOVING").assertTextFits()
+        composeRule.onNodeWithText("SITTING 125m").assertTextFits()
         listOf("Setup", "Events", "Info", "Graphs").forEach { // no close X since ISSUE-NOV25.22-O151
             composeRule.onNodeWithContentDescription(it).assertIsDisplayed()
         }

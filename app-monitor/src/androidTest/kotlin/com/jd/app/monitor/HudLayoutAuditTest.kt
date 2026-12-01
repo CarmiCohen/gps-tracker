@@ -13,6 +13,7 @@ import com.jd.core.ui.HUD_TAG_TEMPERATURE
 import com.jd.core.ui.HudLed
 import org.junit.Assert.assertEquals
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -78,11 +79,10 @@ class HudLayoutAuditTest {
 
     @Test
     fun menuBarKeepsEveryActionVisibleWithLongIds() {
-        // Since Nov19.3 the bar's text is the Sensor's motion state; MOVING (between guillemets) is the longest.
         composeRule.setContent {
             RevolutionTheme {
                 Box(Modifier.width(320.dp)) {
-                    MonitorMenuBar("MOVING", true, {}, {}, {}, {})
+                    MonitorMenuBar({}, {}, {}, {})
                 }
             }
         }
@@ -164,6 +164,38 @@ class HudLayoutAuditTest {
         assertTrue("Gap LEDs to numbers ${battery.left - lastLed.right}", (battery.left - lastLed.right).value < 12f)
         assertTrue("Numbers larger than the LED labels", (battery.bottom - battery.top) > (lastLed.bottom - lastLed.top))
         assertTrue("Speed on screen", speed.right.value <= 384f)
+    }
+
+    /**
+     * ISSUE-DEC1.2-O185: the state strip's widest chips, with the count, stay clear of the settings toggle on a 360 dp
+     * phone at the capped large font.
+     */
+    @Test
+    fun stateStripStaysClearOfTheSettingsToggle() {
+        val chips = listOf(
+            StateChip("FORCED OFF", ChipStyle.ALARM),
+            StateChip("VIBRATION", ChipStyle.NEW_EVENT),
+            StateChip("SITTING 125m", ChipStyle.SITTING),
+            StateChip("+9", ChipStyle.MORE)
+        )
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                RevolutionTheme {
+                    Box(Modifier.width(360.dp)) {
+                        Box(Modifier.align(androidx.compose.ui.Alignment.TopCenter)
+                            .padding(start = 8.dp, end = STATE_STRIP_END_GAP, top = 8.dp)) {
+                            StateStrip(chips, onTap = {})
+                        }
+                    }
+                }
+            }
+        }
+
+        val strip = composeRule.onNodeWithTag(STATE_STRIP_TAG).getUnclippedBoundsInRoot()
+        assertTrue("Strip right ${strip.right} clear of the toggle", strip.right.value <= 360f - STATE_STRIP_END_GAP.value)
+        val count = composeRule.onNodeWithText("+9").getUnclippedBoundsInRoot()
+        assertTrue("The count inside the strip", count.right <= strip.right && count.right > count.left)
     }
 
     private val monitorLine = HudState(

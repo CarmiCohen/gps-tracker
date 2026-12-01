@@ -127,9 +127,9 @@ const val HUD_TAG_SPEED = "hud_speed"
 
 /**
  * The telemetry cells, half a space apart (to leave the numbers more room), at the end of the space they are given.
- * The font shrinks in half-sp steps from [maxFontSize] down to [MIN_HUD_FONT_SP] until [HUD_TELEMETRY_TEMPLATE] fits
- * with its spaces halved: fitted to the template, not to the values, so lines of the same width get the same font and
- * their cells stay in columns.
+ * The font is the largest half-sp step from [maxFontSize] down to [MIN_HUD_FONT_SP] at which [HUD_TELEMETRY_TEMPLATE]
+ * fits with its spaces halved ([fitFontSp]): fitted to the template, not to the values, so lines of the same width get
+ * the same font and their cells stay in columns.
  * (Compose's own `autoSize` needs a newer BOM than this project's 2023.10.01.)
  */
 @Composable
@@ -144,9 +144,7 @@ private fun TelemetryCells(hudState: HudState, maxFontSize: TextUnit, modifier: 
             fun widthPx(size: TextUnit) =
                 measurer.measure(HUD_TELEMETRY_TEMPLATE, baseStyle.copy(fontSize = size), maxLines = 1, softWrap = false)
                     .size.width - spaces * spaceWidthPx(size) / 2
-            var size = maxFontSize.value
-            while (size > MIN_HUD_FONT_SP && widthPx(size.sp) > maxWidthPx) size -= 0.5f
-            size.sp
+            fitFontSp(maxFontSize.value, MIN_HUD_FONT_SP, maxWidthPx) { widthPx(it.sp) }.sp
         }
         val gap = with(LocalDensity.current) { (spaceWidthPx(fontSize) / 2).toDp() }
         val color = Color.LightGray
@@ -164,6 +162,22 @@ private fun TelemetryCells(hudState: HudState, maxFontSize: TextUnit, modifier: 
 }
 
 private const val MIN_HUD_FONT_SP = 6f
+
+/**
+ * The largest half-sp step from [maxSp] down to [minSp] whose [widthAt] fits [maxWidthPx], or [minSp]. A monospace
+ * text's width grows about in proportion to its size, so the first guess scales [maxSp] by the overflow and a step or
+ * two corrects it: two or three measurements instead of one per step, which made a cold start's first frame take over
+ * 0.5 s (ISSUE-DEC1.2-O186).
+ */
+internal fun fitFontSp(maxSp: Float, minSp: Float, maxWidthPx: Int, widthAt: (Float) -> Int): Float {
+    val widthAtMax = widthAt(maxSp)
+    if (widthAtMax <= maxWidthPx) return maxSp
+    fun halfStep(sp: Float) = (Math.floor(sp * 2.0) / 2.0).toFloat().coerceIn(minSp, maxSp)
+    var size = halfStep(maxSp * maxWidthPx / widthAtMax.coerceAtLeast(1))
+    while (size > minSp && widthAt(size) > maxWidthPx) size -= 0.5f
+    while (size + 0.5f < maxSp && widthAt(size + 0.5f) <= maxWidthPx) size += 0.5f
+    return size.coerceAtLeast(minSp)
+}
 
 @Composable
 private fun HudCell(

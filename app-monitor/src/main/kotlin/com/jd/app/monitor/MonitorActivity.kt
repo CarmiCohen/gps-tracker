@@ -185,6 +185,7 @@ class MonitorActivity : ComponentActivity() {
                         onDriveQuestionAnswered = viewModel::dismissDriveQuestion,
                         events = events,
                         activeAlarms = alarmBook.conditions,
+                        alarmBook = alarmBook,
                         onClearEvents = viewModel::clearEvents,
                         infoOverlay = { onClose -> MonitorInfoScreen(viewModel, onClose) },
                         graphsOverlay = { onClose -> MonitorGraphsScreen(viewModel, onClose) },
@@ -383,6 +384,8 @@ fun MonitorScreen(
     events: List<EventEntry> = emptyList(),
     /** The alarms whose condition still holds, marked `still active` in the Events list (ISSUE-NOV25.22-O147). */
     activeAlarms: Set<AlarmType> = emptySet(),
+    /** The alarms for the map's state strip (ISSUE-DEC1.2-O185). */
+    alarmBook: AlarmBook = AlarmBook(),
     onClearEvents: () -> Unit = {},
     /** The detailed Info screen (ISSUE-NOV10.8-O84 part 2), given its close action. */
     infoOverlay: @Composable (onClose: () -> Unit) -> Unit = {},
@@ -414,6 +417,8 @@ fun MonitorScreen(
     // The after-drive question's SEAT PLACEMENT opens that screen alone (ISSUE-NOV26.0-O163 part 1).
     var showPlacementsOverlay by rememberSaveable { mutableStateOf(false) }
     var showEventsOverlay by rememberSaveable { mutableStateOf(false) }
+    // The state strip opens the list on Alarms, the menu bar on Main (ISSUE-DEC1.2-O185).
+    var eventsFilter by rememberSaveable { mutableStateOf(com.jd.core.shared.EventFilter.MAIN) }
     var showInfoOverlay by rememberSaveable { mutableStateOf(false) }
     var showGraphsOverlay by rememberSaveable { mutableStateOf(false) }
     // The Events list keeps its period and selection while the Graphs of an event cover it (ISSUE-NOV15.6-O100 part 4);
@@ -522,6 +527,7 @@ fun MonitorScreen(
                 showSource = true,
                 detailIds = remember(events) { echoedSensorAlarms(events) }, // ISSUE-NOV23.4-O139
                 summaries = remember(events, activeAlarms) { finishedAlarmTexts(events, activeAlarms) }, // SIMP-NOV25.0-S1, O147
+                initialFilter = eventsFilter,
                 onClear = onClearEvents,
                 onClose = closeEvents,
                 onShowGraphs = { timeMs ->
@@ -785,10 +791,11 @@ fun MonitorScreen(
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Menu Upper Line (Header Bar with Setup, Settings, and Actions)
                 MonitorMenuBar(
-                    sensorState = remoteHudState.trackerState,
-                    isSensorHeard = remoteHudState.isPeerActive,
                     onSetup = { showSetupDialog = true },
-                    onEvents = { showEventsOverlay = true },
+                    onEvents = {
+                        eventsFilter = com.jd.core.shared.EventFilter.MAIN
+                        showEventsOverlay = true
+                    },
                     onInfo = { showInfoOverlay = true },
                     onGraphs = {
                         onShowGraphsAt(null)
@@ -825,6 +832,27 @@ fun MonitorScreen(
                     .background(Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
                     .padding(horizontal = 4.dp, vertical = 1.dp)
             )
+
+            // The most important states at the top of the map, clear of the settings toggle (ISSUE-DEC1.2-O185).
+            val stripNowMs by produceState(System.currentTimeMillis()) {
+                while (true) {
+                    kotlinx.coroutines.delay(1_000)
+                    value = System.currentTimeMillis()
+                }
+            }
+            val chips = remember(alarmBook, events, remoteHudState.trackerState, remoteHudState.isPeerActive, stripNowMs) {
+                stateChips(alarmBook, events, remoteHudState.isPeerActive && remoteHudState.trackerState == "MOVING", stripNowMs)
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(start = 8.dp, end = STATE_STRIP_END_GAP, top = 8.dp)
+            ) {
+                StateStrip(chips, onTap = {
+                    eventsFilter = com.jd.core.shared.EventFilter.ALARMS
+                    showEventsOverlay = true
+                })
+            }
 
             if (sensorTrail.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1124,8 +1152,6 @@ private fun SetupEditField(
 
 @Composable
 fun MonitorMenuBar(
-    sensorState: String,
-    isSensorHeard: Boolean,
     onSetup: () -> Unit,
     onEvents: () -> Unit,
     onInfo: () -> Unit,
@@ -1150,8 +1176,7 @@ fun MonitorMenuBar(
             com.jd.core.ui.MenuBarIcon(Icons.AutoMirrored.Filled.List, "Events", com.jd.core.ui.BrandGold, onEvents, share)
             com.jd.core.ui.MenuBarIcon(Icons.Default.Info, "Info", com.jd.core.ui.InfoBlue, onInfo, share)
             com.jd.core.ui.MenuBarIcon(com.jd.core.ui.GraphsIcon, "Graphs", com.jd.core.ui.GraphsViolet, onGraphs, share)
-            // The Sensor's STATIONARY / MOVING replaces the `MONITOR: V -> TRK: T` header (Nov19.3); always whole (Nov19.5).
-            com.jd.core.ui.SensorMotionLabel(trackerState = sensorState, active = isSensorHeard)
+            // MOVING is a chip of the map's state strip (ISSUE-DEC1.2-O185).
         }
     }
 }

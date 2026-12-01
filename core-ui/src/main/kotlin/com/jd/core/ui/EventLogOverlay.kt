@@ -63,11 +63,13 @@ fun EventLogOverlay(
     onClose: () -> Unit,
     onShowGraphs: (timeMs: Long) -> Unit = {},
     detailIds: Set<String> = emptySet(),
-    summaries: Map<String, String> = emptyMap()
+    summaries: Map<String, String> = emptyMap(),
+    /** The filter the list opens with; the Monitor's state strip opens it on Alarms (ISSUE-DEC1.2-O185). */
+    initialFilter: EventFilter = EventFilter.MAIN
 ) {
     val context = LocalContext.current
     var period by rememberSaveable { mutableStateOf(ViewPeriod.DAY) }
-    var filter by rememberSaveable { mutableStateOf(EventFilter.MAIN) }
+    var filter by rememberSaveable { mutableStateOf(initialFilter) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var isConfirmingClear by rememberSaveable { mutableStateOf(false) }
     val nowMs by produceState(System.currentTimeMillis()) {

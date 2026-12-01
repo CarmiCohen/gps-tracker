@@ -1,0 +1,89 @@
+package com.jd.app.monitor
+
+import com.jd.core.shared.EventEntry
+import com.jd.core.shared.EventLevel
+import com.jd.core.shared.EventSource
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** ISSUE-DEC1.2-O185: the map's state chips, their order, cap and expiry. */
+class StateChipsTest {
+
+    private val now = 10_000_000L
+
+    private fun alarm(type: AlarmType, active: Boolean = true, acknowledged: Boolean = true, raisedAt: Long = now) =
+        Alarm(type, raisedAt, active, acknowledged)
+
+    private fun alarmEvent(type: AlarmType, at: Long, source: EventSource = EventSource.MONITOR) =
+        EventEntry(id = "$type$at", timestampMs = at, source = source, level = EventLevel.ALARM, message = alarmMessage(type))
+
+    @Test
+    fun stateAlarmsComeFirstInPriorityOrderThenNewEventsThenSittingThenMoving() {
+        val book = AlarmBook(listOf(
+            alarm(AlarmType.GPS_SIGNAL_LOSS),
+            alarm(AlarmType.TILT_ALERT, acknowledged = false),
+            alarm(AlarmType.TRACKER_FORCED_OFFLINE),
+        ))
+        val chips = stateChips(book, emptyList(), isMoving = true, nowMs = now)
+        assertEquals(
+            listOf(
+                StateChip("FORCED OFF", ChipStyle.ALARM),
+                StateChip("NO GPS", ChipStyle.ALARM),
+                StateChip("TILT", ChipStyle.NEW_EVENT),
+                StateChip("+1", ChipStyle.MORE)
+            ),
+            chips
+        )
+    }
+
+    @Test
+    fun anAcknowledgedSitThatHoldsShowsHowLongTheSitterSits() {
+        val book = AlarmBook(listOf(alarm(AlarmType.SIT_ALERT, raisedAt = now - 12 * 60_000L - 5_000L)))
+        val sitDown = alarmEvent(AlarmType.SIT_ALERT, now - 12 * 60_000L)
+        assertEquals(
+            listOf(StateChip("SITTING 12m", ChipStyle.SITTING), StateChip("MOVING", ChipStyle.MOVING)),
+            stateChips(book, listOf(sitDown), isMoving = true, nowMs = now)
+        )
+    }
+
+    @Test
+    fun anUnacknowledgedSitIsANewEventNotSitting() {
+        val book = AlarmBook(listOf(alarm(AlarmType.SIT_ALERT, acknowledged = false)))
+        assertEquals(listOf(StateChip("SIT", ChipStyle.NEW_EVENT)), stateChips(book, emptyList(), false, now))
+    }
+
+    @Test
+    fun aRecentEventAlarmStaysDimForTwoMinutesNewestFirstOncePerType() {
+        val events = listOf(
+            alarmEvent(AlarmType.LIGHT_ALERT, now - 100_000L),
+            alarmEvent(AlarmType.ACOUSTIC_ALERT, now - 30_000L),
+            alarmEvent(AlarmType.LIGHT_ALERT, now - 10_000L),
+            alarmEvent(AlarmType.LIFT_ALERT, now - RECENT_EVENT_MS - 1),
+            alarmEvent(AlarmType.TILT_ALERT, now - 5_000L, source = EventSource.SENSOR),
+            alarmEvent(AlarmType.LOW_BATTERY, now - 5_000L),
+        )
+        assertEquals(
+            listOf(StateChip("LIGHT", ChipStyle.RECENT), StateChip("NOISE", ChipStyle.RECENT)),
+            stateChips(AlarmBook(), events, isMoving = false, nowMs = now)
+        )
+    }
+
+    @Test
+    fun anEventStillWaitingIsNotRepeatedAsRecent() {
+        val book = AlarmBook(listOf(alarm(AlarmType.LIGHT_ALERT, acknowledged = false)))
+        val events = listOf(alarmEvent(AlarmType.LIGHT_ALERT, now - 1_000L))
+        assertEquals(listOf(StateChip("LIGHT", ChipStyle.NEW_EVENT)), stateChips(book, events, false, now))
+    }
+
+    @Test
+    fun aClearedStateAlarmAndAStillSensorShowNothing() {
+        val book = AlarmBook(listOf(alarm(AlarmType.LOW_BATTERY, active = false)))
+        assertEquals(emptyList<StateChip>(), stateChips(book, emptyList(), isMoving = false, nowMs = now))
+    }
+
+    @Test
+    fun exactlyThreeChipsNeedNoCount() {
+        val book = AlarmBook(listOf(alarm(AlarmType.TRACKER_OFFLINE), alarm(AlarmType.LOW_BATTERY)))
+        assertEquals(3, stateChips(book, emptyList(), isMoving = true, nowMs = now).size)
+    }
+}
