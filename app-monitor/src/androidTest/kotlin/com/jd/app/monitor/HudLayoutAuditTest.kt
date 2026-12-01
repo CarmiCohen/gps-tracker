@@ -146,6 +146,26 @@ class HudLayoutAuditTest {
         }
     }
 
+    /** The numbers grow into the free space: on a 384 dp phone little room is left between the LEDs and them. */
+    @Test
+    fun numbersFillTheSpaceAfterTheLeds() {
+        val line = monitorLine.copy(selfId = "V", batteryLevel = 100, tempCelsius = 29f, accuracyMeters = 5f,
+            telemetryAgeSec = 12L, speedKmh = 12.3f)
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
+                RevolutionTheme { Box(Modifier.width(384.dp)) { HudStatusBar(line, compact = true) } }
+            }
+        }
+
+        val lastLed = composeRule.onNodeWithText("TRK").getUnclippedBoundsInRoot()
+        val battery = composeRule.onNodeWithTag(HUD_TAG_BATTERY).getUnclippedBoundsInRoot()
+        val speed = composeRule.onNodeWithTag(HUD_TAG_SPEED).getUnclippedBoundsInRoot()
+        assertTrue("Gap LEDs to numbers ${battery.left - lastLed.right}", (battery.left - lastLed.right).value < 12f)
+        assertTrue("Numbers larger than the LED labels", (battery.bottom - battery.top) > (lastLed.bottom - lastLed.top))
+        assertTrue("Speed on screen", speed.right.value <= 384f)
+    }
+
     private val monitorLine = HudState(
         leds = ownLeds(isInternet = true, isRelayConnected = true, gps = LedState.OK, peerLabel = "TRK", peer = LedState.NOT_OK)
     )
