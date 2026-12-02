@@ -95,7 +95,7 @@ private fun recentEventAlarms(events: List<EventEntry>, nowMs: Long): List<Alarm
     events.asSequence()
         .filter { it.source == EventSource.MONITOR && it.level == EventLevel.ALARM && nowMs - it.timestampMs in 0..RECENT_EVENT_MS }
         .sortedByDescending { it.timestampMs }
-        .mapNotNull { event -> AlarmType.entries.firstOrNull { it.isEvent && alarmMessage(it) == event.message } }
+        .mapNotNull { event -> event.alarmType()?.takeIf { it.isEvent } }
         .distinct()
         .toList()
 

@@ -95,7 +95,7 @@ class MonitorAlarmEngine @Inject constructor(
                 if (book.pending.map { it.type } != previous.pending.map { it.type }) {
                     SystemLogger.w("Alarm", "Pending alarms: ${book.pending.joinToString { it.type.name }}")
                 }
-                alarmEvents(previous, book, System.currentTimeMillis()).forEach { eventLog.record(it.level, it.message, atMs = it.atMs) }
+                alarmEvents(previous, book, System.currentTimeMillis()).forEach { eventLog.record(it.level, it.message, kind = it.kind, atMs = it.atMs) }
                 _alarms.value = book
                 if (book.needsSiren != previous.needsSiren) sirenEpisode(book.needsSiren, this@launch)
                 showNotification(book)

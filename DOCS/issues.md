@@ -3,14 +3,14 @@
 *The one file read at a session's start. One line per item; full texts in `DOCS/issue_details.md` (standing decisions at its top, then one section per ID: read only what is needed), device and build procedures in `DOCS/operational_notes.md`, what each version did in its commit message (`git log`).*
 
 ## ▶️ Resumption State
-- **Git**: every version up to Dec2.7 committed, tagged and pushed; relay v6.050 (`c460e25`).
+- **Git**: every version up to Dec2.8 committed, tagged and pushed; relay v6.050 (`c460e25`).
 - **Relay**: live since 2026-12-01, v6.050, `push: on`.
-- **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only (about 1007). Build troubles: `DOCS/operational_notes.md`.
+- **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only (about 1013). Build troubles: `DOCS/operational_notes.md`.
 - **Phones**: A15 (`R58X40GV2AR`): debug Sensor Dec2.2 (`T`, Unrestricted), no Monitor (Two-phone test). S21FE (`R5CRC14PG4F`, personal use: gate every tap on `com.jd.app.monitor` in front): release Monitor Dec2.6, ID `V3`, follows `T` (do not re-pair), placement `Chair`, one Home Point, Global Mute on (off only for alarm tests), full-screen alarms and DND access granted. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`).
 
-## 🟢 Status: PASSED (Dec2.7)
-Last version: Dec2.7 (SIMP-NOV23.9-S1: the start, stop and Home Points events known by their kind only; SIMP-NOV19.6-S1 checked, kept open: `autoSize` cannot give the HUD cells one font). Details: `git log`. Phones still run Dec2.2 (A15 Sensor) and Dec2.6 (S21FE Monitor).
+## 🟢 Status: PASSED (Dec2.8)
+Last version: Dec2.8 (ISSUE-DEC1.2-O185 limit 4: the Monitor's alarm events known by their kind, so the state strip, echo hiding and alarm summaries survive a renamed title). Details: `git log`. Phones still run Dec2.2 (A15 Sensor) and Dec2.6 (S21FE Monitor).
 
 ## 🎯 Next Resumption Focus
 1. Row 73, O133 (`/effort low`): the remaining live checks (265.2 from 16:00 today and 2026-12-03, 241.3 from 2026-12-03).

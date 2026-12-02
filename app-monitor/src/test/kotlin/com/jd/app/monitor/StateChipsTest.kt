@@ -69,6 +69,14 @@ class StateChipsTest {
     }
 
     @Test
+    fun aRecentEventIsKnownByItsKindWhateverItsWording() {
+        val reworded = alarmEvent(AlarmType.LIGHT_ALERT, now - 1_000L)
+            .copy(message = "Alarm: An older wording", kind = AlarmType.LIGHT_ALERT.name)
+        val stateKind = alarmEvent(AlarmType.LOW_BATTERY, now - 1_000L).copy(kind = AlarmType.LOW_BATTERY.name)
+        assertEquals(listOf(StateChip("LIGHT", ChipStyle.RECENT)), stateChips(AlarmBook(), listOf(reworded, stateKind), false, now))
+    }
+
+    @Test
     fun anEventStillWaitingIsNotRepeatedAsRecent() {
         val book = AlarmBook(listOf(alarm(AlarmType.LIGHT_ALERT, acknowledged = false)))
         val events = listOf(alarmEvent(AlarmType.LIGHT_ALERT, now - 1_000L))

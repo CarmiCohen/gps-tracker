@@ -27,7 +27,7 @@ class MonitorEventsTest {
     fun `a raised alarm is recorded once`() {
         val empty = AlarmBook()
         val raised = empty.update(setOf(AlarmType.TILT_ALERT), settings, nowMs = 1_000L)
-        assertEquals(listOf(LoggedEvent(EventLevel.ALARM, "Alarm: ${AlarmType.TILT_ALERT.title}")), alarmEvents(empty, raised, 1_000L))
+        assertEquals(listOf(LoggedEvent(EventLevel.ALARM, "Alarm: ${AlarmType.TILT_ALERT.title}", kind = AlarmType.TILT_ALERT.name)), alarmEvents(empty, raised, 1_000L))
 
         val again = raised.update(setOf(AlarmType.TILT_ALERT), settings, nowMs = 2_000L)
         assertEquals("A condition that still holds records nothing", emptyList<LoggedEvent>(), alarmEvents(raised, again, 2_000L))
@@ -37,7 +37,7 @@ class MonitorEventsTest {
     fun `an ended condition is recorded, and a new raise after acknowledgement too`() {
         val raised = AlarmBook().update(setOf(AlarmType.TILT_ALERT), settings, nowMs = 1_000L)
         val cleared = raised.update(emptySet(), settings, nowMs = 2_000L)
-        assertEquals(listOf(LoggedEvent(EventLevel.DETAIL, "Ended: ${AlarmType.TILT_ALERT.title}")), alarmEvents(raised, cleared, 2_000L))
+        assertEquals(listOf(LoggedEvent(EventLevel.DETAIL, "Ended: ${AlarmType.TILT_ALERT.title}", kind = AlarmType.TILT_ALERT.name)), alarmEvents(raised, cleared, 2_000L))
 
         val acknowledged = cleared.acknowledge()
         assertEquals("Acknowledging is recorded where the user gives it", emptyList<LoggedEvent>(), alarmEvents(cleared, acknowledged, 2_500L))
@@ -50,7 +50,7 @@ class MonitorEventsTest {
     fun `an acknowledged alarm whose condition then clears records Ended`() {
         val acknowledged = AlarmBook().update(setOf(AlarmType.TILT_ALERT), settings, nowMs = 1_000L).acknowledge()
         val cleared = acknowledged.update(emptySet(), settings, nowMs = 2_000L)
-        assertEquals(listOf(LoggedEvent(EventLevel.DETAIL, "Ended: ${AlarmType.TILT_ALERT.title}")), alarmEvents(acknowledged, cleared, 2_000L))
+        assertEquals(listOf(LoggedEvent(EventLevel.DETAIL, "Ended: ${AlarmType.TILT_ALERT.title}", kind = AlarmType.TILT_ALERT.name)), alarmEvents(acknowledged, cleared, 2_000L))
     }
 
     /** ISSUE-NOV25.22-O147: a state alarm's end says how long its condition held, also when acknowledged meanwhile. */
@@ -61,12 +61,12 @@ class MonitorEventsTest {
         val held = acknowledged.update(setOf(AlarmType.POWER_DISCONNECTED), settings, nowMs = 60_000L)
         assertEquals(
             "An event alarm's condition holds for one row: no length",
-            listOf(LoggedEvent(EventLevel.DETAIL, "Ended: ${AlarmType.TILT_ALERT.title}")),
+            listOf(LoggedEvent(EventLevel.DETAIL, "Ended: ${AlarmType.TILT_ALERT.title}", kind = AlarmType.TILT_ALERT.name)),
             alarmEvents(acknowledged, held, 60_000L)
         )
         val cleared = held.update(emptySet(), settings, nowMs = 185_000L)
         assertEquals(
-            listOf(LoggedEvent(EventLevel.DETAIL, "Ended: ${AlarmType.POWER_DISCONNECTED.title}, for 3 min 4 s")),
+            listOf(LoggedEvent(EventLevel.DETAIL, "Ended: ${AlarmType.POWER_DISCONNECTED.title}, for 3 min 4 s", kind = AlarmType.POWER_DISCONNECTED.name)),
             alarmEvents(held, cleared, 185_000L)
         )
     }
@@ -78,8 +78,8 @@ class MonitorEventsTest {
         val raised = empty.update(setOf(AlarmType.POWER_DISCONNECTED), settings, nowMs = 1_000L)
         val cleared = raised.update(emptySet(), settings, nowMs = 2_000L)
 
-        assertEquals(listOf(LoggedEvent(EventLevel.ALARM, "Alarm: ${AlarmType.POWER_DISCONNECTED.title}")), alarmEvents(empty, raised, 1_000L))
-        assertEquals(listOf(LoggedEvent(EventLevel.DETAIL, "Ended: ${AlarmType.POWER_DISCONNECTED.title}, for 1 s")), alarmEvents(raised, cleared, 2_000L))
+        assertEquals(listOf(LoggedEvent(EventLevel.ALARM, "Alarm: ${AlarmType.POWER_DISCONNECTED.title}", kind = AlarmType.POWER_DISCONNECTED.name)), alarmEvents(empty, raised, 1_000L))
+        assertEquals(listOf(LoggedEvent(EventLevel.DETAIL, "Ended: ${AlarmType.POWER_DISCONNECTED.title}, for 1 s", kind = AlarmType.POWER_DISCONNECTED.name)), alarmEvents(raised, cleared, 2_000L))
         assertNull("Nothing is left to acknowledge", acknowledgementEvent(cleared))
     }
 
@@ -195,7 +195,7 @@ class MonitorEventsTest {
         val seated = AlarmBook().update(setOf(AlarmType.SIT_ALERT), settings, nowMs = 100_000L).acknowledge()
         val stoodUp = seated.update(emptySet(), settings, nowMs = 940_000L).copy(sitEnd = SitEnd(lengthMs = 725_000L, atMs = 820_000L))
         assertEquals(
-            listOf(LoggedEvent(EventLevel.DETAIL, "Ended: $sit, for 12 min 5 s", atMs = 820_000L)),
+            listOf(LoggedEvent(EventLevel.DETAIL, "Ended: $sit, for 12 min 5 s", atMs = 820_000L, kind = AlarmType.SIT_ALERT.name)),
             alarmEvents(seated, stoodUp, 940_000L)
         )
         val early = stoodUp.copy(sitEnd = SitEnd(lengthMs = 725_000L, atMs = 50_000L))
@@ -204,13 +204,13 @@ class MonitorEventsTest {
         val lost = seated.update(emptySet(), settings, nowMs = 940_000L)
         assertEquals(
             "No end reported (a restart, an older Sensor): no length, now",
-            listOf(LoggedEvent(EventLevel.DETAIL, "Ended: $sit")),
+            listOf(LoggedEvent(EventLevel.DETAIL, "Ended: $sit", kind = AlarmType.SIT_ALERT.name)),
             alarmEvents(seated, lost, 940_000L)
         )
         val tilted = AlarmBook().update(setOf(AlarmType.TILT_ALERT), settings, nowMs = 100_000L)
         assertEquals(
             "Only the sit takes the reported end",
-            listOf(LoggedEvent(EventLevel.DETAIL, "Ended: ${AlarmType.TILT_ALERT.title}")),
+            listOf(LoggedEvent(EventLevel.DETAIL, "Ended: ${AlarmType.TILT_ALERT.title}", kind = AlarmType.TILT_ALERT.name)),
             alarmEvents(tilted, stoodUp, 940_000L)
         )
     }
@@ -242,6 +242,33 @@ class MonitorEventsTest {
         assertTrue(AlarmType.SIT_ALERT.lasts)
         assertFalse("Other event alarms hold for one row", AlarmType.TILT_ALERT.lasts)
         assertTrue(AlarmType.POWER_DISCONNECTED.lasts)
+    }
+
+    /** ISSUE-DEC1.2-O185: an alarm's raise and end are read by their kind, so a reworded title still pairs them. */
+    @Test
+    fun `alarm events are read by their kind, older ones without a kind by their text`() {
+        val t = 1_800_000_000_000L
+        fun event(id: String, atMs: Long, level: EventLevel, message: String, kind: String? = null) =
+            EventEntry(id, atMs, EventSource.MONITOR, level, message, kind = kind)
+        val lift = AlarmType.LIFT_ALERT.title
+        val events = listOf(
+            event("lift-1", t, EventLevel.ALARM, "Alarm: An older wording", AlarmType.LIFT_ALERT.name),
+            event("ack-1", t + 1, EventLevel.DETAIL, "Acknowledged: $lift"),
+            event("lift-1-ended", t + 2, EventLevel.DETAIL, "Ended: An older wording", AlarmType.LIFT_ALERT.name),
+            event("tilt-old", t + 3, EventLevel.ALARM, alarmMessage(AlarmType.TILT_ALERT)), // Before the kind.
+            event("other", t + 4, EventLevel.INFO, "Sensor online")
+        )
+        assertEquals(AlarmType.LIFT_ALERT, events[0].alarmType())
+        assertEquals(AlarmType.LIFT_ALERT, events[2].alarmType())
+        assertEquals(AlarmType.TILT_ALERT, events[3].alarmType())
+        assertNull(events[4].alarmType())
+        assertNull("A Sensor event is not the Monitor's alarm", events[0].copy(source = EventSource.SENSOR).alarmType())
+        assertEquals(
+            mapOf("lift-1" to "Alarm: An older wording, ended t${t + 2}, acknowledged t${t + 1}"),
+            finishedAlarmTexts(events) { "t$it" }
+        )
+        val sensorLift = EventEntry("s-lift", t, EventSource.SENSOR, EventLevel.ALARM, "Sensor lift", trackerId = "T", kind = LIFT_ALERT_STATUS)
+        assertEquals(setOf("s-lift"), echoedSensorAlarms(events + sensorLift))
     }
 
     /** Chapter 253 (ISSUE-NOV22.7-O134): a Monitor that takes the shared set says so in its list, not only under All. */

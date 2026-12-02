@@ -9,8 +9,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** An event to record: its level and text (ISSUE-NOV10.8-O84), and its time if it happened before now (ISSUE-NOV29.4-O173). */
-data class LoggedEvent(val level: EventLevel, val message: String, val atMs: Long? = null)
+/**
+ * An event to record: its level and text (ISSUE-NOV10.8-O84), its time if it happened before now (ISSUE-NOV29.4-O173),
+ * and the [AlarmType.name] of an alarm's raise or end as its [EventEntry.kind] (ISSUE-DEC1.2-O185), so the code reads
+ * the type and the wording stays free.
+ */
+data class LoggedEvent(val level: EventLevel, val message: String, val atMs: Long? = null, val kind: String? = null)
 
 /**
  * The events between two alarm books (ISSUE-NOV10.8-O84): each newly raised alarm, and each condition that no longer
@@ -26,7 +30,7 @@ data class LoggedEvent(val level: EventLevel, val message: String, val atMs: Lon
 fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<LoggedEvent> {
     val known = previous.alarms.mapTo(HashSet()) { it.type to it.raisedAtMs }
     val raised = current.alarms.filter { (it.type to it.raisedAtMs) !in known }
-        .map { LoggedEvent(EventLevel.ALARM, alarmMessage(it.type)) }
+        .map { LoggedEvent(EventLevel.ALARM, alarmMessage(it.type), kind = it.type.name) }
     val ended = previous.alarms.filter { it.isActive && it.type !in current.conditions }.sortedBy { it.type.ordinal }
         .map { alarm ->
             val sitEnd = current.sitEnd?.takeIf { alarm.type == AlarmType.SIT_ALERT }
@@ -35,7 +39,10 @@ fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<Logg
                 alarm.type.isEvent -> ""
                 else -> ", for ${durationText(nowMs - alarm.raisedAtMs)}"
             }
-            LoggedEvent(EventLevel.DETAIL, "$ENDED_PREFIX${alarm.type.title}$length", sitEnd?.atMs?.coerceIn(alarm.raisedAtMs, nowMs))
+            LoggedEvent(
+                EventLevel.DETAIL, "$ENDED_PREFIX${alarm.type.title}$length", sitEnd?.atMs?.coerceIn(alarm.raisedAtMs, nowMs),
+                kind = alarm.type.name
+            )
         }
     val tamper = current.tamperFinding
         ?.takeIf { it != previous.tamperFinding && AlarmType.TAMPER_SUSPECTED in current.conditions }
@@ -51,6 +58,20 @@ fun trackerLinkEvent(previous: Boolean?, current: Boolean?): LoggedEvent? = when
 }
 
 fun alarmMessage(type: AlarmType): String = "$ALARM_PREFIX${type.title}"
+
+/**
+ * The type of a Monitor alarm's raise (an ALARM event) or end (a DETAIL event) by its kind (ISSUE-DEC1.2-O185); an
+ * event recorded before the kind is read by its text. Null for any other event.
+ */
+fun EventEntry.alarmType(): AlarmType? {
+    if (source != EventSource.MONITOR) return null
+    kind?.let { kind -> return AlarmType.entries.firstOrNull { it.name == kind } }
+    return when (level) {
+        EventLevel.ALARM -> AlarmType.entries.firstOrNull { alarmMessage(it) == message }
+        EventLevel.DETAIL -> AlarmType.entries.firstOrNull { isEndOf(message, it.title) }
+        else -> null
+    }
+}
 
 /** The event of an acknowledgement, a detail (ISSUE-NOV23.4-O139), or null when no alarm was waiting for one. */
 fun acknowledgementEvent(book: AlarmBook): LoggedEvent? =
@@ -74,8 +95,8 @@ fun echoedSensorAlarms(events: List<EventEntry>): Set<String> {
     return events.filter { sensor ->
         val kind = sensor.kind
         sensor.source == EventSource.SENSOR && sensor.level == EventLevel.ALARM && kind != null &&
-            alarmMessage(violationAlarm(kind)).let { message ->
-                raised.any { it.message == message && it.timestampMs - sensor.timestampMs in -ECHO_BEFORE_MS..ECHO_AFTER_MS }
+            violationAlarm(kind).let { type ->
+                raised.any { it.alarmType() == type && it.timestampMs - sensor.timestampMs in -ECHO_BEFORE_MS..ECHO_AFTER_MS }
             }
     }.mapTo(HashSet()) { it.id }
 }
@@ -95,28 +116,26 @@ fun finishedAlarmTexts(
     formatTime: (Long) -> String = ::shortTime
 ): Map<String, String> {
     val monitor = events.filter { it.source == EventSource.MONITOR }.sortedBy { it.timestampMs }
-    val stateTitles = AlarmType.entries.filterNot { it.isEvent }.mapTo(HashSet()) { it.title }
-    val activeTitles = activeTypes.filter { it.lasts }.mapTo(HashSet()) { it.title }
     val result = HashMap<String, String>()
     monitor.forEachIndexed { index, alarm ->
-        if (alarm.level != EventLevel.ALARM || !alarm.message.startsWith(ALARM_PREFIX)) return@forEachIndexed
-        val title = alarm.message.removePrefix(ALARM_PREFIX)
+        if (alarm.level != EventLevel.ALARM) return@forEachIndexed
+        val type = alarm.alarmType() ?: return@forEachIndexed
         val later = monitor.drop(index + 1)
-        val after = later.takeWhile { it.level != EventLevel.ALARM || it.message != alarm.message }
-        val ended = after.firstOrNull { it.level == EventLevel.DETAIL && isEndOf(it.message, title) }
+        val after = later.takeWhile { it.level != EventLevel.ALARM || it.alarmType() != type }
+        val ended = after.firstOrNull { it.level == EventLevel.DETAIL && it.alarmType() == type }
         val acknowledged = after.firstOrNull {
             it.level == EventLevel.DETAIL && it.message.startsWith(ACKNOWLEDGED_PREFIX) &&
-                title in it.message.removePrefix(ACKNOWLEDGED_PREFIX).split(", ")
+                type.title in it.message.removePrefix(ACKNOWLEDGED_PREFIX).split(", ")
         }
         val acknowledgedText = acknowledged?.let { ", acknowledged ${formatTime(it.timestampMs)}" }
         when {
             ended != null && acknowledged != null -> {
-                val length = recordedLength(ended.message, title)
-                    ?: durationText(ended.timestampMs - alarm.timestampMs).takeIf { title in stateTitles } // Before O147.
+                val length = recordedLength(ended.message)
+                    ?: durationText(ended.timestampMs - alarm.timestampMs).takeIf { !type.isEvent } // Before O147.
                 val lengthText = length?.let { " after $it" }.orEmpty()
                 result[alarm.id] = "${alarm.message}, ended ${formatTime(ended.timestampMs)}$lengthText${acknowledgedText.orEmpty()}"
             }
-            ended == null && title in activeTitles && after.size == later.size ->
+            ended == null && type.lasts && type in activeTypes && after.size == later.size ->
                 result[alarm.id] = "${alarm.message}, still active${acknowledgedText.orEmpty()}"
         }
     }
@@ -128,14 +147,15 @@ private fun isEndOf(message: String, title: String): Boolean =
     message == "$ENDED_PREFIX$title" || message.startsWith("$ENDED_PREFIX$title, ")
 
 /** The length an end names (`Ended: <type>, for 3 min 5 s`), or null for an end recorded without one. */
-private fun recordedLength(message: String, title: String): String? =
-    "$ENDED_PREFIX$title, for ".let { prefix -> if (message.startsWith(prefix)) message.removePrefix(prefix) else null }
+private fun recordedLength(message: String): String? =
+    message.takeIf { it.startsWith(ENDED_PREFIX) }?.substringAfter(LENGTH_PREFIX, "")?.takeIf { it.isNotEmpty() }
 
 private fun shortTime(timeMs: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timeMs))
 
 private const val ALARM_PREFIX = "Alarm: "
 private const val ENDED_PREFIX = "Ended: "
 private const val ACKNOWLEDGED_PREFIX = "Acknowledged: "
+private const val LENGTH_PREFIX = ", for "
 
 /** This Monitor took a newer shared set of Home Points from the Sensor or another Monitor (ISSUE-NOV22.7-O134). */
 fun sharedHomePointsEvent(config: GeofenceConfig): LoggedEvent =
