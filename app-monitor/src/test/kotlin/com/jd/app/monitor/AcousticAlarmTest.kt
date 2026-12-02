@@ -117,9 +117,10 @@ class AcousticAlarmTest {
         watch.settings.emit(AlertSettings())
         watch.ready()
 
-        watch.telemetry.emit(row(GEOFENCE_BREACH_STATUS, timestamp = 1L))
+        // The breach holds while the tracker is out (ISSUE-DEC2.11-O194).
+        watch.telemetry.emit(row(GEOFENCE_BREACH_STATUS, timestamp = 1L).apply { isHomeBreached = true })
         watch.awaitBook { book -> book.pending.any { it.type == AlarmType.GEOFENCE_BREACH } }
-        watch.telemetry.emit(row(ACOUSTIC_ALERT_STATUS, timestamp = 2L))
+        watch.telemetry.emit(row(ACOUSTIC_ALERT_STATUS, timestamp = 2L).apply { isHomeBreached = true })
 
         val book = watch.awaitBook { book -> book.pending.any { it.type == AlarmType.ACOUSTIC_ALERT } }
         assertEquals(setOf(AlarmType.GEOFENCE_BREACH, AlarmType.ACOUSTIC_ALERT), book.pending.map { it.type }.toSet())

@@ -45,27 +45,135 @@ class GeofenceBreachAlarmTest {
             withTimeout(5.seconds) { latest.filterNotNull().first(predicate) }
     }
 
-    private fun row(status: String, timestamp: Long) = LocationUpdate(
+    private fun row(status: String, timestamp: Long, breached: Boolean? = null) = LocationUpdate(
         deviceId = "T", lat = 32.003, lng = 34.0, accuracy = 5f, batteryLevel = 80, isCharging = true,
-        tempCelsius = 30f, status = status, timestamp = timestamp
+        tempCelsius = 30f, status = status, timestamp = timestamp, isHomeBreached = breached
     )
 
-    /** SIMP-NOV8.13-S2: the breach row is the alarm's only path, so the alarm outlasts the row back home. */
+    private fun AlarmBook.breach(): Alarm? = alarms.firstOrNull { it.type == AlarmType.GEOFENCE_BREACH }
+
+    /** ISSUE-DEC2.11-O194: a state alarm, held while the tracker is out, not "(cleared)" by the next row. */
     @Test
-    fun `geofence breach alarm stays after the tracker is back until acknowledged`() = runBlocking {
+    fun `breach is held while outside and ends home again`() = runBlocking {
+        val watch = Watch(this)
+        watch.settings.emit(AlertSettings())
+        watch.ready()
+
+        watch.telemetry.emit(row(GEOFENCE_BREACH_STATUS, timestamp = 1L, breached = true))
+        watch.awaitBook { it.needsSiren }
+        watch.telemetry.emit(row("VALID", timestamp = 2L, breached = true))
+        watch.now += 60_000L
+        watch.ticks.emit(Unit)
+        val held = watch.awaitBook { book -> book.breach()?.isActive == true }
+        assertEquals(listOf(AlarmType.GEOFENCE_BREACH), held.pending.map { it.type })
+
+        watch.telemetry.emit(row("VALID", timestamp = 3L, breached = false))
+        val home = watch.awaitBook { it.breach() == null }
+        assertTrue("Ended, not left waiting as cleared", !home.needsSiren)
+        watch.job.cancel()
+    }
+
+    /** ISSUE-DEC2.11-O194: a backfilled row does not tell the breach, so it does not end it. */
+    @Test
+    fun `a row without the breach flag keeps the breach`() = runBlocking {
+        val watch = Watch(this)
+        watch.settings.emit(AlertSettings())
+        watch.ready()
+
+        watch.telemetry.emit(row(GEOFENCE_BREACH_STATUS, timestamp = 1L, breached = true))
+        watch.awaitBook { it.needsSiren }
+        watch.telemetry.emit(row("VALID", timestamp = 2L, breached = null))
+        watch.ticks.emit(Unit)
+        watch.now += 1_000L
+        watch.ticks.emit(Unit)
+        val book = watch.awaitBook { it.breach() != null }
+        assertTrue(book.breach()!!.isActive)
+        watch.job.cancel()
+    }
+
+    /** ISSUE-DEC2.11-O194: acknowledged while still out, the breach sounds again 5 min after the acknowledgement. */
+    @Test
+    fun `an acknowledged breach is raised again every 5 minutes while outside`() = runBlocking {
+        val watch = Watch(this)
+        watch.settings.emit(AlertSettings())
+        watch.ready()
+
+        watch.telemetry.emit(row(GEOFENCE_BREACH_STATUS, timestamp = 1L, breached = true))
+        watch.awaitBook { it.needsSiren }
+        watch.now += 30_000L
+        watch.acks.emit(Unit)
+        watch.awaitBook { !it.needsSiren }
+
+        watch.now += BREACH_REPEAT_MS
+        watch.ticks.emit(Unit)
+        val again = watch.awaitBook { it.needsSiren }
+        assertEquals("The same breach, its start kept", 1_000_000L, again.breach()!!.raisedAtMs)
+
+        watch.acks.emit(Unit)
+        watch.awaitBook { !it.needsSiren }
+        watch.telemetry.emit(row("VALID", timestamp = 2L, breached = false))
+        watch.awaitBook { it.breach() == null }
+        watch.job.cancel()
+    }
+
+    /** ISSUE-DEC2.11-O194: the repeat counts from the acknowledgement, and only while the breach holds. */
+    @Test
+    fun `the repeat counts from the acknowledgement`() {
+        val settings = AlertSettings()
+        val breach = setOf(AlarmType.GEOFENCE_BREACH)
+        val acknowledged = AlarmBook().update(breach, settings, nowMs = 0L).acknowledge(nowMs = 240_000L)
+        assertTrue("Not 5 min after the raise", !acknowledged.update(breach, settings, BREACH_REPEAT_MS).needsSiren)
+        assertTrue("Not just before", !acknowledged.update(breach, settings, 240_000L + BREACH_REPEAT_MS - 1).needsSiren)
+        val again = acknowledged.update(breach, settings, 240_000L + BREACH_REPEAT_MS)
+        assertTrue(again.needsSiren)
+        assertEquals(0L, again.alarms.single().raisedAtMs)
+        assertTrue("Home again: ended", again.update(emptySet(), settings, 600_000L).alarms.isEmpty())
+        val tilt = AlarmBook().update(setOf(AlarmType.POWER_DISCONNECTED), settings, 0L).acknowledge(0L)
+        assertTrue("No repeat for other alarms", !tilt.update(setOf(AlarmType.POWER_DISCONNECTED), settings, 3_600_000L).needsSiren)
+    }
+
+    /** ISSUE-DEC2.11-O194: each repeat is an Events alarm line with its cause, and its acknowledgement is recorded. */
+    @Test
+    fun `a repeat records the siren with its cause and then its acknowledgement`() {
+        val settings = AlertSettings()
+        val breach = setOf(AlarmType.GEOFENCE_BREACH)
+        val acknowledged = AlarmBook().update(breach, settings, nowMs = 0L).acknowledge(nowMs = 10_000L)
+        val still = acknowledged.update(breach, settings, 20_000L)
+        assertEquals("Nothing while it waits", emptyList<LoggedEvent>(), alarmEvents(acknowledged, still, 20_000L))
+        val again = still.update(breach, settings, 10_000L + BREACH_REPEAT_MS)
+        assertEquals(
+            listOf(
+                LoggedEvent(
+                    com.jd.core.shared.EventLevel.ALARM, "Alarm: Geofence boundary breach, again: still outside the home area",
+                    kind = AlarmType.GEOFENCE_BREACH.name
+                )
+            ),
+            alarmEvents(still, again, 10_000L + BREACH_REPEAT_MS)
+        )
+        assertEquals("Acknowledged: Geofence boundary breach", acknowledgementEvent(again)?.message)
+    }
+
+    /** ISSUE-DEC2.11-O194: a Sensor before Dec2.12 tells no breach flag: its breach waits for the acknowledgement as before. */
+    @Test
+    fun `a breach from an older Sensor holds until acknowledged`() = runBlocking {
         val watch = Watch(this)
         watch.settings.emit(AlertSettings())
         watch.ready()
 
         watch.telemetry.emit(row(GEOFENCE_BREACH_STATUS, timestamp = 1L))
         watch.awaitBook { it.needsSiren }
-        watch.telemetry.emit(row("VALID", timestamp = 2L))
+        watch.now += 60_000L
+        // The next row unplugs the charger: its power alarm shows the row was read.
+        watch.telemetry.emit(row("VALID", timestamp = 2L).apply { isCharging = false })
+        val held = watch.awaitBook { book -> book.alarms.any { it.type == AlarmType.POWER_DISCONNECTED } }
+        assertTrue("Still sounding after the next row", held.breach()?.isAcknowledged == false)
 
-        val book = watch.awaitBook { book -> book.alarms.any { it.type == AlarmType.GEOFENCE_BREACH && !it.isActive } }
-        assertEquals(listOf(AlarmType.GEOFENCE_BREACH), book.pending.map { it.type })
-        assertTrue(book.needsSiren)
         watch.acks.emit(Unit)
-        watch.awaitBook { !it.needsSiren }
+        watch.awaitBook { it.breach() == null }
+        watch.now += BREACH_REPEAT_MS
+        watch.telemetry.emit(row("VALID", timestamp = 3L))
+        val after = watch.awaitBook { book -> book.alarms.none { it.type == AlarmType.POWER_DISCONNECTED } }
+        assertTrue("No repeat: its end is not known", after.alarms.isEmpty())
         watch.job.cancel()
     }
 

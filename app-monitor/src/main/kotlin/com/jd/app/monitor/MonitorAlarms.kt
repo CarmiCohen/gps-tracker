@@ -45,6 +45,9 @@ const val FORCED_AFTER_ALARM_MS = 5 * 60_000L
 /** The tracker's GPS counts as lost once it has reported no position this long, so the time to a first fix does not sound the siren. */
 const val GPS_SIGNAL_LOSS_AFTER_MS = 30_000L
 
+/** An acknowledged breach is raised again this long after, while the tracker is still out (ISSUE-DEC2.11-O194). */
+const val BREACH_REPEAT_MS = 5 * 60_000L
+
 const val LOW_BATTERY_BELOW = 20
 const val HIGH_TEMPERATURE_ABOVE = 46f
 
@@ -56,8 +59,15 @@ private const val HIGH_TEMPERATURE_CLEARS_AT = 44f
  * The Monitor-side alarms, each switched by the Alert Settings entry named in [AlertSettings.allows].
  * An event alarm ([isEvent]) reports something that happened in one row, so it stays until acknowledged; a state
  * alarm reports a condition that lasts, so it ends as soon as the condition clears (ISSUE-NOV17.10-O110).
+ * A state alarm with [repeatAfterMs] is raised again that long after each acknowledgement while it holds, for
+ * [repeatCause], which the Events line of the repeat names.
  */
-enum class AlarmType(val title: String, val isEvent: Boolean = false) {
+enum class AlarmType(
+    val title: String,
+    val isEvent: Boolean = false,
+    val repeatAfterMs: Long? = null,
+    val repeatCause: String = "still active"
+) {
     // First: the highest priority (ISSUE-NOV22.10-O137); next the combined evidence, above any one alarm (ISSUE-NOV25.9-O140).
     TRACKER_FORCED_OFFLINE("Tracker disconnected by force"),
     TAMPER_SUSPECTED("Tamper suspected", isEvent = true),
@@ -71,7 +81,8 @@ enum class AlarmType(val title: String, val isEvent: Boolean = false) {
     // The most important Sensor event, above leaving range (user 2026-11-25, ISSUE-NOV25.22-O150).
     SIT_ALERT("Tracker sit detected", isEvent = true),
     GPS_JUMP("Tracker GPS jump", isEvent = true),
-    GEOFENCE_BREACH("Geofence boundary breach", isEvent = true),
+    // Held while the tracker is out of the home area, again every 5 min (ISSUE-DEC2.11-O194).
+    GEOFENCE_BREACH("Geofence boundary breach", repeatAfterMs = BREACH_REPEAT_MS, repeatCause = "still outside the home area"),
     ACOUSTIC_ALERT("Tracker noise detected", isEvent = true),
     LIGHT_ALERT("Tracker light detected", isEvent = true),
     TILT_ALERT("Tracker tilted", isEvent = true),
@@ -127,7 +138,9 @@ data class TrackerReading(
     /** The sitting period's end this row reports, null on any other row (ISSUE-NOV29.4-O173). */
     val sitEnd: SitEnd? = null,
     /** Alerts the Sensor's cool-down held back since its previous row (ISSUE-NOV25.9-O140). */
-    val heldBackAlerts: Int = 0
+    val heldBackAlerts: Int = 0,
+    /** Out of the home area since leaving it (ISSUE-DEC2.11-O194); null when the row does not tell. */
+    val isHomeBreached: Boolean? = null
 ) {
     /** A charger is connected; without the plugged-in flag, charging is the best guess. */
     val hasPower: Boolean get() = isPluggedIn ?: isCharging
@@ -148,7 +161,8 @@ fun LocationUpdate.toTrackerReading(receivedAtMs: Long) =
         isPluggedIn = isPluggedIn,
         isSeated = isSeated,
         sitEnd = sitForMs?.let { SitEnd(lengthMs = it, atMs = receivedAtMs - (sitAgoMs ?: 0L)) },
-        heldBackAlerts = heldBackAlerts
+        heldBackAlerts = heldBackAlerts,
+        isHomeBreached = isHomeBreached
     )
 
 /** A sitting period's end as the Sensor measured it (ISSUE-NOV29.4-O173): how long the person sat, and when, Monitor time. */
@@ -190,7 +204,8 @@ fun alarmConditions(
     noGpsSignalSinceMs: Long? = null,
     silenceCause: SilenceCause? = null,
     lastSensorAlarmAtMs: Long? = null,
-    linkBackAtMs: Long? = null
+    linkBackAtMs: Long? = null,
+    isOldBreachHeld: Boolean = false
 ): Set<AlarmType> = buildSet {
     if (!isTrackerHeard(reading, watchingSinceMs, nowMs, silenceCause, linkBackAtMs) && isRelayConnected && isLocalInternet) {
         val lastHeardMs = reading?.receivedAtMs ?: watchingSinceMs
@@ -217,6 +232,8 @@ fun alarmConditions(
     // A Sensor violation arrives only as the status of its critical telemetry row (SIMP-NOV8.13-S2).
     SENSOR_VIOLATION_ALARMS[reading.status]?.let(::add)
     if (reading.isSeated) add(AlarmType.SIT_ALERT) // The sit holds while the person sits (ISSUE-NOV29.4-O173).
+    // Held until home again; from a Sensor that does not tell it, until acknowledged (ISSUE-DEC2.11-O194).
+    if (reading.isHomeBreached == true || isOldBreachHeld) add(AlarmType.GEOFENCE_BREACH)
     if (reading.status == "JUMP" || reading.status == "OUTLIER") add(AlarmType.GPS_JUMP)
     // Plugged in, not charging: a held battery is not a cut cable (ISSUE-NOV17.15-O114).
     if (!reading.hasPower) add(AlarmType.POWER_DISCONNECTED)
@@ -256,13 +273,22 @@ private val SENSOR_VIOLATION_ALARMS = mapOf(
 /** The alarm a Sensor violation of [type] raises (ISSUE-NOV23.4-O139: the Events list matches the two). */
 fun violationAlarm(type: String): AlarmType = SENSOR_VIOLATION_ALARMS[type] ?: AlarmType.GPS_JUMP
 
-/** One raised alarm. [isActive] is false once its condition has cleared, which only an event alarm outlives. */
+/**
+ * One raised alarm. [isActive] is false once its condition has cleared, which only an event alarm outlives.
+ * [acknowledgedAtMs] starts an acknowledged alarm's [AlarmType.repeatAfterMs].
+ */
 data class Alarm(
     val type: AlarmType,
     val raisedAtMs: Long,
     val isActive: Boolean,
-    val isAcknowledged: Boolean
-)
+    val isAcknowledged: Boolean,
+    val acknowledgedAtMs: Long? = null
+) {
+    fun isDueAgain(nowMs: Long): Boolean {
+        val repeatMs = type.repeatAfterMs ?: return false
+        return isAcknowledged && acknowledgedAtMs != null && nowMs - acknowledgedAtMs >= repeatMs
+    }
+}
 
 /**
  * Every raised alarm. An alarm is raised when its condition starts to hold. An event alarm stays until it is
@@ -289,6 +315,8 @@ data class AlarmBook(
         val allowed = holding.filter(settings::allows).toSet()
         val kept = alarms.filter { settings.allows(it.type) }.mapNotNull { alarm ->
             when {
+                alarm.type in allowed && alarm.isDueAgain(nowMs) ->
+                    alarm.copy(isActive = true, isAcknowledged = false, acknowledgedAtMs = null)
                 alarm.type in allowed -> alarm.copy(isActive = true)
                 alarm.isAcknowledged || !alarm.type.isEvent -> null
                 else -> alarm.copy(isActive = false)
@@ -300,7 +328,11 @@ data class AlarmBook(
         return copy(alarms = kept + raised)
     }
 
-    fun acknowledge(): AlarmBook = copy(alarms = alarms.filter { it.isActive }.map { it.copy(isAcknowledged = true) })
+    /** [nowMs] starts the repeat of an alarm that has one; an alarm already acknowledged keeps its time. */
+    fun acknowledge(nowMs: Long? = null): AlarmBook = copy(
+        alarms = alarms.filter { it.isActive }
+            .map { if (it.isAcknowledged) it else it.copy(isAcknowledged = true, acknowledgedAtMs = nowMs) }
+    )
 }
 
 /** Emits once a second, so a tracker that goes silent is noticed without new telemetry. */
@@ -349,11 +381,17 @@ fun alarmBooks(
     ).scan(WatchState()) { state, event ->
         val next = when (event) {
             is BookEvent.Reading -> {
-                val reading = newerReading(state.reading, event.reading)
+                // A row that does not tell the breach (backfill) keeps the one known (ISSUE-DEC2.11-O194).
+                val told = if (event.reading.isHomeBreached != null) event.reading
+                else event.reading.copy(isHomeBreached = state.reading?.isHomeBreached)
+                val reading = newerReading(state.reading, told)
                 // A copy of a row already read (relay and push) is no new evidence.
                 val isNew = state.reading == null || event.reading.sensorTimeMs > state.reading.sensorTimeMs
+                // A breach from a Sensor that does not tell its end (before Dec2.12) holds until acknowledged.
+                val isOldBreach = isNew && told.isHomeBreached == null && told.status == com.jd.core.shared.GEOFENCE_BREACH_STATUS
                 state.copy(
                     reading = reading,
+                    isOldBreachHeld = (state.isOldBreachHeld || isOldBreach) && reading.isHomeBreached == null,
                     tamper = if (isNew) state.tamper.onRow(event.reading.status, event.reading.heldBackAlerts, event.reading.receivedAtMs)
                     else state.tamper,
                     noGpsSignalSinceMs = if (reading.hasGpsSignal()) null else state.noGpsSignalSinceMs ?: reading.receivedAtMs,
@@ -368,7 +406,10 @@ fun alarmBooks(
             }
             is BookEvent.Settings -> state.copy(settings = event.settings)
             BookEvent.Tick -> state
-            BookEvent.Acknowledge -> state.copy(book = state.book.acknowledge())
+            BookEvent.Acknowledge -> state.copy(
+                book = state.book.acknowledge(clock()),
+                isOldBreachHeld = state.isOldBreachHeld && state.book.pending.none { it.type == AlarmType.GEOFENCE_BREACH }
+            )
             is BookEvent.RelayConnection -> state.copy(
                 isRelayConnected = event.isConnected,
                 hasRelayConnected = state.hasRelayConnected || event.isConnected,
@@ -398,7 +439,8 @@ fun alarmBooks(
             noGpsSignalSinceMs = next.noGpsSignalSinceMs,
             silenceCause = next.silence?.cause,
             lastSensorAlarmAtMs = next.lastSensorAlarmAtMs,
-            linkBackAtMs = next.linkBackAtMs
+            linkBackAtMs = next.linkBackAtMs,
+            isOldBreachHeld = next.isOldBreachHeld
         )
         val isHeard = isTrackerHeard(next.reading, watchingSinceMs, nowMs, next.silence?.cause)
         val isOnline = if (isHeard) true else next.book.isTrackerOnline?.let { false }
@@ -430,6 +472,8 @@ private data class WatchState(
     val lastSensorAlarmAtMs: Long? = null,
     /** When the Monitor's own link (relay and internet) last came back (ISSUE-DEC2.6-O192). */
     val linkBackAtMs: Long? = null,
+    /** A breach from a Sensor before Dec2.12 waits for its acknowledgement (ISSUE-DEC2.11-O194). */
+    val isOldBreachHeld: Boolean = false,
     val tamper: TamperWatch = TamperWatch()
 )
 

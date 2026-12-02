@@ -1415,8 +1415,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **278.1 Unit:** `RadiusInputTest` (any whole metres from 0 up, non-numbers rejected), `HomeZoneTest` (boundary = radius + 6 x accuracy, 15 m when none; radius 0 alarms on leaving; home again 5 m inside).
 *   **278.2 Phones (Dec2.10 Sensor on the A15, Monitor on the S21FE):** `am instrument -e class com.jd.app.monitor.HomePointListTest` and `com.jd.app.sensor.GeofenceForensicTest`; on the Monitor: RADIUS button, type 0, SET: the panel shows `RADIUS: 0 m` and the Sensor logs `radius 0 m`; HOME shows only the points. Walk the A15 out of the home area: a breach once beyond radius + 6 x accuracy.
 
+## Chapter 279 - Home-Area Breach As A State Alarm (Dec2.12)
+**Status: PENDING** - 279.1 unit passed; 279.2 the walk, on another day (ISSUE-DEC2.11-O194)
+*   **279.1 Unit:** `HomeBreachTest` (leaving starts it, home again or no home area ends it, restored after a restart), `HomeBreachWireTest` (`breach` on live rows only), `GeofenceBreachAlarmTest` (held while out, a row without the flag keeps it, raised again 5 min after each acknowledgement with an Events line `, again: still outside the home area`, an older Sensor's breach held until acknowledged).
+*   **279.2 Phones (Dec2.12 Sensor on the A15, Monitor on the S21FE):** walk the A15 out of the home area: the Monitor's alarm stays without "(cleared)"; acknowledge it and stay out over 5 min: the siren again, Events `Alarm: Geofence boundary breach, again: still outside the home area`; walk home: the alarm ends at once, Events `Ended: Geofence boundary breach, for N min`, the Sensor's Events `Home again: N m ...`. Optional: restart the Sensor service while out: the alarm goes on.
+
 ---
-**Active Testing Chapters: 264 of 278**
+**Active Testing Chapters: 265 of 279**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

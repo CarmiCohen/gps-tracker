@@ -560,7 +560,7 @@ object LocationRowWire {
     /**
      * One row as the Sensor sends it, live or as backfill. [live] adds what the forensic buffer does not keep:
      * `noiseOff`, the sitting period's `seated`, `sitFor` and `sitAgo` (ISSUE-NOV29.4-O173), the cool-down's `held`
-     * (ISSUE-NOV25.9-O140), the pacing's `pf` (SIMP-NOV22.8-S2), and `crit`, which tells the
+     * (ISSUE-NOV25.9-O140), the home-area breach `breach` (ISSUE-DEC2.11-O194), the pacing's `pf` (SIMP-NOV22.8-S2), and `crit`, which tells the
      * relay to push the row to the Monitors as well (ISSUE-NOV10.8-O86).
      * Satellites, signal and noise travel on both since Nov17.3 (ISSUE-NOV15.5-O99 part 2); a value not known is left out.
      * Backfilled battery, charging and temperature are real since Nov17.7 (ISSUE-NOV17.3-O102); since Nov23.1 battery and
@@ -593,6 +593,7 @@ object LocationRowWire {
             update.sitForMs?.let { put("sitFor", it) }
             update.sitAgoMs?.let { put("sitAgo", it) }
             if (update.heldBackAlerts > 0) put("held", update.heldBackAlerts) // ISSUE-NOV25.9-O140
+            update.isHomeBreached?.let { put("breach", it) } // ISSUE-DEC2.11-O194
             update.pacedFromSeq?.let { put("pf", it) } // SIMP-NOV22.8-S2
         }
     }
@@ -627,6 +628,8 @@ object LocationRowWire {
             sitForMs = if (data.has("sitFor")) data.optLong("sitFor") else null,
             sitAgoMs = if (data.has("sitAgo")) data.optLong("sitAgo") else null,
             heldBackAlerts = data.optInt("held", 0), // Absent before Nov29.32 and from backfill (ISSUE-NOV25.9-O140).
+            // Absent before Dec2.12 and from backfill: not known (ISSUE-DEC2.11-O194).
+            isHomeBreached = if (data.has("breach")) data.optBoolean("breach") else null,
             pacedFromSeq = if (data.has("pf")) data.optLong("pf") else null // Absent before Nov29.33 and from backfill.
         )
     }

@@ -66,6 +66,11 @@ data class LocationUpdate(
     /** Alerts the Sensor's cool-down held back since the previous row, tamper evidence (ISSUE-NOV25.9-O140); `held`, live rows only. */
     var heldBackAlerts: Int = 0,
     /**
+     * The tracker left the home area and is not home again (ISSUE-DEC2.11-O194); `breach`, live rows only, so null on a
+     * backfilled row or from a Sensor before Dec2.12: not known.
+     */
+    var isHomeBreached: Boolean? = null,
+    /**
      * The previous row sent, when the rows between it and this one were left out on purpose while the room's Monitors
      * were in the background (SIMP-NOV22.8-S2): a Monitor does not ask for them; `pf`, live rows only.
      */
@@ -81,7 +86,7 @@ data class LocationUpdate(
         isBuffered = false; isHistoricalLkg = false; tempCelsius = null
         isThermalThrottled = false; cumulativeBytesSent = 0L; status = "VALID"; isNoiseDetectionOff = false; isCritical = false
         satsUsed = -1; satsInView = -1; meanCn0DbHz = null; noiseDbfs = null; lightLux = null; vibrationG = 0f
-        isSeated = false; sitForMs = null; sitAgoMs = null; heldBackAlerts = 0; pacedFromSeq = null
+        isSeated = false; sitForMs = null; sitAgoMs = null; heldBackAlerts = 0; isHomeBreached = null; pacedFromSeq = null
     }
 }
 

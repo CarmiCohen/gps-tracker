@@ -26,11 +26,16 @@ data class LoggedEvent(val level: EventLevel, val message: String, val atMs: Lon
  * sitting period (ISSUE-NOV29.4-O173): its end, which the Sensor finds minutes later, gives the Sensor's length and is
  * dated to the stand-up or the last movement; a period without a reported end (a service restart) names no length.
  * A tamper suspicion raised or grown is followed by its evidence (ISSUE-NOV25.9-O140).
+ * An acknowledged alarm raised again by its repeat is an alarm line with its cause (ISSUE-DEC2.11-O194):
+ * `Alarm: <type>, again: <cause>`.
  */
 fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<LoggedEvent> {
     val known = previous.alarms.mapTo(HashSet()) { it.type to it.raisedAtMs }
     val raised = current.alarms.filter { (it.type to it.raisedAtMs) !in known }
         .map { LoggedEvent(EventLevel.ALARM, alarmMessage(it.type), kind = it.type.name) }
+    val acknowledged = previous.alarms.filter { it.isAcknowledged }.mapTo(HashSet()) { it.type to it.raisedAtMs }
+    val repeated = current.alarms.filter { !it.isAcknowledged && (it.type to it.raisedAtMs) in acknowledged }
+        .map { LoggedEvent(EventLevel.ALARM, "${alarmMessage(it.type)}, again: ${it.type.repeatCause}", kind = it.type.name) }
     val ended = previous.alarms.filter { it.isActive && it.type !in current.conditions }.sortedBy { it.type.ordinal }
         .map { alarm ->
             val sitEnd = current.sitEnd?.takeIf { alarm.type == AlarmType.SIT_ALERT }
@@ -47,7 +52,7 @@ fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<Logg
     val tamper = current.tamperFinding
         ?.takeIf { it != previous.tamperFinding && AlarmType.TAMPER_SUSPECTED in current.conditions }
         ?.let { LoggedEvent(EventLevel.INFO, it.text) }
-    return raised + listOfNotNull(tamper) + ended + listOfNotNull(trackerLinkEvent(previous.isTrackerOnline, current.isTrackerOnline))
+    return raised + repeated + listOfNotNull(tamper) + ended + listOfNotNull(trackerLinkEvent(previous.isTrackerOnline, current.isTrackerOnline))
 }
 
 /** A change of the tracker being heard; none before it is first heard, nor when a new pairing starts over. */

@@ -121,6 +121,7 @@ class SensorService : Service(), SensorEventListener {
     @Volatile private var geofence = GeofenceConfig() // Written by the geofence collector, read by the sensing loop.
     private var geofenceState = SentinelLogic.GeofenceState.UNKNOWN // Sensing loop only.
     @Volatile private var geofenceChanged = false
+    private val homeBreach = HomeBreach() // Sensing loop only (ISSUE-DEC2.11-O194).
     // Noise, light, tilt, lift and vibration found on their own threads, and the loop's geofence and movement findings,
     // each sent by a sensing tick with the current position, one per tick (SIMP-NOV8.103-S1).
     private val pendingAlarms = PendingAlarms()
@@ -254,6 +255,7 @@ class SensorService : Service(), SensorEventListener {
                     startSequence(forensicBuffer.nextSequenceId(), sensorDataStore.sequenceFloor.first(), System.currentTimeMillis())
                 )
                 serviceStatus.setNextSequence(sequenceIdCounter.get())
+                homeBreach.restore(sensorDataStore.homeBreached.first()) // Before the first fix (ISSUE-DEC2.11-O194).
                 SystemLogger.i("SensorService", "ForensicBuffer initialized asynchronously. Next seq: ${sequenceIdCounter.get()}")
             } catch (e: Exception) {
                 SystemLogger.e("SensorService", "Async ForensicBuffer initialization failed: ${e.message}")
@@ -532,6 +534,7 @@ class SensorService : Service(), SensorEventListener {
                 if (floor > sequenceIdCounter.get()) {
                     sequenceIdCounter.accumulateAndGet(floor, ::maxOf)
                     serviceStatus.setNextSequence(sequenceIdCounter.get())
+                homeBreach.restore(sensorDataStore.homeBreached.first()) // Before the first fix (ISSUE-DEC2.11-O194).
                     eventLog.record(EventLevel.INFO, "Sequence numbering continues at $floor (imported settings)")
                 }
             }
@@ -1067,6 +1070,20 @@ class SensorService : Service(), SensorEventListener {
                     }
                     val zone = SentinelLogic.evaluateHomeZone(loc.latitude, loc.longitude, loc.accuracy, geofence, geofenceState)
                     geofenceState = zone.currentState
+                    val wasBreached = homeBreach.isBreached
+                    val isBreachEnded = homeBreach.onZone(zone, geofence.isActive)
+                    if (homeBreach.isBreached != wasBreached) {
+                        val isBreached = homeBreach.isBreached
+                        serviceScope.launch(Dispatchers.IO) { sensorDataStore.saveHomeBreached(isBreached) }
+                    }
+                    if (isBreachEnded) {
+                        update.isCritical = true // The return is sent and pushed at once (ISSUE-DEC2.11-O194).
+                        eventLog.record(
+                            EventLevel.INFO,
+                            if (geofence.isActive) "Home again: ${zone.distanceToCenter.toInt()} m from the nearest home point"
+                            else "Geofence breach ended: no home area set"
+                        )
+                    }
                     if (zone.transition == SentinelLogic.GeofenceTransition.EXIT) {
                         breach = PendingAlarms.Alarm(
                             GEOFENCE_BREACH_STATUS,
@@ -1080,6 +1097,7 @@ class SensorService : Service(), SensorEventListener {
                     )
                 }
 
+                update.isHomeBreached = homeBreach.isBreached
                 val movement = validation?.takeIf { it.status != SentinelLogic.SentinelStatus.VALID }?.let {
                     PendingAlarms.Alarm(it.status.name, "Violation detected: ${it.status} - ${it.reason}")
                 }

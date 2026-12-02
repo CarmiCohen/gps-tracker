@@ -93,6 +93,13 @@ class SensorDataStore(context: Context) {
     private fun decodeGeofence(json: String?): GeofenceConfig =
         json?.let { runCatching { Json.decodeFromString<GeofenceConfig>(it) }.getOrNull() } ?: GeofenceConfig()
 
+    /** The home-area breach still open, kept so a service restart outside goes on with it (ISSUE-DEC2.11-O194). */
+    val homeBreached: Flow<Boolean> = dataStore.data.map { it[HOME_BREACHED_KEY] ?: false }
+
+    suspend fun saveHomeBreached(isBreached: Boolean) {
+        dataStore.edit { it[HOME_BREACHED_KEY] = isBreached }
+    }
+
     suspend fun saveSimHash(hash: String) {
         dataStore.edit { it[simHashKey] = hash }
     }
@@ -137,6 +144,9 @@ class SensorDataStore(context: Context) {
 
 /** Where [SensorDataStore.sequenceFloor] is stored. */
 internal val SEQUENCE_FLOOR_KEY = longPreferencesKey("sequence_floor")
+
+/** Where [SensorDataStore.homeBreached] is stored. */
+internal val HOME_BREACHED_KEY = booleanPreferencesKey("home_breached")
 
 /** Where [SensorDataStore.sensorBehaviour] is stored. */
 internal val SENSOR_BEHAVIOUR_KEY = stringPreferencesKey("sensor_behaviour_json")

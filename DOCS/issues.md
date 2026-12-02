@@ -3,17 +3,17 @@
 *The one file read at a session's start. One line per item; full texts in `DOCS/issue_details.md` (standing decisions at its top, then one section per ID: read only what is needed), device and build procedures in `DOCS/operational_notes.md`, what each version did in its commit message (`git log`).*
 
 ## ▶️ Resumption State
-- **Git**: every version up to Dec2.11 committed, tagged and pushed; relay v6.050 (`c460e25`).
+- **Git**: every version up to Dec2.12 committed, tagged and pushed; relay v6.050 (`c460e25`).
 - **Relay**: live since 2026-12-01, v6.050, `push: on`.
-- **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only (about 1013). Build troubles: `DOCS/operational_notes.md`.
-- **Phones**: A15 (`R58X40GV2AR`): debug Sensor Dec2.10 (`T`, Unrestricted), no Monitor (Two-phone test). S21FE (`R5CRC14PG4F`, personal use: check `com.jd.app.monitor` in front inside the same `adb shell` command as the taps): release Monitor Dec2.10, ID `V3`, follows `T` (do not re-pair), placement `Chair`, one Home Point, radius 150 m, Global Mute on (off only for alarm tests), full-screen alarms and DND access granted. With both connected install pinned (`adb -s <serial> install -r`).
+- **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only (about 1029). Build troubles: `DOCS/operational_notes.md`.
+- **Phones**: A15 (`R58X40GV2AR`): debug Sensor Dec2.12 (`T`, Unrestricted), no Monitor (Two-phone test). S21FE (`R5CRC14PG4F`, personal use: check `com.jd.app.monitor` in front inside the same `adb shell` command as the taps): release Monitor Dec2.10 (needs Dec2.12 for chapter 279.2), ID `V3`, follows `T` (do not re-pair), placement `Chair`, one Home Point, radius 150 m, Global Mute on (off only for alarm tests), full-screen alarms and DND access granted. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`).
 
-## 🟢 Status: PASSED (Dec2.11)
-Last version: Dec2.11 (docs only: chapter 278.2 passed on both phones, ISSUE-DEC2.9-O193; new ISSUE-DEC2.11-O194, a breach reading "(cleared)" while still outside). Details: `git log`.
+## 🟢 Status: PASSED (Dec2.12)
+Last version: Dec2.12 (ISSUE-DEC2.11-O194: the home-area breach a state alarm, held while out, again every 5 min, ended home again; 1029 unit tests, A15 audit clean; the walk, chapter 279.2, pending). Details: `git log`.
 
 ## 🎯 Next Resumption Focus
-0. Row 108, O194 (`/effort medium`): hold the breach alarm until the Sensor is home again; a walk with the A15.
+0. Row 108, O194 (`/effort low`): chapter 279.2, a walk with the A15 (install the Dec2.12 release Monitor on the S21FE first).
 1. Row 73, O133 (`/effort low`): the remaining live checks (265.2 from 16:00 today and 2026-12-03, 241.3 from 2026-12-03).
 2. Row 104, O188 (`/effort high`): design discussion first, then recordings with the user; then O180.
 3. Row 107, O191 (`/effort high`, the S21FE with the user).
@@ -37,13 +37,13 @@ Take one item at a time and display it before fixing it (Rule 1); read its secti
 | 102 | ISSUE-DEC1.3-O187 | Light sensor stuck at 0 lx: tell saturation from darkness better | `/effort high`; the user at the A15 |
 | 104 | ISSUE-DEC1.6-O188 | Sit detection umbrella (O150, O155, O163, O173): profile-based sit and stand-up recognition | `/effort high`; design discussion first; the user on a chair, later a parked car |
 | 107 | ISSUE-DEC2.3-O191 | Alarm missed while the Monitor's phone is in use: open the alarm screen itself | `/effort high`; the S21FE with the user |
-| 108 | ISSUE-DEC2.11-O194 | Home-area breach shows "(cleared)" while still outside: hold it until home again | `/effort medium`; a walk with the A15 |
+| 108 | ISSUE-DEC2.11-O194 | Home-area breach as a state alarm (done Dec2.12): the walk, chapter 279.2 | `/effort low`; a walk with the A15, another day |
 
 ## Open Gaps
 High and Medium only; the Low ones (mostly "limits": what a finished fix gives up) are in `DOCS/issue_details.md` under Open Gaps. Active warning: Compose `SnapshotStateList` lock verification (monitored).
 - **ISSUE-NOV22.5-O133 (High)**: the remaining live checks (row 73).
 - **ISSUE-DEC2.3-O191 (High)**: an alarm on a Monitor phone in use shows only as a heads-up (row 107).
-- **ISSUE-DEC2.11-O194 (Medium)**: a breach alarm reads "(cleared)" while the Sensor is still outside (row 108).
+- **ISSUE-DEC2.11-O194 (Medium)**: the breach as a state alarm is not live-tested yet (row 108, chapter 279.2).
 - **ISSUE-DEC1.3-O187 (Medium)**: the A15's light sensor stuck at 0 lx (row 102).
 - **ISSUE-DEC1.6-O188 (Medium)**: sit detection's open limits (row 104).
 - **ISSUE-NOV5.0-O4 (Medium)**: test chapters needing a person or the S21FE.
