@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -271,6 +272,8 @@ fun PairingWizard(
     var showRelayConfig by rememberSaveable { mutableStateOf(false) }
     val isRelayUrlValid = RelayConfig.isValid(relayUrlInput)
 
+    // The theme's background and its content colour, so the plain texts read on it (ISSUE-DEC2.2-O190).
+    Surface(Modifier.fillMaxSize().testTag(PAIRING_SCREEN_TAG), color = MaterialTheme.colorScheme.background) {
     // Centred while it fits, scrolled once the keyboard or the relay fields make it taller (ISSUE-DEC2.0-O189).
     BoxWithConstraints(Modifier.fillMaxSize()) {
     Column(
@@ -349,7 +352,11 @@ fun PairingWizard(
         Text(text = "Version: ${getAppVersionName(LocalContext.current)}", fontSize = 12.sp, color = Color.Gray)
     }
     }
+    }
 }
+
+/** The pairing screen's test tag. */
+const val PAIRING_SCREEN_TAG = "pairing_screen"
 
 @Composable
 fun MonitorScreen(
