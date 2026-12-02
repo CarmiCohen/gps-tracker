@@ -44,15 +44,16 @@ class SensorEventsTest {
     }
 
     private val bootMs = 1_800_000_000_000L
-    private fun entry(atMs: Long, message: String) = EventEntry("S$atMs", atMs, EventSource.SENSOR, EventLevel.INFO, message)
-    private val started = entry(bootMs + 1_000, serviceStartedMessage("Nov16.3"))
+    private fun entry(atMs: Long, message: String, kind: String? = null) =
+        EventEntry("S$atMs", atMs, EventSource.SENSOR, EventLevel.INFO, message, kind = kind)
+    private val started = entry(bootMs + 1_000, serviceStartedMessage("Nov16.3"), SERVICE_STARTED_KIND)
     private val lastSign = entry(bootMs + 5_000, "GPS fix current again")
 
     @Test
     fun `chapter 196 - a recorded stop, or no start at all, needs no event and no exit lookup`() {
         val noLookup = { error("asked") }
         assertNull(unrecordedStopEvent(emptyList(), bootMs, noLookup))
-        assertNull(unrecordedStopEvent(listOf(started, lastSign, entry(bootMs + 6_000, SERVICE_STOPPED)), bootMs, noLookup))
+        assertNull(unrecordedStopEvent(listOf(started, lastSign, entry(bootMs + 6_000, SERVICE_STOPPED, SERVICE_STOPPED_KIND)), bootMs, noLookup))
     }
 
     @Test
@@ -83,19 +84,22 @@ class SensorEventsTest {
 
     @Test
     fun `chapter 196 - a stop recorded after the fact counts as recorded`() {
-        val pastStop = entry(bootMs + 7_000, "$SERVICE_STOPPED: app crashed")
+        val pastStop = entry(bootMs + 7_000, "$SERVICE_STOPPED: app crashed", SERVICE_STOPPED_KIND)
         assertNull(unrecordedStopEvent(listOf(started, pastStop), bootMs) { error("asked") })
         assertEquals("app updated", exitReasonText(ApplicationExitInfo.REASON_PACKAGE_UPDATED))
         assertEquals("killed by Android (reason 99)", exitReasonText(99))
     }
 
-    /** SIMP-NOV23.4-S1 (Nov23.9): a start and a stop are known by their kind, whatever their wording. */
+    /** SIMP-NOV23.4-S1, SIMP-NOV23.9-S1: a start and a stop are known by their kind alone, whatever their wording. */
     @Test
     fun `a start or stop of a kind counts whatever its wording`() {
-        val keptStart = entry(bootMs + 1_000, "Up").copy(kind = SERVICE_STARTED_KIND)
-        val keptStop = entry(bootMs + 6_000, "Down").copy(kind = SERVICE_STOPPED_KIND)
+        val keptStart = entry(bootMs + 1_000, "Up", SERVICE_STARTED_KIND)
+        val keptStop = entry(bootMs + 6_000, "Down", SERVICE_STOPPED_KIND)
         assertNull(unrecordedStopEvent(listOf(keptStart, lastSign, keptStop), bootMs) { error("asked") })
         assertEquals(bootMs + 5_001, unrecordedStopEvent(listOf(keptStart, lastSign), bootMs) { emptyList() }!!.timestampMs)
+        val unkindedStop = entry(bootMs + 6_000, SERVICE_STOPPED)
+        assertEquals("A stop's wording without its kind is no stop", bootMs + 6_001,
+            unrecordedStopEvent(listOf(keptStart, unkindedStop), bootMs) { emptyList() }!!.timestampMs)
     }
 
     @Test

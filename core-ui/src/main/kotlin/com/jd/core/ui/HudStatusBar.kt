@@ -130,7 +130,7 @@ const val HUD_TAG_SPEED = "hud_speed"
  * The font is the largest half-sp step from [maxFontSize] down to [MIN_HUD_FONT_SP] at which [HUD_TELEMETRY_TEMPLATE]
  * fits with its spaces halved ([fitFontSp]): fitted to the template, not to the values, so lines of the same width get
  * the same font and their cells stay in columns.
- * (Compose's own `autoSize` needs a newer BOM than this project's 2023.10.01.)
+ * (Compose's own `autoSize` fits each text alone, so it would not give the cells one font: SIMP-NOV19.6-S1.)
  */
 @Composable
 private fun TelemetryCells(hudState: HudState, maxFontSize: TextUnit, modifier: Modifier) {

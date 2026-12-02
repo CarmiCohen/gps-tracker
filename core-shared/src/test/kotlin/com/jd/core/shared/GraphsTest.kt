@@ -134,20 +134,26 @@ class GraphsTest {
 
     // Chapter 199 (ISSUE-NOV15.6-O100 parts 3 and 4, Nov16.8): why a gap, and the graphs of an event's time.
 
-    private fun event(ageMinutes: Int, message: String, source: EventSource = EventSource.SENSOR) =
-        EventEntry("e$ageMinutes-$message", nowMs - ageMinutes * GRAPH_SAMPLE_INTERVAL_MS, source, EventLevel.WARNING, message)
+    private fun event(ageMinutes: Int, message: String, source: EventSource = EventSource.SENSOR, kind: String? = null) =
+        EventEntry("e$ageMinutes-$message", nowMs - ageMinutes * GRAPH_SAMPLE_INTERVAL_MS, source, EventLevel.WARNING, message, kind = kind)
+
+    private fun started(ageMinutes: Int, version: String) =
+        event(ageMinutes, "$SERVICE_STARTED (version $version)", kind = SERVICE_STARTED_KIND)
+
+    private fun stopped(ageMinutes: Int, reason: String? = null, source: EventSource = EventSource.SENSOR) =
+        event(ageMinutes, reason?.let { "$SERVICE_STOPPED: $it" } ?: SERVICE_STOPPED, source, SERVICE_STOPPED_KIND)
 
     private val minute = GRAPH_SAMPLE_INTERVAL_MS
 
     @Test
     fun `a service stop lasts to the next start, or to now while none came`() {
         val events = listOf(
-            event(50, "$SERVICE_STARTED (version Nov16.7)"),
-            event(40, "$SERVICE_STOPPED: app updated"),
-            event(38, SERVICE_STOPPED), // The same stop, reported again: still the first one.
-            event(30, "$SERVICE_STARTED (version Nov16.8)"),
-            event(25, SERVICE_STOPPED, EventSource.MONITOR), // Not the Sensor's: ignored.
-            event(10, SERVICE_STOPPED)
+            started(50, "Nov16.7"),
+            stopped(40, "app updated"),
+            stopped(38), // The same stop, reported again: still the first one.
+            started(30, "Nov16.8"),
+            stopped(25, source = EventSource.MONITOR), // Not the Sensor's: ignored.
+            stopped(10)
         )
         val stops = serviceStops(events, nowMs - 3_600_000L, nowMs, nowMs)
         assertEquals(
@@ -174,7 +180,7 @@ class GraphsTest {
         assertEquals(listOf(GraphSpan(0f, 0.5f)), stoppedSpans(listOf(stop), nowMs - 60 * minute, nowMs))
         assertTrue(stoppedSpans(listOf(stop), nowMs - 20 * minute, nowMs).isEmpty())
 
-        val events = listOf(event(45, "$SERVICE_STOPPED: app crashed"), event(15, "$SERVICE_STARTED (version Nov16.8)"))
+        val events = listOf(stopped(45, "app crashed"), started(15, "Nov16.8"))
         val sensor = sensorGraphScreen(emptyList(), ViewPeriod.HOUR, nowMs, events)
         assertEquals(listOf("app crashed"), sensor.serviceStops.map { it.reason })
         assertTrue(sensor.sections.all { it.stoppedSpans == listOf(GraphSpan(0.25f, 0.75f)) })
@@ -204,12 +210,12 @@ class GraphsTest {
     @Test
     fun `a re-paired Monitor shades only the paired Sensor's stops`() {
         val events = listOf(
-            event(50, "$SERVICE_STOPPED: app crashed").copy(trackerId = "OLD"),
-            event(45, "$SERVICE_STARTED (version Nov17.1)").copy(trackerId = "OLD"),
-            event(30, "$SERVICE_STOPPED: app updated").copy(trackerId = "T"),
-            event(25, "$SERVICE_STARTED (version Nov17.2)").copy(trackerId = "T"),
-            event(15, "$SERVICE_STOPPED: received before Nov17.2"), // Not marked: still counted.
-            event(10, "$SERVICE_STARTED (version Nov17.2)")
+            stopped(50, "app crashed").copy(trackerId = "OLD"),
+            started(45, "Nov17.1").copy(trackerId = "OLD"),
+            stopped(30, "app updated").copy(trackerId = "T"),
+            started(25, "Nov17.2").copy(trackerId = "T"),
+            stopped(15, "received before Nov17.2"), // Not marked: still counted.
+            started(10, "Nov17.2")
         )
         val periodStart = nowMs - 3_600_000L
         assertEquals(listOf("app updated", "received before Nov17.2"), serviceStops(events, periodStart, nowMs, nowMs, "T").map { it.reason })
@@ -221,11 +227,11 @@ class GraphsTest {
     @Test
     fun `the Sensor sends the starts and stops among the samples asked for`() {
         val events = listOf(
-            event(300, "$SERVICE_STARTED (version Nov17.0)"),
+            started(300, "Nov17.0"),
             event(290, "Relay connected"),
-            event(200, "$SERVICE_STARTED (version Nov17.1)"),
-            event(120, "$SERVICE_STOPPED: reason unknown (after this, exact time unknown)"), // Learned at the next start.
-            event(60, "$SERVICE_STARTED (version Nov17.2)"),
+            started(200, "Nov17.1"),
+            stopped(120, "reason unknown (after this, exact time unknown)"), // Learned at the next start.
+            started(60, "Nov17.2"),
             event(30, "Relay connected")
         )
         fun ages(afterAgeMinutes: Int) = events.serviceLifecycleSince(nowMs - afterAgeMinutes * minute).map { (nowMs - it.timestampMs) / minute }
@@ -235,16 +241,18 @@ class GraphsTest {
         assertTrue("Nothing while the run that began before the request goes on", ages(50).isEmpty())
     }
 
-    // SIMP-NOV23.4-S1 (Nov23.9): the kind tells a start or stop, whatever its wording.
+    // SIMP-NOV23.4-S1, SIMP-NOV23.9-S1: the kind alone tells a start or stop, whatever its wording.
 
     @Test
-    fun `a start or stop is known by its kind, one without a kind still by its wording`() {
+    fun `a start or stop is known by its kind only, one without a kind is neither`() {
         val events = listOf(
-            event(50, "$SERVICE_STOPPED: app crashed"), // Before Nov23.9: no kind.
-            event(40, "Service up again").copy(kind = SERVICE_STARTED_KIND),
-            event(30, "Service down").copy(kind = SERVICE_STOPPED_KIND),
-            event(25, "$SERVICE_STARTED, but of another kind").copy(kind = "TILT_ALERT"), // Its kind decides: no start.
-            event(20, "Service up").copy(kind = SERVICE_STARTED_KIND)
+            event(55, "$SERVICE_STOPPED: app crashed"), // No kind: no stop, whatever its wording.
+            event(50, "Service down", kind = SERVICE_STOPPED_KIND),
+            event(40, "Service up again", kind = SERVICE_STARTED_KIND),
+            event(30, "Service down", kind = SERVICE_STOPPED_KIND),
+            event(25, "$SERVICE_STARTED, but of another kind", kind = "TILT_ALERT"), // Its kind decides: no start.
+            event(22, "$SERVICE_STARTED (version Nov23.8)"), // No kind: no start.
+            event(20, "Service up", kind = SERVICE_STARTED_KIND)
         )
         val stops = serviceStops(events, nowMs - 3_600_000L, nowMs, nowMs)
         assertEquals(listOf(50L to 40L, 30L to 20L), stops.map { (nowMs - it.startMs) / minute to (nowMs - it.endMs) / minute })

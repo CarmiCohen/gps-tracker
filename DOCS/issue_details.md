@@ -140,12 +140,8 @@ Since Dec1.2 the Monitor's map shows up to 3 state chips (`MonitorStateStrip.kt`
 
 ## Strategic Simplification Ideas
 
-### SIMP-NOV23.9-S1 - Drop the prefix fallback
-Since Nov23.9 the service start, stop and Home Points events carry an `EventEntry.kind`; `isOfKind` in `EventLog.kt` still falls back to the message's start for an event without a kind. Once both phones have run Nov23.9 or later for 7 days, the fallback (and the prefix use in `stopReason`) could go, with the tests of the old wording.
-
-
 ### SIMP-NOV19.6-S1 - Compose's own text fitting
-Since Nov19.6 the HUD data keeps to one line through a private `OneLineFitText` in `HudStatusBar.kt` that measures the text with `rememberTextMeasurer` and steps the font down. `BasicText(autoSize = TextAutoSize.StepBased(6.sp, 9.sp))` would replace it. **Unblocked since Dec2.0**: the BOM 2025.05.01 brings Compose foundation 1.8.2, which has `TextAutoSize`; check the first-frame cost against Dec1.2's `fitFontSp` (O186).
+Since Nov19.6 the HUD data keeps to one line through a private `OneLineFitText` in `HudStatusBar.kt` that measures the text with `rememberTextMeasurer` and steps the font down. `BasicText(autoSize = TextAutoSize.StepBased(6.sp, 9.sp))` would replace it. **Unblocked since Dec2.0**: the BOM 2025.05.01 brings Compose foundation 1.8.2, which has `TextAutoSize`; check the first-frame cost against Dec1.2's `fitFontSp` (O186). **Found in Dec2.7** (kept open, user decision 2026-12-02): `autoSize` fits each text alone, but the HUD's four telemetry cells share one font fitted to `HUD_TELEMETRY_TEMPLATE` with its spaces halved, so the columns line up across the phones' lines; reaching that through `autoSize` needs a second layout pass (the first-frame cost O186 removed).
 
 ### SIMP-NOV9.3-S1 - R8 for the release builds
 Low priority (user decision 2026-11-23; explained 2026-11-25, the user took another item: best after O72 (done in Dec2.0: Hilt and Room now generate code by KSP), with the relay live for the socket and push checks). The release APKs already ship the Compose baseline profile (`assets/dexopt/baseline.prof`) and `profileinstaller` 1.3.0 through Compose and Activity (checked 2026-11-23); what is left is `isMinifyEnabled = true` with new `proguard-rules.pro` files (none exist yet) for kotlinx-serialization, Room, Hilt, osmdroid, socket.io and Firebase, checked on the phone with the release builds, since the tests run on debug.

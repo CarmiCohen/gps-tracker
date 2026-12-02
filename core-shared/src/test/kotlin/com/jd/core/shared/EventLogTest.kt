@@ -221,11 +221,12 @@ class EventLogTest {
         assertEquals(listOf("now"), events.shown(ViewPeriod.HOUR, EventFilter.MAIN, nowMs = nowMs, detailIds = setOf("echo")).map { it.id })
         assertEquals(listOf("now", "echo"), events.shown(ViewPeriod.HOUR, EventFilter.ALL, nowMs = nowMs, detailIds = setOf("echo")).map { it.id })
 
-        val homePoints = event("home", ageMs = 0, level = EventLevel.DETAIL).copy(message = "$HOME_POINTS_RECEIVED: 2, radius 50 m")
+        val homePoints = event("home", ageMs = 0, level = EventLevel.DETAIL)
+            .copy(message = "$HOME_POINTS_RECEIVED: 2, radius 50 m", kind = HOME_POINTS_RECEIVED_KIND)
         assertEquals(listOf("home"), listOf(event("detail", ageMs = 0, level = EventLevel.DETAIL), homePoints).forPeer().map { it.id })
     }
 
-    /** SIMP-NOV23.4-S1 (Nov23.9): the Home Points received are known by their kind, an older one by its wording. */
+    /** SIMP-NOV23.4-S1, SIMP-NOV23.9-S1: the Home Points received are known by their kind alone. */
     @Test
     fun `the Home Points received go to the Monitor by their kind, whatever their wording`() {
         val detail = EventLevel.DETAIL
@@ -234,7 +235,7 @@ class EventLogTest {
             event("legacy", ageMs = 0, level = detail).copy(message = "$HOME_POINTS_RECEIVED: 2, radius 50 m"),
             event("other", ageMs = 0, level = detail).copy(message = "$HOME_POINTS_RECEIVED: worded so", kind = "OTHER")
         )
-        assertEquals(listOf("home", "legacy"), events.forPeer().map { it.id })
+        assertEquals("One without a kind stays on the Sensor", listOf("home"), events.forPeer().map { it.id })
     }
 
     @Test

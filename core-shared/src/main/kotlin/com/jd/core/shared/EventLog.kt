@@ -61,9 +61,8 @@ const val SERVICE_STOPPED = "Sensor service stopped"
 const val HOME_POINTS_RECEIVED = "Home points received"
 
 /**
- * The [EventEntry.kind] of the Sensor's service start, service stop and Home Points events (SIMP-NOV23.4-S1, Nov23.9),
- * so the code reads the kind and the wording stays free. An event without a kind (recorded before Nov23.9, kept 7 days,
- * or from an older Sensor) is still known by the start of its message.
+ * The [EventEntry.kind] of the Sensor's service start, service stop and Home Points events (SIMP-NOV23.4-S1), so the
+ * code reads the kind and the wording stays free; an event without a kind is none of them (SIMP-NOV23.9-S1).
  */
 const val SERVICE_STARTED_KIND = "SERVICE_STARTED"
 const val SERVICE_STOPPED_KIND = "SERVICE_STOPPED"
@@ -75,13 +74,10 @@ const val HOME_POINTS_RECEIVED_KIND = "HOME_POINTS_RECEIVED"
  */
 val FILE_SAVED_LEVEL = EventLevel.DETAIL
 
-fun EventEntry.isServiceStart(): Boolean = isOfKind(SERVICE_STARTED_KIND, SERVICE_STARTED)
-fun EventEntry.isServiceStop(): Boolean = isOfKind(SERVICE_STOPPED_KIND, SERVICE_STOPPED)
+fun EventEntry.isServiceStart(): Boolean = kind == SERVICE_STARTED_KIND
+fun EventEntry.isServiceStop(): Boolean = kind == SERVICE_STOPPED_KIND
 fun EventEntry.isServiceLifecycle(): Boolean = isServiceStart() || isServiceStop()
-fun EventEntry.isHomePointsReceived(): Boolean = isOfKind(HOME_POINTS_RECEIVED_KIND, HOME_POINTS_RECEIVED)
-
-private fun EventEntry.isOfKind(eventKind: String, legacyPrefix: String): Boolean =
-    kind == eventKind || (kind == null && message.startsWith(legacyPrefix))
+fun EventEntry.isHomePointsReceived(): Boolean = kind == HOME_POINTS_RECEIVED_KIND
 
 /**
  * The Sensor's service start and stop events a Monitor needs to shade the stops among the samples after [afterMs]
