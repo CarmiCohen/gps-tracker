@@ -41,6 +41,7 @@ import com.jd.core.ui.CappedFontScale
 import com.jd.core.ui.HudState
 import com.jd.core.ui.HudStatusBar
 import com.jd.core.ui.RevolutionTheme
+import com.jd.core.ui.enableAppEdgeToEdge
 import com.jd.core.ui.getAppVersionName
 import com.jd.core.shared.ForensicIdentity
 import com.jd.core.shared.AlertSettings
@@ -82,6 +83,7 @@ class MonitorActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         Configuration.getInstance().userAgentValue = packageName
+        enableAppEdgeToEdge()
 
         setContent {
             RevolutionTheme {
@@ -269,8 +271,10 @@ fun PairingWizard(
     var showRelayConfig by rememberSaveable { mutableStateOf(false) }
     val isRelayUrlValid = RelayConfig.isValid(relayUrlInput)
 
+    // Centred while it fits, scrolled once the keyboard or the relay fields make it taller (ISSUE-DEC2.0-O189).
+    BoxWithConstraints(Modifier.fillMaxSize()) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -343,6 +347,7 @@ fun PairingWizard(
 
         Spacer(modifier = Modifier.height(24.dp))
         Text(text = "Version: ${getAppVersionName(LocalContext.current)}", fontSize = 12.sp, color = Color.Gray)
+    }
     }
 }
 

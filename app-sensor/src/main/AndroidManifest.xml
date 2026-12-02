@@ -56,6 +56,7 @@
             android:name=".AdminActivity"
             android:exported="true"
             android:theme="@style/Theme.AppCompat.NoActionBar"
+            android:windowSoftInputMode="adjustResize"
             android:directBootAware="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

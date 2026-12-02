@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jd.core.network.ForensicIdentityManager
 import com.jd.core.ui.RevolutionTheme
+import com.jd.core.ui.enableAppEdgeToEdge
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -28,6 +29,7 @@ class AlarmOverlayActivity : ComponentActivity() {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
         }
+        enableAppEdgeToEdge()
 
         setContent {
             RevolutionTheme {

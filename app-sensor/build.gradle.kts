@@ -13,7 +13,7 @@ android {
     defaultConfig {
         applicationId = "com.jd.app.sensor"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 35 // O189: edge-to-edge enforced, see core-ui's SystemBarsFrame.
         versionCode = providers.gradleProperty("appVersionCode").get().toInt()
         versionName = providers.gradleProperty("appVersionName").get()
 

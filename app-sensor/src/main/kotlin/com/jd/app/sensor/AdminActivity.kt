@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jd.core.ui.HudState
 import com.jd.core.ui.HudStatusBar
 import com.jd.core.ui.RevolutionTheme
+import com.jd.core.ui.enableAppEdgeToEdge
 import com.jd.core.ui.StatusRed
 import com.jd.core.ui.getAppVersionName
 import com.jd.core.shared.SystemLogger
@@ -78,6 +79,7 @@ class AdminActivity : ComponentActivity() {
                 }
             )
         )
+        enableAppEdgeToEdge()
         setContent {
             RevolutionTheme {
                 // Back never closes the Sensor: screens deeper in register their own handlers (composed later,
