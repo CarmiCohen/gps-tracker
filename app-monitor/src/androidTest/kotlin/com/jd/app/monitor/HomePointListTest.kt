@@ -1,6 +1,9 @@
 package com.jd.app.monitor
 
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,6 +29,7 @@ class HomePointListTest {
     val composeRule = createComposeRule()
 
     private val removed = mutableListOf<Int>()
+    private val radii = mutableListOf<Double>()
 
     private fun openHomeEditor() {
         composeRule.setContent {
@@ -50,7 +54,8 @@ class HomePointListTest {
                     onResetStats = {},
                     onFullInit = {},
                     geofence = GeofenceConfig(points = listOf(HomePoint(32.1, 34.8), HomePoint(31.25, 34.791234))),
-                    onRemoveHomePoint = { removed += it }
+                    onRemoveHomePoint = { removed += it },
+                    onSetGeofenceRadius = { radii += it }
                 )
             }
         }
@@ -85,5 +90,29 @@ class HomePointListTest {
 
         assertEquals(listOf(1), removed)
         composeRule.onNodeWithText("Remove Home Point 2?").assertDoesNotExist()
+    }
+
+    /** ISSUE-DEC2.9-O193: the count and the radius are separate badges, and the radius can be typed. */
+    @Test
+    fun radiusHasItsOwnBadgeAndIsTyped() {
+        openHomeEditor()
+        composeRule.onNodeWithText("HOME: 2").assertExists()
+        composeRule.onNodeWithText("RADIUS 100 m").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("237")
+        composeRule.onNodeWithText("OK").performClick()
+
+        assertEquals(listOf(237.0), radii)
+        composeRule.onNodeWithText("Home radius").assertDoesNotExist()
+    }
+
+    @Test
+    fun radiusTextThatIsNotANumberCannotBeStored() {
+        openHomeEditor()
+        composeRule.onNodeWithText("RADIUS 100 m").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("abc")
+        composeRule.onNodeWithText("OK").assertIsNotEnabled()
+        composeRule.onNodeWithText("Cancel").performClick()
+
+        assertEquals(emptyList<Double>(), radii)
     }
 }

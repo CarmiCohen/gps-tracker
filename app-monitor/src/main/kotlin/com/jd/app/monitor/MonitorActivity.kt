@@ -1273,12 +1273,14 @@ fun HomePointEditor(
                 }
             ) {
                 Text(
-                    "HOME: ${geofence.points.size} | ${radius.toInt()} m",
+                    "HOME: ${geofence.points.size}",
                     fontWeight = FontWeight.Bold,
                     color = com.jd.core.ui.SensorGreen,
                     fontSize = 13.sp,
                     modifier = Modifier.weight(1f)
                 )
+                // The radius in its own badge, typed on a tap (ISSUE-DEC2.9-O193).
+                RadiusBadge(radiusMeters = radius.toInt(), onSetRadius = onSetRadius)
                 TextButton(onClick = onDone) { Text("DONE") }
             }
             Text("Tap the map to add; tap a home or its X to remove", fontSize = 11.sp, color = Color.LightGray)

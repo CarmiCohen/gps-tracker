@@ -3,20 +3,20 @@
 *The one file read at a session's start. One line per item; full texts in `DOCS/issue_details.md` (standing decisions at its top, then one section per ID: read only what is needed), device and build procedures in `DOCS/operational_notes.md`, what each version did in its commit message (`git log`).*
 
 ## ▶️ Resumption State
-- **Git**: every version up to Dec2.8 committed, tagged and pushed; relay v6.050 (`c460e25`).
+- **Git**: every version up to Dec2.9 committed, tagged and pushed; relay v6.050 (`c460e25`).
 - **Relay**: live since 2026-12-01, v6.050, `push: on`.
 - **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only (about 1013). Build troubles: `DOCS/operational_notes.md`.
 - **Phones**: A15 (`R58X40GV2AR`): debug Sensor Dec2.2 (`T`, Unrestricted), no Monitor (Two-phone test). S21FE (`R5CRC14PG4F`, personal use: gate every tap on `com.jd.app.monitor` in front): release Monitor Dec2.6, ID `V3`, follows `T` (do not re-pair), placement `Chair`, one Home Point, Global Mute on (off only for alarm tests), full-screen alarms and DND access granted. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`).
 
-## 🟢 Status: PASSED (Dec2.8)
-Last version: Dec2.8 (ISSUE-DEC1.2-O185 limit 4: the Monitor's alarm events known by their kind, so the state strip, echo hiding and alarm summaries survive a renamed title). Details: `git log`. Phones still run Dec2.2 (A15 Sensor) and Dec2.6 (S21FE Monitor).
+## 🟢 Status: PASSED (Dec2.9)
+Last version: Dec2.9 (ISSUE-DEC2.9-O193: the home radius in its own map badge, typed as text; phone check pending, chapter 278.2). Details: `git log`. Phones still run Dec2.2 (A15 Sensor) and Dec2.6 (S21FE Monitor).
 
 ## 🎯 Next Resumption Focus
 1. Row 73, O133 (`/effort low`): the remaining live checks (265.2 from 16:00 today and 2026-12-03, 241.3 from 2026-12-03).
 2. Row 104, O188 (`/effort high`): design discussion first, then recordings with the user; then O180.
 3. Row 107, O191 (`/effort high`, the S21FE with the user).
-4. Chapters with the S21FE: 272.2, 274.2 (reboot consent), 268.2; O112 after the user's notes.
+4. Chapters with the S21FE: 278.2 (O193, the home radius badge), 272.2, 274.2 (reboot consent), 268.2; O112 after the user's notes.
 5. Chapter 270.2 (O16) with the user and the relay.
 
 ## Work Queue
