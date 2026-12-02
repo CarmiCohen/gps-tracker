@@ -22,7 +22,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // SIMP-NOV9.3-S1: R8 shrinks, optimises and obfuscates code and resources (AGP 9.3 DSL).
+            optimization {
+                enable = true
+            }
+            proguardFiles("proguard-rules.pro")
         }
     }
     compileOptions {

@@ -57,6 +57,9 @@ Jamming detector, user request 2026-12-01. The pre-split app had none in practic
 ### ISSUE-DEC1.3-O187 (row 102)
 The A15's light sensor stuck at 0 lx: a better way to tell saturation from darkness. See the Open Gap below. Ideas: the direction of the light before the 0 (falling: darkness; steady or rising: saturation; fits the four recordings of 2026-12-01, fails for a lamp off within one 160 ms frame); the screen's own brightness; the datasheet DS000624 and the ams guide UG000418 (not readable online, the user may download them). **Needs**: `/effort high`; the user at the A15 with the office light.
 
+### ISSUE-DEC2.13-O195 (row 109)
+Quiet siren for automatic tests, user request 2026-12-02. The instrumented `MonitorAlarmDeviceTest` already plays at gain 0, but the Two-phone live tests (e.g. `dumpsys battery unplug` on the A15, chapters 214.2, 224.1) raise real alarms on the S21FE's Monitor, which sounds with the user's settings: with "Force Maximum Hardware Audio Volume" on, `SirenPlayer` raises `STREAM_ALARM` to maximum, so the phone's own alarm volume 0 does not help; the loudness is only the style's share (state 0.84). Those tests check the logs (`Siren started` / `Siren stopped`), not the sound. Plan: a debug-build-only quiet mode switched by adb (`am broadcast -a com.jd.monitor.TEST_QUIET_SIREN`): the full alarm path runs and logs, but gain 0 and no forced maximum; it expires by itself (e.g. 30 min) and on reboot, the Monitor shows a `Test: siren quiet` line while on, and the release build lacks it. Rejected: setting the styles' share to 0% on the personal S21FE (left silent if a test breaks off); Global Mute (stops the siren the tests check). **Needs**: `/effort medium`; unit tests for the gating and expiry, a Two-phone check.
+
 
 ## Active Warning
 
@@ -144,8 +147,4 @@ Since Dec1.2 the Monitor's map shows up to 3 state chips (`MonitorStateStrip.kt`
 
 ## Strategic Simplification Ideas
 
-### SIMP-NOV19.6-S1 - Compose's own text fitting
-Since Nov19.6 the HUD data keeps to one line through a private `OneLineFitText` in `HudStatusBar.kt` that measures the text with `rememberTextMeasurer` and steps the font down. `BasicText(autoSize = TextAutoSize.StepBased(6.sp, 9.sp))` would replace it. **Unblocked since Dec2.0**: the BOM 2025.05.01 brings Compose foundation 1.8.2, which has `TextAutoSize`; check the first-frame cost against Dec1.2's `fitFontSp` (O186). **Found in Dec2.7** (kept open, user decision 2026-12-02): `autoSize` fits each text alone, but the HUD's four telemetry cells share one font fitted to `HUD_TELEMETRY_TEMPLATE` with its spaces halved, so the columns line up across the phones' lines; reaching that through `autoSize` needs a second layout pass (the first-frame cost O186 removed).
-
-### SIMP-NOV9.3-S1 - R8 for the release builds
-Low priority (user decision 2026-11-23; explained 2026-11-25, the user took another item: best after O72 (done in Dec2.0: Hilt and Room now generate code by KSP), with the relay live for the socket and push checks). The release APKs already ship the Compose baseline profile (`assets/dexopt/baseline.prof`) and `profileinstaller` 1.3.0 through Compose and Activity (checked 2026-11-23); what is left is `isMinifyEnabled = true` with new `proguard-rules.pro` files (none exist yet) for kotlinx-serialization, Room, Hilt, osmdroid, socket.io and Firebase, checked on the phone with the release builds, since the tests run on debug.
+None open.

@@ -1057,7 +1057,7 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 ## Chapter 214 - A Plugged-In Phone That Is Not Charging Has Power (Nov17.15)
 **Status: A** - `BatteryPowerTest` (4), `MonitorAlarmsTest`, `LocationRowWireTest` pass; 214.2 verified on the A15 and S21FE (ISSUE-NOV17.15-O114, SOT 1.453)
 *   **214.1 Units:** `BatteryPowerTest`: battery status not charging with USB plugged is plugged in but not charging; charging and full are both; on battery is neither; charging without a plugged value counts as plugged in. `MonitorAlarmsTest`: plugged in and not charging raises no `POWER_DISCONNECTED`, not plugged in raises it, a row without the flag falls back to charging. `LocationRowWireTest`: `plg` travels and reads back; a row without it reads back as not known.
-*   **214.2 Live (device, Two-phone):** with Global Mute off on the Monitor, the Sensor phone on USB but not charging (battery protection, status 4) raises no power alarm; `adb shell dumpsys battery unplug` raises `Tracker power disconnected`; `dumpsys battery reset` ends it without acknowledgement, and the Events log shows `Alarm:` and `Ended:`.
+*   **214.2 Live (device, Two-phone):** with Global Mute off on the Monitor, the Sensor phone on USB but not charging (battery protection, status 4) raises no power alarm; `adb shell dumpsys battery unplug` (with a full battery also `dumpsys battery set status 3`: status full counts as plugged in) raises `Tracker power disconnected`; `dumpsys battery reset` ends it without acknowledgement, and the Events log shows `Alarm:` and `Ended:`.
 
 ## Chapter 215 - A Test Telemetry Update Is Not Lost Before The Repository Listens (Nov17.16)
 **Status: A / S** - full Monitor `am instrument` on the A15 OK (63 tests); 215.1 passed on the S21FE in Nov18.9 (65 tests, airplane on) and Nov25.11 (77 tests, airplane off; the screen must be awake: dozing, 32 Compose tests failed with no hierarchy) (ISSUE-NOV12.6-O95, SOT 1.454)
@@ -1106,7 +1106,7 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 
 ## Chapter 224 - An Acknowledgement Never Sounds The Siren (Nov18.8)
 **Status: S** - 224.1 passed on the S21FE (release Monitor Nov18.8) with the A15 Sensor (ISSUE-NOV10.7-O75, SOT 1.463)
-*   **224.1 Two-phone (device):** on the A15 run `adb shell dumpsys battery unplug` to raise a power alarm on the paired Monitor; wait until the Monitor logs `Siren stopped` (30 s), then tap ACKNOWLEDGE ALARM. Verify the Monitor logs `Acknowledged: ...` and `Pending alarms:` (empty) and no `Siren started` after it. Restore with `adb shell dumpsys battery reset`.
+*   **224.1 Two-phone (device):** on the A15 run `adb shell dumpsys battery unplug` (with a full battery also `dumpsys battery set status 3`) to raise a power alarm on the paired Monitor; wait until the Monitor logs `Siren stopped` (30 s), then tap ACKNOWLEDGE ALARM. Verify the Monitor logs `Acknowledged: ...` and `Pending alarms:` (empty) and no `Siren started` after it. Restore with `adb shell dumpsys battery reset`.
 
 ## Chapter 225 - Texts Shown Whole, The Noise Jump Printed (Nov18.10)
 **Status: L / A** - `AcousticDetectorTest` passed; `TextFitTest` (3) passed on the A15; 225.3 on the S21FE (release Monitor Nov18.10, Nov18.11): HUD ID, UNPAIR and HOME rows passed, the noise alert line waits for a noise alert (ISSUE-NOV18.9-O117, O118, O119, O120, SOT 1.464)

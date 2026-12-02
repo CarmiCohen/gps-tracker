@@ -115,6 +115,28 @@ class BuildToolchainTest {
         }
     }
 
+    /** SIMP-NOV9.3-S1: both release builds run R8 with their own keep file, which keeps readable stack traces. */
+    @Test
+    fun bothReleaseBuildsRunR8WithTheirKeepFile() {
+        for (module in listOf("app-sensor", "app-monitor")) {
+            val release = assertNotNull(
+                Regex("""(?s)release\s*\{(.*?)\n {8}}""").find(buildScript(module))?.groupValues?.get(1),
+                "$module has no release build type"
+            )
+            assertTrue(Regex("""optimization\s*\{\s*enable\s*=\s*true""").containsMatchIn(release), "$module's release must enable R8")
+            assertFalse("isMinifyEnabled = false" in release, "$module's release must not turn R8 off")
+            assertTrue("""proguardFiles("proguard-rules.pro")""" in release, "$module's release must use its keep file")
+            val rules = read("$module/proguard-rules.pro")
+            assertTrue("-keepattributes SourceFile,LineNumberTable" in rules, "$module must keep line numbers for stack traces")
+            assertFalse("-dontoptimize" in rules || "-dontshrink" in rules, "$module must not turn R8's work off in its keep file")
+        }
+        // Firebase builds its registrars by reflection; R8 full mode drops their constructors unless kept.
+        assertTrue(
+            "-keep class * implements com.google.firebase.components.ComponentRegistrar { public <init>(); }" in read("app-monitor/proguard-rules.pro"),
+            "app-monitor must keep the Firebase registrars' constructors"
+        )
+    }
+
     @Test
     fun everyComposeModuleUsesTheSameBom() {
         val boms = composeModules.associateWith { module ->
