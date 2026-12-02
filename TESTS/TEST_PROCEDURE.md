@@ -1411,7 +1411,7 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **277.2 A15 Sensor (debug), the office light:** `adb logcat -s REV_Light:*` shows `Measuring (... sensor range 60000 lx, second reading yes)`; full light, 15 s: `Sensor not measuring (0 lx, no second reading): N lx held`, then lowered: `Sensor measuring again` and no light alarm (passed 2026-12-01 20:51). The light switched off, 15 s: the A15 also gave 0 lx with blank frames, held as light (59 lx), so a light switched on in that dark room raised nothing: open in O187.
 
 ## Chapter 278 - Home Radius Panel And Home Area (Dec2.9, Dec2.10)
-**Status: A / P** - 278.1 unit passed; 278.2 waits for the A15 and the S21FE (ISSUE-DEC2.9-O193)
+**Status: PASSED** - 278.1 unit passed; 278.2 passed Dec2.11 (A15 and S21FE, Dec2.10): radius 0 received, one breach at 62 m with accuracy 10 m; the Monitor's "(cleared)" text is ISSUE-DEC2.11-O194 (ISSUE-DEC2.9-O193)
 *   **278.1 Unit:** `RadiusInputTest` (any whole metres from 0 up, non-numbers rejected), `HomeZoneTest` (boundary = radius + 6 x accuracy, 15 m when none; radius 0 alarms on leaving; home again 5 m inside).
 *   **278.2 Phones (Dec2.10 Sensor on the A15, Monitor on the S21FE):** `am instrument -e class com.jd.app.monitor.HomePointListTest` and `com.jd.app.sensor.GeofenceForensicTest`; on the Monitor: RADIUS button, type 0, SET: the panel shows `RADIUS: 0 m` and the Sensor logs `radius 0 m`; HOME shows only the points. Walk the A15 out of the home area: a breach once beyond radius + 6 x accuracy.
 
