@@ -3,19 +3,19 @@
 *The one file read at a session's start. One line per item; full texts in `DOCS/issue_details.md` (standing decisions at its top, then one section per ID: read only what is needed), device and build procedures in `DOCS/operational_notes.md`, what each version did in its commit message (`git log`).*
 
 ## ▶️ Resumption State
-- **Git**: every version up to Dec2.14 committed, tagged and pushed; relay v6.050 (`c460e25`).
+- **Git**: every version up to Dec2.15 committed, tagged and pushed; relay v6.050 (`c460e25`).
 - **Relay**: live since 2026-12-01, v6.050, `push: on`.
 - **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only (about 1035). Build troubles: `DOCS/operational_notes.md`.
 - **Release builds**: R8 on in both apps since Dec2.13 (keep files `app-*/proguard-rules.pro`); a library failing only in release usually needs a keep rule there.
 - **Phones**: A15 (`R58X40GV2AR`): release (R8) Sensor Dec2.12 code (`T`, Unrestricted), no Monitor (Two-phone test). S21FE (`R5CRC14PG4F`, personal use: check `com.jd.app.monitor` in front inside the same `adb shell` command as the taps): release (R8) Monitor Dec2.14, ID `V3`, follows `T` (do not re-pair), placement `Chair`, one Home Point, radius 150 m, Global Mute on (off only for alarm tests; the debug Monitor's `QUIET_SIREN` adb switch makes those silent), Power alert on, full-screen alarms and DND access granted. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`).
 
-## 🟢 Status: PASSED (Dec2.14)
-Last version: Dec2.14 (O195 closed: debug quiet test siren by adb; new SILENCE SIREN button on the alarm screen; both checked live on two phones; 1035 unit tests). Details: `git log`.
+## 🟢 Status: PASSED (Dec2.15)
+Last version: Dec2.15 (docs only: 265.2's cleanup passed on the S21FE, `Rows removed: 75`; 1035 unit tests). Details: `git log`.
 
 ## 🎯 Next Resumption Focus
 0. Row 108, O194 (`/effort low`): chapter 279.2, a walk with the A15 (the S21FE has the Dec2.14 release Monitor).
-1. Row 73, O133 (`/effort low`): the remaining live checks (265.2 from 16:00 today and 2026-12-03, 241.3 from 2026-12-03).
+1. Row 73, O133 (`/effort low`): the remaining live checks (265.2's 2-day map from 2026-12-03 and an outage over a day, 241.3 from 2026-12-03).
 2. Row 104, O188 (`/effort high`): design discussion first, then recordings with the user; then O180.
 3. Row 107, O191 (`/effort high`, the S21FE with the user).
 4. Chapters with the S21FE: 272.2, 274.2 (reboot consent), 268.2; O112 after the user's notes.
