@@ -172,7 +172,7 @@ class MonitorRepository @Inject constructor(
     private fun observeBackfill() {
         repositoryScope.launch {
             signalingClient.backfillResponseFlow.collect { response ->
-                SystemLogger.i("Backfill", "Received backfill chunk for req: ${response.requestId}")
+                SystemLogger.i("Backfill", backfillChunkLine(response.requestId, response.updates))
                 
                 // Optimization: Batch ingestion for backfill (SIMP-REVOL30.6-S1)
                 val clear = dataStore.trailClear.first()
@@ -289,3 +289,7 @@ class MonitorRepository @Inject constructor(
         const val GAP_RESCAN_MS = 30_000L
     }
 }
+
+/** A backfill chunk's log line; the light count shows that backfilled rows carry the light too (ISSUE-NOV22.5-O133, 244.3). */
+internal fun backfillChunkLine(requestId: String, rows: List<LocationUpdate>): String =
+    "Received backfill chunk for req: $requestId, ${rows.size} rows, ${rows.count { it.lightLux != null }} with light"
