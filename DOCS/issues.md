@@ -3,17 +3,17 @@
 *The one file read at a session's start. One line per item; full texts in `DOCS/issue_details.md` (standing decisions at its top, then one section per ID: read only what is needed), device and build procedures in `DOCS/operational_notes.md`, what each version did in its commit message (`git log`).*
 
 ## ▶️ Resumption State
-- **Git**: every version up to Dec2.5 committed, tagged and pushed; relay v6.050 (`c460e25`).
+- **Git**: every version up to Dec2.6 committed, tagged and pushed; relay v6.050 (`c460e25`).
 - **Relay**: live since 2026-12-01, v6.050, `push: on`.
 - **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only (about 1007). Build troubles: `DOCS/operational_notes.md`.
-- **Phones**: A15 (`R58X40GV2AR`): debug Sensor Dec2.2 (`T`, Unrestricted), no Monitor (Two-phone test). S21FE (`R5CRC14PG4F`, personal use: gate every tap on `com.jd.app.monitor` in front): release Monitor Dec2.3, ID `V3`, follows `T` (do not re-pair), placement `Chair`, one Home Point, Global Mute on (off only for alarm tests), full-screen alarms and DND access granted. With both connected install pinned (`adb -s <serial> install -r`).
+- **Phones**: A15 (`R58X40GV2AR`): debug Sensor Dec2.2 (`T`, Unrestricted), no Monitor (Two-phone test). S21FE (`R5CRC14PG4F`, personal use: gate every tap on `com.jd.app.monitor` in front): release Monitor Dec2.6, ID `V3`, follows `T` (do not re-pair), placement `Chair`, one Home Point, Global Mute on (off only for alarm tests), full-screen alarms and DND access granted. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`).
 
-## 🟢 Status: PASSED (Dec2.5)
-Last version: Dec2.5 (documentation: slimmer index). Details: `git log`.
+## 🟢 Status: PASSED (Dec2.6)
+Last version: Dec2.6 (ISSUE-DEC2.6-O192: the Monitor's own outage raises only its internet alarm, no tracker or relay alarm on its return; O133: 250.3 and O147's lines passed). Details: `git log`.
 
 ## 🎯 Next Resumption Focus
-1. Row 73, O133 (`/effort low`): the remaining live checks.
+1. Row 73, O133 (`/effort low`): the remaining live checks (265.2 from 16:00 today and 2026-12-03, 241.3 from 2026-12-03).
 2. Row 104, O188 (`/effort high`): design discussion first, then recordings with the user; then O180.
 3. Row 107, O191 (`/effort high`, the S21FE with the user).
 4. Chapters with the S21FE: 272.2, 274.2 (reboot consent), 268.2; O112 after the user's notes.

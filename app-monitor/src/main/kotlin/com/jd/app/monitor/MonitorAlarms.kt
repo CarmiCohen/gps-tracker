@@ -170,10 +170,13 @@ fun newerReading(current: TrackerReading?, incoming: TrackerReading): TrackerRea
  * [noGpsSignalSinceMs] is when the tracker started to report no position, or null while it reports one.
  * [silenceCause] is the cause of the relay's silence notice while it holds (ISSUE-NOV10.8-O86), null without one.
  * [lastSensorAlarmAtMs] is when the newest Sensor alarm was heard, Monitor time.
+ * [linkBackAtMs] is when the Monitor's own link (relay and internet) last came back, or null if never lost.
  *
  * An unheard tracker (ISSUE-NOV22.10-O137): with the Monitor's own relay or internet down, only that path's alarm;
  * after the owner's STOP nothing; after an empty battery only the battery alarm; after a forced cause, or a silence
  * within [FORCED_AFTER_ALARM_MS] of a Sensor alarm, the forced disconnection; otherwise the lost connection.
+ * ISSUE-DEC2.6-O192: the tracker's silence counts only from [linkBackAtMs], since rows could not arrive while the
+ * Monitor's own link was down; and a relay lost with the Monitor's internet gives only the internet alarm.
  */
 fun alarmConditions(
     reading: TrackerReading?,
@@ -186,9 +189,10 @@ fun alarmConditions(
     isLocalInternet: Boolean = true,
     noGpsSignalSinceMs: Long? = null,
     silenceCause: SilenceCause? = null,
-    lastSensorAlarmAtMs: Long? = null
+    lastSensorAlarmAtMs: Long? = null,
+    linkBackAtMs: Long? = null
 ): Set<AlarmType> = buildSet {
-    if (!isTrackerHeard(reading, watchingSinceMs, nowMs, silenceCause) && isRelayConnected && isLocalInternet) {
+    if (!isTrackerHeard(reading, watchingSinceMs, nowMs, silenceCause, linkBackAtMs) && isRelayConnected && isLocalInternet) {
         val lastHeardMs = reading?.receivedAtMs ?: watchingSinceMs
         val isSoonAfterAlarm = lastSensorAlarmAtMs != null && lastHeardMs - lastSensorAlarmAtMs <= FORCED_AFTER_ALARM_MS
         when {
@@ -198,7 +202,7 @@ fun alarmConditions(
             else -> add(AlarmType.TRACKER_OFFLINE)
         }
     }
-    if (!isRelayConnected) {
+    if (!isRelayConnected && isLocalInternet) {
         val isLost = if (hasRelayConnected) relayLostSinceMs == null || nowMs - relayLostSinceMs >= RELAY_RECONNECT_GRACE_MS
         else nowMs - watchingSinceMs >= RELAY_FIRST_CONNECT_GRACE_MS
         if (isLost) add(AlarmType.RELAY_DISCONNECTED)
@@ -223,9 +227,20 @@ fun alarmConditions(
     if (reading.tempCelsius != null && reading.tempCelsius > temperatureLimit) add(AlarmType.HIGH_TEMPERATURE)
 }
 
-/** The tracker is heard: its newest row is fresh and no silence notice holds. */
-fun isTrackerHeard(reading: TrackerReading?, watchingSinceMs: Long, nowMs: Long, silenceCause: SilenceCause?): Boolean =
-    silenceCause == null && nowMs - (reading?.receivedAtMs ?: watchingSinceMs) < TRACKER_PRESENT_MS
+/**
+ * The tracker is heard: its newest row, or the Monitor's own link coming back ([linkBackAtMs], ISSUE-DEC2.6-O192),
+ * is fresh, and no silence notice holds.
+ */
+fun isTrackerHeard(
+    reading: TrackerReading?,
+    watchingSinceMs: Long,
+    nowMs: Long,
+    silenceCause: SilenceCause?,
+    linkBackAtMs: Long? = null
+): Boolean {
+    val heardMs = maxOf(reading?.receivedAtMs ?: watchingSinceMs, linkBackAtMs ?: Long.MIN_VALUE)
+    return silenceCause == null && nowMs - heardMs < TRACKER_PRESENT_MS
+}
 
 /** Violation types with an alarm of their own; any other violation is a GPS jump. */
 private val SENSOR_VIOLATION_ALARMS = mapOf(
@@ -359,7 +374,15 @@ fun alarmBooks(
                 hasRelayConnected = state.hasRelayConnected || event.isConnected,
                 relayLostSinceMs = if (event.isConnected) null else state.relayLostSinceMs ?: clock()
             )
-            is BookEvent.LocalInternet -> state.copy(isLocalInternet = event.isConnected)
+            // The relay's reconnect grace starts again when the internet returns (ISSUE-DEC2.6-O192).
+            is BookEvent.LocalInternet -> state.copy(
+                isLocalInternet = event.isConnected,
+                relayLostSinceMs = if (event.isConnected && !state.isLocalInternet && state.relayLostSinceMs != null) clock()
+                else state.relayLostSinceMs
+            )
+        }.let {
+            val wasLinked = state.isRelayConnected && state.isLocalInternet
+            if (!wasLinked && it.isRelayConnected && it.isLocalInternet) it.copy(linkBackAtMs = clock()) else it
         }
         val alertSettings = next.settings ?: return@scan next
         val nowMs = clock()
@@ -374,7 +397,8 @@ fun alarmBooks(
             isLocalInternet = next.isLocalInternet,
             noGpsSignalSinceMs = next.noGpsSignalSinceMs,
             silenceCause = next.silence?.cause,
-            lastSensorAlarmAtMs = next.lastSensorAlarmAtMs
+            lastSensorAlarmAtMs = next.lastSensorAlarmAtMs,
+            linkBackAtMs = next.linkBackAtMs
         )
         val isHeard = isTrackerHeard(next.reading, watchingSinceMs, nowMs, next.silence?.cause)
         val isOnline = if (isHeard) true else next.book.isTrackerOnline?.let { false }
@@ -404,6 +428,8 @@ private data class WatchState(
     val silence: SensorSilence? = null,
     /** When the newest Sensor alarm was heard, Monitor time (ISSUE-NOV22.10-O137). */
     val lastSensorAlarmAtMs: Long? = null,
+    /** When the Monitor's own link (relay and internet) last came back (ISSUE-DEC2.6-O192). */
+    val linkBackAtMs: Long? = null,
     val tamper: TamperWatch = TamperWatch()
 )
 
