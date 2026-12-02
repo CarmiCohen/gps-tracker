@@ -160,7 +160,7 @@ class MonitorActivity : ComponentActivity() {
                 if (pairing == null) {
                     // The stored pairing is not read yet; drawing the pairing screen here would flash it.
                 } else if (trackerId != null && alarmBook.pending.isNotEmpty()) {
-                    AlarmAlertScreen(alarmBook.pending, trackerId, onAcknowledge = viewModel::acknowledgeAlarms)
+                    AlarmAlertScreen(alarmBook.pending, trackerId, onAcknowledge = viewModel::acknowledgeAlarms, onSilence = viewModel::silenceSiren)
                 } else if (trackerId == null) {
                     PairingWizard(
                         relayUrl = relayUrl,

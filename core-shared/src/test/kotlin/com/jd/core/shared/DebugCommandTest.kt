@@ -11,6 +11,16 @@ class DebugCommandTest {
         DebugCommand.parse(action, accepted) { name -> extras.toMap()[name] }
 
     @Test
+    fun monitorQuietSirenTakesOptionalWholeMinutes() {
+        val accepted = DebugCommand.MONITOR_ACTIONS
+        assertEquals(DebugCommand.QuietSiren(null), parse(DebugCommand.QUIET_SIREN, accepted))
+        assertEquals(DebugCommand.QuietSiren(5), parse(DebugCommand.QUIET_SIREN, accepted, "minutes" to " 5 "))
+        assertEquals(DebugCommand.QuietSiren(0), parse(DebugCommand.QUIET_SIREN, accepted, "minutes" to "0"))
+        assertTrue(parse(DebugCommand.QUIET_SIREN, accepted, "minutes" to "x") is DebugCommand.Rejected)
+        assertTrue(parse(DebugCommand.QUIET_SIREN, DebugCommand.SENSOR_ACTIONS) is DebugCommand.Rejected)
+    }
+
+    @Test
     fun sensorSetsItsId() {
         assertEquals(DebugCommand.SetSensorId("T2"), parse(DebugCommand.SET_ID, DebugCommand.SENSOR_ACTIONS, "id" to " T2 "))
     }

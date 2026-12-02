@@ -28,6 +28,7 @@ class DebugCommandReceiver : BroadcastReceiver() {
         fun identityManager(): ForensicIdentityManager
         fun dataStore(): MonitorDataStore
         fun setupReports(): SensorSetupReports
+        fun alarmEngine(): MonitorAlarmEngine
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -57,6 +58,7 @@ class DebugCommandReceiver : BroadcastReceiver() {
             is DebugCommand.AddHomePoint -> store.editGeofence { it.withPoint(command.point) }
             DebugCommand.ClearHomePoints -> store.editGeofence { it.cleared() }
             is DebugCommand.Rejected -> return "REJECTED ${command.reason}"
+            is DebugCommand.QuietSiren -> deps.alarmEngine().setQuietSiren(command.minutes)
             DebugCommand.State, is DebugCommand.SetSensorId -> Unit
         }
         val fence = store.geofence.first()

@@ -121,4 +121,19 @@ class MonitorAlarmDeviceTest {
         composeRule.onNodeWithText("ACKNOWLEDGE ALARM").performClick()
         assertEquals(1, acknowledged)
     }
+
+    @Test
+    fun silenceOnTheAlarmScreenOnlySilencesAndKeepsTheAlarmsShown() {
+        var acknowledged = 0
+        var silenced = 0
+        val pending = listOf(Alarm(AlarmType.TILT_ALERT, raisedAtMs = 0L, isActive = true, isAcknowledged = false))
+        composeRule.setContent {
+            RevolutionTheme { AlarmAlertScreen(pending, trackerId = "T", onAcknowledge = { acknowledged++ }, onSilence = { silenced++ }) }
+        }
+
+        composeRule.onNodeWithText("SILENCE SIREN").performClick()
+        assertEquals(1, silenced)
+        assertEquals(0, acknowledged)
+        composeRule.onNodeWithText(pending[0].description("T")).assertExists()
+    }
 }

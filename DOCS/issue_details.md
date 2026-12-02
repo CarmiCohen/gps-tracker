@@ -57,9 +57,6 @@ Jamming detector, user request 2026-12-01. The pre-split app had none in practic
 ### ISSUE-DEC1.3-O187 (row 102)
 The A15's light sensor stuck at 0 lx: a better way to tell saturation from darkness. See the Open Gap below. Ideas: the direction of the light before the 0 (falling: darkness; steady or rising: saturation; fits the four recordings of 2026-12-01, fails for a lamp off within one 160 ms frame); the screen's own brightness; the datasheet DS000624 and the ams guide UG000418 (not readable online, the user may download them). **Needs**: `/effort high`; the user at the A15 with the office light.
 
-### ISSUE-DEC2.13-O195 (row 109)
-Quiet siren for automatic tests, user request 2026-12-02. The instrumented `MonitorAlarmDeviceTest` already plays at gain 0, but the Two-phone live tests (e.g. `dumpsys battery unplug` on the A15, chapters 214.2, 224.1) raise real alarms on the S21FE's Monitor, which sounds with the user's settings: with "Force Maximum Hardware Audio Volume" on, `SirenPlayer` raises `STREAM_ALARM` to maximum, so the phone's own alarm volume 0 does not help; the loudness is only the style's share (state 0.84). Those tests check the logs (`Siren started` / `Siren stopped`), not the sound. Plan: a debug-build-only quiet mode switched by adb (`am broadcast -a com.jd.monitor.TEST_QUIET_SIREN`): the full alarm path runs and logs, but gain 0 and no forced maximum; it expires by itself (e.g. 30 min) and on reboot, the Monitor shows a `Test: siren quiet` line while on, and the release build lacks it. Rejected: setting the styles' share to 0% on the personal S21FE (left silent if a test breaks off); Global Mute (stops the siren the tests check). **Needs**: `/effort medium`; unit tests for the gating and expiry, a Two-phone check.
-
 
 ## Active Warning
 

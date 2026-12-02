@@ -17,6 +17,8 @@ import com.jd.core.shared.SystemLogger
 import com.jd.core.ui.isNetworkAvailable
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,6 +67,10 @@ class MonitorAlarmEngine @Inject constructor(
     private val sirenTimedOut = MutableStateFlow(false)
     private var sirenTimeoutJob: Job? = null
 
+    private val quietUntilMs = MutableStateFlow<Long?>(null)
+    private var quietJob: Job? = null
+    private val quietScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     private val acknowledgements = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     private var watchJob: Job? = null
 
@@ -105,14 +111,10 @@ class MonitorAlarmEngine @Inject constructor(
                 _alarms.map { book -> book.pending.mapTo(mutableSetOf()) { it.type } }.distinctUntilChanged(),
                 sirenTimedOut,
                 sirenTest,
+                quietUntilMs,
                 dataStore.alertSettings
-            ) { pending, timedOut, testing, settings ->
-                // The test plays the shared settings; an alarm its group's style (ISSUE-NOV22.10-O138).
-                when {
-                    testing -> settings.sirenSound()
-                    timedOut -> null
-                    else -> settings.sirenSoundFor(pending)
-                }
+            ) { pending, timedOut, testing, quietUntil, settings ->
+                sirenSoundNow(pending, timedOut, testing, isQuietAt(quietUntil, System.currentTimeMillis()), settings)
             }.distinctUntilChanged().onEach { sound ->
                 if (sound != null) siren.play(sound) else siren.stop()
             }.launchIn(this)
@@ -146,6 +148,34 @@ class MonitorAlarmEngine @Inject constructor(
         siren.stop()
         _alarms.value = AlarmBook()
         NotificationManagerCompat.from(context).cancel(ALARM_NOTIFICATION_ID)
+    }
+
+    /**
+     * Silence on the alarm screen: ends this siren episode now, as its 30 s would, and keeps the alarms pending so
+     * they can be read; the next episode (a new alarm after all are acknowledged, or a repeat) sounds again.
+     */
+    fun silence() {
+        if (_alarms.value.pending.isEmpty() || sirenTimedOut.value) return
+        sirenTimeoutJob?.cancel()
+        sirenTimedOut.value = true
+        eventLog.record(EventLevel.DETAIL, "Siren silenced")
+    }
+
+    /** Debug builds only, from adb: the quiet test siren for [minutes], off with 0 (ISSUE-DEC2.13-O195). */
+    fun setQuietSiren(minutes: Int?) {
+        val until = quietUntil(minutes, System.currentTimeMillis())
+        quietJob?.cancel()
+        quietUntilMs.value = until
+        if (until == null) {
+            eventLog.record(EventLevel.DETAIL, "Test: siren quiet ended")
+            return
+        }
+        eventLog.record(EventLevel.DETAIL, "Test: siren quiet for ${(until - System.currentTimeMillis() + 59_999) / 60_000} min")
+        quietJob = quietScope.launch {
+            delay(until - System.currentTimeMillis())
+            quietUntilMs.value = null
+            eventLog.record(EventLevel.DETAIL, "Test: siren quiet ended")
+        }
     }
 
     fun acknowledge() {

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,9 +34,12 @@ fun Alarm.description(trackerId: String?): String {
     return "${type.title.replaceFirst("Tracker", "Tracker$tracker")} since $since${if (isActive) "" else " (cleared)"}"
 }
 
-/** The full-screen alarm. It stays until [onAcknowledge], which silences the siren. */
+/**
+ * The full-screen alarm. It stays until [onAcknowledge]; [onSilence] only stops the siren, so the alarms can be
+ * read first.
+ */
 @Composable
-fun AlarmAlertScreen(pending: List<Alarm>, trackerId: String?, onAcknowledge: () -> Unit) {
+fun AlarmAlertScreen(pending: List<Alarm>, trackerId: String?, onAcknowledge: () -> Unit, onSilence: () -> Unit = {}) {
     Surface(modifier = Modifier.fillMaxSize(), color = StatusRed) {
         Column(
             modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -53,6 +58,15 @@ fun AlarmAlertScreen(pending: List<Alarm>, trackerId: String?, onAcknowledge: ()
                 )
             }
             Spacer(Modifier.height(32.dp))
+            OutlinedButton(
+                onClick = onSilence,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                border = BorderStroke(1.dp, Color.White),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("SILENCE SIREN", fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(12.dp))
             Button(
                 onClick = onAcknowledge,
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = StatusRed),

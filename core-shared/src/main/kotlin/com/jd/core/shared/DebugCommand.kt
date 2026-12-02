@@ -15,6 +15,9 @@ sealed interface DebugCommand {
     data object ClearHomePoints : DebugCommand
     data object State : DebugCommand
 
+    /** The Monitor's quiet test siren for [minutes], null = the default, 0 = off (ISSUE-DEC2.13-O195). */
+    data class QuietSiren(val minutes: Int?) : DebugCommand
+
     /** A command this app does not accept, or one with missing or invalid extras. */
     data class Rejected(val reason: String) : DebugCommand
 
@@ -27,9 +30,10 @@ sealed interface DebugCommand {
         const val ADD_HOME = ACTION_PREFIX + "ADD_HOME"
         const val CLEAR_HOME = ACTION_PREFIX + "CLEAR_HOME"
         const val STATE = ACTION_PREFIX + "STATE"
+        const val QUIET_SIREN = ACTION_PREFIX + "QUIET_SIREN"
 
         val SENSOR_ACTIONS = setOf(SET_ID, STATE)
-        val MONITOR_ACTIONS = setOf(PAIR, UNPAIR, ADD_HOME, CLEAR_HOME, STATE)
+        val MONITOR_ACTIONS = setOf(PAIR, UNPAIR, ADD_HOME, CLEAR_HOME, STATE, QUIET_SIREN)
 
         /**
          * Parses a broadcast into a command. [extra] returns a string extra by name (sent with `--es`).
@@ -44,6 +48,9 @@ sealed interface DebugCommand {
                 ADD_HOME -> homePoint(extra("lat"), extra("lng"))
                 CLEAR_HOME -> ClearHomePoints
                 STATE -> State
+                QUIET_SIREN -> extra("minutes").let { m ->
+                    if (m == null) QuietSiren(null) else m.trim().toIntOrNull()?.let(::QuietSiren) ?: Rejected("invalid minutes $m")
+                }
                 else -> Rejected("unsupported action $action")
             }
         }

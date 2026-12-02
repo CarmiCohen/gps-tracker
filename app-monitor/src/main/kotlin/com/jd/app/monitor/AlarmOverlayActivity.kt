@@ -38,7 +38,7 @@ class AlarmOverlayActivity : ComponentActivity() {
                 LaunchedEffect(book.pending.isEmpty()) {
                     if (book.pending.isEmpty()) finish()
                 }
-                AlarmAlertScreen(book.pending, trackerId, onAcknowledge = alarmEngine::acknowledge)
+                AlarmAlertScreen(book.pending, trackerId, onAcknowledge = alarmEngine::acknowledge, onSilence = alarmEngine::silence)
             }
         }
     }

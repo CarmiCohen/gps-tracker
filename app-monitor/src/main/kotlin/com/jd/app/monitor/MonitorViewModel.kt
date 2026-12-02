@@ -254,6 +254,10 @@ class MonitorViewModel @Inject constructor(
         alarmEngine.toggleSirenTest()
     }
 
+    fun silenceSiren() {
+        alarmEngine.silence()
+    }
+
     fun updateRelayUrl(url: String) {
         viewModelScope.launch {
             dataStore.saveRelayUrl(url.trim())
