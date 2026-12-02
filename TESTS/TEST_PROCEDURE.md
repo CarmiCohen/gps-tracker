@@ -1410,10 +1410,10 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **277.1 Unit:** `LightSaturationTest`: a 0 while the second reading measures nothing (blank frames or none) holds the last light with no time limit and learns no darkness (the A15's 7 min at 19:02, the 0 with no frames at 20:09); a torch that blanks the second reading still alerts; a Sensor starting in the dark learns the dark; `allZeroSecondReadingsAreNoMeasurement` now expects the light held.
 *   **277.2 A15 Sensor (debug), the office light:** `adb logcat -s REV_Light:*` shows `Measuring (... sensor range 60000 lx, second reading yes)`; full light, 15 s: `Sensor not measuring (0 lx, no second reading): N lx held`, then lowered: `Sensor measuring again` and no light alarm (passed 2026-12-01 20:51). The light switched off, 15 s: the A15 also gave 0 lx with blank frames, held as light (59 lx), so a light switched on in that dark room raised nothing: open in O187.
 
-## Chapter 278 - Home Radius Badge Typed (Dec2.9)
-**Status: A / P** - 278.1 unit passed (`RadiusInputTest` 4/4); 278.2 waits for a phone (ISSUE-DEC2.9-O193)
-*   **278.1 Unit:** `RadiusInputTest`: whole metres with an optional "m", decimals rounded, out-of-range pulled to 50 or 500 m, non-numbers rejected.
-*   **278.2 Phone:** `am instrument -e class com.jd.app.monitor.HomePointListTest` (two new tests: separate `HOME: n` and `RADIUS n m` badges, a typed radius stored; text that is not a number cannot be stored), then on the Monitor: HOME, tap the radius badge, type 237, OK: the fence circle and the badge show 237 m and the Sensor's log shows the new geofence.
+## Chapter 278 - Home Radius Panel And Home Area (Dec2.9, Dec2.10)
+**Status: A / P** - 278.1 unit passed; 278.2 waits for the A15 and the S21FE (ISSUE-DEC2.9-O193)
+*   **278.1 Unit:** `RadiusInputTest` (any whole metres from 0 up, non-numbers rejected), `HomeZoneTest` (boundary = radius + 6 x accuracy, 15 m when none; radius 0 alarms on leaving; home again 5 m inside).
+*   **278.2 Phones (Dec2.10 Sensor on the A15, Monitor on the S21FE):** `am instrument -e class com.jd.app.monitor.HomePointListTest` and `com.jd.app.sensor.GeofenceForensicTest`; on the Monitor: RADIUS button, type 0, SET: the panel shows `RADIUS: 0 m` and the Sensor logs `radius 0 m`; HOME shows only the points. Walk the A15 out of the home area: a breach once beyond radius + 6 x accuracy.
 
 ---
 **Active Testing Chapters: 264 of 278**

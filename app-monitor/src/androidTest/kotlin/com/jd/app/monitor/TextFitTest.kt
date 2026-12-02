@@ -143,7 +143,6 @@ class TextFitTest {
                 RevolutionTheme {
                     HomePointEditor(
                         geofence = GeofenceConfig(points = listOf(HomePoint(32.65295, 34.98765))),
-                        onSetRadius = {},
                         onRemovePoint = {},
                         onDone = {},
                         modifier = Modifier.width(220.dp)

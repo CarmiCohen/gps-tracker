@@ -455,6 +455,8 @@ fun MonitorScreen(
     // Home Point editing (ISSUE-NOV8.13-O51): a map tap adds a point; a tapped point or its list row (ISSUE-NOV10.8-O85)
     // asks before it is removed.
     var isEditingHome by rememberSaveable { mutableStateOf(false) }
+    // The home radius has its own panel and map button (ISSUE-DEC2.9-O193); one panel open at a time.
+    var isEditingRadius by rememberSaveable { mutableStateOf(false) }
     var pendingHomeRemoval by rememberSaveable { mutableStateOf<Int?>(null) }
     val currentOnAddHomePoint by rememberUpdatedState(onAddHomePoint)
     var isClearTrailsPending by rememberSaveable { mutableStateOf(false) }
@@ -694,8 +696,8 @@ fun MonitorScreen(
     }
 
     // Overlays
-    LaunchedEffect(remoteHudState.isPeerActive, trail, localTrail, localPosition, geofence, isEditingHome, isFenceVisible,
-        isJumpsVisible, isBreachesVisible) {
+    LaunchedEffect(remoteHudState.isPeerActive, trail, localTrail, localPosition, geofence, isEditingHome, isEditingRadius,
+        isFenceVisible, isJumpsVisible, isBreachesVisible) {
         mapView.overlays.clear()
         mapView.overlays.add(scaleBar)
 
@@ -712,7 +714,7 @@ fun MonitorScreen(
         geofence.points.forEachIndexed { index, home ->
             val center = GeoPoint(home.lat, home.lng)
             // FENCE hides only the circle; the Home marker stays (ISSUE-NOV17.7-O108).
-            if (isFenceVisible || isEditingHome) mapView.overlays.add(Polygon(mapView).apply {
+            if (isFenceVisible || isEditingHome || isEditingRadius) mapView.overlays.add(Polygon(mapView).apply {
                 points = Polygon.pointsAsCircle(center, geofence.radiusMeters)
                 // More transparent, so the map under the fence stays readable (ISSUE-NOV17.7-O108).
                 fillPaint.color = com.jd.core.ui.SensorGreen.copy(alpha = FENCE_FILL_ALPHA / 255f).toArgb()
@@ -911,7 +913,7 @@ fun MonitorScreen(
                             MapToolButton(
                                 icon = Icons.Default.Home,
                                 label = "HOME",
-                                onClick = { isEditingHome = !isEditingHome },
+                                onClick = { isEditingHome = !isEditingHome; isEditingRadius = false },
                                 iconColor = if (isEditingHome) Color.White else com.jd.core.ui.SensorGreen,
                                 containerColor = if (isEditingHome) com.jd.core.ui.SensorGreen else Color.White
                             )
@@ -945,6 +947,13 @@ fun MonitorScreen(
                                 iconColor = if (isJumpsVisible) Color.White else Color.Magenta,
                                 containerColor = if (isJumpsVisible) Color.Magenta else Color.White
                             )
+                            MapToolButton(
+                                label = "RADIUS",
+                                symbol = "↔",
+                                onClick = { isEditingRadius = !isEditingRadius; isEditingHome = false },
+                                iconColor = if (isEditingRadius) Color.White else com.jd.core.ui.SensorGreen,
+                                containerColor = if (isEditingRadius) com.jd.core.ui.SensorGreen else Color.White
+                            )
                         }
                     }
                 }
@@ -954,10 +963,18 @@ fun MonitorScreen(
                 BackHandler { isEditingHome = false }
                 HomePointEditor(
                     geofence = geofence,
-                    onSetRadius = onSetGeofenceRadius,
                     onRemovePoint = { pendingHomeRemoval = it },
                     onDone = { isEditingHome = false },
                     // Clear of the map control columns, which sit at the start edge.
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(start = 124.dp, end = 8.dp, bottom = 8.dp)
+                )
+            }
+            if (isEditingRadius) {
+                BackHandler { isEditingRadius = false }
+                HomeRadiusEditor(
+                    radiusMeters = geofence.radiusMeters,
+                    onSetRadius = onSetGeofenceRadius,
+                    onDone = { isEditingRadius = false },
                     modifier = Modifier.align(Alignment.BottomCenter).padding(start = 124.dp, end = 8.dp, bottom = 8.dp)
                 )
             }
@@ -1238,19 +1255,17 @@ fun MapToolButton(icon: ImageVector? = null, symbol: String? = null, label: Stri
 }
 
 /**
- * Home Point editing panel: how to edit, the point count, the geofence radius (ISSUE-NOV8.13-O51), and a list of the
- * points with a remove button each (ISSUE-NOV10.8-O85). [onRemovePoint] only asks; the caller's dialog confirms.
+ * Home Point editing panel: how to edit, the point count, and a list of the points with a remove button each
+ * (ISSUE-NOV10.8-O85); the radius has its own panel, [HomeRadiusEditor] (ISSUE-DEC2.9-O193).
+ * [onRemovePoint] only asks; the caller's dialog confirms.
  */
 @Composable
 fun HomePointEditor(
     geofence: GeofenceConfig,
-    onSetRadius: (Double) -> Unit,
     onRemovePoint: (Int) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // The slider moves locally and stores once released, so dragging does not send a geofence per step.
-    var radius by remember(geofence.radiusMeters) { mutableFloatStateOf(geofence.radiusMeters.toFloat()) }
     // Dragged by its header line, so it can be moved off the part of the map being edited (Nov22.5).
     var dragOffset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     // Compact, so the map stays usable for tapping points and the map controls stay uncovered.
@@ -1279,8 +1294,6 @@ fun HomePointEditor(
                     fontSize = 13.sp,
                     modifier = Modifier.weight(1f)
                 )
-                // The radius in its own badge, typed on a tap (ISSUE-DEC2.9-O193).
-                RadiusBadge(radiusMeters = radius.toInt(), onSetRadius = onSetRadius)
                 TextButton(onClick = onDone) { Text("DONE") }
             }
             Text("Tap the map to add; tap a home or its X to remove", fontSize = 11.sp, color = Color.LightGray)
@@ -1311,18 +1324,9 @@ fun HomePointEditor(
                     }
                 }
             }
-            Slider(
-                value = radius,
-                onValueChange = { radius = (it / RADIUS_STEP_METERS).toInt() * RADIUS_STEP_METERS },
-                onValueChangeFinished = { onSetRadius(radius.toDouble()) },
-                valueRange = GeofenceConfig.MIN_RADIUS_METERS.toFloat()..GeofenceConfig.MAX_RADIUS_METERS.toFloat(),
-                modifier = Modifier.height(32.dp)
-            )
         }
     }
 }
-
-private const val RADIUS_STEP_METERS = 10f
 
 /** A Home Point's list row text: its number, as on the map marker, and its coordinates to five decimals (about 1 m). */
 internal fun homePointLabel(index: Int, point: com.jd.core.shared.HomePoint): String =

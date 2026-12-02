@@ -166,7 +166,9 @@ data class GeofenceConfig(
     fun withoutPoint(index: Int): GeofenceConfig =
         if (index in points.indices) copy(points = points.filterIndexed { i, _ -> i != index }) else this
 
-    fun withRadius(meters: Double): GeofenceConfig = copy(radiusMeters = meters.coerceIn(MIN_RADIUS_METERS, MAX_RADIUS_METERS))
+    /** Any radius from 0 m up, no upper limit (ISSUE-DEC2.9-O193); a negative one is 0, a non-number changes nothing. */
+    fun withRadius(meters: Double): GeofenceConfig =
+        if (meters.isNaN()) this else copy(radiusMeters = meters.coerceAtLeast(MIN_RADIUS_METERS))
 
     fun cleared(): GeofenceConfig = copy(points = emptyList())
 
@@ -182,8 +184,7 @@ data class GeofenceConfig(
 
     companion object {
         const val DEFAULT_RADIUS_METERS = 100.0
-        const val MIN_RADIUS_METERS = 50.0
-        const val MAX_RADIUS_METERS = 500.0
+        const val MIN_RADIUS_METERS = 0.0
     }
 }
 

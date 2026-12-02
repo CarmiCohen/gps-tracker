@@ -92,12 +92,28 @@ object SentinelLogic {
         }
     }
 
+    /** The home area's GPS margin: this many times the fix's accuracy, added to the radius (ISSUE-DEC2.9-O193). */
+    const val HOME_ACCURACY_MULT = 6.0
+    /** The accuracy assumed for a fix that reports none. */
+    const val HOME_ACCURACY_FALLBACK_METERS = 15.0
+    /** Back home only this far inside the boundary, so a fix wavering on it does not flip the state. */
+    const val HOME_HYSTERESIS_METERS = 5.0
+
     /**
-     * Checks a fix against the user's Home Points (ISSUE-NOV8.13-O51). The tracker is INSIDE when it is within
-     * the radius of any point, and OUTSIDE only when even the near edge of its GPS error circle is beyond the
-     * radius of every point; in between, [previousState] is kept, so GPS noise at the boundary raises no alarm.
-     * With [previousState] UNKNOWN (a new start or a changed geofence) the state is set without a transition:
-     * only leaving home is a breach, not being away when the check begins.
+     * The home area's edge for a fix: the radius plus [HOME_ACCURACY_MULT] times its accuracy (ISSUE-DEC2.9-O193),
+     * so even a radius of 0 m is a usable home area around a point.
+     */
+    fun homeBoundaryMeters(radiusMeters: Double, accuracyMeters: Float): Double {
+        val accuracy = if (accuracyMeters > 0f) accuracyMeters.toDouble() else HOME_ACCURACY_FALLBACK_METERS
+        return radiusMeters + accuracy * HOME_ACCURACY_MULT
+    }
+
+    /**
+     * Checks a fix against the user's Home Points (ISSUE-NOV8.13-O51, ISSUE-DEC2.9-O193). The edge of the home area
+     * is [homeBoundaryMeters]: the tracker is OUTSIDE beyond it from every point, INSIDE at least
+     * [HOME_HYSTERESIS_METERS] within it of any point; in between, [previousState] is kept, so GPS noise at the
+     * boundary raises no alarm. With [previousState] UNKNOWN (a new start or a changed geofence) the state is set
+     * without a transition: only leaving home is a breach, not being away when the check begins.
      * [GeofenceResult.distanceToCenter] is the distance to the nearest point; an inactive config yields UNKNOWN.
      */
     fun evaluateHomeZone(
@@ -110,9 +126,10 @@ object SentinelLogic {
         if (!config.isActive) return GeofenceResult(GeofenceTransition.NONE, GeofenceState.UNKNOWN, -1.0)
 
         val nearest = config.points.minOf { SpatialMath.calculateDistance(lat, lng, it.lat, it.lng) }
+        val boundary = homeBoundaryMeters(config.radiusMeters, accuracyMeters)
         val measured = when {
-            nearest <= config.radiusMeters -> GeofenceState.INSIDE
-            nearest - max(0f, accuracyMeters) > config.radiusMeters -> GeofenceState.OUTSIDE
+            nearest > boundary -> GeofenceState.OUTSIDE
+            nearest <= boundary - HOME_HYSTERESIS_METERS -> GeofenceState.INSIDE
             else -> previousState
         }
         val transition = when {

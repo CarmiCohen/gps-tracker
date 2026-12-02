@@ -54,15 +54,47 @@ class HomeZoneTest {
     }
 
     @Test
-    fun `a fix whose error circle still reaches the zone keeps the previous state`() {
-        // 150 m from home with 80 m accuracy: the near edge is 70 m away, inside the 100 m radius.
-        val noisy = SentinelLogic.evaluateHomeZone(northOfHome(150.0), 34.0, 80f, config, INSIDE)
-        assertEquals(INSIDE, noisy.currentState)
-        assertEquals("GPS noise at the boundary raises no breach", NONE, noisy.transition)
+    fun `the home area reaches six accuracies beyond the radius`() {
+        // ISSUE-DEC2.9-O193: radius 100 m and 20 m accuracy give a 220 m boundary.
+        assertEquals(220.0, SentinelLogic.homeBoundaryMeters(100.0, 20f), 0.0)
+        val within = SentinelLogic.evaluateHomeZone(northOfHome(150.0), 34.0, 20f, config, INSIDE)
+        assertEquals(INSIDE, within.currentState)
+        assertEquals("150 m with 20 m accuracy is still home", NONE, within.transition)
 
-        // The same distance with 20 m accuracy: the near edge is 130 m away, so the tracker has left.
-        val clear = SentinelLogic.evaluateHomeZone(northOfHome(150.0), 34.0, 20f, config, INSIDE)
-        assertEquals(EXIT, clear.transition)
+        val beyond = SentinelLogic.evaluateHomeZone(northOfHome(250.0), 34.0, 20f, config, INSIDE)
+        assertEquals(EXIT, beyond.transition)
+
+        // A poor fix widens the area: 400 m with 80 m accuracy (580 m boundary) is no breach.
+        val noisy = SentinelLogic.evaluateHomeZone(northOfHome(400.0), 34.0, 80f, config, INSIDE)
+        assertEquals("GPS noise raises no breach", NONE, noisy.transition)
+    }
+
+    @Test
+    fun `a radius of 0 m is a home area of six accuracies around the point`() {
+        val zero = config.withRadius(0.0)
+        val atHome = SentinelLogic.evaluateHomeZone(northOfHome(30.0), 34.0, 8f, zero, UNKNOWN)
+        assertEquals("30 m with 8 m accuracy is within 48 m", INSIDE, atHome.currentState)
+
+        val left = SentinelLogic.evaluateHomeZone(northOfHome(60.0), 34.0, 8f, zero, atHome.currentState)
+        assertEquals(OUTSIDE, left.currentState)
+        assertEquals("Leaving a 0 m home area still alarms", EXIT, left.transition)
+    }
+
+    @Test
+    fun `a fix with no accuracy counts as 15 m`() {
+        assertEquals(190.0, SentinelLogic.homeBoundaryMeters(100.0, 0f), 0.0)
+        assertEquals(190.0, SentinelLogic.homeBoundaryMeters(100.0, -1f), 0.0)
+    }
+
+    @Test
+    fun `back home only 5 m inside the boundary`() {
+        // Boundary 130 m (radius 100, accuracy 5): 127 m keeps the state, 124 m is home again.
+        val wavering = SentinelLogic.evaluateHomeZone(northOfHome(127.0), 34.0, 5f, config, OUTSIDE)
+        assertEquals(OUTSIDE, wavering.currentState)
+        assertEquals(NONE, wavering.transition)
+
+        val back = SentinelLogic.evaluateHomeZone(northOfHome(124.0), 34.0, 5f, config, OUTSIDE)
+        assertEquals(ENTER, back.transition)
     }
 
     @Test
@@ -88,8 +120,12 @@ class HomeZoneTest {
 
     @Test
     fun `edits keep the radius in range and the revision always grows`() {
-        assertEquals(GeofenceConfig.MIN_RADIUS_METERS, config.withRadius(1.0).radiusMeters, 0.0)
-        assertEquals(GeofenceConfig.MAX_RADIUS_METERS, config.withRadius(10_000.0).radiusMeters, 0.0)
+        // ISSUE-DEC2.9-O193: any radius from 0 m up, no upper limit.
+        assertEquals(0.0, config.withRadius(0.0).radiusMeters, 0.0)
+        assertEquals(1.0, config.withRadius(1.0).radiusMeters, 0.0)
+        assertEquals(0.0, config.withRadius(-5.0).radiusMeters, 0.0)
+        assertEquals(10_000.0, config.withRadius(10_000.0).radiusMeters, 0.0)
+        assertEquals(config.radiusMeters, config.withRadius(Double.NaN).radiusMeters, 0.0)
         assertEquals(250.0, config.withRadius(250.0).radiusMeters, 0.0)
 
         val two = config.withPoint(HomePoint(1.0, 2.0))

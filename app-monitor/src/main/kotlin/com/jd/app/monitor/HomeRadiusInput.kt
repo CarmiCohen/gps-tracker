@@ -1,91 +1,91 @@
 package com.jd.app.monitor
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jd.core.shared.GeofenceConfig
 import kotlin.math.roundToInt
 
 /**
- * The home radius typed as text (ISSUE-DEC2.9-O193): whole metres, an optional "m", a decimal point or comma.
- * Out-of-range values are pulled to the nearest limit, as [GeofenceConfig.withRadius] does; null when not a number.
+ * The home radius typed as text (ISSUE-DEC2.9-O193): whole metres from 0 up with no upper limit, an optional "m",
+ * a decimal point or comma (rounded); null when not a number.
  */
 internal fun parseRadiusInput(text: String): Double? {
     val number = text.trim().removeSuffix("m").removeSuffix("M").trim().replace(',', '.')
-    if (number.isEmpty() || !number.matches(Regex("""\d+(\.\d*)?|\.\d+"""))) return null
-    val meters = number.toDoubleOrNull() ?: return null
-    return meters.roundToInt().toDouble().coerceIn(GeofenceConfig.MIN_RADIUS_METERS, GeofenceConfig.MAX_RADIUS_METERS)
+    if (!number.matches(Regex("""\d+(\.\d*)?|\.\d+"""))) return null
+    val meters = number.toDoubleOrNull()?.takeIf { it.isFinite() && it < Int.MAX_VALUE } ?: return null
+    return meters.roundToInt().toDouble()
 }
 
 /**
- * The home radius badge, apart from the home point count (ISSUE-DEC2.9-O193); a tap opens [RadiusInputDialog].
+ * The home radius panel, a badge of its own beside the Home Point panel and opened by its own map button
+ * (ISSUE-DEC2.9-O193): the current radius, and a number field stored by SET or the keyboard's Done.
  */
 @Composable
-fun RadiusBadge(radiusMeters: Int, onSetRadius: (Double) -> Unit, modifier: Modifier = Modifier) {
-    var isEditing by rememberSaveable { mutableStateOf(false) }
-    Text(
-        "RADIUS $radiusMeters m",
-        fontWeight = FontWeight.Bold,
-        color = com.jd.core.ui.SensorGreen,
-        fontSize = 13.sp,
-        modifier = modifier
-            .border(1.dp, com.jd.core.ui.SensorGreen, RoundedCornerShape(8.dp))
-            .clickable { isEditing = true }
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-            .semantics { contentDescription = "Home radius $radiusMeters m, tap to type" }
-    )
-    if (isEditing) {
-        RadiusInputDialog(
-            radiusMeters = radiusMeters,
-            onConfirm = { isEditing = false; onSetRadius(it) },
-            onDismiss = { isEditing = false }
-        )
-    }
-}
-
-/** A number field for the home radius; OK and the keyboard's Done store it, only when it is a number. */
-@Composable
-internal fun RadiusInputDialog(radiusMeters: Int, onConfirm: (Double) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf(radiusMeters.toString()) }
+fun HomeRadiusEditor(
+    radiusMeters: Double,
+    onSetRadius: (Double) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var text by rememberSaveable(radiusMeters) { mutableStateOf(radiusMeters.roundToInt().toString()) }
     val parsed = parseRadiusInput(text)
-    val min = GeofenceConfig.MIN_RADIUS_METERS.toInt()
-    val max = GeofenceConfig.MAX_RADIUS_METERS.toInt()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Home radius") },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                singleLine = true,
-                label = { Text("Metres ($min to $max)") },
-                isError = parsed == null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { parsed?.let(onConfirm) })
-            )
-        },
-        confirmButton = { TextButton(onClick = { parsed?.let(onConfirm) }, enabled = parsed != null) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
+    val store = { parsed?.let(onSetRadius); Unit }
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = Color.Black.copy(alpha = 0.85f),
+        contentColor = Color.White
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "RADIUS: ${radiusMeters.roundToInt()} m",
+                    fontWeight = FontWeight.Bold,
+                    color = com.jd.core.ui.SensorGreen,
+                    fontSize = 13.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onDone) { Text("DONE") }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    singleLine = true,
+                    label = { Text("Metres from 0") },
+                    isError = parsed == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { store() }),
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                TextButton(onClick = store, enabled = parsed != null) { Text("SET") }
+            }
+        }
+    }
 }

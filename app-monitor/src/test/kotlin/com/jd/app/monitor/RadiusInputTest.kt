@@ -24,15 +24,16 @@ class RadiusInputTest {
     }
 
     @Test
-    fun outOfRangeIsPulledToTheNearestLimit() {
-        assertEquals(GeofenceConfig.MIN_RADIUS_METERS, parsed("5"), 0.0)
-        assertEquals(GeofenceConfig.MIN_RADIUS_METERS, parsed("0"), 0.0)
-        assertEquals(GeofenceConfig.MAX_RADIUS_METERS, parsed("10000"), 0.0)
+    fun anyDistanceFromZeroUpIsTaken() {
+        assertEquals(0.0, parsed("0"), 0.0)
+        assertEquals(5.0, parsed("5"), 0.0)
+        assertEquals(25_000.0, parsed("25000"), 0.0)
+        assertEquals(GeofenceConfig.MIN_RADIUS_METERS, parsed("0.2"), 0.0)
     }
 
     @Test
     fun notANumberIsRejected() {
-        listOf("", "   ", "m", "abc", "-100", "1e3", "12.3.4", "100 km").forEach {
+        listOf("", "   ", "m", "abc", "-100", "1e3", "12.3.4", "100 km", "99999999999").forEach {
             assertNull("\"$it\"", parseRadiusInput(it))
         }
     }

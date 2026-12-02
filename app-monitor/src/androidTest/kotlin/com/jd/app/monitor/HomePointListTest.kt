@@ -31,7 +31,7 @@ class HomePointListTest {
     private val removed = mutableListOf<Int>()
     private val radii = mutableListOf<Double>()
 
-    private fun openHomeEditor() {
+    private fun openHomeEditor(button: String = "HOME") {
         composeRule.setContent {
             RevolutionTheme {
                 MonitorScreen(
@@ -59,7 +59,7 @@ class HomePointListTest {
                 )
             }
         }
-        composeRule.onNodeWithText("HOME").performClick()
+        composeRule.onNodeWithText(button).performClick()
     }
 
     @Test
@@ -92,26 +92,34 @@ class HomePointListTest {
         composeRule.onNodeWithText("Remove Home Point 2?").assertDoesNotExist()
     }
 
-    /** ISSUE-DEC2.9-O193: the count and the radius are separate badges, and the radius can be typed. */
+    /** ISSUE-DEC2.9-O193: the radius has its own button and panel, apart from the Home Point panel. */
     @Test
-    fun radiusHasItsOwnBadgeAndIsTyped() {
+    fun homeAndRadiusAreSeparatePanels() {
         openHomeEditor()
         composeRule.onNodeWithText("HOME: 2").assertExists()
-        composeRule.onNodeWithText("RADIUS 100 m").performClick()
-        composeRule.onNode(hasSetTextAction()).performTextReplacement("237")
-        composeRule.onNodeWithText("OK").performClick()
+        composeRule.onNodeWithText("RADIUS: 100 m").assertDoesNotExist()
 
-        assertEquals(listOf(237.0), radii)
-        composeRule.onNodeWithText("Home radius").assertDoesNotExist()
+        composeRule.onNodeWithText("RADIUS").performClick()
+        composeRule.onNodeWithText("RADIUS: 100 m").assertExists()
+        composeRule.onNodeWithText("HOME: 2").assertDoesNotExist()
+    }
+
+    @Test
+    fun radiusIsTypedFromZeroWithNoUpperLimit() {
+        openHomeEditor("RADIUS")
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("0")
+        composeRule.onNodeWithText("SET").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("25000")
+        composeRule.onNodeWithText("SET").performClick()
+
+        assertEquals(listOf(0.0, 25_000.0), radii)
     }
 
     @Test
     fun radiusTextThatIsNotANumberCannotBeStored() {
-        openHomeEditor()
-        composeRule.onNodeWithText("RADIUS 100 m").performClick()
+        openHomeEditor("RADIUS")
         composeRule.onNode(hasSetTextAction()).performTextReplacement("abc")
-        composeRule.onNodeWithText("OK").assertIsNotEnabled()
-        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.onNodeWithText("SET").assertIsNotEnabled()
 
         assertEquals(emptyList<Double>(), radii)
     }
