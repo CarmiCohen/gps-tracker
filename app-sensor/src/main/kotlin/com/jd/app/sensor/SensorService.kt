@@ -151,6 +151,7 @@ class SensorService : Service(), SensorEventListener {
     private lateinit var lightMonitor: LightMonitor
     @Volatile private var selfId = ""
     @Volatile private var isMonitorOnline = false
+    @Volatile private var relayTraffic = com.jd.core.shared.RelayTrafficMonth() // ISSUE-NOV27.1-O166
     @Volatile private var isRelayConnected = false
     private val rowPacing = UnwatchedRowPacing() // SIMP-NOV22.8-S1
     private val monitorViewers = MonitorViewers() // SIMP-NOV22.8-S2
@@ -284,6 +285,7 @@ class SensorService : Service(), SensorEventListener {
         setupSetupReporting()
         setupEventReporting()
         setupInfoAnswering()
+        setupRelayTraffic()
         setupSitLearning()
         setupGraphs()
         registerSensors()
@@ -534,7 +536,6 @@ class SensorService : Service(), SensorEventListener {
                 if (floor > sequenceIdCounter.get()) {
                     sequenceIdCounter.accumulateAndGet(floor, ::maxOf)
                     serviceStatus.setNextSequence(sequenceIdCounter.get())
-                homeBreach.restore(sensorDataStore.homeBreached.first()) // Before the first fix (ISSUE-DEC2.11-O194).
                     eventLog.record(EventLevel.INFO, "Sequence numbering continues at $floor (imported settings)")
                 }
             }
@@ -674,6 +675,20 @@ class SensorService : Service(), SensorEventListener {
         }
     }
 
+    /**
+     * Counts each relay traffic report into the stored month and records the 70% and 90% crossings once a month as a
+     * WARNING and an ALARM event (ISSUE-NOV27.1-O166).
+     */
+    private fun setupRelayTraffic() {
+        sensorDataStore.relayTraffic.onEach { relayTraffic = it }.launchIn(serviceScope)
+        signalingClient.relayTrafficFlow
+            .onEach { report ->
+                val step = sensorDataStore.countRelayTraffic(report, sensorBehaviour.trafficPlan, System.currentTimeMillis())
+                step.crossed?.let { eventLog.record(it, step.month.summary()) }
+            }
+            .launchIn(serviceScope)
+    }
+
     /** This phone's Info now, for its own Info screen and the Monitors' (ISSUE-NOV10.8-O84 part 2). Any thread. */
     private fun buildInfo(): SensorInfo {
         val nowMs = System.currentTimeMillis()
@@ -725,7 +740,8 @@ class SensorService : Service(), SensorEventListener {
             lux = lightMonitor.lux?.toFloat(),
             lightFloorLux = lightMonitor.floorLux?.toFloat(),
             isLightSensorMissing = !lightMonitor.hasSensor,
-            phone = readPhoneState(this)
+            phone = readPhoneState(this),
+            relayTraffic = relayTraffic.takeIf { it.updatedAtMs > 0L }
         )
     }
 

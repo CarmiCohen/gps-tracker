@@ -236,4 +236,7 @@ interface SignalingClient {
      * when not connected.
      */
     suspend fun sendMonitorView(targetId: String, isForeground: Boolean): Boolean
+
+    /** Sensor: each traffic report of the relay (ISSUE-NOV27.1-O166). */
+    val relayTrafficFlow: Flow<com.jd.core.shared.RelayTrafficReport> get() = kotlinx.coroutines.flow.emptyFlow()
 }

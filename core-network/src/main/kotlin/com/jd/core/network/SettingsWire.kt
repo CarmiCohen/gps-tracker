@@ -1,6 +1,7 @@
 package com.jd.core.network
 
 import com.jd.core.shared.GeofenceConfig
+import com.jd.core.shared.RelayTrafficReport
 import com.jd.core.shared.SensorBehaviour
 import com.jd.core.shared.SensorEventBatch
 import com.jd.core.shared.SensorGraphBatch
@@ -45,6 +46,32 @@ sealed interface SettingsMessage {
 
     /** A Monitor's app is or is not on its phone's screen (SIMP-NOV22.8-S2). */
     data class View(val isForeground: Boolean) : SettingsMessage
+
+    /** The relay's traffic totals, sent by the relay itself to the Sensor (ISSUE-NOV27.1-O166). */
+    data class RelayTraffic(val report: RelayTrafficReport) : SettingsMessage
+}
+
+/**
+ * The relay's traffic totals since its start (ISSUE-NOV27.1-O166), sent by the relay to the Sensor's sockets only:
+ * `start` the relay's start time, `in` and `out` bytes, `kinds` in plus out bytes per message kind.
+ */
+internal object RelayTrafficWire {
+    const val TYPE = "relay_traffic"
+
+    fun decode(data: JSONObject): RelayTrafficReport? {
+        if (data.optString("type") != TYPE) return null
+        return try {
+            val kinds = data.optJSONObject("kinds")
+            RelayTrafficReport(
+                startedAtMs = data.getLong("start"),
+                inBytes = data.getLong("in"),
+                outBytes = data.getLong("out"),
+                kinds = kinds?.keys()?.asSequence()?.associateWith { kinds.getLong(it) } ?: emptyMap()
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
 }
 
 /**
@@ -67,6 +94,7 @@ object SettingsWire {
         SitLearnWire.TYPE -> SitLearnWire.decode(data)?.let(SettingsMessage::SitLearn)
         SitExamplesWire.TYPE -> SitExamplesWire.decode(data)?.let { (id, report) -> SettingsMessage.SitExamples(id, report) }
         MonitorViewWire.TYPE -> MonitorViewWire.decode(data)?.let(SettingsMessage::View)
+        RelayTrafficWire.TYPE -> RelayTrafficWire.decode(data)?.let(SettingsMessage::RelayTraffic)
         else -> null
     }
 

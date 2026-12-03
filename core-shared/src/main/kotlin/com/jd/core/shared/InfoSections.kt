@@ -56,7 +56,24 @@ private fun connectionLines(info: SensorInfo, now: Long) = linkLines(info.link, 
     InfoLine("Monitor online", if (info.isMonitorOnline) "Yes" else "No", if (info.isMonitorOnline) InfoTone.GOOD else InfoTone.WARN),
     InfoLine("Last Monitor ID", info.lastMonitorId ?: NO_VALUE), // ISSUE-NOV22.7-O135
     InfoLine("Rows held offline", info.queuedRows.toString(), if (info.queuedRows > 0) InfoTone.WARN else InfoTone.NORMAL)
-)
+) + relayTrafficLines(info.relayTraffic)
+
+/** The relay traffic this month and its heaviest message kinds (ISSUE-NOV27.1-O166); none before the relay's first report. */
+fun relayTrafficLines(month: RelayTrafficMonth?): List<InfoLine> {
+    if (month == null) return emptyList()
+    val plan = TrafficPlan()
+    val tone = when {
+        month.percent >= plan.alarmPercent -> InfoTone.BAD
+        month.percent >= plan.warnPercent -> InfoTone.WARN
+        else -> InfoTone.NORMAL
+    }
+    return listOfNotNull(
+        InfoLine("Relay traffic this month", "${formatTrafficBytes(month.bytes)} of ${formatTrafficBytes(month.limitBytes)} (${month.percent}%)", tone),
+        month.heaviestKinds().takeIf { it.isNotEmpty() }?.let { kinds ->
+            InfoLine("Heaviest kinds", kinds.joinToString(", ") { (kind, bytes) -> "$kind ${formatTrafficBytes(bytes)}" })
+        }
+    )
+}
 
 /** Clock time of [ms] in the phone's time zone, as `HH:mm` (with the date when not today). */
 fun clockText(ms: Long, now: Long = System.currentTimeMillis()): String {

@@ -12,6 +12,10 @@ import java.io.File
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.BackupStoreFile
 import com.jd.core.shared.GeofenceConfig
+import com.jd.core.shared.RelayTrafficMonth
+import com.jd.core.shared.RelayTrafficReport
+import com.jd.core.shared.TrafficPlan
+import com.jd.core.shared.TrafficStep
 import com.jd.core.shared.SensorBehaviour
 import com.jd.core.shared.SitExampleBook
 import kotlinx.serialization.encodeToString
@@ -100,6 +104,22 @@ class SensorDataStore(context: Context) {
         dataStore.edit { it[HOME_BREACHED_KEY] = isBreached }
     }
 
+    /** The relay traffic this month (ISSUE-NOV27.1-O166), kept across restarts as the relay keeps nothing. */
+    val relayTraffic: Flow<RelayTrafficMonth> = dataStore.data.map { prefs ->
+        prefs[RELAY_TRAFFIC_KEY]?.let { runCatching { Json.decodeFromString<RelayTrafficMonth>(it) }.getOrNull() } ?: RelayTrafficMonth()
+    }
+
+    /** Counts [report] into the stored month in one edit; returns the step. */
+    suspend fun countRelayTraffic(report: RelayTrafficReport, plan: TrafficPlan, nowMs: Long): TrafficStep {
+        var step = TrafficStep(RelayTrafficMonth(), null)
+        dataStore.edit { prefs ->
+            val month = prefs[RELAY_TRAFFIC_KEY]?.let { runCatching { Json.decodeFromString<RelayTrafficMonth>(it) }.getOrNull() } ?: RelayTrafficMonth()
+            step = month.after(report, plan, nowMs)
+            prefs[RELAY_TRAFFIC_KEY] = Json.encodeToString(step.month)
+        }
+        return step
+    }
+
     suspend fun saveSimHash(hash: String) {
         dataStore.edit { it[simHashKey] = hash }
     }
@@ -144,6 +164,9 @@ class SensorDataStore(context: Context) {
 
 /** Where [SensorDataStore.sequenceFloor] is stored. */
 internal val SEQUENCE_FLOOR_KEY = longPreferencesKey("sequence_floor")
+
+/** Where [SensorDataStore.relayTraffic] is stored. */
+internal val RELAY_TRAFFIC_KEY = stringPreferencesKey("relay_traffic_json")
 
 /** Where [SensorDataStore.homeBreached] is stored. */
 internal val HOME_BREACHED_KEY = booleanPreferencesKey("home_breached")

@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jd.core.shared.AlarmStyle
 import com.jd.core.shared.AlertSettings
+import com.jd.core.shared.TrafficPlan
 import com.jd.core.shared.lightLimitLabel
 import com.jd.core.shared.noiseLimitLabel
 import com.jd.core.shared.tamperLimitLabel
@@ -31,6 +32,10 @@ import com.jd.core.shared.vibrationLimitLabel
  */
 const val SENSOR_SETTINGS_SENT_NOTE =
     "Sent to the Sensor: every sensor is always used; a switched-off one is silent here but counts for Tamper Suspected. The sliders set the limits."
+
+/** Under the relay traffic meter's heading (ISSUE-NOV27.1-O166). */
+const val TRAFFIC_PLAN_NOTE =
+    "Sent to the Sensor, which keeps the month: a WARNING event and an ALARM event when the relay's traffic reaches these shares of the host's monthly limit."
 
 /** Under the Tamper Suspected switch (ISSUE-NOV25.9-O140). */
 const val TAMPER_SCORE_NOTE =
@@ -172,6 +177,15 @@ fun AlertManagementOverlay(
             AlarmToggle("System Storage Space Low", draftAlertSettings.systemStorageLow) {
                 onUpdateAlertSettings(draftAlertSettings.copy(systemStorageLow = it))
             }
+            // The relay traffic meter's plan, kept by the Sensor (ISSUE-NOV27.1-O166).
+            Text("RELAY TRAFFIC METER", color = StatusOrange, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(TRAFFIC_PLAN_NOTE, color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp))
+            val plan = draftAlertSettings.trafficPlan
+            fun commit(changed: TrafficPlan) { if (changed.isValid) onUpdateAlertSettings(draftAlertSettings.copy(trafficPlan = changed)) }
+            PlanNumberField("Monthly limit (MB)", plan.limitMb) { commit(plan.copy(limitMb = it)) }
+            PlanNumberField("Month starts on day", plan.resetDay) { commit(plan.copy(resetDay = it)) }
+            PlanNumberField("Warning at (%)", plan.warnPercent) { commit(plan.copy(warnPercent = it)) }
+            PlanNumberField("Alarm at (%)", plan.alarmPercent) { commit(plan.copy(alarmPercent = it)) }
             // Section 5: the combined evidence of the Sensor's detections (ISSUE-NOV25.9-O140)
             Text("TAMPER SUSPICION", color = StatusRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             AlarmToggle("Tamper Suspected (combined evidence)", draftAlertSettings.tamperSuspicion) {
@@ -375,6 +389,23 @@ private fun AlarmStyleSection(title: String, members: String, style: AlarmStyle,
         )
         Text("Share of the siren volume: ${(style.volume * 100).toInt()}%", color = Slate500, fontSize = 11.sp)
     }
+}
+
+/** A whole-number setting; [onCommit] gets each number typed, and saves only a valid plan. */
+@Composable
+private fun PlanNumberField(label: String, value: Int, onCommit: (Int) -> Unit) {
+    var text by remember(value) { mutableStateOf(value.toString()) }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { typed ->
+            text = typed.filter(Char::isDigit).take(7)
+            text.toIntOrNull()?.let(onCommit)
+        },
+        label = { Text(label, fontSize = 11.sp) },
+        singleLine = true,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, bottom = 4.dp)
+    )
 }
 
 @Composable

@@ -258,7 +258,9 @@ data class AlertSettings(
      */
     val useMicrophone: Boolean = true,
     val tamperSuspicion: Boolean = true,
-    val tamperSensitivity: Float = DEFAULT_TAMPER_SENSITIVITY
+    val tamperSensitivity: Float = DEFAULT_TAMPER_SENSITIVITY,
+    /** The relay traffic meter's plan, kept by the Sensor (ISSUE-NOV27.1-O166); absent from older files: the defaults. */
+    val trafficPlan: TrafficPlan = TrafficPlan()
 ) {
     /** What the Sensor must do, from the Monitor's switches and sliders (ISSUE-NOV10.8-O83). */
     fun sensorBehaviour(): SensorBehaviour = SensorBehaviour(
@@ -274,7 +276,8 @@ data class AlertSettings(
         sitAlert = sitAlert,
         useMicrophone = useMicrophone,
         placement = activePlacement(),
-        revision = sensorRevision
+        revision = sensorRevision,
+        trafficPlan = trafficPlan
     )
 
     /** These settings with a new [sensorRevision] when their Sensor part differs from [previous]'s, else with [previous]'s. */
@@ -307,7 +310,9 @@ data class SensorBehaviour(
     val placement: SeatPlacement = DEFAULT_SEAT_PLACEMENT,
     val revision: Long = 0L,
     /** A Monitor before Nov29.32 sends none: the microphone is used (ISSUE-NOV25.9-O140). */
-    val useMicrophone: Boolean = true
+    val useMicrophone: Boolean = true,
+    /** A Monitor before O166 sends none: the defaults (ISSUE-NOV27.1-O166). */
+    val trafficPlan: TrafficPlan = TrafficPlan()
 ) {
     /** False for an alert [status] whose kind is switched off: it is detected and sent, but silent on the Monitor. */
     fun allows(status: String): Boolean = when (status) {

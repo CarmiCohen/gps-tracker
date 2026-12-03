@@ -139,7 +139,9 @@ data class SensorInfo(
     /** The phone has no light sensor (ISSUE-NOV22.4-O130). */
     val isLightSensorMissing: Boolean = false,
     // Phone
-    val phone: PhoneState = PhoneState()
+    val phone: PhoneState = PhoneState(),
+    /** The relay traffic this month, null before the relay's first report (ISSUE-NOV27.1-O166). */
+    val relayTraffic: RelayTrafficMonth? = null
 )
 
 /** This Info with its satellite list left out, keeping the list's summary (ISSUE-NOV15.5-O99 part 1). */

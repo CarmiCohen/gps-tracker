@@ -21,6 +21,8 @@ import com.jd.core.shared.SeatType
 import com.jd.core.shared.SensorBehaviour
 import com.jd.core.shared.SensorSetupReport
 import com.jd.core.shared.SystemLogger
+import com.jd.core.shared.TrafficPlan
+import com.jd.core.shared.RelayTrafficReport
 import io.socket.client.IO
 import io.socket.client.Socket
 import kotlinx.coroutines.*
@@ -111,6 +113,9 @@ class SocketioSignalingClient @Inject constructor(
 
     private val _monitorViewFlow = MutableSharedFlow<MonitorView>(extraBufferCapacity = 16) // SIMP-NOV22.8-S2
     override val monitorViewFlow: SharedFlow<MonitorView> = _monitorViewFlow.asSharedFlow()
+
+    private val _relayTrafficFlow = MutableSharedFlow<RelayTrafficReport>(extraBufferCapacity = 4) // ISSUE-NOV27.1-O166
+    override val relayTrafficFlow: SharedFlow<RelayTrafficReport> = _relayTrafficFlow.asSharedFlow()
 
     private val _monitorIdFlow = MutableStateFlow<String?>(null) // ISSUE-NOV22.7-O135; disconnect keeps it.
     override val monitorIdFlow: StateFlow<String?> = _monitorIdFlow.asStateFlow()
@@ -261,6 +266,7 @@ class SocketioSignalingClient @Inject constructor(
                     is SettingsMessage.SitLearn -> _sitLearnRequestFlow.tryEmit(message.request)
                     is SettingsMessage.SitExamples -> _sitExamplesFlow.value = message.sensorId to message.report
                     is SettingsMessage.View -> _monitorViewFlow.tryEmit(MonitorView(monitorId.orEmpty(), message.isForeground))
+                    is SettingsMessage.RelayTraffic -> _relayTrafficFlow.tryEmit(message.report)
                     null -> Unit
                 }
             }
@@ -702,6 +708,11 @@ internal object SensorBehaviourWire {
         put("placeId", behaviour.placement.id)
         put("placeName", behaviour.placement.name)
         put("placeType", behaviour.placement.type.name)
+        // The relay traffic meter's plan (ISSUE-NOV27.1-O166).
+        put("trafLimitMb", behaviour.trafficPlan.limitMb)
+        put("trafResetDay", behaviour.trafficPlan.resetDay)
+        put("trafWarn", behaviour.trafficPlan.warnPercent)
+        put("trafAlarm", behaviour.trafficPlan.alarmPercent)
     }
 
     /** Returns null for another settings type or a malformed payload. */
@@ -724,6 +735,15 @@ internal object SensorBehaviourWire {
                 // Absent from Monitors before Nov29.32 (ISSUE-NOV25.9-O140): the microphone is used.
                 useMicrophone = data.optBoolean("mic", true),
                 placement = decodePlacement(data),
+                // Absent from Monitors before O166: the default plan.
+                trafficPlan = TrafficPlan().let { d ->
+                    TrafficPlan(
+                        limitMb = data.optInt("trafLimitMb", d.limitMb),
+                        resetDay = data.optInt("trafResetDay", d.resetDay),
+                        warnPercent = data.optInt("trafWarn", d.warnPercent),
+                        alarmPercent = data.optInt("trafAlarm", d.alarmPercent)
+                    )
+                },
                 revision = data.getLong("rev")
             )
         } catch (e: Exception) {
