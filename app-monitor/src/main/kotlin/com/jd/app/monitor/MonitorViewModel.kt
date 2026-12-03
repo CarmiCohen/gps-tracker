@@ -334,12 +334,31 @@ class MonitorViewModel @Inject constructor(
     }
 
 
+    /** The map's SPAN choice (ISSUE-DEC3.1-O197). */
+    val mapSpan: StateFlow<MapSpanChoice> = dataStore.mapSpan.stateIn(viewModelScope, SharingStarted.Eagerly, MapSpanChoice())
+
+    fun setMapSpan(choice: MapSpanChoice) {
+        viewModelScope.launch { dataStore.saveMapSpan(choice) }
+    }
+
+    private val spanTicks = flow {
+        while (true) {
+            emit(Unit)
+            delay(MAP_SPAN_TICK_MS)
+        }
+    }
+
+    /** Only the rows within the map's span, for this phone's trail ([own]) or the Sensor's (ISSUE-DEC3.1-O197). */
+    private fun Flow<List<TrailEntity>>.withinMapSpan(own: Boolean): Flow<List<TrailEntity>> =
+        combine(this, mapSpan, spanTicks) { rows, choice, _ -> rows.drawnSince(choice.sinceMs(own, System.currentTimeMillis())) }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val trail: StateFlow<List<TrailEntity>> = identityManager.targetId
         .filterNotNull()
         .flatMapLatest { id ->
             repository.getMapTrail(id)
         }
+        .withinMapSpan(own = false)
         .atUiRate()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -349,6 +368,7 @@ class MonitorViewModel @Inject constructor(
         .flatMapLatest { id ->
             repository.getMapTrail(id)
         }
+        .withinMapSpan(own = true)
         .atUiRate()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

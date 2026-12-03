@@ -100,6 +100,7 @@ class MonitorActivity : ComponentActivity() {
                 val relayUrl by viewModel.relayUrl.collectAsStateWithLifecycle()
                 val trail by viewModel.trail.collectAsStateWithLifecycle()
                 val localTrail by viewModel.localTrail.collectAsStateWithLifecycle()
+                val mapSpan by viewModel.mapSpan.collectAsStateWithLifecycle()
                 val localHudState by viewModel.localHudState.collectAsStateWithLifecycle()
                 val remoteHudState by viewModel.remoteHudState.collectAsStateWithLifecycle()
                 val localPosition by viewModel.localPosition.collectAsStateWithLifecycle()
@@ -217,7 +218,9 @@ class MonitorActivity : ComponentActivity() {
                         onSaveTrails = saveTrails,
                         onLoadTrails = { loadTrailsLauncher.launch(arrayOf("*/*")) }, // The content is checked on reading.
                         countTrailClear = viewModel::countTrailClear,
-                        onClearTrails = viewModel::clearTrails
+                        onClearTrails = viewModel::clearTrails,
+                        mapSpan = mapSpan,
+                        onSetMapSpan = viewModel::setMapSpan
                     )
                 }
             }
@@ -392,6 +395,9 @@ fun MonitorScreen(
     onLoadTrails: () -> Unit = {},
     countTrailClear: suspend (TrailClearChoice) -> TrailClearCount = { TrailClearCount(0, 0) },
     onClearTrails: (TrailClearChoice) -> Unit = {},
+    /** The map's SPAN: how much of the trails is drawn (ISSUE-DEC3.1-O197). */
+    mapSpan: MapSpanChoice = MapSpanChoice(),
+    onSetMapSpan: (MapSpanChoice) -> Unit = {},
     sensorSetup: SensorSetupReport? = null,
     events: List<EventEntry> = emptyList(),
     /** The alarms whose condition still holds, marked `still active` in the Events list (ISSUE-NOV25.22-O147). */
@@ -460,6 +466,11 @@ fun MonitorScreen(
     var pendingHomeRemoval by rememberSaveable { mutableStateOf<Int?>(null) }
     val currentOnAddHomePoint by rememberUpdatedState(onAddHomePoint)
     var isClearTrailsPending by rememberSaveable { mutableStateOf(false) }
+    var isSpanDialogOpen by rememberSaveable { mutableStateOf(false) }
+
+    if (isSpanDialogOpen) {
+        MapSpanDialog(choice = mapSpan, onChoice = onSetMapSpan, onDismiss = { isSpanDialogOpen = false })
+    }
 
     if (isClearTrailsPending) {
         TrailClearDialog(
@@ -953,6 +964,17 @@ fun MonitorScreen(
                                 onClick = { isEditingRadius = !isEditingRadius; isEditingHome = false },
                                 iconColor = if (isEditingRadius) Color.White else com.jd.core.ui.SensorGreen,
                                 containerColor = if (isEditingRadius) com.jd.core.ui.SensorGreen else Color.White
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(MAP_BUTTON_GAP)) {
+                            // Filled while a span shortens a trail, so a shortened map is not taken for a lost trail.
+                            val isSpanActive = mapSpan.span != MapSpan.ALL
+                            MapToolButton(
+                                label = mapSpan.buttonLabel,
+                                symbol = "◷",
+                                onClick = { isSpanDialogOpen = true },
+                                iconColor = if (isSpanActive) Color.White else com.jd.core.ui.SensorGreen,
+                                containerColor = if (isSpanActive) com.jd.core.ui.SensorGreen else Color.White
                             )
                         }
                     }

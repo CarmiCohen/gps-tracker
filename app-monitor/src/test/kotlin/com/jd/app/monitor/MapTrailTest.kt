@@ -89,6 +89,41 @@ class MapTrailTest {
         assertEquals(3, reads[0])
     }
 
+    /** ISSUE-DEC3.1-O197: the span draws only the last hours of the trails in its scope. */
+    @Test
+    fun theSpanDrawsOnlyTheRecentRowsOfTheTrailsInScope() {
+        val sixHours = MapSpanChoice(MapSpan.HOURS_6, TrailScope.SENSOR)
+        assertEquals(now - 6 * hour, sixHours.sinceMs(own = false, nowMs = now))
+        assertEquals("the own trail is out of scope: drawn whole", null, sixHours.sinceMs(own = true, nowMs = now))
+        assertEquals(null, MapSpanChoice(MapSpan.HOURS_6, TrailScope.OWN).sinceMs(own = false, nowMs = now))
+        assertEquals(now - 2 * 24 * hour, MapSpanChoice(MapSpan.DAYS_2, TrailScope.BOTH).sinceMs(own = true, nowMs = now))
+        assertEquals("All draws everything", null, MapSpanChoice(MapSpan.ALL, TrailScope.BOTH).sinceMs(own = false, nowMs = now))
+    }
+
+    @Test
+    fun breachAndJumpMarkersFollowTheSpan() {
+        val rows = (now - 5 * hour..now step minute).map {
+            when (it) {
+                now - 4 * hour -> row(it, status = GEOFENCE_BREACH_STATUS)
+                now - 30 * minute -> row(it, status = "JUMP")
+                else -> row(it)
+            }
+        }.asReversed()
+        val drawn = rows.drawnSince(MapSpanChoice(MapSpan.HOUR_1).sinceMs(own = false, nowMs = now))
+        assertTrue(drawn.all { it.timestamp >= now - hour })
+        assertEquals(61, drawn.size)
+        assertTrue("the older breach is not drawn", drawn.none { it.status == GEOFENCE_BREACH_STATUS })
+        assertTrue("JUMP" in drawn.map { it.status })
+        assertEquals("newest first kept", rows.take(61), drawn)
+        assertEquals("nothing dropped without a span", rows, rows.drawnSince(null))
+    }
+
+    @Test
+    fun theSpanButtonNamesAShortenedMap() {
+        assertEquals("SPAN", MapSpanChoice().buttonLabel)
+        assertEquals("6 h", MapSpanChoice(MapSpan.HOURS_6).buttonLabel)
+    }
+
     @Test
     fun newestRowsBeyondTheLastReadForceANewRead() = runBlocking {
         val first = (now - 10 * minute..now step second).map { row(it) }

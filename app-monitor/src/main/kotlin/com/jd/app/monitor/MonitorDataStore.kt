@@ -61,6 +61,8 @@ class MonitorDataStore(private val context: Context) {
     private val notifiedSetupWarningsKey = stringSetPreferencesKey("notified_setup_warnings")
     private val pacedTrackerKey = stringPreferencesKey("paced_tracker")
     private val pacedSpansKey = stringPreferencesKey("paced_spans")
+    private val mapSpanKey = stringPreferencesKey("map_span")
+    private val mapSpanScopeKey = stringPreferencesKey("map_span_scope")
 
     /**
      * The Sensor phone warnings the last setup notification covered, so each one is notified once, also across
@@ -125,6 +127,22 @@ class MonitorDataStore(private val context: Context) {
             val updated = stored.withPaced(trackerId, fromSeq, toSeq, keepFromSeq)
             prefs[pacedTrackerKey] = updated.trackerId
             prefs[pacedSpansKey] = updated.encodeSpans()
+        }
+    }
+
+    /** The map's SPAN choice, kept across restarts (ISSUE-DEC3.1-O197); an unknown stored name falls back to the default. */
+    val mapSpan: Flow<MapSpanChoice> = context.monitorDataStore.data.map { prefs ->
+        val default = MapSpanChoice()
+        MapSpanChoice(
+            span = MapSpan.entries.firstOrNull { it.name == prefs[mapSpanKey] } ?: default.span,
+            scope = TrailScope.entries.firstOrNull { it.name == prefs[mapSpanScopeKey] } ?: default.scope
+        )
+    }
+
+    suspend fun saveMapSpan(choice: MapSpanChoice) {
+        context.monitorDataStore.edit { prefs ->
+            prefs[mapSpanKey] = choice.span.name
+            prefs[mapSpanScopeKey] = choice.scope.name
         }
     }
 

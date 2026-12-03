@@ -16,6 +16,36 @@ val MAP_TRAIL_TIERS = listOf(
     TrailThinTier(0L, spacingM = 10.0, spacingMs = 2 * MINUTE_MS)
 )
 
+/** How much of the stored trail the map draws (ISSUE-DEC3.1-O197); [spanMs] null draws all of it. Nothing is deleted. */
+enum class MapSpan(val label: String, val spanMs: Long?) {
+    HOUR_1("1 h", 60 * MINUTE_MS),
+    HOURS_6("6 h", 6 * 60 * MINUTE_MS),
+    DAY_1("1 d", DAY_MS),
+    DAYS_2("2 d", 2 * DAY_MS),
+    DAYS_7("7 d", 7 * DAY_MS),
+    ALL("All", null)
+}
+
+/** The map's SPAN choice (ISSUE-DEC3.1-O197): how far back, and for whose trail; a trail out of [scope] is drawn whole. */
+data class MapSpanChoice(val span: MapSpan = MapSpan.ALL, val scope: TrailScope = TrailScope.BOTH) {
+
+    /** The oldest time drawn of this phone's trail ([own]) or the Sensor's, or null when all of it is drawn. */
+    fun sinceMs(own: Boolean, nowMs: Long): Long? {
+        val inScope = if (own) scope.own else scope.sensor
+        return span.spanMs?.takeIf { inScope }?.let { nowMs - it }
+    }
+
+    /** The map button's label, such as `SPAN` or `6 h`. */
+    val buttonLabel: String get() = if (span == MapSpan.ALL) "SPAN" else span.label
+}
+
+/** The rows from [sinceMs] on, so the drawn line and its breach and jump markers follow the span; all rows when null. */
+fun List<TrailEntity>.drawnSince(sinceMs: Long?): List<TrailEntity> =
+    if (sinceMs == null) this else filter { it.timestamp >= sinceMs }
+
+/** How often the span's start moves on while no new row arrives. */
+const val MAP_SPAN_TICK_MS = MINUTE_MS
+
 /** How often the thinned older trail is read again while new rows arrive. */
 const val MAP_TRAIL_REFRESH_MS = 5 * MINUTE_MS
 
