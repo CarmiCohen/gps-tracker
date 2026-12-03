@@ -338,7 +338,7 @@ class MonitorViewModel @Inject constructor(
     val trail: StateFlow<List<TrailEntity>> = identityManager.targetId
         .filterNotNull()
         .flatMapLatest { id ->
-            repository.getTrail(id)
+            repository.getMapTrail(id)
         }
         .atUiRate()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -347,7 +347,7 @@ class MonitorViewModel @Inject constructor(
     val localTrail: StateFlow<List<TrailEntity>> = selfId
         .filter { it != "LOADING..." && it.isNotBlank() }
         .flatMapLatest { id ->
-            repository.getTrail(id)
+            repository.getMapTrail(id)
         }
         .atUiRate()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

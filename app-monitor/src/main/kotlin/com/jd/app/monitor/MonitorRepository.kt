@@ -12,7 +12,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -60,6 +65,15 @@ class MonitorRepository @Inject constructor(
 
     fun getTrail(trackerId: String): Flow<List<TrailEntity>> = trailDao.getTrail(trackerId)
 
+    /** Counts deletions of stored rows, so the map reads its older trail again (ISSUE-DEC3.1-O196). */
+    private val trailEdits = MutableStateFlow(0)
+
+    /** The map's trail, newest first: the newest rows dense, the older ones thinned (ISSUE-DEC3.1-O196). */
+    fun getMapTrail(trackerId: String, clock: () -> Long = System::currentTimeMillis): Flow<List<TrailEntity>> = flow {
+        val assembler = MapTrailAssembler { trailDao.getAllRows(trackerId) }
+        emitAll(combine(trailDao.getTrail(trackerId), trailEdits) { newest, edit -> assembler.assemble(newest, edit, clock()) })
+    }
+
     /**
      * The rows received live and by backfill since the last call, and the rows still missing at the newest gap scan:
      * rows the Sensor answered it no longer holds are not counted (ISSUE-NOV15.6-O100 part 2).
@@ -92,6 +106,7 @@ class MonitorRepository @Inject constructor(
         if (sensor && trackerId == null) dataStore.saveTrailThinned(null)
         val deleted = trailDao.deleteRowsBefore(sensor, choice.scope.own, choice.deleteBeforeMs(nowMs))
         if (sensor) missingRows = 0L
+        trailEdits.update { it + 1 }
         return deleted
     }
 
@@ -108,6 +123,7 @@ class MonitorRepository @Inject constructor(
             sensorThinBefore(trackerId, nowMs)?.let { deleted += thinRows(trackerId, isLocalUser = false, it, nowMs) }
             deleted += trailDao.pruneOldestRows(trackerId, MAX_STORED_TRAIL_POINTS)
         }
+        if (deleted > 0) trailEdits.update { it + 1 }
         return deleted
     }
 

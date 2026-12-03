@@ -54,18 +54,21 @@ private val ORDINARY_STATUSES = setOf("VALID", "NO_FIX")
  * other than VALID or NO_FIX) and the rows within [TRAIL_ALARM_KEEP_MS] of one, the first and last row of each status
  * run (NO_FIX to fix) and both ends of every line break, so a drive's start and end and an outage stay as they were
  * and the kept rows draw the same line pieces. Idempotent: thinning the result again with the same times keeps it all.
+ * The map thins with its own [tiers] and [keepAllMs] (ISSUE-DEC3.1-O196).
  */
 fun <T> thinTrail(
     rows: List<T>,
     nowMs: Long,
     thinBeforeMs: Long = nowMs - TRAIL_KEEP_ALL_MS,
+    tiers: List<TrailThinTier> = TRAIL_THIN_TIERS,
+    keepAllMs: Long = TRAIL_KEEP_ALL_MS,
     point: (T) -> TrailPoint
 ): List<T> {
     if (rows.isEmpty()) return rows
     val sorted = rows.sortedBy { point(it).timestampMs }
     val points = sorted.map(point)
     val last = points.lastIndex
-    val keepAllFromMs = minOf(thinBeforeMs, nowMs - TRAIL_KEEP_ALL_MS)
+    val keepAllFromMs = minOf(thinBeforeMs, nowMs - keepAllMs)
     val forced = forcedRows(points)
 
     val kept = BooleanArray(points.size)
@@ -75,7 +78,7 @@ fun <T> thinTrail(
         val age = nowMs - p.timestampMs
         if (i != last && age > TRAIL_MAX_AGE_MS) continue
         val isLine = p.isLinePoint()
-        val tier = if (p.timestampMs >= keepAllFromMs) null else TRAIL_THIN_TIERS.firstOrNull { age > it.olderThanMs }
+        val tier = if (p.timestampMs >= keepAllFromMs) null else tiers.firstOrNull { age > it.olderThanMs }
         val keep = i == last || forced[i] || tier == null || lastKept == null || (isLine && lastLine == null) ||
             p.timestampMs - lastKept.timestampMs >= tier.spacingMs ||
             (isLine && SpatialMath.calculateDistance(lastLine!!.lat, lastLine.lng, p.lat, p.lng) >= tier.spacingM)

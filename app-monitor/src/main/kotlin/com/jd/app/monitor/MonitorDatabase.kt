@@ -48,6 +48,10 @@ interface TrailDao {
     @Query("SELECT * FROM trails WHERE trackerId = :id ORDER BY timestamp DESC LIMIT $MAX_TRAIL_POINTS")
     fun getTrail(id: String): Flow<List<TrailEntity>>
 
+    /** Every stored row of one trail, for the map's thinned older part (ISSUE-DEC3.1-O196). */
+    @Query("SELECT * FROM trails WHERE trackerId = :id")
+    suspend fun getAllRows(id: String): List<TrailEntity>
+
     @Query("SELECT sequenceId FROM trails WHERE trackerId = :id AND isLocalUser = 0 ORDER BY sequenceId DESC LIMIT 1")
     suspend fun getLastSequenceId(id: String): Long?
 
