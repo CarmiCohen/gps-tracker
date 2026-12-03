@@ -89,15 +89,18 @@ class MapTrailTest {
         assertEquals(3, reads[0])
     }
 
-    /** ISSUE-DEC3.1-O197: the span draws only the last hours of the trails in its scope. */
+    /** ISSUE-DEC3.1-O197, O198: the span draws the last hours of the trails shown; a trail not shown is not drawn. */
     @Test
-    fun theSpanDrawsOnlyTheRecentRowsOfTheTrailsInScope() {
-        val sixHours = MapSpanChoice(MapSpan.HOURS_6, TrailScope.SENSOR)
-        assertEquals(now - 6 * hour, sixHours.sinceMs(own = false, nowMs = now))
-        assertEquals("the own trail is out of scope: drawn whole", null, sixHours.sinceMs(own = true, nowMs = now))
-        assertEquals(null, MapSpanChoice(MapSpan.HOURS_6, TrailScope.OWN).sinceMs(own = false, nowMs = now))
-        assertEquals(now - 2 * 24 * hour, MapSpanChoice(MapSpan.DAYS_2, TrailScope.BOTH).sinceMs(own = true, nowMs = now))
-        assertEquals("All draws everything", null, MapSpanChoice(MapSpan.ALL, TrailScope.BOTH).sinceMs(own = false, nowMs = now))
+    fun theSpanDrawsOnlyTheRecentRowsOfTheTrailsShown() {
+        val rows = (now - 5 * hour..now step hour).map { row(it) }.asReversed()
+        val sensorHour = MapSpanChoice(MapSpan.HOUR_1, TrailScope.SENSOR)
+        assertEquals(rows.take(2), sensorHour.drawn(rows, own = false, nowMs = now))
+        assertTrue("the own trail is hidden", sensorHour.drawn(rows, own = true, nowMs = now).isEmpty())
+        val ownAll = MapSpanChoice(MapSpan.ALL, TrailScope.OWN)
+        assertEquals("All of the own trail", rows, ownAll.drawn(rows, own = true, nowMs = now))
+        assertTrue("the Sensor's trail is hidden", ownAll.drawn(rows, own = false, nowMs = now).isEmpty())
+        assertEquals(now - 2 * 24 * hour, MapSpanChoice(MapSpan.DAYS_2, TrailScope.BOTH).sinceMs(now))
+        assertEquals("All draws everything", rows, MapSpanChoice().drawn(rows, own = false, nowMs = now))
     }
 
     @Test
@@ -109,7 +112,7 @@ class MapTrailTest {
                 else -> row(it)
             }
         }.asReversed()
-        val drawn = rows.drawnSince(MapSpanChoice(MapSpan.HOUR_1).sinceMs(own = false, nowMs = now))
+        val drawn = MapSpanChoice(MapSpan.HOUR_1).drawn(rows, own = false, nowMs = now)
         assertTrue(drawn.all { it.timestamp >= now - hour })
         assertEquals(61, drawn.size)
         assertTrue("the older breach is not drawn", drawn.none { it.status == GEOFENCE_BREACH_STATUS })
@@ -118,10 +121,26 @@ class MapTrailTest {
         assertEquals("nothing dropped without a span", rows, rows.drawnSince(null))
     }
 
+    /** ISSUE-DEC3.3-O198: a span with no rows (Sensor silent longer than the span) still keeps the Sensor's marker. */
+    @Test
+    fun theSensorMarkerComesFromTheWholeTrailNotTheSpan() {
+        val rows = listOf(row(now - 3 * hour, north = 2.0, status = "NO_FIX").copy(lat = 0.0, lng = 0.0),
+            row(now - 4 * hour, north = 1.0), row(now - 5 * hour))
+        val drawn = MapSpanChoice(MapSpan.HOUR_1).drawn(rows, own = false, nowMs = now)
+        assertTrue("nothing within the span", drawn.isEmpty())
+        assertEquals("the newest row with a fix, skipping the one without", MapPosition(rows[1].lat, rows[1].lng),
+            newestKnownPosition(rows))
+        assertEquals(null, newestKnownPosition(drawn))
+    }
+
     @Test
     fun theSpanButtonNamesAShortenedMap() {
         assertEquals("SPAN", MapSpanChoice().buttonLabel)
         assertEquals("6 h", MapSpanChoice(MapSpan.HOURS_6).buttonLabel)
+        val sensorOnly = MapSpanChoice(MapSpan.ALL, TrailScope.SENSOR)
+        assertTrue("a hidden trail fills the button", sensorOnly.isActive)
+        assertEquals("All", sensorOnly.buttonLabel)
+        assertEquals("The Sensor's trail", TrailScope.SENSOR.showLabel)
     }
 
     @Test

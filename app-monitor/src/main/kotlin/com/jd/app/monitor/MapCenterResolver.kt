@@ -15,6 +15,13 @@ enum class MapFollowMode { TRACKER, VIEWER, AUTO }
 fun knownPositions(trail: List<TrailEntity>): List<MapPosition> =
     trail.filter { it.toTrailPoint().hasPosition() }.map { MapPosition(it.lat, it.lng) }
 
+/**
+ * The newest known position of a newest-first trail. Taken from the whole stored trail, not the map's SPAN, so a span
+ * with no rows still shows the device's marker (ISSUE-DEC3.3-O198).
+ */
+fun newestKnownPosition(trail: List<TrailEntity>): MapPosition? =
+    trail.firstOrNull { it.toTrailPoint().hasPosition() }?.let { MapPosition(it.lat, it.lng) }
+
 /** The row as the shared trail rules see it (ISSUE-NOV27.1-O168). */
 fun TrailEntity.toTrailPoint() = TrailPoint(timestamp, lat, lng, accuracy, status)
 

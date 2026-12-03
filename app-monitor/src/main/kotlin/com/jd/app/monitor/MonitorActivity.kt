@@ -100,6 +100,7 @@ class MonitorActivity : ComponentActivity() {
                 val relayUrl by viewModel.relayUrl.collectAsStateWithLifecycle()
                 val trail by viewModel.trail.collectAsStateWithLifecycle()
                 val localTrail by viewModel.localTrail.collectAsStateWithLifecycle()
+                val sensorPosition by viewModel.sensorPosition.collectAsStateWithLifecycle()
                 val mapSpan by viewModel.mapSpan.collectAsStateWithLifecycle()
                 val localHudState by viewModel.localHudState.collectAsStateWithLifecycle()
                 val remoteHudState by viewModel.remoteHudState.collectAsStateWithLifecycle()
@@ -180,6 +181,7 @@ class MonitorActivity : ComponentActivity() {
                         relayUrl = relayUrl,
                         trail = trail,
                         localTrail = localTrail,
+                        sensorPosition = sensorPosition,
                         alertSettings = alertSettings,
                         isSirenPlaying = isSirenPlaying,
                         sensorSetup = sensorSetup,
@@ -371,6 +373,8 @@ fun MonitorScreen(
     relayUrl: String,
     trail: List<TrailEntity>,
     localTrail: List<TrailEntity>,
+    /** The Sensor's marker, from its whole stored trail: [trail] is cut to the map's SPAN (ISSUE-DEC3.3-O198). */
+    sensorPosition: MapPosition? = newestKnownPosition(trail),
     alertSettings: AlertSettings,
     isSirenPlaying: Boolean,
     onUpdateAlertSettings: (AlertSettings) -> Unit,
@@ -687,8 +691,6 @@ fun MonitorScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val sensorTrail = remember(trail) { knownPositions(trail) }
-    val sensorPosition = sensorTrail.firstOrNull()
     // The Monitor phone's own trail in pieces too: its 1200 m cell fixes and fixes hours apart drew spikes (ISSUE-NOV26.29-O164).
     val localSegments = remember(localTrail) { trailSegments(localTrail) }
     val breaches = remember(trail) { geofenceBreaches(trail) }
@@ -707,7 +709,7 @@ fun MonitorScreen(
     }
 
     // Overlays
-    LaunchedEffect(remoteHudState.isPeerActive, trail, localTrail, localPosition, geofence, isEditingHome, isEditingRadius,
+    LaunchedEffect(remoteHudState.isPeerActive, trail, sensorPosition, localTrail, localPosition, geofence, isEditingHome, isEditingRadius,
         isFenceVisible, isJumpsVisible, isBreachesVisible) {
         mapView.overlays.clear()
         mapView.overlays.add(scaleBar)
@@ -788,17 +790,16 @@ fun MonitorScreen(
             mapView.overlays.add(localMarker)
         }
 
-        if (sensorTrail.isNotEmpty()) {
-            // One line per piece, so jumps, coarse fixes and outages draw no straight lines (ISSUE-NOV25.22-O153).
-            sensorSegments.forEach { segment ->
-                mapView.overlays.add(Polyline().apply {
-                    setPoints(segment.map { GeoPoint(it.lat, it.lng) })
-                    outlinePaint.color = SENSOR_MARKER_COLOR // the trail in the Sensor's dot color (SIMP-NOV17.6-S1)
-                    outlinePaint.strokeWidth = 5f
-                })
-            }
+        // One line per piece, so jumps, coarse fixes and outages draw no straight lines (ISSUE-NOV25.22-O153).
+        sensorSegments.forEach { segment ->
+            mapView.overlays.add(Polyline().apply {
+                setPoints(segment.map { GeoPoint(it.lat, it.lng) })
+                outlinePaint.color = SENSOR_MARKER_COLOR // the trail in the Sensor's dot color (SIMP-NOV17.6-S1)
+                outlinePaint.strokeWidth = 5f
+            })
+        }
 
-            val latest = sensorTrail.first()
+        sensorPosition?.let { latest ->
             val marker = Marker(mapView).apply {
                 position = GeoPoint(latest.lat, latest.lng)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
@@ -879,7 +880,7 @@ fun MonitorScreen(
                 })
             }
 
-            if (sensorTrail.isEmpty()) {
+            if (sensorPosition == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("Waiting for Telemetry...", color = Color.Gray, fontWeight = FontWeight.Medium)
                 }
@@ -967,8 +968,8 @@ fun MonitorScreen(
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(MAP_BUTTON_GAP)) {
-                            // Filled while a span shortens a trail, so a shortened map is not taken for a lost trail.
-                            val isSpanActive = mapSpan.span != MapSpan.ALL
+                            // Filled while a trail is shortened or hidden, so the map is not taken for a lost trail.
+                            val isSpanActive = mapSpan.isActive
                             MapToolButton(
                                 label = mapSpan.buttonLabel,
                                 symbol = "◷",

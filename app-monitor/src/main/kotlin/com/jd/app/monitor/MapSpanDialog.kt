@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /**
- * The map's SPAN (ISSUE-DEC3.1-O197): how much of the trails is drawn, and for whose trail. Each tap applies at once;
+ * The map's SPAN (ISSUE-DEC3.1-O197): how much of the trails is drawn, and which trails (O198). Each tap applies at once;
  * nothing is deleted, unlike CLEAR.
  */
 @Composable
@@ -32,10 +32,10 @@ fun MapSpanDialog(choice: MapSpanChoice, onChoice: (MapSpanChoice) -> Unit, onDi
                         ChoiceRow(option.label, option == choice.span) { onChoice(choice.copy(span = option)) }
                     }
                 }
-                Text("Trails to shorten", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                Text("Trails to show", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                 Column(Modifier.selectableGroup()) {
                     TrailScope.entries.forEach { option ->
-                        ChoiceRow(option.label, option == choice.scope) { onChoice(choice.copy(scope = option)) }
+                        ChoiceRow(option.showLabel, option == choice.scope) { onChoice(choice.copy(scope = option)) }
                     }
                 }
                 Text("Display only: no row is deleted.", style = MaterialTheme.typography.bodySmall)

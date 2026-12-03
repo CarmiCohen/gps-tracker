@@ -26,17 +26,34 @@ enum class MapSpan(val label: String, val spanMs: Long?) {
     ALL("All", null)
 }
 
-/** The map's SPAN choice (ISSUE-DEC3.1-O197): how far back, and for whose trail; a trail out of [scope] is drawn whole. */
+/**
+ * The map's SPAN choice (ISSUE-DEC3.1-O197): how far back, and which trails are shown; a trail out of [scope] is not
+ * drawn (ISSUE-DEC3.3-O198). The device markers do not follow it.
+ */
 data class MapSpanChoice(val span: MapSpan = MapSpan.ALL, val scope: TrailScope = TrailScope.BOTH) {
 
-    /** The oldest time drawn of this phone's trail ([own]) or the Sensor's, or null when all of it is drawn. */
-    fun sinceMs(own: Boolean, nowMs: Long): Long? {
-        val inScope = if (own) scope.own else scope.sensor
-        return span.spanMs?.takeIf { inScope }?.let { nowMs - it }
-    }
+    /** Whether this phone's trail ([own]) or the Sensor's is drawn. */
+    fun shows(own: Boolean): Boolean = if (own) scope.own else scope.sensor
 
-    /** The map button's label, such as `SPAN` or `6 h`. */
-    val buttonLabel: String get() = if (span == MapSpan.ALL) "SPAN" else span.label
+    /** The oldest time drawn of a shown trail, or null when all of it is drawn. */
+    fun sinceMs(nowMs: Long): Long? = span.spanMs?.let { nowMs - it }
+
+    /** The rows drawn of this phone's trail ([own]) or the Sensor's: none when hidden, else those within the span. */
+    fun drawn(rows: List<TrailEntity>, own: Boolean, nowMs: Long): List<TrailEntity> =
+        if (shows(own)) rows.drawnSince(sinceMs(nowMs)) else emptyList()
+
+    /** Whether the map shows less than all of both trails, so the button is filled. */
+    val isActive: Boolean get() = this != MapSpanChoice()
+
+    /** The map button's label: `SPAN` for all of both trails, else the span, such as `6 h` or `All`. */
+    val buttonLabel: String get() = if (isActive) span.label else "SPAN"
+}
+
+/** The SPAN dialog's names for the trails shown (ISSUE-DEC3.3-O198). */
+val TrailScope.showLabel: String get() = when (this) {
+    TrailScope.BOTH -> "Both trails"
+    TrailScope.SENSOR -> "The Sensor's trail"
+    TrailScope.OWN -> "This phone's trail"
 }
 
 /** The rows from [sinceMs] on, so the drawn line and its breach and jump markers follow the span; all rows when null. */

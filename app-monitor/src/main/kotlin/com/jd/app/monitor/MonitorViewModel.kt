@@ -350,14 +350,24 @@ class MonitorViewModel @Inject constructor(
 
     /** Only the rows within the map's span, for this phone's trail ([own]) or the Sensor's (ISSUE-DEC3.1-O197). */
     private fun Flow<List<TrailEntity>>.withinMapSpan(own: Boolean): Flow<List<TrailEntity>> =
-        combine(this, mapSpan, spanTicks) { rows, choice, _ -> rows.drawnSince(choice.sinceMs(own, System.currentTimeMillis())) }
+        combine(this, mapSpan, spanTicks) { rows, choice, _ -> choice.drawn(rows, own, System.currentTimeMillis()) }
 
+    /** The Sensor's stored trail, newest first, before the map's span. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val trail: StateFlow<List<TrailEntity>> = identityManager.targetId
+    private val storedTrail: SharedFlow<List<TrailEntity>> = identityManager.targetId
         .filterNotNull()
         .flatMapLatest { id ->
             repository.getMapTrail(id)
         }
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
+
+    /** The Sensor's marker: its newest known position whatever the span (ISSUE-DEC3.3-O198). */
+    val sensorPosition: StateFlow<MapPosition?> = storedTrail
+        .map { newestKnownPosition(it) }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val trail: StateFlow<List<TrailEntity>> = storedTrail
         .withinMapSpan(own = false)
         .atUiRate()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
