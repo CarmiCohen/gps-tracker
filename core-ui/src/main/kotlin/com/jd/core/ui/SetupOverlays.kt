@@ -134,24 +134,27 @@ fun CleanSetupOverlay(
 /** The Monitor's Phone Setup items, in screen order. */
 enum class MonitorSetupItem {
     LOCATION, BATTERY_UNRESTRICTED, KEEP_WHEN_UNUSED, SAMSUNG_NEVER_SLEEPING, NOTIFICATIONS, DND_ACCESS,
-    FULL_SCREEN_INTENT, HOME_POINTS
+    FULL_SCREEN_INTENT, OVERLAY, HOME_POINTS
 }
 
 /**
  * The items this phone shows (ISSUE-NOV29.36-O177): the unused-app pause exists from Android 11, the full-screen page
  * from Android 14, the sleeping-apps lists on Samsung only; an item without an action is left out (ISSUE-NOV10.8-O76).
+ * The overlay item from Android 10, where a background app first needs it to open its alarm screen (ISSUE-DEC2.3-O191).
  */
 fun monitorSetupItems(
     sdkInt: Int = Build.VERSION.SDK_INT,
     manufacturer: String = Build.MANUFACTURER,
     hasAppInfo: Boolean = true,
     hasSamsungBattery: Boolean = true,
-    hasMap: Boolean = true
+    hasMap: Boolean = true,
+    hasOverlay: Boolean = true
 ): List<MonitorSetupItem> = MonitorSetupItem.entries.filter { item ->
     when (item) {
         MonitorSetupItem.KEEP_WHEN_UNUSED -> hasAppInfo && sdkInt >= Build.VERSION_CODES.R
         MonitorSetupItem.SAMSUNG_NEVER_SLEEPING -> hasSamsungBattery && manufacturer.equals("samsung", ignoreCase = true)
         MonitorSetupItem.FULL_SCREEN_INTENT -> sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        MonitorSetupItem.OVERLAY -> hasOverlay && sdkInt >= Build.VERSION_CODES.Q
         MonitorSetupItem.HOME_POINTS -> hasMap
         else -> true
     }
@@ -170,14 +173,16 @@ fun PhoneSetupOverlay(
     homePointsCount: Int = 0,
     onOpenMap: (() -> Unit)? = null,
     onOpenAppInfo: (() -> Unit)? = null,
-    onOpenSamsungBattery: (() -> Unit)? = null
+    onOpenSamsungBattery: (() -> Unit)? = null,
+    onOpenOverlaySettings: (() -> Unit)? = null
 ) {
     val manufacturer = remember { Build.MANUFACTURER.uppercase() }
     val model = remember { Build.MODEL.uppercase() }
     val items = monitorSetupItems(
         hasAppInfo = onOpenAppInfo != null,
         hasSamsungBattery = onOpenSamsungBattery != null,
-        hasMap = onOpenMap != null
+        hasMap = onOpenMap != null,
+        hasOverlay = onOpenOverlaySettings != null
     )
 
     Surface(
@@ -250,7 +255,6 @@ fun PhoneSetupOverlay(
                         onClick = { onOpenSamsungBattery?.invoke() },
                         icon = Icons.Default.Settings
                     )
-                    // No "Appear on top" item: the alarm screen opens by its full-screen notification, not an overlay (ISSUE-NOV29.35-O175).
                     MonitorSetupItem.NOTIFICATIONS -> SetupGuideSection(
                         title = "$n. Notifications",
                         description = "Shows the running session and the alarms. The 'GPS Monitor' notification page opens:\n" +
@@ -279,6 +283,16 @@ fun PhoneSetupOverlay(
                         buttonText = "Open Full-Screen Setting",
                         onClick = onOpenFullScreenIntentSettings,
                         icon = Icons.Default.Lock
+                    )
+                    // O191: on a phone in use, Android opens the alarm screen only for an app allowed to appear on top.
+                    MonitorSetupItem.OVERLAY -> SetupGuideSection(
+                        title = "$n. Appear on Top",
+                        description = "Lets an alarm open its screen while you use another app. The 'Appear on top' page opens (on some phones 'Display over other apps'):\n" +
+                            "1. Turn on the switch for GPS Monitor.\n" +
+                            "2. Press Back to return here.",
+                        buttonText = "Open Appear on Top",
+                        onClick = { onOpenOverlaySettings?.invoke() },
+                        icon = Icons.Default.Warning
                     )
                     MonitorSetupItem.HOME_POINTS -> SetupGuideSection(
                         title = "$n. Home Points & Geofence Definition",

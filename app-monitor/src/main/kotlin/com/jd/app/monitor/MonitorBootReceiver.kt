@@ -1,8 +1,10 @@
 package com.jd.app.monitor
 
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.content.ContextCompat
 import com.jd.core.network.ForensicIdentityManager
 import com.jd.core.shared.SystemLogger
@@ -33,7 +35,7 @@ class MonitorBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in START_ACTIONS) return
         val identityManager = EntryPointAccessors.fromApplication(context.applicationContext, Dependencies::class.java).identityManager()
-        val reason = if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) "App update" else "System reboot"
+        val reason = startReason(intent.action, wasForceStopped(context))
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -52,7 +54,20 @@ class MonitorBootReceiver : BroadcastReceiver() {
         }
     }
 
+    /** Android 15 also sends `BOOT_COMPLETED` to an app leaving the stopped state; its process start tells the two apart. */
+    private fun wasForceStopped(context: Context): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM &&
+            context.getSystemService(ActivityManager::class.java)
+                ?.getHistoricalProcessStartReasons(1)?.firstOrNull()?.wasForceStopped() == true
+
     companion object {
+        /** The log's name for what started the session (ISSUE-DEC2.3-O191: a force-stop was logged as a reboot). */
+        fun startReason(action: String?, wasForceStopped: Boolean): String = when {
+            action == Intent.ACTION_MY_PACKAGE_REPLACED -> "App update"
+            wasForceStopped -> "Start after a force-stop"
+            else -> "System reboot"
+        }
+
         /** The broadcasts after which the session starts itself; the manifest declares the same. */
         val START_ACTIONS = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)
 

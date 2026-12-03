@@ -6,6 +6,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -105,6 +107,7 @@ class MonitorAlarmEngine @Inject constructor(
                 _alarms.value = book
                 if (book.needsSiren != previous.needsSiren) sirenEpisode(book.needsSiren, this@launch)
                 showNotification(book)
+                openAlarmScreenIfInUse(previous, book)
             }.launchIn(this)
 
             combine(
@@ -187,6 +190,24 @@ class MonitorAlarmEngine @Inject constructor(
         sirenTest.value = !sirenTest.value
     }
 
+    /**
+     * ISSUE-DEC2.3-O191: on a phone in use, Android shows the full-screen notification only as a heads-up, so a new alarm
+     * opens its screen itself; Android allows that from the background only with the overlay access ("Appear on top").
+     */
+    private fun openAlarmScreenIfInUse(previous: AlarmBook, book: AlarmBook) {
+        val isInUse = context.getSystemService(PowerManager::class.java)?.isInteractive == true
+        when (alarmScreenStart(previous, book, isInUse, Settings.canDrawOverlays(context))) {
+            AlarmScreenStart.NONE -> Unit
+            AlarmScreenStart.OPEN -> try {
+                context.startActivity(Intent(context, AlarmOverlayActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: RuntimeException) {
+                SystemLogger.w("Alarm", "Alarm screen could not open: ${e.message}")
+            }
+            AlarmScreenStart.NO_ACCESS ->
+                eventLog.record(EventLevel.WARNING, "Alarm screen not opened: 'Appear on top' is off (Phone Setup)")
+        }
+    }
+
     @SuppressLint("MissingPermission")
     private fun showNotification(book: AlarmBook) {
         val manager = NotificationManagerCompat.from(context)
@@ -219,5 +240,22 @@ class MonitorAlarmEngine @Inject constructor(
 
     private companion object {
         const val ALARM_NOTIFICATION_ID = 2001
+    }
+}
+
+/** What the engine does with the alarm screen when the book changes (ISSUE-DEC2.3-O191). */
+enum class AlarmScreenStart { NONE, OPEN, NO_ACCESS }
+
+/**
+ * Opens the alarm screen when an alarm type became pending (newly raised, or raised again after an acknowledgement) while
+ * the phone is in use; with the screen off the full-screen notification opens it. Without the overlay access Android
+ * would block the start, so the engine reports that instead.
+ */
+fun alarmScreenStart(previous: AlarmBook, book: AlarmBook, isInUse: Boolean, canAppearOnTop: Boolean): AlarmScreenStart {
+    val newTypes = book.pending.map { it.type }.toSet() - previous.pending.map { it.type }.toSet()
+    return when {
+        newTypes.isEmpty() || !isInUse -> AlarmScreenStart.NONE
+        canAppearOnTop -> AlarmScreenStart.OPEN
+        else -> AlarmScreenStart.NO_ACCESS
     }
 }

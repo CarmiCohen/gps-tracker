@@ -139,8 +139,8 @@ class SetupNavigationTest {
         composeRule.onNodeWithText("2. Choose 'Allow all the time'.", substring = true).assertExists()
         composeRule.onNodeWithText("Allow only while using the app", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Allow All the Time").assertExists()
-        // ISSUE-NOV29.35-O175: no overlay permission, which the Monitor does not declare.
-        composeRule.onNodeWithText("Open Appear on Top").assertDoesNotExist()
+        // ISSUE-DEC2.3-O191: the overlay access, so an alarm opens its screen on a phone in use.
+        composeRule.onNodeWithText("Open Appear on Top").assertExists()
         composeRule.onNodeWithText("Allow Unrestricted").assertExists()
         composeRule.onNodeWithText("Open Notification Settings").assertExists()
         Espresso.pressBack()

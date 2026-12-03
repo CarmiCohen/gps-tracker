@@ -12,8 +12,8 @@ enum class SetupTarget { PACKAGE_URI, PACKAGE_EXTRA, LIST }
 
 /**
  * The settings screen behind each Phone Setup button (ISSUE-NOV25.25-O159): this app's own page where Android has one,
- * the system list where it does not (Do not disturb access). No overlay screen: the Monitor does not declare
- * `SYSTEM_ALERT_WINDOW`; its alarm screen opens by a full-screen notification (ISSUE-NOV29.35-O175).
+ * the system list where it does not (Do not disturb access). The overlay page ("Appear on top") lets the alarm screen
+ * open while another app is in use (ISSUE-DEC2.3-O191).
  */
 @SuppressLint("BatteryLife") // The Monitor keeps its relay link and alarms all the time.
 enum class MonitorSetupScreen(val action: String, val target: SetupTarget) {
@@ -23,6 +23,7 @@ enum class MonitorSetupScreen(val action: String, val target: SetupTarget) {
     NOTIFICATIONS(Settings.ACTION_APP_NOTIFICATION_SETTINGS, SetupTarget.PACKAGE_EXTRA),
     DND_ACCESS(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, SetupTarget.LIST),
     FULL_SCREEN_INTENT(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, SetupTarget.PACKAGE_URI),
+    OVERLAY(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, SetupTarget.PACKAGE_URI),
     // Samsung's Battery page, with its sleeping-apps lists (ISSUE-NOV29.36-O177); other phones get App info.
     SAMSUNG_BATTERY("com.samsung.android.sm.ACTION_BATTERY", SetupTarget.LIST);
 

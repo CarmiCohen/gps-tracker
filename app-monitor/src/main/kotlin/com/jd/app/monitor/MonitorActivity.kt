@@ -643,6 +643,7 @@ fun MonitorScreen(
             onOpenMap = { isEditingHome = true },
             onOpenAppInfo = { context.openSetupScreen(MonitorSetupScreen.APP_INFO) },
             onOpenSamsungBattery = { context.openSetupScreen(MonitorSetupScreen.SAMSUNG_BATTERY) },
+            onOpenOverlaySettings = { context.openSetupScreen(MonitorSetupScreen.OVERLAY) },
             onClose = { showPhoneSetupOverlay = false }
         )
         return

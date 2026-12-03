@@ -34,10 +34,11 @@ class MonitorSetupScreenTest {
         }
     }
 
-    /** ISSUE-NOV29.35-O175: no button opens the overlay list, where the Monitor (no SYSTEM_ALERT_WINDOW) is never listed. */
+    /** ISSUE-DEC2.3-O191 (replaces O175's no-overlay test): the overlay button opens this app's own "Appear on top" switch. */
     @Test
-    fun noButtonOpensTheOverlayList() {
-        assertFalse(MonitorSetupScreen.entries.any { it.action == Settings.ACTION_MANAGE_OVERLAY_PERMISSION })
+    fun overlayOpensThisAppsOwnAppearOnTopPage() {
+        assertEquals(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, MonitorSetupScreen.OVERLAY.action)
+        assertEquals(SetupTarget.PACKAGE_URI, MonitorSetupScreen.OVERLAY.target)
     }
 
     /** ISSUE-NOV29.36-O176: the Location button asks for `Allow all the time` only where the request opens a page. */

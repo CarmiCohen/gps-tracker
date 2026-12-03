@@ -1,5 +1,6 @@
 package com.jd.app.monitor
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,5 +25,13 @@ class MonitorBootReceiverTest {
         assertFalse(MonitorBootReceiver.startsSessionOn(null, "T2"))
         assertFalse(MonitorBootReceiver.startsSessionOn("android.intent.action.PACKAGE_REPLACED", "T2"))
         assertFalse(MonitorBootReceiver.startsSessionOn("android.intent.action.LOCKED_BOOT_COMPLETED", "T2"))
+    }
+
+    /** ISSUE-DEC2.3-O191: Android 15's `BOOT_COMPLETED` after a force-stop is not logged as a reboot. */
+    @Test
+    fun theLogNamesWhatStartedTheSession() {
+        assertEquals("System reboot", MonitorBootReceiver.startReason("android.intent.action.BOOT_COMPLETED", wasForceStopped = false))
+        assertEquals("Start after a force-stop", MonitorBootReceiver.startReason("android.intent.action.BOOT_COMPLETED", wasForceStopped = true))
+        assertEquals("App update", MonitorBootReceiver.startReason("android.intent.action.MY_PACKAGE_REPLACED", wasForceStopped = false))
     }
 }
