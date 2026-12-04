@@ -1,10 +1,17 @@
 package com.jd.app.monitor
 
+import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.GeofenceConfig
+import com.jd.core.shared.activePlacement
 import com.jd.core.shared.durationText
+import com.jd.core.shared.lightLimitLabel
+import com.jd.core.shared.noiseLimitLabel
+import com.jd.core.shared.tamperLimitLabel
+import com.jd.core.shared.tiltLimitLabel
+import com.jd.core.shared.vibrationLimitLabel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -18,8 +25,9 @@ data class LoggedEvent(val level: EventLevel, val message: String, val atMs: Lon
 
 /**
  * The events between two alarm books (ISSUE-NOV10.8-O84): each newly raised alarm, and each condition that no longer
- * holds, whether it cleared or its alarm was switched off; and the tracker going offline or returning, also with its
- * alarm switched off or muted (ISSUE-NOV15.4-O98 part 2). Acknowledgements are recorded where the user gives them.
+ * holds; and the tracker going offline or returning (ISSUE-NOV15.4-O98 part 2). Acknowledgements are recorded where
+ * the user gives them. An alarm raised silent (Silent, or its switch off) reads `Alarm: <type> (silent)`, so the list
+ * tells which alarms sounded (ISSUE-DEC4.0-O200).
  * An end is a detail (ISSUE-NOV23.4-O139): the list shows the alarm, and its end only under All. The end of a state
  * alarm at [nowMs] says how long its condition held (ISSUE-NOV25.22-O147): `Ended: <type>, for 3 min 5 s`; an event
  * alarm's condition holds only for its one telemetry row, so its end names no length. The sit's holds for the Sensor's
@@ -32,10 +40,10 @@ data class LoggedEvent(val level: EventLevel, val message: String, val atMs: Lon
 fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<LoggedEvent> {
     val known = previous.alarms.mapTo(HashSet()) { it.type to it.raisedAtMs }
     val raised = current.alarms.filter { (it.type to it.raisedAtMs) !in known }
-        .map { LoggedEvent(EventLevel.ALARM, alarmMessage(it.type), kind = it.type.name) }
+        .map { LoggedEvent(EventLevel.ALARM, raisedMessage(it), kind = it.type.name) }
     val acknowledged = previous.alarms.filter { it.isAcknowledged }.mapTo(HashSet()) { it.type to it.raisedAtMs }
     val repeated = current.alarms.filter { !it.isAcknowledged && (it.type to it.raisedAtMs) in acknowledged }
-        .map { LoggedEvent(EventLevel.ALARM, "${alarmMessage(it.type)}, again: ${it.type.repeatCause}", kind = it.type.name) }
+        .map { LoggedEvent(EventLevel.ALARM, "${raisedMessage(it)}, again: ${it.type.repeatCause}", kind = it.type.name) }
     val ended = previous.alarms.filter { it.isActive && it.type !in current.conditions }.sortedBy { it.type.ordinal }
         .map { alarm ->
             val sitEnd = current.sitEnd?.takeIf { alarm.type == AlarmType.SIT_ALERT }
@@ -64,6 +72,8 @@ fun trackerLinkEvent(previous: Boolean?, current: Boolean?): LoggedEvent? = when
 
 fun alarmMessage(type: AlarmType): String = "$ALARM_PREFIX${type.title}"
 
+private fun raisedMessage(alarm: Alarm): String = alarmMessage(alarm.type) + if (alarm.isSilent) SILENT_SUFFIX else ""
+
 /**
  * The type of a Monitor alarm's raise (an ALARM event) or end (a DETAIL event) by its kind (ISSUE-DEC1.2-O185); an
  * event recorded before the kind is read by its text. Null for any other event.
@@ -91,8 +101,8 @@ const val ECHO_BEFORE_MS = 60_000L
 
 /**
  * The Sensor alarms the Monitor answered with its own alarm of the same kind (ISSUE-NOV23.4-O139), listed only under
- * All, so an alarm shows as one line, the Monitor's. A Sensor alarm the Monitor did not answer (switched off, muted,
- * or learned after the alarm window) stays listed, and so does one from a Sensor before Nov23.4, which names no kind.
+ * All, so an alarm shows as one line, the Monitor's. A Sensor alarm the Monitor did not answer (learned after the
+ * alarm window) stays listed, and so does one from a Sensor before Nov23.4, which names no kind.
  */
 fun echoedSensorAlarms(events: List<EventEntry>): Set<String> {
     val raised = events.filter { it.source == EventSource.MONITOR && it.level == EventLevel.ALARM }
@@ -158,9 +168,70 @@ private fun recordedLength(message: String): String? =
 private fun shortTime(timeMs: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timeMs))
 
 private const val ALARM_PREFIX = "Alarm: "
+private const val SILENT_SUFFIX = " (silent)"
 private const val ENDED_PREFIX = "Ended: "
 private const val ACKNOWLEDGED_PREFIX = "Acknowledged: "
 private const val LENGTH_PREFIX = ", for "
+
+/**
+ * One line naming what a save changed in the alert and siren settings, or null when nothing listed changed
+ * (ISSUE-DEC4.0-O201): `Settings: Silent on, Tilt Angle Detection Sensor off`, so the Events tell why alarms went
+ * silent or loud. The volumes and the traffic plan, saved at each slider step or typed digit, are left out.
+ */
+fun settingsChangeEvent(before: AlertSettings, after: AlertSettings): LoggedEvent? {
+    val changes = SETTING_TEXTS.mapNotNull { (label, text) -> text(after).takeIf { it != text(before) }?.let { "$label $it" } }
+    return changes.takeIf { it.isNotEmpty() }?.let { LoggedEvent(EventLevel.INFO, "$SETTINGS_PREFIX${it.joinToString()}") }
+}
+
+/** The home radius set on this Monitor, when it changed (ISSUE-DEC4.0-O201). */
+fun radiusChangeEvent(before: GeofenceConfig, after: GeofenceConfig): LoggedEvent? =
+    after.radiusMeters.toInt().takeIf { it != before.radiusMeters.toInt() }
+        ?.let { LoggedEvent(EventLevel.INFO, "${SETTINGS_PREFIX}Home radius $it m") }
+
+private fun onOff(isOn: Boolean): String = if (isOn) "on" else "off"
+
+/** Each listed setting as the Events name it, and its value as text; the labels follow the settings screens. */
+private val SETTING_TEXTS: List<Pair<String, (AlertSettings) -> String>> = listOf(
+    "Silent" to { onOff(it.globalMute) },
+    "Local Internet Offline" to { onOff(it.localInternet) },
+    "Relay Server Disconnected" to { onOff(it.relayConnection) },
+    "Peer Connection Offline" to { onOff(it.serverConnection) },
+    "GNSS Signal Loss" to { onOff(it.signalLoss) },
+    "Jammer / GPS Jump Detection" to { onOff(it.jammerDetection) },
+    "Geofence Boundary Breach" to { onOff(it.distance) },
+    "GPS Telemetry Stall" to { onOff(it.gpsStalling) },
+    "Long Telemetry Time Gap" to { onOff(it.longTimeGap) },
+    "Power Disconnected" to { onOff(it.power) },
+    "Low Battery Level" to { onOff(it.lowBattery) },
+    "Steep Battery Discharge" to { onOff(it.batteryHealth) },
+    "High Device Temperature" to { onOff(it.highTemperature) },
+    "System Storage Space Low" to { onOff(it.systemStorageLow) },
+    "Tamper Suspected" to { onOff(it.tamperSuspicion) },
+    "Tamper score limit" to { tamperLimitLabel(it.tamperSensitivity) },
+    "Sit / Seat Occupied Sensor" to { onOff(it.sitAlert) },
+    "Placement" to { it.activePlacement().label },
+    "Tamper / Vibration Sensor" to { onOff(it.tamperAlert) },
+    "Vibration limit" to { vibrationLimitLabel(it.vibrationSensitivity) },
+    "Tilt Angle Detection Sensor" to { onOff(it.tiltAlert) },
+    "Tilt limit" to { tiltLimitLabel(it.tiltSensitivity) },
+    "Use Microphone" to { onOff(it.useMicrophone) },
+    "Acoustic / Microphone Noise Sensor" to { onOff(it.acousticAlert) },
+    "Noise limit" to { noiseLimitLabel(it.noiseSensitivity) },
+    "Ambient Light Sensor" to { onOff(it.lightAlert) },
+    "Light limit" to { lightLimitLabel(it.lightSensitivity) },
+    "Lift / Height Change Sensor" to { onOff(it.liftAlert) },
+    "Siren wave" to { it.sirenType },
+    "Haptic vibration" to { onOff(it.vibrationEnabled) },
+    "Override Do Not Disturb" to { onOff(it.overrideSilence) },
+    "Maximum volume" to { onOff(it.useMaxVolume) },
+    "Volume" to { if (it.useCustomVolume) "custom" else "system" },
+    "State alarms sound" to { onOff(it.stateStyle.sound) },
+    "State alarms vibration" to { onOff(it.stateStyle.vibrate) },
+    "Event alarms sound" to { onOff(it.eventStyle.sound) },
+    "Event alarms vibration" to { onOff(it.eventStyle.vibrate) }
+)
+
+private const val SETTINGS_PREFIX = "Settings: "
 
 /** This Monitor took a newer shared set of Home Points from the Sensor or another Monitor (ISSUE-NOV22.7-O134). */
 fun sharedHomePointsEvent(config: GeofenceConfig): LoggedEvent =

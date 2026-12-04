@@ -33,6 +33,48 @@ class MonitorEventsTest {
         assertEquals("A condition that still holds records nothing", emptyList<LoggedEvent>(), alarmEvents(raised, again, 2_000L))
     }
 
+    /** ISSUE-DEC4.0-O200: an alarm raised under Silent, or with its switch off, is recorded and marked silent. */
+    @Test
+    fun `a silent alarm is recorded as silent, and Silent ends no alarm`() {
+        val silent = settings.copy(globalMute = true)
+        val raised = AlarmBook().update(setOf(AlarmType.GEOFENCE_BREACH), silent, nowMs = 1_000L)
+        assertEquals(
+            listOf(LoggedEvent(EventLevel.ALARM, "Alarm: Geofence boundary breach (silent)", kind = AlarmType.GEOFENCE_BREACH.name)),
+            alarmEvents(AlarmBook(), raised, 1_000L)
+        )
+        val switchedOff = AlarmBook().update(setOf(AlarmType.TILT_ALERT), settings.copy(tiltAlert = false), nowMs = 1_000L)
+        assertEquals("Alarm: Tracker tilted (silent)", alarmEvents(AlarmBook(), switchedOff, 1_000L).single().message)
+
+        val sounding = AlarmBook().update(setOf(AlarmType.GEOFENCE_BREACH), settings, nowMs = 1_000L)
+        val silenced = sounding.update(setOf(AlarmType.GEOFENCE_BREACH), silent, nowMs = 2_000L)
+        assertEquals("Silent turned on ends nothing", emptyList<LoggedEvent>(), alarmEvents(sounding, silenced, 2_000L))
+
+        val repeat = silenced.acknowledge(nowMs = 2_000L).update(setOf(AlarmType.GEOFENCE_BREACH), silent, nowMs = 2_000L + BREACH_REPEAT_MS)
+        assertEquals(
+            "Alarm: Geofence boundary breach (silent), again: still outside the home area",
+            alarmEvents(silenced.acknowledge(nowMs = 2_000L), repeat, 2_000L + BREACH_REPEAT_MS).single().message
+        )
+    }
+
+    /** ISSUE-DEC4.0-O201: each settings save records what changed, in one line. */
+    @Test
+    fun `a settings change is recorded in one line`() {
+        val changed = settings.copy(globalMute = true, tiltAlert = false, tiltSensitivity = 1.0f)
+        val event = settingsChangeEvent(settings, changed)!!
+        assertEquals(EventLevel.INFO, event.level)
+        assertEquals("Settings: Silent on, Tilt Angle Detection Sensor off, Tilt limit ${com.jd.core.shared.tiltLimitLabel(1.0f)}", event.message)
+        assertEquals("Settings: Silent off", settingsChangeEvent(changed, changed.copy(globalMute = false))!!.message)
+        assertNull("Nothing listed changed", settingsChangeEvent(settings, settings.copy(alarmVolume = 0.3f, sensorRevision = 9L)))
+    }
+
+    /** ISSUE-DEC4.0-O201: a new home radius is recorded; the same one is not. */
+    @Test
+    fun `a radius change is recorded`() {
+        val zero = GeofenceConfig(radiusMeters = 0.0)
+        assertEquals("Settings: Home radius 150 m", radiusChangeEvent(zero, zero.copy(radiusMeters = 150.0))!!.message)
+        assertNull(radiusChangeEvent(zero, zero))
+    }
+
     @Test
     fun `an ended condition is recorded, and a new raise after acknowledgement too`() {
         val raised = AlarmBook().update(setOf(AlarmType.TILT_ALERT), settings, nowMs = 1_000L)

@@ -44,6 +44,24 @@ class SirenEpisodeTest {
         assertEquals(SirenEpisodeChange.NONE, sirenEpisodeChange(both, book(pending(AlarmType.TILT_ALERT))))
     }
 
+    /** ISSUE-DEC4.0-O200: a silent alarm is shown and recorded, but starts no siren. */
+    @Test
+    fun aSilentAlarmStartsNoEpisode() {
+        assertEquals(SirenEpisodeChange.NONE, sirenEpisodeChange(none, book(pending(AlarmType.TILT_ALERT).copy(isSilent = true))))
+        val tilt = book(pending(AlarmType.TILT_ALERT))
+        val withSilentPower = book(pending(AlarmType.TILT_ALERT), pending(AlarmType.POWER_DISCONNECTED).copy(isSilent = true))
+        assertEquals("An older sounding alarm is not sounded again", SirenEpisodeChange.NONE, sirenEpisodeChange(tilt, withSilentPower))
+    }
+
+    /** ISSUE-DEC4.0-O200: Silent turned on ends the episode; turned off again, it starts none for the waiting alarms. */
+    @Test
+    fun silentOnEndsTheEpisodeAndSilentOffStartsNone() {
+        val tilt = book(pending(AlarmType.TILT_ALERT))
+        val silenced = book(pending(AlarmType.TILT_ALERT).copy(isSilent = true))
+        assertEquals(SirenEpisodeChange.END, sirenEpisodeChange(tilt, silenced))
+        assertEquals(SirenEpisodeChange.NONE, sirenEpisodeChange(silenced, tilt))
+    }
+
     @Test
     fun theEpisodeEndsWhenNothingIsPending() {
         val tilt = book(pending(AlarmType.TILT_ALERT))

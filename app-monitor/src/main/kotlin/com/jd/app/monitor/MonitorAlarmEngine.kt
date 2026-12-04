@@ -42,8 +42,8 @@ import kotlinx.coroutines.flow.flow
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Raises the Monitor alarms while a tracker is paired: it keeps the [AlarmBook], sounds the siren while any alarm
- * is unacknowledged, and shows the full-screen alarm notification. Started by [MonitorSessionService], so alarms
+ * Raises the Monitor alarms while a tracker is paired: it keeps the [AlarmBook], sounds the siren for the
+ * unacknowledged alarms that are not silent, and shows the full-screen alarm notification for every one. Started by [MonitorSessionService], so alarms
  * work with the screen off or the app in the background.
  *
  * It reads the tracker's rows from the relay connection and, for alarm rows, from [PushedRows] as well
@@ -66,7 +66,8 @@ class MonitorAlarmEngine @Inject constructor(
     private val sirenTest = MutableStateFlow(false)
     val isSirenOn: StateFlow<Boolean> = siren.isPlaying
 
-    private val sirenTimedOut = MutableStateFlow(false)
+    // True outside a siren episode: before the first, and after its 30 s, Silence, or its end (ISSUE-DEC4.0-O200).
+    private val isEpisodeOver = MutableStateFlow(true)
     private var sirenTimeoutJob: Job? = null
 
     private val quietUntilMs = MutableStateFlow<Long?>(null)
@@ -115,13 +116,13 @@ class MonitorAlarmEngine @Inject constructor(
             }.launchIn(this)
 
             combine(
-                _alarms.map { book -> book.pending.mapTo(mutableSetOf()) { it.type } }.distinctUntilChanged(),
-                sirenTimedOut,
+                _alarms.map { book -> book.sounding.mapTo(mutableSetOf()) { it.type } }.distinctUntilChanged(),
+                isEpisodeOver,
                 sirenTest,
                 quietUntilMs,
                 dataStore.alertSettings
-            ) { pending, timedOut, testing, quietUntil, settings ->
-                sirenSoundNow(pending, timedOut, testing, isQuietAt(quietUntil, System.currentTimeMillis()), settings)
+            ) { sounding, episodeOver, testing, quietUntil, settings ->
+                sirenSoundNow(sounding, episodeOver, testing, isQuietAt(quietUntil, System.currentTimeMillis()), settings)
             }.distinctUntilChanged().onEach { sound ->
                 if (sound != null) siren.play(sound) else siren.stop()
             }.launchIn(this)
@@ -129,17 +130,21 @@ class MonitorAlarmEngine @Inject constructor(
     }
 
     /**
-     * Starts or ends a siren episode: each one sounds for at most 30 s. The timed-out flag is cleared only when an
-     * episode starts, never when one ends, so the siren never sees "needed and not timed out" from a book that is
-     * about to be acknowledged (ISSUE-NOV10.7-O75: an acknowledgement after the 30 s used to chirp the siren).
+     * Starts or ends a siren episode: each one sounds for at most 30 s. The over flag is cleared only when an episode
+     * starts, so the siren never sees "needed and not over" from a book that is about to be acknowledged
+     * (ISSUE-NOV10.7-O75: an acknowledgement after the 30 s used to chirp the siren). An ended episode is over, so
+     * alarms that stop being silent later (Silent turned off) start no siren without a limit (ISSUE-DEC4.0-O200).
      */
     private fun sirenEpisode(needsSiren: Boolean, watching: CoroutineScope) {
         sirenTimeoutJob?.cancel()
-        if (!needsSiren) return
-        sirenTimedOut.value = false
+        if (!needsSiren) {
+            isEpisodeOver.value = true
+            return
+        }
+        isEpisodeOver.value = false
         sirenTimeoutJob = watching.launch {
             delay(30.seconds)
-            sirenTimedOut.value = true
+            isEpisodeOver.value = true
             eventLog.record(EventLevel.DETAIL, "Siren stopped after 30 s")
         }
     }
@@ -150,7 +155,7 @@ class MonitorAlarmEngine @Inject constructor(
         watchJob?.cancel()
         watchJob = null
         sirenTimeoutJob?.cancel()
-        sirenTimedOut.value = false
+        isEpisodeOver.value = true
         sirenTest.value = false
         siren.stop()
         _alarms.value = AlarmBook()
@@ -162,9 +167,9 @@ class MonitorAlarmEngine @Inject constructor(
      * they can be read; the next episode (a newly raised alarm, or a repeat) sounds again.
      */
     fun silence() {
-        if (_alarms.value.pending.isEmpty() || sirenTimedOut.value) return
+        if (!_alarms.value.needsSiren || isEpisodeOver.value) return
         sirenTimeoutJob?.cancel()
-        sirenTimedOut.value = true
+        isEpisodeOver.value = true
         eventLog.record(EventLevel.DETAIL, "Siren silenced")
     }
 
@@ -253,10 +258,11 @@ enum class SirenEpisodeChange { NONE, START, END }
 /**
  * A newly raised alarm (or one raised again) starts a fresh 30 s siren episode, also while older alarms are still
  * unacknowledged after their episode ran out: a power loss after an ignored tilt must sound. The episode ends when
- * nothing is pending. A growing tamper score keeps its type pending, so it starts no episode.
+ * nothing it sounds for is pending. A growing tamper score keeps its type pending, so it starts no episode; nor does
+ * a silent alarm (ISSUE-DEC4.0-O200).
  */
 fun sirenEpisodeChange(previous: AlarmBook, book: AlarmBook): SirenEpisodeChange = when {
-    book.newlyPendingTypes(previous).isNotEmpty() -> SirenEpisodeChange.START
+    book.newlySoundingTypes(previous).isNotEmpty() -> SirenEpisodeChange.START
     previous.needsSiren && !book.needsSiren -> SirenEpisodeChange.END
     else -> SirenEpisodeChange.NONE
 }

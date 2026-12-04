@@ -86,9 +86,12 @@ class NoiseDetectionOffAlarmTest {
         watch.telemetry.emit(row(noiseOff = true))
         watch.ticks.emit(Unit)
 
-        assertFalse(watch.awaitBook { it.alarms.isEmpty() }.needsSiren)
-        assertFalse(AlertSettings(acousticAlert = false).allows(AlarmType.NOISE_DETECTION_OFF))
-        assertFalse(AlertSettings(globalMute = true).allows(AlarmType.NOISE_DETECTION_OFF))
+        // Raised and recorded, without the siren (ISSUE-DEC4.0-O200).
+        val book = watch.awaitBook { book -> book.alarms.any { it.type == AlarmType.NOISE_DETECTION_OFF } }
+        assertFalse(book.needsSiren)
+        assertTrue(book.alarms.single { it.type == AlarmType.NOISE_DETECTION_OFF }.isSilent)
+        assertFalse(AlertSettings(acousticAlert = false).sounds(AlarmType.NOISE_DETECTION_OFF))
+        assertFalse(AlertSettings(globalMute = true).sounds(AlarmType.NOISE_DETECTION_OFF))
         watch.job.cancel()
     }
 

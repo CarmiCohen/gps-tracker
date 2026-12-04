@@ -97,8 +97,8 @@ class ForcedDisconnectionTest {
     fun theForcedAlarmIsTheHighestPriorityAndFollowsTheConnectionSwitch() {
         assertEquals(AlarmType.TRACKER_FORCED_OFFLINE, AlarmType.entries.first())
         assertFalse(AlarmType.TRACKER_FORCED_OFFLINE.isEvent)
-        assertFalse(AlertSettings(serverConnection = false).allows(AlarmType.TRACKER_FORCED_OFFLINE))
-        assertTrue(AlertSettings().allows(AlarmType.TRACKER_FORCED_OFFLINE))
+        assertFalse(AlertSettings(serverConnection = false).sounds(AlarmType.TRACKER_FORCED_OFFLINE))
+        assertTrue(AlertSettings().sounds(AlarmType.TRACKER_FORCED_OFFLINE))
     }
 
     // The book flow: the notice's cause, and the rows that end it.

@@ -154,12 +154,22 @@ class MonitorDataStore(private val context: Context) {
     /** The user's Home Points and radius; the Monitor is their source and the Sensor enforces them (ISSUE-NOV8.13-O51). */
     val geofence: Flow<GeofenceConfig> = context.monitorDataStore.data.map { prefs -> decodeGeofence(prefs[geofenceKey]) }
 
-    /** Applies [change] to the stored geofence and stamps a new revision, so the Sensor takes it over any older copy. */
-    suspend fun editGeofence(nowMs: Long = System.currentTimeMillis(), change: (GeofenceConfig) -> GeofenceConfig) {
+    /**
+     * Applies [change] to the stored geofence and stamps a new revision, so the Sensor takes it over any older copy;
+     * returns the geofence before and after, for the Events (ISSUE-DEC4.0-O201).
+     */
+    suspend fun editGeofence(
+        nowMs: Long = System.currentTimeMillis(),
+        change: (GeofenceConfig) -> GeofenceConfig
+    ): Pair<GeofenceConfig, GeofenceConfig> {
+        lateinit var edit: Pair<GeofenceConfig, GeofenceConfig>
         context.monitorDataStore.edit { prefs ->
             val current = decodeGeofence(prefs[geofenceKey])
-            prefs[geofenceKey] = Json.encodeToString(change(current).revisedAfter(current, nowMs))
+            val changed = change(current).revisedAfter(current, nowMs)
+            prefs[geofenceKey] = Json.encodeToString(changed)
+            edit = current to changed
         }
+        return edit
     }
 
     /**
@@ -191,11 +201,15 @@ class MonitorDataStore(private val context: Context) {
     /**
      * Stores [settings]; a change to the Sensor's part gets a new revision, so the Sensor takes it over any older copy
      * (ISSUE-NOV10.8-O83). The revision is taken from the stored settings, not from [settings], which may be stale.
+     * Returns the settings stored before, for the Events (ISSUE-DEC4.0-O201).
      */
-    suspend fun saveAlertSettings(settings: AlertSettings, nowMs: Long = System.currentTimeMillis()) {
+    suspend fun saveAlertSettings(settings: AlertSettings, nowMs: Long = System.currentTimeMillis()): AlertSettings {
+        var before = AlertSettings()
         context.monitorDataStore.edit { prefs ->
-            prefs[alertSettingsKey] = Json.encodeToString(settings.revisedAfter(decodeAlertSettings(prefs[alertSettingsKey]), nowMs))
+            before = decodeAlertSettings(prefs[alertSettingsKey])
+            prefs[alertSettingsKey] = Json.encodeToString(settings.revisedAfter(before, nowMs))
         }
+        return before
     }
 
     /** [file] with the stored settings filled in (ISSUE-NOV10.8-O80). */

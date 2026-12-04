@@ -128,10 +128,10 @@ class AcousticAlarmTest {
     }
 
     @Test
-    fun `the noise switch allows only the noise alarm`() {
+    fun `the noise switch silences only the noise alarm`() {
         val off = AlertSettings(acousticAlert = false)
-        assertFalse(off.allows(AlarmType.ACOUSTIC_ALERT))
-        assertTrue(off.allows(AlarmType.GEOFENCE_BREACH))
-        assertFalse(AlertSettings(globalMute = true).allows(AlarmType.ACOUSTIC_ALERT))
+        assertFalse(off.sounds(AlarmType.ACOUSTIC_ALERT))
+        assertTrue(off.sounds(AlarmType.GEOFENCE_BREACH))
+        assertFalse(AlertSettings(globalMute = true).sounds(AlarmType.ACOUSTIC_ALERT))
     }
 }

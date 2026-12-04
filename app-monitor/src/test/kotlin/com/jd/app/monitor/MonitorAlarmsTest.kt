@@ -185,22 +185,50 @@ class MonitorAlarmsTest {
         assertEquals(start + 2_000, back.alarms.single().raisedAtMs)
     }
 
+    /** ISSUE-DEC4.0-O200: a switch only silences its alarm; the alarm is kept, raised and recorded. */
     @Test
-    fun aSwitchedOffAlarmIsDroppedAndNotRaised() {
+    fun aSwitchedOffAlarmIsKeptAndRaisedSilent() {
         val off = settings.copy(power = false)
-        val raised = AlarmBook().update(power, settings, start)
+        val silenced = AlarmBook().update(power, settings, start).update(power, off, start + 1_000)
 
-        assertEquals(emptyList<Alarm>(), raised.update(power, off, start + 1_000).alarms)
-        assertEquals(emptyList<Alarm>(), AlarmBook().update(power, off, start).alarms)
+        assertEquals("The same alarm, kept", start, silenced.alarms.single().raisedAtMs)
+        assertTrue(silenced.alarms.single().isSilent)
+        assertEquals(listOf(AlarmType.POWER_DISCONNECTED), silenced.pending.map { it.type })
+        assertFalse("No siren", silenced.needsSiren)
+
+        val raisedSilent = AlarmBook().update(power, off, start)
+        assertTrue(raisedSilent.alarms.single().isSilent)
+        assertFalse("Switched on again: it sounds", raisedSilent.update(power, settings, start + 1_000).alarms.single().isSilent)
     }
 
+    /** ISSUE-DEC4.0-O200: Silent raises every alarm, without the siren. */
     @Test
-    fun globalMuteSilencesEveryAlarm() {
-        val muted = settings.copy(globalMute = true)
+    fun silentRaisesEveryAlarmWithoutTheSiren() {
+        val silent = settings.copy(globalMute = true)
         val all = AlarmType.entries.toSet()
+        val book = AlarmBook().update(all, settings, start).update(all, silent, start + 1_000)
 
-        assertEquals(emptyList<Alarm>(), AlarmBook().update(all, settings, start).update(all, muted, start + 1_000).alarms)
-        AlarmType.entries.forEach { assertFalse(muted.allows(it)) }
+        assertEquals(all, book.pending.mapTo(mutableSetOf()) { it.type })
+        assertTrue(book.alarms.all { it.isSilent })
+        assertFalse(book.needsSiren)
+        assertEquals(emptyList<Alarm>(), book.sounding)
+        AlarmType.entries.forEach { assertFalse(silent.sounds(it)) }
+    }
+
+    /** ISSUE-DEC4.0-O200: only a newly pending alarm that sounds starts a siren; Silent turned off starts none. */
+    @Test
+    fun onlyANewSoundingAlarmIsNewlySounding() {
+        val silent = settings.copy(globalMute = true)
+        val silentPower = AlarmBook().update(power, silent, start)
+        assertEquals(setOf(AlarmType.POWER_DISCONNECTED), silentPower.newlyPendingTypes(AlarmBook()))
+        assertEquals(emptySet<AlarmType>(), silentPower.newlySoundingTypes(AlarmBook()))
+
+        val silentOff = silentPower.update(power, settings, start + 1_000)
+        assertTrue("It sounds now...", silentOff.needsSiren)
+        assertEquals("...but is not newly pending", emptySet<AlarmType>(), silentOff.newlySoundingTypes(silentPower))
+
+        val tilt = silentOff.update(power + AlarmType.TILT_ALERT, settings, start + 2_000)
+        assertEquals(setOf(AlarmType.TILT_ALERT), tilt.newlySoundingTypes(silentOff))
     }
 
     @Test
@@ -344,14 +372,14 @@ class MonitorAlarmsTest {
 
     @Test
     fun eachAlarmFollowsItsOwnSwitch() {
-        assertFalse(settings.copy(serverConnection = false).allows(AlarmType.TRACKER_OFFLINE))
-        assertFalse(settings.copy(power = false).allows(AlarmType.POWER_DISCONNECTED))
-        assertFalse(settings.copy(lowBattery = false).allows(AlarmType.LOW_BATTERY))
-        assertFalse(settings.copy(highTemperature = false).allows(AlarmType.HIGH_TEMPERATURE))
-        assertFalse(settings.copy(relayConnection = false).allows(AlarmType.RELAY_DISCONNECTED))
-        assertFalse(settings.copy(localInternet = false).allows(AlarmType.LOCAL_INTERNET_OFFLINE))
-        assertFalse(settings.copy(signalLoss = false).allows(AlarmType.GPS_SIGNAL_LOSS))
-        AlarmType.entries.forEach { assertTrue(settings.allows(it)) }
+        assertFalse(settings.copy(serverConnection = false).sounds(AlarmType.TRACKER_OFFLINE))
+        assertFalse(settings.copy(power = false).sounds(AlarmType.POWER_DISCONNECTED))
+        assertFalse(settings.copy(lowBattery = false).sounds(AlarmType.LOW_BATTERY))
+        assertFalse(settings.copy(highTemperature = false).sounds(AlarmType.HIGH_TEMPERATURE))
+        assertFalse(settings.copy(relayConnection = false).sounds(AlarmType.RELAY_DISCONNECTED))
+        assertFalse(settings.copy(localInternet = false).sounds(AlarmType.LOCAL_INTERNET_OFFLINE))
+        assertFalse(settings.copy(signalLoss = false).sounds(AlarmType.GPS_SIGNAL_LOSS))
+        AlarmType.entries.forEach { assertTrue(settings.sounds(it)) }
     }
 
     // 129.3 The book flow
@@ -432,7 +460,9 @@ class MonitorAlarmsTest {
         watch.now += TRACKER_PRESENT_MS
         watch.ticks.emit(Unit)
         val offline = watch.awaitBook { it.isTrackerOnline == false }
-        assertEquals("Muted: no alarm", emptyList<Alarm>(), offline.alarms)
+        // Silent raises the alarm without the siren (ISSUE-DEC4.0-O200).
+        assertTrue("Silent: raised", offline.pending.any { it.type == AlarmType.TRACKER_OFFLINE })
+        assertTrue("Silent: no siren", offline.alarms.all { it.isSilent })
 
         watch.target.value = "NEW"
         assertEquals("A new pairing starts unheard", null, watch.awaitBook { it.isTrackerOnline == null }.isTrackerOnline)

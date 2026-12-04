@@ -56,7 +56,7 @@ private const val LOW_BATTERY_CLEARS_AT = 22
 private const val HIGH_TEMPERATURE_CLEARS_AT = 44f
 
 /**
- * The Monitor-side alarms, each switched by the Alert Settings entry named in [AlertSettings.allows].
+ * The Monitor-side alarms; the Alert Settings entry named in [AlertSettings.sounds] chooses whether one sounds the siren.
  * An event alarm ([isEvent]) reports something that happened in one row, so it stays until acknowledged; a state
  * alarm reports a condition that lasts, so it ends as soon as the condition clears (ISSUE-NOV17.10-O110).
  * A state alarm with [repeatAfterMs] is raised again that long after each acknowledgement while it holds, for
@@ -97,7 +97,11 @@ enum class AlarmType(
     val lasts: Boolean get() = !isEvent || this == SIT_ALERT
 }
 
-fun AlertSettings.allows(type: AlarmType): Boolean = !globalMute && when (type) {
+/**
+ * The siren sounds for [type]: Silent ([AlertSettings.globalMute]) is off and the type's switch is on. Every alarm is
+ * raised, shown and recorded either way (ISSUE-DEC4.0-O200).
+ */
+fun AlertSettings.sounds(type: AlarmType): Boolean = !globalMute && when (type) {
     AlarmType.TAMPER_SUSPECTED -> tamperSuspicion // ISSUE-NOV25.9-O140
     AlarmType.TRACKER_FORCED_OFFLINE, AlarmType.TRACKER_OFFLINE -> serverConnection // "Peer Connection Offline"
     AlarmType.POWER_DISCONNECTED -> power
@@ -275,14 +279,16 @@ fun violationAlarm(type: String): AlarmType = SENSOR_VIOLATION_ALARMS[type] ?: A
 
 /**
  * One raised alarm. [isActive] is false once its condition has cleared, which only an event alarm outlives.
- * [acknowledgedAtMs] starts an acknowledged alarm's [AlarmType.repeatAfterMs].
+ * [acknowledgedAtMs] starts an acknowledged alarm's [AlarmType.repeatAfterMs]. [isSilent]: the siren does not sound
+ * for it, by the settings of the newest evaluation (ISSUE-DEC4.0-O200).
  */
 data class Alarm(
     val type: AlarmType,
     val raisedAtMs: Long,
     val isActive: Boolean,
     val isAcknowledged: Boolean,
-    val acknowledgedAtMs: Long? = null
+    val acknowledgedAtMs: Long? = null,
+    val isSilent: Boolean = false
 ) {
     fun isDueAgain(nowMs: Long): Boolean {
         val repeatMs = type.repeatAfterMs ?: return false
@@ -294,7 +300,7 @@ data class Alarm(
  * Every raised alarm. An alarm is raised when its condition starts to hold. An event alarm stays until it is
  * acknowledged, even if its condition clears first; a state alarm ends as soon as its condition clears, acknowledged
  * or not (ISSUE-NOV17.10-O110). An acknowledged alarm is raised again only after its condition has cleared.
- * A switched-off or muted alarm is dropped at once.
+ * The settings never drop an alarm: they only make it silent ([Alarm.isSilent], ISSUE-DEC4.0-O200).
  *
  * [isTrackerOnline] tells whether the tracker is heard, whatever the alarm settings, so the Events log records its
  * going offline and returning also with the alarm muted (ISSUE-NOV15.4-O98 part 2); null until it is first heard.
@@ -309,26 +315,35 @@ data class AlarmBook(
 ) {
     val conditions: Set<AlarmType> get() = alarms.filter { it.isActive }.mapTo(mutableSetOf()) { it.type }
     val pending: List<Alarm> get() = alarms.filter { !it.isAcknowledged }
-    val needsSiren: Boolean get() = pending.isNotEmpty()
+
+    /** The pending alarms the siren sounds for (ISSUE-DEC4.0-O200). */
+    val sounding: List<Alarm> get() = pending.filter { !it.isSilent }
+    val needsSiren: Boolean get() = sounding.isNotEmpty()
 
     /** Alarm types pending here but not in [previous]: newly raised, or raised again after an acknowledgement. */
     fun newlyPendingTypes(previous: AlarmBook): Set<AlarmType> =
         pending.mapTo(mutableSetOf()) { it.type } - previous.pending.mapTo(mutableSetOf()) { it.type }
 
+    /**
+     * The [newlyPendingTypes] the siren sounds for. A pending alarm that only stops being silent (Silent turned off)
+     * is not among them, so it starts no siren (ISSUE-DEC4.0-O200).
+     */
+    fun newlySoundingTypes(previous: AlarmBook): Set<AlarmType> =
+        newlyPendingTypes(previous).filterTo(mutableSetOf()) { type -> sounding.any { it.type == type } }
+
     fun update(holding: Set<AlarmType>, settings: AlertSettings, nowMs: Long): AlarmBook {
-        val allowed = holding.filter(settings::allows).toSet()
-        val kept = alarms.filter { settings.allows(it.type) }.mapNotNull { alarm ->
+        val kept = alarms.mapNotNull { alarm ->
             when {
-                alarm.type in allowed && alarm.isDueAgain(nowMs) ->
+                alarm.type in holding && alarm.isDueAgain(nowMs) ->
                     alarm.copy(isActive = true, isAcknowledged = false, acknowledgedAtMs = null)
-                alarm.type in allowed -> alarm.copy(isActive = true)
+                alarm.type in holding -> alarm.copy(isActive = true)
                 alarm.isAcknowledged || !alarm.type.isEvent -> null
                 else -> alarm.copy(isActive = false)
             }
-        }
-        val raised = (allowed - kept.mapTo(mutableSetOf()) { it.type })
+        }.map { it.copy(isSilent = !settings.sounds(it.type)) }
+        val raised = (holding - kept.mapTo(mutableSetOf()) { it.type })
             .sortedBy { it.ordinal }
-            .map { Alarm(it, nowMs, isActive = true, isAcknowledged = false) }
+            .map { Alarm(it, nowMs, isActive = true, isAcknowledged = false, isSilent = !settings.sounds(it)) }
         return copy(alarms = kept + raised)
     }
 

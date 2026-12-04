@@ -37,6 +37,10 @@ const val SENSOR_SETTINGS_SENT_NOTE =
 const val TRAFFIC_PLAN_NOTE =
     "Sent to the Sensor, which keeps the month: a WARNING event and an ALARM event when the relay's traffic reaches these shares of the host's monthly limit."
 
+/** Under the Silent switch (ISSUE-DEC4.0-O200): Silent and each switch below choose only the siren. */
+const val SILENT_NOTE =
+    "No siren for any alarm. Each switch below silences only its own alarm. Every alarm is still shown and recorded in Events."
+
 /** Under the Tamper Suspected switch (ISSUE-NOV25.9-O140). */
 const val TAMPER_SCORE_NOTE =
     "Within 3 min each sensor kind scores 1 point, repeated alerts 1, the Sensor going offline right after them 2. One siren per incident, again only when it grows."
@@ -121,13 +125,13 @@ fun AlertManagementOverlay(
                     }
                 }
             }
-            // Master Global Mute Section
+            // Silent: no siren, yet every alarm is raised and recorded (ISSUE-DEC4.0-O200).
             Text("MASTER CONTROLS", color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmToggle("Global Mute (Suppress All Alarms)", draftAlertSettings.globalMute) {
+            AlarmToggle("Silent (No Siren)", draftAlertSettings.globalMute) {
                 onUpdateAlertSettings(draftAlertSettings.copy(globalMute = it))
             }
             Text(
-                "When enabled, all local and remote alert triggers are temporarily muted.",
+                SILENT_NOTE,
                 color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp)
             )
             // Section 1: Communication & Link

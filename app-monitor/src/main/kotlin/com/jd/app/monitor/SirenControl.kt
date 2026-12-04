@@ -5,10 +5,11 @@ import com.jd.core.shared.AlertSettings
 /**
  * The siren for this moment: the test plays the shared settings, an alarm its group's style (ISSUE-NOV22.10-O138);
  * nothing once the episode is over, by its 30 s or by Silence on the alarm screen, which keeps the alarms pending.
+ * [sounding] are the pending alarms that are not silent (ISSUE-DEC4.0-O200).
  * [isQuiet] is the debug-only test switch (ISSUE-DEC2.13-O195): the same siren runs and logs, but inaudibly.
  */
 fun sirenSoundNow(
-    pending: Set<AlarmType>,
+    sounding: Set<AlarmType>,
     isEpisodeOver: Boolean,
     isTesting: Boolean,
     isQuiet: Boolean,
@@ -17,7 +18,7 @@ fun sirenSoundNow(
     val sound = when {
         isTesting -> settings.sirenSound()
         isEpisodeOver -> null
-        else -> settings.sirenSoundFor(pending)
+        else -> settings.sirenSoundFor(sounding)
     }
     return if (isQuiet) sound?.quieted() else sound
 }

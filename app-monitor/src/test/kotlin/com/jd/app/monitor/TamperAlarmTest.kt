@@ -27,7 +27,7 @@ import org.junit.Test
 
 /**
  * ISSUE-NOV25.9-O140: the Monitor sums the Sensor's evidence of the last 3 min, also from silent alarms, and sounds one
- * `Tamper suspected` alarm when it exceeds the limit; again only when the evidence grows. Global Mute and its own
+ * `Tamper suspected` alarm when it exceeds the limit; again only when the evidence grows. Silent and its own
  * switch silence it.
  */
 class TamperAlarmTest {
@@ -98,7 +98,8 @@ class TamperAlarmTest {
             row(SIT_ALERT_STATUS)
             row(VIBRATION_ALERT_STATUS)
             tick()
-            assertEquals(listOf(AlarmType.TAMPER_SUSPECTED), pending())
+            // The silent alarms are raised too; only the suspicion sounds (ISSUE-DEC4.0-O200).
+            assertEquals(listOf(AlarmType.TAMPER_SUSPECTED), latest.value!!.sounding.map { it.type })
             assertEquals(listOf(TamperEvidence.SIT, TamperEvidence.VIBRATION), latest.value!!.tamperFinding!!.evidence)
         }
 
@@ -117,7 +118,7 @@ class TamperAlarmTest {
         row(held = 1, sameAsLast = true)
         assertFalse("A copy of the same row counts once", AlarmType.TAMPER_SUSPECTED in pending())
         row(held = 1)
-        assertEquals(listOf(AlarmType.TAMPER_SUSPECTED), pending())
+        assertEquals(listOf(AlarmType.TAMPER_SUSPECTED), latest.value!!.sounding.map { it.type })
         assertEquals(listOf(TamperEvidence.VIBRATION, TamperEvidence.REPEATS), latest.value!!.tamperFinding!!.evidence)
     }
 
@@ -155,17 +156,23 @@ class TamperAlarmTest {
         assertFalse(AlarmType.TAMPER_SUSPECTED in pending())
     }
 
+    /** ISSUE-DEC4.0-O200: they make it silent; it is still raised and recorded. */
     @Test
-    fun `its own switch and Global Mute silence it`() {
+    fun `its own switch and Silent silence it`() {
         watching(AlertSettings(tamperSuspicion = false)) {
             row(SIT_ALERT_STATUS)
             row(VIBRATION_ALERT_STATUS)
-            assertFalse(AlarmType.TAMPER_SUSPECTED in pending())
+            assertTrue(AlarmType.TAMPER_SUSPECTED in pending())
+            val alarms = latest.value!!.alarms
+            assertTrue(alarms.single { it.type == AlarmType.TAMPER_SUSPECTED }.isSilent)
+            assertFalse("Its own switch only", alarms.single { it.type == AlarmType.VIBRATION_ALERT }.isSilent)
         }
         watching(AlertSettings(globalMute = true)) {
             row(SIT_ALERT_STATUS)
             row(VIBRATION_ALERT_STATUS)
-            assertTrue(pending().isEmpty())
+            assertTrue(AlarmType.TAMPER_SUSPECTED in pending())
+            assertTrue(latest.value!!.alarms.all { it.isSilent })
+            assertFalse(latest.value!!.needsSiren)
         }
     }
 

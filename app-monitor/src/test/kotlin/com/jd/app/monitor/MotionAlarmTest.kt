@@ -62,14 +62,25 @@ class MotionAlarmTest {
      * The pending alarms after one row with [status]. The row is also unplugged, so the power alarm proves it was
      * evaluated even when the alarm under test is switched off.
      */
-    private fun pendingFor(status: String, settings: AlertSettings = AlertSettings()): List<AlarmType> = runBlocking {
+    private fun pendingFor(status: String, settings: AlertSettings = AlertSettings()): List<AlarmType> =
+        pendingAlarmsFor(status, settings).map { it.type }
+
+    /** The pending alarms after one row with [status], without the power alarm; see [pendingFor]. */
+    private fun pendingAlarmsFor(status: String, settings: AlertSettings): List<Alarm> = runBlocking {
         val watch = Watch(this)
         watch.settings.emit(settings)
         watch.ready()
         watch.telemetry.emit(unpluggedRow(status))
         val book = watch.awaitBook { book -> book.pending.any { it.type == AlarmType.POWER_DISCONNECTED } }
         watch.job.cancel()
-        book.pending.map { it.type } - AlarmType.POWER_DISCONNECTED
+        book.pending.filter { it.type != AlarmType.POWER_DISCONNECTED }
+    }
+
+    /** The one alarm [status] raises with its switch off: raised, and silent (ISSUE-DEC4.0-O200). */
+    private fun assertRaisedSilent(expected: AlarmType, status: String, settings: AlertSettings) {
+        val alarm = pendingAlarmsFor(status, settings).single()
+        assertEquals(expected, alarm.type)
+        assertTrue(alarm.isSilent)
     }
 
     @Test
@@ -84,8 +95,8 @@ class MotionAlarmTest {
 
     @Test
     fun `switched off tilt and lift alarms stay silent`() {
-        assertTrue(pendingFor(TILT_ALERT_STATUS, AlertSettings(tiltAlert = false)).isEmpty())
-        assertTrue(pendingFor(LIFT_ALERT_STATUS, AlertSettings(liftAlert = false)).isEmpty())
+        assertRaisedSilent(AlarmType.TILT_ALERT, TILT_ALERT_STATUS, AlertSettings(tiltAlert = false))
+        assertRaisedSilent(AlarmType.LIFT_ALERT, LIFT_ALERT_STATUS, AlertSettings(liftAlert = false))
     }
 
     /** SIMP-NOV8.13-S2: the lift row is the alarm's only path, so the alarm must outlast the next normal row. */
@@ -105,21 +116,21 @@ class MotionAlarmTest {
     }
 
     @Test
-    fun `each switch allows only its own alarm`() {
+    fun `each switch silences only its own alarm`() {
         val noTilt = AlertSettings(tiltAlert = false)
-        assertFalse(noTilt.allows(AlarmType.TILT_ALERT))
-        assertTrue(noTilt.allows(AlarmType.LIFT_ALERT))
-        assertTrue(noTilt.allows(AlarmType.VIBRATION_ALERT))
+        assertFalse(noTilt.sounds(AlarmType.TILT_ALERT))
+        assertTrue(noTilt.sounds(AlarmType.LIFT_ALERT))
+        assertTrue(noTilt.sounds(AlarmType.VIBRATION_ALERT))
         val noLift = AlertSettings(liftAlert = false)
-        assertFalse(noLift.allows(AlarmType.LIFT_ALERT))
-        assertTrue(noLift.allows(AlarmType.TILT_ALERT))
-        assertTrue(noLift.allows(AlarmType.VIBRATION_ALERT))
+        assertFalse(noLift.sounds(AlarmType.LIFT_ALERT))
+        assertTrue(noLift.sounds(AlarmType.TILT_ALERT))
+        assertTrue(noLift.sounds(AlarmType.VIBRATION_ALERT))
         val noVibration = AlertSettings(tamperAlert = false)
-        assertFalse(noVibration.allows(AlarmType.VIBRATION_ALERT))
-        assertTrue(noVibration.allows(AlarmType.TILT_ALERT))
-        assertTrue(noVibration.allows(AlarmType.LIFT_ALERT))
-        assertFalse(AlertSettings(globalMute = true).allows(AlarmType.TILT_ALERT))
-        assertFalse(AlertSettings(globalMute = true).allows(AlarmType.VIBRATION_ALERT))
+        assertFalse(noVibration.sounds(AlarmType.VIBRATION_ALERT))
+        assertTrue(noVibration.sounds(AlarmType.TILT_ALERT))
+        assertTrue(noVibration.sounds(AlarmType.LIFT_ALERT))
+        assertFalse(AlertSettings(globalMute = true).sounds(AlarmType.TILT_ALERT))
+        assertFalse(AlertSettings(globalMute = true).sounds(AlarmType.VIBRATION_ALERT))
     }
 
     /** ISSUE-NOV25.22-O150: the sit alarm, switched by `Sit / Seat Occupied Sensor` (`sitAlert`), ranks above leaving range. */
@@ -127,9 +138,11 @@ class MotionAlarmTest {
     fun `a sit status raises the sit alarm, switched by its own setting`() {
         assertEquals(listOf(AlarmType.SIT_ALERT), pendingFor(SIT_ALERT_STATUS))
         assertEquals("Tracker sit detected", AlarmType.SIT_ALERT.title)
-        assertTrue(pendingFor(SIT_ALERT_STATUS, AlertSettings(sitAlert = false)).isEmpty())
-        assertTrue(AlertSettings(sitAlert = false).allows(AlarmType.TILT_ALERT))
-        assertTrue(AlertSettings(tiltAlert = false, liftAlert = false, tamperAlert = false).allows(AlarmType.SIT_ALERT))
+        // Switched off: still raised, without the siren (ISSUE-DEC4.0-O200).
+        assertEquals(listOf(AlarmType.SIT_ALERT), pendingFor(SIT_ALERT_STATUS, AlertSettings(sitAlert = false)))
+        assertFalse(AlertSettings(sitAlert = false).sounds(AlarmType.SIT_ALERT))
+        assertTrue(AlertSettings(sitAlert = false).sounds(AlarmType.TILT_ALERT))
+        assertTrue(AlertSettings(tiltAlert = false, liftAlert = false, tamperAlert = false).sounds(AlarmType.SIT_ALERT))
         val order = AlarmType.entries
         assertTrue("Above leaving range", order.indexOf(AlarmType.SIT_ALERT) < order.indexOf(AlarmType.GEOFENCE_BREACH))
         assertEquals(AlarmType.SIT_ALERT, violationAlarm(SIT_ALERT_STATUS))
@@ -167,7 +180,7 @@ class MotionAlarmTest {
 
     @Test
     fun `a switched off vibration alarm stays silent`() {
-        assertTrue(pendingFor(VIBRATION_ALERT_STATUS, AlertSettings(tamperAlert = false)).isEmpty())
+        assertRaisedSilent(AlarmType.VIBRATION_ALERT, VIBRATION_ALERT_STATUS, AlertSettings(tamperAlert = false))
     }
 
     /**
