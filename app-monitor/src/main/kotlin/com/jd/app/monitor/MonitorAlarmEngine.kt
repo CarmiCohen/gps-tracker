@@ -105,7 +105,11 @@ class MonitorAlarmEngine @Inject constructor(
                 }
                 alarmEvents(previous, book, System.currentTimeMillis()).forEach { eventLog.record(it.level, it.message, kind = it.kind, atMs = it.atMs) }
                 _alarms.value = book
-                if (book.needsSiren != previous.needsSiren) sirenEpisode(book.needsSiren, this@launch)
+                when (sirenEpisodeChange(previous, book)) {
+                    SirenEpisodeChange.START -> sirenEpisode(true, this@launch)
+                    SirenEpisodeChange.END -> sirenEpisode(false, this@launch)
+                    SirenEpisodeChange.NONE -> Unit
+                }
                 showNotification(book)
                 openAlarmScreenIfInUse(previous, book)
             }.launchIn(this)
@@ -155,7 +159,7 @@ class MonitorAlarmEngine @Inject constructor(
 
     /**
      * Silence on the alarm screen: ends this siren episode now, as its 30 s would, and keeps the alarms pending so
-     * they can be read; the next episode (a new alarm after all are acknowledged, or a repeat) sounds again.
+     * they can be read; the next episode (a newly raised alarm, or a repeat) sounds again.
      */
     fun silence() {
         if (_alarms.value.pending.isEmpty() || sirenTimedOut.value) return
@@ -243,6 +247,20 @@ class MonitorAlarmEngine @Inject constructor(
     }
 }
 
+/** What the engine does with the siren episode when the book changes (ISSUE-DEC3.6-O199). */
+enum class SirenEpisodeChange { NONE, START, END }
+
+/**
+ * A newly raised alarm (or one raised again) starts a fresh 30 s siren episode, also while older alarms are still
+ * unacknowledged after their episode ran out: a power loss after an ignored tilt must sound. The episode ends when
+ * nothing is pending. A growing tamper score keeps its type pending, so it starts no episode.
+ */
+fun sirenEpisodeChange(previous: AlarmBook, book: AlarmBook): SirenEpisodeChange = when {
+    book.newlyPendingTypes(previous).isNotEmpty() -> SirenEpisodeChange.START
+    previous.needsSiren && !book.needsSiren -> SirenEpisodeChange.END
+    else -> SirenEpisodeChange.NONE
+}
+
 /** What the engine does with the alarm screen when the book changes (ISSUE-DEC2.3-O191). */
 enum class AlarmScreenStart { NONE, OPEN, NO_ACCESS }
 
@@ -252,9 +270,8 @@ enum class AlarmScreenStart { NONE, OPEN, NO_ACCESS }
  * would block the start, so the engine reports that instead.
  */
 fun alarmScreenStart(previous: AlarmBook, book: AlarmBook, isInUse: Boolean, canAppearOnTop: Boolean): AlarmScreenStart {
-    val newTypes = book.pending.map { it.type }.toSet() - previous.pending.map { it.type }.toSet()
     return when {
-        newTypes.isEmpty() || !isInUse -> AlarmScreenStart.NONE
+        book.newlyPendingTypes(previous).isEmpty() || !isInUse -> AlarmScreenStart.NONE
         canAppearOnTop -> AlarmScreenStart.OPEN
         else -> AlarmScreenStart.NO_ACCESS
     }

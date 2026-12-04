@@ -1380,9 +1380,9 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **271.3 With the S21FE Monitor and the relay:** the same sit raises `Tracker sit detected`; acknowledged while seated it stays quiet; after standing up the Events show under All `Ended: Tracker sit detected, for 1 min ...` dated to the stand-up, and under Alarms `ended hh:mm after 1 min ..., acknowledged hh:mm`.
 
 ## Chapter 272 - Alert Style Per Alarm Group (Nov29.8)
-**Status: A / P** - 272.1 passed; 272.2 layout passed on the S21FE (Nov29.34); the tilt and power behaviour (Sound off) waits for the Sensor and relay (ISSUE-NOV22.10-O138)
-*   **272.1 Automated:** `SirenSoundTest` (default styles sound as before; each group takes its own style; a quiet group never mutes a louder one pending with it; a group without sound or vibration raises no siren; styles survive the settings file, older files get the defaults).
-*   **272.2 S21FE Monitor (large font):** SIREN & AUDIO SETUP shows STATE ALARMS and EVENT ALARMS, each with Sound, Vibration and a volume share, nothing cut. Set EVENT ALARMS to Sound off: a tilt only vibrates (`Siren started: ... audible false`), a power disconnect still sounds; TEST SIREN AUDIO still sounds.
+**Status: A / P** - 272.1 passed; 272.2 passed on the S21FE with the A15 and the relay (layout Nov29.34; Dec3.6: tilt `audible false`, power loss beside the unacknowledged tilt `audible true` in a fresh episode, TEST SIREN AUDIO `audible true`) (ISSUE-NOV22.10-O138, ISSUE-DEC3.6-O199)
+*   **272.1 Automated:** `SirenSoundTest` (default styles sound as before; each group takes its own style; a quiet group never mutes a louder one pending with it; a group without sound or vibration raises no siren; styles survive the settings file, older files get the defaults). `SirenEpisodeTest` (O199: a newly raised or re-raised alarm starts a fresh 30 s episode, also beside unacknowledged ones; the episode ends when nothing is pending).
+*   **272.2 S21FE Monitor (large font):** SIREN & AUDIO SETUP shows STATE ALARMS and EVENT ALARMS, each with Sound, Vibration and a volume share, nothing cut. With the shared vibration on, set EVENT ALARMS to Sound off: a tilt only vibrates (`Siren started: ... audible false`); a power disconnect while the tilt is still unacknowledged starts a fresh siren (`audible true`); TEST SIREN AUDIO still sounds.
 
 ## Chapter 273 - Fewer Rows While Nobody Watches (Nov29.9)
 **Status: A / P** - 273.1 passed; 273.2 waits for the relay (SIMP-NOV22.8-S1)

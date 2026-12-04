@@ -311,6 +311,10 @@ data class AlarmBook(
     val pending: List<Alarm> get() = alarms.filter { !it.isAcknowledged }
     val needsSiren: Boolean get() = pending.isNotEmpty()
 
+    /** Alarm types pending here but not in [previous]: newly raised, or raised again after an acknowledgement. */
+    fun newlyPendingTypes(previous: AlarmBook): Set<AlarmType> =
+        pending.mapTo(mutableSetOf()) { it.type } - previous.pending.mapTo(mutableSetOf()) { it.type }
+
     fun update(holding: Set<AlarmType>, settings: AlertSettings, nowMs: Long): AlarmBook {
         val allowed = holding.filter(settings::allows).toSet()
         val kept = alarms.filter { settings.allows(it.type) }.mapNotNull { alarm ->
