@@ -3,18 +3,17 @@
 *The one file read at a session's start. One line per item; full texts in `DOCS/issue_details.md` (standing decisions at its top, then one section per ID: read only what is needed), device and build procedures in `DOCS/operational_notes.md`, what each version did in its commit message (`git log`).*
 
 ## ▶️ Resumption State
-- **Git**: every version up to Dec4.0 committed, tagged and pushed; relay v6.051 (`35ddd05`).
+- **Git**: every version up to Dec4.1 committed, tagged and pushed; relay v6.051 (`35ddd05`).
 - **Relay**: live since 2026-12-01, v6.051 since 2026-12-03 (traffic meter, O166), `push: on`; Render free plan 5 GB a month (46 MB used by 2026-12-03).
 - **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only (about 1071). Build troubles: `DOCS/operational_notes.md`.
 - **Release builds**: R8 on in both apps since Dec2.13 (keep files `app-*/proguard-rules.pro`); a library failing only in release usually needs a keep rule there.
 - **Phones**: A15 (`R58X40GV2AR`): release (R8) Sensor Dec3.0 code (`T`, Unrestricted), no Monitor (Two-phone test). S21FE (`R5CRC14PG4F`, personal use: check `com.jd.app.monitor` in front inside the same `adb shell` command as the taps): release (R8) Monitor Dec4.0 (`Appear on top` allowed), ID `V3`, follows `T` (do not re-pair), placement `Chair`, one Home Point, radius 150 m, Silent off (since Dec4.0 Silent stops only the siren: alarms are still raised and recorded), Power alert on, full-screen alarms and DND access granted. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`).
 
-## 🟢 Status: PASSED (Dec4.0)
-Last version: Dec4.0 (O200: Global Mute became Silent, no siren but every alarm raised and recorded; O201: settings changes in Events; chapter 279.2 partly passed, O194). Details: `git log`.
+## 🟢 Status: PASSED (Dec4.1)
+Last version: Dec4.1 (O194 closed: chapter 279.2's return-home end passed with simulated locations on the A15). Details: `git log`.
 
 ## 🎯 Next Resumption Focus
-0. Row 108, O194 (`/effort low`): chapter 279.2's rest, a walk out and back home with Silent off (the breach's end on the Monitor).
 1. Row 73, O133 (`/effort low`): 265.2's outage over a day; compare the meter with Render's dashboard after a few days.
 3. Row 104, O188 (`/effort high`): design discussion first, then recordings with the user; then O180.
 5. Chapters with the S21FE: 274.2 (reboot consent), 268.2 (a tap outside); O112 after the user's notes.
@@ -35,12 +34,10 @@ Take one item at a time and display it before fixing it (Rule 1); read its secti
 | 101 | ISSUE-DEC1.2-O184 | Jamming detector: satellite C/N0 + cellular + Wi-Fi drop, wire fields `cellDbm`, `gnssCn0` | `/effort high`; wire change; after O133 |
 | 102 | ISSUE-DEC1.3-O187 | Light sensor stuck at 0 lx: tell saturation from darkness better | `/effort high`; the user at the A15 |
 | 104 | ISSUE-DEC1.6-O188 | Sit detection umbrella (O150, O155, O163, O173): profile-based sit and stand-up recognition | `/effort high`; design discussion first; the user on a chair, later a parked car |
-| 108 | ISSUE-DEC2.11-O194 | Home-area breach as a state alarm (done Dec2.12): 279.2's end on the return home | `/effort low`; a walk with the A15, Silent off |
 
 ## Open Gaps
 High and Medium only; the Low ones (mostly "limits": what a finished fix gives up) are in `DOCS/issue_details.md` under Open Gaps. Active warning: Compose `SnapshotStateList` lock verification (monitored).
 - **ISSUE-NOV22.5-O133 (High)**: the remaining live checks (row 73).
-- **ISSUE-DEC2.11-O194 (Medium)**: the breach's end on the return home is not live-tested yet (row 108, chapter 279.2).
 - **ISSUE-DEC1.3-O187 (Medium)**: the A15's light sensor stuck at 0 lx (row 102).
 - **ISSUE-DEC1.6-O188 (Medium)**: sit detection's open limits (row 104).
 - **ISSUE-NOV5.0-O4 (Medium)**: test chapters needing a person or the S21FE.
