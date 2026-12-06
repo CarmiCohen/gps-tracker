@@ -1420,8 +1420,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **279.1 Unit:** `HomeBreachTest` (leaving starts it, home again or no home area ends it, restored after a restart), `HomeBreachWireTest` (`breach` on live rows only), `GeofenceBreachAlarmTest` (held while out, a row without the flag keeps it, raised again 5 min after each acknowledgement with an Events line `, again: still outside the home area`, an older Sensor's breach held until acknowledged).
 *   **279.2 Phones (Dec2.12 Sensor on the A15, Monitor on the S21FE):** walk the A15 out of the home area: the Monitor's alarm stays without "(cleared)"; acknowledge it and stay out over 5 min: the siren again, Events `Alarm: Geofence boundary breach, again: still outside the home area`; walk home: the alarm ends at once, Events `Ended: Geofence boundary breach, for N min`, the Sensor's Events `Home again: N m ...`. Optional: restart the Sensor service while out: the alarm goes on.
 
+## Chapter 280 - Trail Span In Hours Or Days, Trails By Checkbox (Dec6.0)
+**Status: PENDING** - 280.1 unit passed; 280.2 on the S21FE (ISSUE-DEC6.0-O202)
+*   **280.1 Unit:** `MapTrailTest`: a typed 1 to 999 hours or days applies, anything else does not; the choice and both checkboxes survive a restart, the old stored names (`DAYS_7`, `SENSOR`) still load; the button reads `6 h`, `3 d`, `4 d 7 h`.
+*   **280.2 Monitor on the S21FE:** SPAN: type 4, Days: the button reads `4 d` and the map draws 4 days; Hours, 103: `4 d 7 h`; the chips 1 h, 6 h, 1 d, 3 d, All apply in one tap; 0 or empty shows `Enter 1 to 999` and keeps the last span. Uncheck one trail: only the other is drawn; both unchecked: `Nothing to draw`. Restart the Monitor: the choice is kept.
+
 ---
-**Active Testing Chapters: 265 of 279**
+**Active Testing Chapters: 266 of 280**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

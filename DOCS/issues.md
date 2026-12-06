@@ -3,21 +3,22 @@
 *The one file read at a session's start. One line per item; full texts in `DOCS/issue_details.md` (standing decisions at its top, then one section per ID: read only what is needed), device and build procedures in `DOCS/operational_notes.md`, what each version did in its commit message (`git log`).*
 
 ## ▶️ Resumption State
-- **Git**: every version up to Dec4.1 committed, tagged and pushed; relay v6.051 (`35ddd05`).
+- **Git**: every version up to Dec6.0 committed, tagged and pushed; relay v6.051 (`35ddd05`).
 - **Relay**: live since 2026-12-01, v6.051 since 2026-12-03 (traffic meter, O166), `push: on`; Render free plan 5 GB a month (46 MB used by 2026-12-03).
 - **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only (about 1071). Build troubles: `DOCS/operational_notes.md`.
 - **Release builds**: R8 on in both apps since Dec2.13 (keep files `app-*/proguard-rules.pro`); a library failing only in release usually needs a keep rule there.
 - **Phones**: A15 (`R58X40GV2AR`): release (R8) Sensor Dec3.0 code (`T`, Unrestricted), no Monitor (Two-phone test). S21FE (`R5CRC14PG4F`, personal use: check `com.jd.app.monitor` in front inside the same `adb shell` command as the taps): release (R8) Monitor Dec4.0 (`Appear on top` allowed), ID `V3`, follows `T` (do not re-pair), placement `Chair`, one Home Point, radius 150 m, Silent off (since Dec4.0 Silent stops only the siren: alarms are still raised and recorded), Power alert on, full-screen alarms and DND access granted. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`).
 
-## 🟢 Status: PASSED (Dec4.1)
-Last version: Dec4.1 (O194 closed: chapter 279.2's return-home end passed with simulated locations on the A15). Details: `git log`.
+## 🟢 Status: PASSED (Dec6.0)
+Last version: Dec6.0 (O202: the map's Trail Span takes any number of hours or days, with one-tap chips, and the trails are two checkboxes; unit-tested, chapter 280.2 on the S21FE pending). Details: `git log`.
 
 ## 🎯 Next Resumption Focus
 1. Row 73, O133 (`/effort low`): 265.2's outage over a day; compare the meter with Render's dashboard after a few days.
 3. Row 104, O188 (`/effort high`): design discussion first, then recordings with the user; then O180.
 5. Chapters with the S21FE: 274.2 (reboot consent), 268.2 (a tap outside); O112 after the user's notes.
 6. Chapter 270.2 (O16) with the user and the relay.
+7. Chapter 280.2 (`/effort low`): the new SPAN dialog on the S21FE, with the next Monitor install.
 
 ## Work Queue
 Take one item at a time and display it before fixing it (Rule 1); read its section in `DOCS/issue_details.md` first.

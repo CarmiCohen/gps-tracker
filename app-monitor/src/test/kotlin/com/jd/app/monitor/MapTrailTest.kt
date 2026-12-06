@@ -93,13 +93,13 @@ class MapTrailTest {
     @Test
     fun theSpanDrawsOnlyTheRecentRowsOfTheTrailsShown() {
         val rows = (now - 5 * hour..now step hour).map { row(it) }.asReversed()
-        val sensorHour = MapSpanChoice(MapSpan.HOUR_1, TrailScope.SENSOR)
+        val sensorHour = MapSpanChoice(1, showSensor = true, showOwn = false)
         assertEquals(rows.take(2), sensorHour.drawn(rows, own = false, nowMs = now))
         assertTrue("the own trail is hidden", sensorHour.drawn(rows, own = true, nowMs = now).isEmpty())
-        val ownAll = MapSpanChoice(MapSpan.ALL, TrailScope.OWN)
+        val ownAll = MapSpanChoice(null, showSensor = false, showOwn = true)
         assertEquals("All of the own trail", rows, ownAll.drawn(rows, own = true, nowMs = now))
         assertTrue("the Sensor's trail is hidden", ownAll.drawn(rows, own = false, nowMs = now).isEmpty())
-        assertEquals(now - 2 * 24 * hour, MapSpanChoice(MapSpan.DAYS_2, TrailScope.BOTH).sinceMs(now))
+        assertEquals(now - 2 * 24 * hour, MapSpanChoice(48).sinceMs(now))
         assertEquals("All draws everything", rows, MapSpanChoice().drawn(rows, own = false, nowMs = now))
     }
 
@@ -112,7 +112,7 @@ class MapTrailTest {
                 else -> row(it)
             }
         }.asReversed()
-        val drawn = MapSpanChoice(MapSpan.HOUR_1).drawn(rows, own = false, nowMs = now)
+        val drawn = MapSpanChoice(1).drawn(rows, own = false, nowMs = now)
         assertTrue(drawn.all { it.timestamp >= now - hour })
         assertEquals(61, drawn.size)
         assertTrue("the older breach is not drawn", drawn.none { it.status == GEOFENCE_BREACH_STATUS })
@@ -126,7 +126,7 @@ class MapTrailTest {
     fun theSensorMarkerComesFromTheWholeTrailNotTheSpan() {
         val rows = listOf(row(now - 3 * hour, north = 2.0, status = "NO_FIX").copy(lat = 0.0, lng = 0.0),
             row(now - 4 * hour, north = 1.0), row(now - 5 * hour))
-        val drawn = MapSpanChoice(MapSpan.HOUR_1).drawn(rows, own = false, nowMs = now)
+        val drawn = MapSpanChoice(1).drawn(rows, own = false, nowMs = now)
         assertTrue("nothing within the span", drawn.isEmpty())
         assertEquals("the newest row with a fix, skipping the one without", MapPosition(rows[1].lat, rows[1].lng),
             newestKnownPosition(rows))
@@ -136,11 +136,33 @@ class MapTrailTest {
     @Test
     fun theSpanButtonNamesAShortenedMap() {
         assertEquals("SPAN", MapSpanChoice().buttonLabel)
-        assertEquals("6 h", MapSpanChoice(MapSpan.HOURS_6).buttonLabel)
-        val sensorOnly = MapSpanChoice(MapSpan.ALL, TrailScope.SENSOR)
+        assertEquals("6 h", MapSpanChoice(6).buttonLabel)
+        assertEquals("3 d", MapSpanChoice(72).buttonLabel)
+        assertEquals("4 d 7 h", MapSpanChoice(103).buttonLabel)
+        val sensorOnly = MapSpanChoice(null, showSensor = true, showOwn = false)
         assertTrue("a hidden trail fills the button", sensorOnly.isActive)
         assertEquals("All", sensorOnly.buttonLabel)
-        assertEquals("The Sensor's trail", TrailScope.SENSOR.showLabel)
+    }
+
+    /** ISSUE-DEC6.0-O202: the span is typed as hours or days; anything not a whole 1 to 999 is not applied. */
+    @Test
+    fun theTypedSpanIsHoursOrDays() {
+        assertEquals(3, spanHoursOf("3", days = false))
+        assertEquals(96, spanHoursOf(" 4 ", days = true))
+        assertEquals(999 * 24, spanHoursOf("999", days = true))
+        listOf("", "0", "1000", "-2", "2.5", "x").forEach { assertEquals(it, null, spanHoursOf(it, days = false)) }
+    }
+
+    /** ISSUE-DEC6.0-O202: the choice survives a restart, with no trail too; the names stored before still load. */
+    @Test
+    fun theSpanChoiceIsStoredAndOldNamesStillLoad() {
+        listOf(MapSpanChoice(), MapSpanChoice(103, showSensor = false), MapSpanChoice(5, showOwn = false),
+            MapSpanChoice(null, showSensor = false, showOwn = false)).forEach {
+            assertEquals(it, MapSpanChoice.fromStored(it.storedSpan, it.storedScope))
+        }
+        assertEquals(MapSpanChoice(168, showSensor = true, showOwn = false), MapSpanChoice.fromStored("DAYS_7", "SENSOR"))
+        assertEquals(MapSpanChoice(), MapSpanChoice.fromStored("junk", null))
+        assertEquals(MapSpanChoice(), MapSpanChoice.fromStored(null, "junk"))
     }
 
     @Test

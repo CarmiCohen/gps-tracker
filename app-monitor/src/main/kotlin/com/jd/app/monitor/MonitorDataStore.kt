@@ -132,17 +132,13 @@ class MonitorDataStore(private val context: Context) {
 
     /** The map's SPAN choice, kept across restarts (ISSUE-DEC3.1-O197); an unknown stored name falls back to the default. */
     val mapSpan: Flow<MapSpanChoice> = context.monitorDataStore.data.map { prefs ->
-        val default = MapSpanChoice()
-        MapSpanChoice(
-            span = MapSpan.entries.firstOrNull { it.name == prefs[mapSpanKey] } ?: default.span,
-            scope = TrailScope.entries.firstOrNull { it.name == prefs[mapSpanScopeKey] } ?: default.scope
-        )
+        MapSpanChoice.fromStored(prefs[mapSpanKey], prefs[mapSpanScopeKey])
     }
 
     suspend fun saveMapSpan(choice: MapSpanChoice) {
         context.monitorDataStore.edit { prefs ->
-            prefs[mapSpanKey] = choice.span.name
-            prefs[mapSpanScopeKey] = choice.scope.name
+            prefs[mapSpanKey] = choice.storedSpan
+            prefs[mapSpanScopeKey] = choice.storedScope
         }
     }
 

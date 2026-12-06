@@ -16,27 +16,32 @@ val MAP_TRAIL_TIERS = listOf(
     TrailThinTier(0L, spacingM = 10.0, spacingMs = 2 * MINUTE_MS)
 )
 
-/** How much of the stored trail the map draws (ISSUE-DEC3.1-O197); [spanMs] null draws all of it. Nothing is deleted. */
-enum class MapSpan(val label: String, val spanMs: Long?) {
-    HOUR_1("1 h", 60 * MINUTE_MS),
-    HOURS_6("6 h", 6 * 60 * MINUTE_MS),
-    DAY_1("1 d", DAY_MS),
-    DAYS_2("2 d", 2 * DAY_MS),
-    DAYS_7("7 d", 7 * DAY_MS),
-    ALL("All", null)
+/** The largest span the SPAN dialog takes, in either unit (ISSUE-DEC6.0-O202). */
+const val MAP_SPAN_MAX_COUNT = 999
+
+/** The SPAN dialog's one-tap spans in hours (ISSUE-DEC6.0-O202). */
+val MAP_SPAN_QUICK_HOURS = listOf(1, 6, 24, 72)
+
+/** A span of [hours] as the map shows it: `6 h`, `3 d`, `4 d 7 h`; `All` when null. */
+fun spanLabel(hours: Int?): String = when {
+    hours == null -> "All"
+    hours < 24 -> "$hours h"
+    hours % 24 == 0 -> "${hours / 24} d"
+    else -> "${hours / 24} d ${hours % 24} h"
 }
 
 /**
- * The map's SPAN choice (ISSUE-DEC3.1-O197): how far back, and which trails are shown; a trail out of [scope] is not
- * drawn (ISSUE-DEC3.3-O198). The device markers do not follow it.
+ * The map's SPAN choice (ISSUE-DEC3.1-O197): how far back, as any whole number of hours (ISSUE-DEC6.0-O202), and which
+ * trails are shown; a trail not shown is not drawn (ISSUE-DEC3.3-O198). [spanHours] null draws all of it. Nothing is
+ * deleted, and the device markers do not follow it.
  */
-data class MapSpanChoice(val span: MapSpan = MapSpan.ALL, val scope: TrailScope = TrailScope.BOTH) {
+data class MapSpanChoice(val spanHours: Int? = null, val showSensor: Boolean = true, val showOwn: Boolean = true) {
 
     /** Whether this phone's trail ([own]) or the Sensor's is drawn. */
-    fun shows(own: Boolean): Boolean = if (own) scope.own else scope.sensor
+    fun shows(own: Boolean): Boolean = if (own) showOwn else showSensor
 
     /** The oldest time drawn of a shown trail, or null when all of it is drawn. */
-    fun sinceMs(nowMs: Long): Long? = span.spanMs?.let { nowMs - it }
+    fun sinceMs(nowMs: Long): Long? = spanHours?.let { nowMs - it * 60 * MINUTE_MS }
 
     /** The rows drawn of this phone's trail ([own]) or the Sensor's: none when hidden, else those within the span. */
     fun drawn(rows: List<TrailEntity>, own: Boolean, nowMs: Long): List<TrailEntity> =
@@ -46,15 +51,39 @@ data class MapSpanChoice(val span: MapSpan = MapSpan.ALL, val scope: TrailScope 
     val isActive: Boolean get() = this != MapSpanChoice()
 
     /** The map button's label: `SPAN` for all of both trails, else the span, such as `6 h` or `All`. */
-    val buttonLabel: String get() = if (isActive) span.label else "SPAN"
+    val buttonLabel: String get() = if (isActive) spanLabel(spanHours) else "SPAN"
+
+    /** The stored span: the hours, or `ALL`. */
+    val storedSpan: String get() = spanHours?.toString() ?: "ALL"
+
+    /** The stored trails shown: `BOTH`, `SENSOR`, `OWN` or `NONE`. */
+    val storedScope: String get() = when {
+        showSensor && showOwn -> "BOTH"
+        showSensor -> "SENSOR"
+        showOwn -> "OWN"
+        else -> "NONE"
+    }
+
+    companion object {
+        // The names stored before the span became free hours.
+        private val LEGACY_SPAN_HOURS = mapOf("HOUR_1" to 1, "HOURS_6" to 6, "DAY_1" to 24, "DAYS_2" to 48, "DAYS_7" to 168)
+
+        /** The choice stored as [storedSpan] and [storedScope]; anything unknown falls back to the default. */
+        fun fromStored(span: String?, scope: String?): MapSpanChoice {
+            val hours = span?.toIntOrNull()?.takeIf { it in 1..MAP_SPAN_MAX_COUNT * 24 } ?: LEGACY_SPAN_HOURS[span]
+            return when (scope) {
+                "SENSOR" -> MapSpanChoice(hours, showSensor = true, showOwn = false)
+                "OWN" -> MapSpanChoice(hours, showSensor = false, showOwn = true)
+                "NONE" -> MapSpanChoice(hours, showSensor = false, showOwn = false)
+                else -> MapSpanChoice(hours)
+            }
+        }
+    }
 }
 
-/** The SPAN dialog's names for the trails shown (ISSUE-DEC3.3-O198). */
-val TrailScope.showLabel: String get() = when (this) {
-    TrailScope.BOTH -> "Both trails"
-    TrailScope.SENSOR -> "The Sensor's trail"
-    TrailScope.OWN -> "This phone's trail"
-}
+/** The SPAN dialog's count entry: a number of [days] or hours, or null when it is not a whole number in range. */
+fun spanHoursOf(count: String, days: Boolean): Int? =
+    count.trim().toIntOrNull()?.takeIf { it in 1..MAP_SPAN_MAX_COUNT }?.let { if (days) it * 24 else it }
 
 /** The rows from [sinceMs] on, so the drawn line and its breach and jump markers follow the span; all rows when null. */
 fun List<TrailEntity>.drawnSince(sinceMs: Long?): List<TrailEntity> =

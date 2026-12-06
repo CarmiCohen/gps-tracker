@@ -2,45 +2,112 @@ package com.jd.app.monitor
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
 /**
- * The map's SPAN (ISSUE-DEC3.1-O197): how much of the trails is drawn, and which trails (O198). Each tap applies at once;
- * nothing is deleted, unlike CLEAR.
+ * The map's SPAN (ISSUE-DEC3.1-O197): how much of the trails is drawn, and which trails (O198). The span is a number
+ * of hours or days, or a one-tap choice; the trails are two checkboxes (ISSUE-DEC6.0-O202). Each valid change applies
+ * at once; nothing is deleted, unlike CLEAR.
  */
 @Composable
 fun MapSpanDialog(choice: MapSpanChoice, onChoice: (MapSpanChoice) -> Unit, onDismiss: () -> Unit) {
+    val initialDays = choice.spanHours != null && choice.spanHours % 24 == 0
+    var days by remember { mutableStateOf(initialDays) }
+    var count by remember {
+        mutableStateOf(choice.spanHours?.let { if (initialDays) (it / 24).toString() else it.toString() }.orEmpty())
+    }
+    val entered = spanHoursOf(count, days)
+
+    fun apply(newCount: String, newDays: Boolean) {
+        count = newCount
+        days = newDays
+        spanHoursOf(newCount, newDays)?.let { onChoice(choice.copy(spanHours = it)) }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Trail span") },
         text = {
-            // Scrolls: nine choices do not fit a landscape screen or a large font.
+            // Scrolls: the choices do not fit a landscape screen or a large font.
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Draw the last", style = MaterialTheme.typography.titleSmall)
-                Column(Modifier.selectableGroup()) {
-                    MapSpan.entries.forEach { option ->
-                        ChoiceRow(option.label, option == choice.span) { onChoice(choice.copy(span = option)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = count,
+                        onValueChange = { text -> apply(text.filter { it.isDigit() }.take(3), days) },
+                        modifier = Modifier.width(96.dp).testTag("spanCount"),
+                        singleLine = true,
+                        placeholder = { Text("All") },
+                        isError = count.isNotEmpty() && entered == null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    FilterChip(selected = !days, onClick = { apply(count, false) }, label = { Text("Hours") },
+                        modifier = Modifier.padding(start = 8.dp))
+                    FilterChip(selected = days, onClick = { apply(count, true) }, label = { Text("Days") },
+                        modifier = Modifier.padding(start = 8.dp))
+                }
+                if (count.isNotEmpty() && entered == null) {
+                    Text("Enter 1 to $MAP_SPAN_MAX_COUNT", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error)
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MAP_SPAN_QUICK_HOURS.forEach { hours ->
+                        FilterChip(selected = choice.spanHours == hours, label = { Text(spanLabel(hours)) }, onClick = {
+                            apply(if (hours % 24 == 0) (hours / 24).toString() else hours.toString(), hours % 24 == 0)
+                        })
                     }
+                    FilterChip(selected = choice.spanHours == null, label = { Text("All") }, onClick = {
+                        count = ""
+                        onChoice(choice.copy(spanHours = null))
+                    })
                 }
                 Text("Trails to show", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-                Column(Modifier.selectableGroup()) {
-                    TrailScope.entries.forEach { option ->
-                        ChoiceRow(option.showLabel, option == choice.scope) { onChoice(choice.copy(scope = option)) }
-                    }
+                CheckRow("The Sensor's trail", choice.showSensor) { onChoice(choice.copy(showSensor = it)) }
+                CheckRow("This phone's trail", choice.showOwn) { onChoice(choice.copy(showOwn = it)) }
+                if (!choice.showSensor && !choice.showOwn) {
+                    Text("Nothing to draw", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error)
                 }
                 Text("Display only: no row is deleted.", style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
     )
+}
+
+@Composable
+private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text(label, modifier = Modifier.padding(start = 8.dp))
+    }
 }
