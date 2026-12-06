@@ -907,78 +907,72 @@ fun MonitorScreen(
                         .align(Alignment.CenterStart)
                         .padding(start = 8.dp)
                 ) {
-                    // Two buttons a row, so the trail buttons (ISSUE-NOV17.7-O107) also fit a landscape map.
+                    // Rows from [MAP_BUTTON_ROWS], grouped by purpose (ISSUE-DEC6.2-O206).
                     Column(verticalArrangement = Arrangement.spacedBy(MAP_BUTTON_GAP)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(MAP_BUTTON_GAP)) {
-                            MapToolButton(label = "IN", symbol = "+", onClick = { mapView.controller.zoomIn() }, iconColor = com.jd.core.ui.MapZoomPurple)
-                            MapToolButton(label = "OUT", symbol = "-", onClick = { mapView.controller.zoomOut() }, iconColor = com.jd.core.ui.MapZoomPurple)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(MAP_BUTTON_GAP)) {
-                            MapToolButton(icon = Icons.Default.Place, label = "SENSOR", onClick = {
-                                followMode = MapFollowMode.TRACKER
-                                sensorPosition?.let { mapView.controller.setCenter(GeoPoint(it.lat, it.lng)) }
-                            }, iconColor = com.jd.core.ui.SensorGreen)
-                            MapToolButton(icon = Icons.Default.Person, label = "LOCAL", onClick = {
-                                followMode = MapFollowMode.VIEWER
-                                localPosition?.let { mapView.controller.setCenter(GeoPoint(it.lat, it.lng)) }
-                            }, iconColor = com.jd.core.ui.MonitorBrown)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(MAP_BUTTON_GAP)) {
-                            MapToolButton(
-                                icon = Icons.Default.Home,
-                                label = "HOME",
-                                onClick = { isEditingHome = !isEditingHome; isEditingRadius = false },
-                                iconColor = if (isEditingHome) Color.White else com.jd.core.ui.SensorGreen,
-                                containerColor = if (isEditingHome) com.jd.core.ui.SensorGreen else Color.White
-                            )
-                            MapToolButton(icon = Icons.Default.Delete, label = "CLEAR", onClick = { isClearTrailsPending = true }, iconColor = com.jd.core.ui.Rose500)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(MAP_BUTTON_GAP)) {
-                            MapToolButton(icon = TrailLoadIcon, label = "LOAD", onClick = onLoadTrails, iconColor = com.jd.core.ui.SensorGreen)
-                            MapToolButton(icon = TrailSaveIcon, label = "SAVE", onClick = onSaveTrails, iconColor = Color(0xFF6366F1))
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(MAP_BUTTON_GAP)) {
-                            MapToolButton(
-                                label = "FENCE",
-                                symbol = "◯",
-                                onClick = { isFenceVisible = !isFenceVisible },
-                                iconColor = if (isFenceVisible) Color.White else com.jd.core.ui.SensorGreen,
-                                containerColor = if (isFenceVisible) com.jd.core.ui.SensorGreen else Color.White
-                            )
-                            MapToolButton(
-                                label = "OUTS",
-                                symbol = "●",
-                                onClick = { isBreachesVisible = !isBreachesVisible },
-                                iconColor = if (isBreachesVisible) Color.White else Color.Red,
-                                containerColor = if (isBreachesVisible) Color.Red else Color.White
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(MAP_BUTTON_GAP)) {
-                            MapToolButton(
-                                label = "JUMPS",
-                                symbol = "□",
-                                onClick = { isJumpsVisible = !isJumpsVisible },
-                                iconColor = if (isJumpsVisible) Color.White else Color.Magenta,
-                                containerColor = if (isJumpsVisible) Color.Magenta else Color.White
-                            )
-                            MapToolButton(
-                                label = "RADIUS",
-                                symbol = "↔",
-                                onClick = { isEditingRadius = !isEditingRadius; isEditingHome = false },
-                                iconColor = if (isEditingRadius) Color.White else com.jd.core.ui.SensorGreen,
-                                containerColor = if (isEditingRadius) com.jd.core.ui.SensorGreen else Color.White
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(MAP_BUTTON_GAP)) {
-                            // Filled while a trail is shortened or hidden, so the map is not taken for a lost trail.
-                            val isSpanActive = mapSpan.isActive
-                            MapToolButton(
-                                label = mapSpan.buttonLabel,
-                                symbol = "◷",
-                                onClick = { isSpanDialogOpen = true },
-                                iconColor = if (isSpanActive) Color.White else com.jd.core.ui.SensorGreen,
-                                containerColor = if (isSpanActive) com.jd.core.ui.SensorGreen else Color.White
-                            )
+                        MAP_BUTTON_ROWS.forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(MAP_BUTTON_GAP)) {
+                                row.forEach { button ->
+                                    when (button) {
+                                        MapButton.SENSOR -> MapToolButton(icon = Icons.Default.Place, label = "SENSOR", onClick = {
+                                            followMode = MapFollowMode.TRACKER
+                                            sensorPosition?.let { mapView.controller.setCenter(GeoPoint(it.lat, it.lng)) }
+                                        }, iconColor = com.jd.core.ui.SensorGreen)
+                                        MapButton.LOCAL -> MapToolButton(icon = Icons.Default.Person, label = "LOCAL", onClick = {
+                                            followMode = MapFollowMode.VIEWER
+                                            localPosition?.let { mapView.controller.setCenter(GeoPoint(it.lat, it.lng)) }
+                                        }, iconColor = com.jd.core.ui.MonitorBrown)
+                                        MapButton.HOME -> MapToolButton(
+                                            icon = Icons.Default.Home,
+                                            label = "HOME",
+                                            onClick = { isEditingHome = !isEditingHome; isEditingRadius = false },
+                                            iconColor = if (isEditingHome) Color.White else com.jd.core.ui.SensorGreen,
+                                            containerColor = if (isEditingHome) com.jd.core.ui.SensorGreen else Color.White
+                                        )
+                                        MapButton.RADIUS -> MapToolButton(
+                                            label = "RADIUS",
+                                            symbol = "↔",
+                                            onClick = { isEditingRadius = !isEditingRadius; isEditingHome = false },
+                                            iconColor = if (isEditingRadius) Color.White else com.jd.core.ui.SensorGreen,
+                                            containerColor = if (isEditingRadius) com.jd.core.ui.SensorGreen else Color.White
+                                        )
+                                        MapButton.FENCE -> MapToolButton(
+                                            label = "FENCE",
+                                            symbol = "◯",
+                                            onClick = { isFenceVisible = !isFenceVisible },
+                                            iconColor = if (isFenceVisible) Color.White else com.jd.core.ui.SensorGreen,
+                                            containerColor = if (isFenceVisible) com.jd.core.ui.SensorGreen else Color.White
+                                        )
+                                        MapButton.JUMPS -> MapToolButton(
+                                            label = "JUMPS",
+                                            symbol = "□",
+                                            onClick = { isJumpsVisible = !isJumpsVisible },
+                                            iconColor = if (isJumpsVisible) Color.White else Color.Magenta,
+                                            containerColor = if (isJumpsVisible) Color.Magenta else Color.White
+                                        )
+                                        MapButton.OUTS -> MapToolButton(
+                                            label = "OUTS",
+                                            symbol = "●",
+                                            onClick = { isBreachesVisible = !isBreachesVisible },
+                                            iconColor = if (isBreachesVisible) Color.White else Color.Red,
+                                            containerColor = if (isBreachesVisible) Color.Red else Color.White
+                                        )
+                                        MapButton.SPAN -> {
+                                            // Filled while a trail is shortened or hidden, so the map is not taken for a lost trail.
+                                            val isSpanActive = mapSpan.isActive
+                                            MapToolButton(
+                                                label = mapSpan.buttonLabel,
+                                                symbol = "◷",
+                                                onClick = { isSpanDialogOpen = true },
+                                                iconColor = if (isSpanActive) Color.White else com.jd.core.ui.SensorGreen,
+                                                containerColor = if (isSpanActive) com.jd.core.ui.SensorGreen else Color.White
+                                            )
+                                        }
+                                        MapButton.CLEAR -> MapToolButton(icon = Icons.Default.Delete, label = "CLEAR", onClick = { isClearTrailsPending = true }, iconColor = com.jd.core.ui.Rose500)
+                                        MapButton.LOAD -> MapToolButton(icon = TrailLoadIcon, label = "LOAD", onClick = onLoadTrails, iconColor = com.jd.core.ui.SensorGreen)
+                                        MapButton.SAVE -> MapToolButton(icon = TrailSaveIcon, label = "SAVE", onClick = onSaveTrails, iconColor = Color(0xFF6366F1))
+                                    }
+                                }
+                            }
                         }
                     }
                 }
