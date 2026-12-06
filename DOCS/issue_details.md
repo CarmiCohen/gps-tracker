@@ -147,6 +147,9 @@ Since Dec1.2 the Monitor's map shows up to 3 state chips (`MonitorStateStrip.kt`
 ### ISSUE-DEC3.1-O196 limits (Low) - What the time-based map trail gives up (Dec3.1)
 (1) Behind the newest 1000 rows the map draws a thinned copy read every 5 minutes (and after a clear or thinning), so backfilled older rows can take up to 5 minutes to appear. (2) Every breach and jump row of the stored 31 days is drawn, not only those of the newest rows. (3) Each read loads the whole stored trail (at most 100,000 rows) once. Field check: chapter 265.2's 2-day map (row 73).
 
+### ISSUE-DEC6.3-O207 limits (Low) - What the Graphs' Monitor-off shading gives up (Dec6.3)
+(1) The off times are the gaps in the Monitor's own minute samples (the Monitor records no start or stop of its own), so a minute whose sample came late (deep Doze, no wake lock) shows as off. (2) The Sensor's own Graphs cannot show them. (3) An unpair or re-initialization clears the Monitor's samples, so the time before it shows as off.
+
 ## Strategic Simplification Ideas
 
 None open.

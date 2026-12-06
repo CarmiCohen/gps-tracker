@@ -81,7 +81,11 @@ data class GraphScreenState(
     val focusMs: Long? = null,
     val serviceStops: List<ServiceStop> = emptyList(),
     /** The Monitor's link to the Sensor at each point; null on the Sensor's own screen (ISSUE-NOV25.22-O146). */
-    val connectionStrip: ConnectionStrip? = null
+    val connectionStrip: ConnectionStrip? = null,
+    /** The times this Monitor did not run, shaded in every graph and the strip; empty on the Sensor's screen (ISSUE-DEC6.3-O207). */
+    val monitorOffSpans: List<GraphSpan> = emptyList(),
+    /** How long this Monitor did not run within the period. */
+    val monitorOffMs: Long = 0L
 ) {
     /** Where [focusMs] falls in the period, as a share of its width; null without one or outside the period. */
     val focusFraction: Float?
@@ -167,6 +171,41 @@ fun stoppedSpans(stops: List<ServiceStop>, startMs: Long, endMs: Long): List<Gra
     if (endMs <= startMs) return emptyList()
     val width = (endMs - startMs).toFloat()
     return stops.map { GraphSpan(((it.startMs - startMs) / width).coerceIn(0f, 1f), ((it.endMs - startMs) / width).coerceIn(0f, 1f)) }
+        .filter { it.end > it.start }
+}
+
+/** A time this Monitor did not run (ISSUE-DEC6.3-O207). */
+data class MonitorOff(val startMs: Long, val endMs: Long)
+
+/** A Monitor's sample is taken at each whole minute, so it may come up to this long after the minute it covers. */
+const val MONITOR_SAMPLE_GRACE_MS = 2 * GRAPH_SAMPLE_INTERVAL_MS
+
+/**
+ * The times within the period this Monitor did not run (ISSUE-DEC6.3-O207): its session service samples its own link
+ * at each whole minute while it runs, each sample covering the minute before it, and it records no start or stop of its
+ * own, so a part no sample covers is a time it was off. The last [MONITOR_SAMPLE_GRACE_MS] before [nowMs] after its
+ * newest sample are left out, since their sample may still come.
+ */
+fun monitorOffPeriods(ownSamples: List<GraphSample>, startMs: Long, endMs: Long, nowMs: Long): List<MonitorOff> {
+    val newestMs = ownSamples.maxOfOrNull { it.timeMs } ?: Long.MIN_VALUE
+    val limitMs = minOf(endMs, maxOf(newestMs, nowMs - MONITOR_SAMPLE_GRACE_MS))
+    if (limitMs <= startMs) return emptyList()
+    val off = ArrayList<MonitorOff>()
+    var coveredUntilMs = startMs
+    ownSamples.map { it.timeMs }.filter { it > startMs && it - GRAPH_SAMPLE_INTERVAL_MS < limitMs }.sorted().forEach { timeMs ->
+        val fromMs = timeMs - GRAPH_SAMPLE_INTERVAL_MS
+        if (fromMs > coveredUntilMs) off += MonitorOff(coveredUntilMs, fromMs)
+        coveredUntilMs = maxOf(coveredUntilMs, timeMs)
+    }
+    if (coveredUntilMs < limitMs) off += MonitorOff(coveredUntilMs, limitMs)
+    return off
+}
+
+/** The [periods] as parts of the period from [startMs] to [endMs], cut at its ends. */
+fun monitorOffSpans(periods: List<MonitorOff>, startMs: Long, endMs: Long): List<GraphSpan> {
+    if (endMs <= startMs) return emptyList()
+    val width = (endMs - startMs).toFloat()
+    return periods.map { GraphSpan(((it.startMs - startMs) / width).coerceIn(0f, 1f), ((it.endMs - startMs) / width).coerceIn(0f, 1f)) }
         .filter { it.end > it.start }
 }
 
@@ -345,6 +384,9 @@ fun monitorGraphScreen(
     val newestSensorMs = sensorSamples.lastOrNull()?.timeMs
     val stops = serviceStops(events, startMs, endMs, nowMs, trackerId)
     val spans = stoppedSpans(stops, startMs, endMs)
+    val monitorOff = monitorOffPeriods(ownSamples, startMs, endMs, nowMs)
+    val monitorOffMs = monitorOff.sumOf { it.endMs - it.startMs }
+    val strip = connectionStrip(sensorSamples, ownSamples, startMs, endMs, count)
     return GraphScreenState(
         startMs = startMs,
         endMs = endMs,
@@ -357,7 +399,9 @@ fun monitorGraphScreen(
         },
         focusMs = focusMs,
         serviceStops = stops,
-        connectionStrip = connectionStrip(sensorSamples, ownSamples, startMs, endMs, count)
+        connectionStrip = if (monitorOffMs > 0) strip.copy(summary = "${strip.summary} · Monitor off ${durationText(monitorOffMs)}") else strip,
+        monitorOffSpans = monitorOffSpans(monitorOff, startMs, endMs),
+        monitorOffMs = monitorOffMs
     )
 }
 

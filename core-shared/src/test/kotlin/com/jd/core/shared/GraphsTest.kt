@@ -299,4 +299,50 @@ class GraphsTest {
         assertNull(sensorGraphScreen(sensor, ViewPeriod.HOUR, nowMs).connectionStrip)
         assertEquals(60, monitorGraphScreen(sensor, own, ViewPeriod.HOUR, nowMs).connectionStrip!!.points.size)
     }
+
+    // ISSUE-DEC6.3-O207: the times the Monitor did not run.
+
+    private fun ownSamples(vararg ages: Int) = ages.map { sample(it, GraphField.LINK_UP_PERCENT to 100) }
+
+    private fun ages(periods: List<MonitorOff>) = periods.map { (nowMs - it.startMs) / minute to (nowMs - it.endMs) / minute }
+
+    @Test
+    fun `the Monitor is off where none of its minute samples covers the time`() {
+        // Samples cover 50 to 45, 40 to 35 and 20 to 18 minutes ago.
+        val own = ownSamples(49, 48, 47, 46, 45, 39, 38, 37, 36, 35, 19, 18)
+        assertEquals(
+            listOf(60L to 50L, 45L to 40L, 35L to 20L, 18L to 2L),
+            ages(monitorOffPeriods(own, nowMs - 60 * minute, nowMs, nowMs))
+        )
+        assertTrue("A sample every minute leaves no gap", monitorOffPeriods(ownSamples(3, 2, 1), nowMs - 4 * minute, nowMs, nowMs).isEmpty())
+    }
+
+    @Test
+    fun `a sample that may still come is not off, a period in the past is off to its end`() {
+        assertTrue("The newest sample two minutes ago", monitorOffPeriods(ownSamples(2), nowMs - 3 * minute, nowMs, nowMs).isEmpty())
+        assertEquals("A minute's sample two minutes late", listOf(3L to 2L), ages(monitorOffPeriods(ownSamples(3), nowMs - 4 * minute, nowMs, nowMs)))
+        assertEquals(listOf(10L to 2L), ages(monitorOffPeriods(ownSamples(10), nowMs - 11 * minute, nowMs, nowMs)))
+        assertEquals(
+            "A period centred on an older event",
+            listOf(25L to 20L),
+            ages(monitorOffPeriods(ownSamples(29, 28, 27, 26, 25), nowMs - 30 * minute, nowMs - 20 * minute, nowMs))
+        )
+        assertEquals(listOf(GraphSpan(0f, 0.5f)), monitorOffSpans(listOf(MonitorOff(nowMs - 90 * minute, nowMs - 30 * minute)), nowMs - 60 * minute, nowMs))
+    }
+
+    @Test
+    fun `the Monitor's screen shades its off time in every graph and the strip says it, the Sensor's has none`() {
+        val own = (30 downTo 1).flatMap { ownSamples(it) }
+        val screen = monitorGraphScreen(emptyList(), own, ViewPeriod.HOUR, nowMs)
+        assertEquals(29 * minute, screen.monitorOffMs)
+        assertEquals(1, screen.monitorOffSpans.size)
+        assertEquals(0f, screen.monitorOffSpans.single().start)
+        assertEquals(29f / 60f, screen.monitorOffSpans.single().end, 0.0001f)
+        assertEquals("No data in this period · Monitor off 29 min 0 s", screen.connectionStrip!!.summary)
+        assertNull("The off time is not known in the strip's points", screen.connectionStrip.points.first())
+
+        val sensor = sensorGraphScreen(emptyList(), ViewPeriod.HOUR, nowMs)
+        assertTrue(sensor.monitorOffSpans.isEmpty())
+        assertEquals(0L, sensor.monitorOffMs)
+    }
 }

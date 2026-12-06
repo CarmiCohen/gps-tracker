@@ -39,6 +39,7 @@ import com.jd.core.shared.GraphScreenState
 import com.jd.core.shared.GraphSpan
 import com.jd.core.shared.ServiceStop
 import com.jd.core.shared.GraphTone
+import com.jd.core.shared.durationText
 import com.jd.core.shared.graphTicks
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -48,7 +49,8 @@ import java.util.Locale
  * The menu's Graphs screen of both apps (ISSUE-NOV10.8-O84 part 3): each section's graphs over the chosen [period],
  * built by core-shared (`sensorGraphScreen`, `monitorGraphScreen`). A gap in a line is a time without samples; where
  * the Sensor's service was stopped its graphs are shaded gray and the stops are listed with their reasons
- * (ISSUE-NOV15.6-O100 part 3), so a remaining gap means the Monitor did not receive those samples yet. A limit line is
+ * (ISSUE-NOV15.6-O100 part 3), so a remaining gap means the Monitor did not receive those samples yet. On a Monitor the
+ * times it did not run itself are violet in the connection strip and shaded violet in every graph (ISSUE-DEC6.3-O207). A limit line is
  * dashed red, and the battery's green background marks charging. Opened from an event, the period is centred on the
  * event's time, marked by a dashed white line, and [onNow] returns to the period ending now (part 4). When wider than
  * tall the header, periods, notes and service stops form a side column beside the graphs, as in the Events list
@@ -81,6 +83,11 @@ fun GraphsOverlay(
         }
         state.note?.let { Text(it, color = BrandGold, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)) }
         ServiceStopList(state.serviceStops) { timeFormat.format(Date(it)) }
+        if (state.monitorOffMs > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                Legend("Monitor off ${durationText(state.monitorOffMs)} in this period", MONITOR_OFF_COLOR)
+            }
+        }
     }
     // English labels and a time axis running left to right, also on a right-to-left phone (as the Events list).
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -134,7 +141,7 @@ fun GraphsOverlay(
 private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, String>>, modifier: Modifier) {
     LazyColumn(modifier = modifier) {
         state.connectionStrip?.let { strip ->
-            item(key = "connection-strip") { ConnectionStripView(strip, state.focusFraction, tickLabels) }
+            item(key = "connection-strip") { ConnectionStripView(strip, state.monitorOffSpans, state.focusFraction, tickLabels) }
         }
         state.sections.forEach { section ->
             item(key = "section-${section.title}") {
@@ -147,7 +154,7 @@ private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, Stri
                 )
             }
             items(section.panels, key = { "${section.title}-${it.title}" }) { panel ->
-                GraphPanelView(panel, section.stoppedSpans, state.focusFraction, tickLabels)
+                GraphPanelView(panel, section.stoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels)
             }
         }
     }
@@ -169,10 +176,11 @@ private fun ServiceStopList(stops: List<ServiceStop>, timeText: (Long) -> String
 
 /**
  * The Monitor-to-Sensor connection (ISSUE-NOV25.22-O146): one bar, green where both were connected, red where not or
- * only partly, empty where not known; with the graphs' time ticks.
+ * only partly, violet where the Monitor did not run (ISSUE-DEC6.3-O207), empty where not known; with the graphs' time
+ * ticks.
  */
 @Composable
-private fun ConnectionStripView(strip: ConnectionStrip, focusFraction: Float?, tickLabels: List<Pair<Float, String>>) {
+private fun ConnectionStripView(strip: ConnectionStrip, monitorOffSpans: List<GraphSpan>, focusFraction: Float?, tickLabels: List<Pair<Float, String>>) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -188,6 +196,7 @@ private fun ConnectionStripView(strip: ConnectionStrip, focusFraction: Float?, t
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
             Legend("Connected", StatusGreen)
             Legend("Not or partly", Rose500)
+            if (monitorOffSpans.isNotEmpty()) Legend("Monitor off", MONITOR_OFF_COLOR)
         }
         Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT)) {
             drawRect(Color.White.copy(alpha = 0.06f))
@@ -201,6 +210,7 @@ private fun ConnectionStripView(strip: ConnectionStrip, focusFraction: Float?, t
                 // A hair wider than a point, so neighbours join without seams.
                 drawRect(color, topLeft = Offset(index * step, 0f), size = Size(step + 0.5f, size.height))
             }
+            drawSpans(monitorOffSpans, MONITOR_OFF_COLOR)
             drawTicks(tickLabels)
             focusFraction?.let { drawFocus(it) }
         }
@@ -209,7 +219,13 @@ private fun ConnectionStripView(strip: ConnectionStrip, focusFraction: Float?, t
 }
 
 @Composable
-private fun GraphPanelView(panel: GraphPanel, stoppedSpans: List<GraphSpan>, focusFraction: Float?, tickLabels: List<Pair<Float, String>>) {
+private fun GraphPanelView(
+    panel: GraphPanel,
+    stoppedSpans: List<GraphSpan>,
+    monitorOffSpans: List<GraphSpan>,
+    focusFraction: Float?,
+    tickLabels: List<Pair<Float, String>>
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -239,7 +255,8 @@ private fun GraphPanelView(panel: GraphPanel, stoppedSpans: List<GraphSpan>, foc
             Column(modifier = Modifier.weight(1f)) {
                 Box(modifier = Modifier.fillMaxWidth().height(GRAPH_HEIGHT)) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawStoppedSpans(stoppedSpans)
+                        drawSpans(stoppedSpans, STOPPED_COLOR.copy(alpha = 0.3f))
+                        drawSpans(monitorOffSpans, MONITOR_OFF_COLOR.copy(alpha = 0.3f))
                         drawTicks(tickLabels)
                         drawPanel(panel)
                         focusFraction?.let { drawFocus(it) }
@@ -328,11 +345,11 @@ private fun DrawScope.drawPanel(panel: GraphPanel) {
     panel.lines.forEach { line -> drawGraphLine(line, step, ::y) }
 }
 
-/** The times the Sensor's service was stopped, shaded gray; at least a pixel wide, so a short stop in a week shows. */
-private fun DrawScope.drawStoppedSpans(spans: List<GraphSpan>) {
+/** Times shaded in [color] (a Sensor service stop, the Monitor off); at least a pixel wide, so a short one in a week shows. */
+private fun DrawScope.drawSpans(spans: List<GraphSpan>, color: Color) {
     spans.forEach { span ->
         val left = span.start * size.width
-        drawRect(STOPPED_COLOR.copy(alpha = 0.3f), topLeft = Offset(left, 0f), size = Size(maxOf(1f, (span.end - span.start) * size.width), size.height))
+        drawRect(color, topLeft = Offset(left, 0f), size = Size(maxOf(1f, (span.end - span.start) * size.width), size.height))
     }
 }
 
@@ -408,5 +425,8 @@ private val STRIP_HEIGHT = 10.dp
 private val TICK_LABEL_GAP = 8.dp
 private val BAND_COLOR = StatusGreen
 private val STOPPED_COLOR = Slate500
+
+/** The Monitor not running, the same violet in the strip and every graph (ISSUE-DEC6.3-O207); no line or band uses it. */
+internal val MONITOR_OFF_COLOR = GraphsViolet
 private const val MAX_STOPS_LISTED = 3
 private const val DAY_MS = 24 * 3_600_000L
