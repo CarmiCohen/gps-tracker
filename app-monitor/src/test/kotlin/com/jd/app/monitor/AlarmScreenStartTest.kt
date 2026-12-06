@@ -1,6 +1,9 @@
 package com.jd.app.monitor
 
+import com.jd.core.shared.AlertSettings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** ISSUE-DEC2.3-O191: a new alarm on a phone in use opens the alarm screen itself, if Android allows it to appear on top. */
@@ -38,6 +41,63 @@ class AlarmScreenStartTest {
         val before = book(pending(AlarmType.TILT_ALERT))
         val after = book(pending(AlarmType.TILT_ALERT), pending(AlarmType.LIFT_ALERT))
         assertEquals(AlarmScreenStart.OPEN, alarmScreenStart(before, after, isInUse = true, canAppearOnTop = true))
+    }
+
+    /** ISSUE-DEC6.1-O204: with the Red alert screen box unchecked no alarm pops up; the notification still lists it. */
+    @Test
+    fun withTheRedAlertScreenOffNoScreenOpens() {
+        val noScreen = AlertSettings(alertScreen = false)
+        val raised = AlarmBook().update(setOf(AlarmType.POWER_DISCONNECTED), noScreen, nowMs = 0L)
+        assertFalse(raised.isAlertScreenOn)
+        assertEquals(listOf(AlarmType.POWER_DISCONNECTED), raised.pending.map { it.type })
+        assertTrue("The siren is apart", raised.needsSiren)
+        assertEquals(AlarmScreenStart.NONE, alarmScreenStart(none, raised, isInUse = true, canAppearOnTop = true))
+        val screenOn = AlarmBook().update(setOf(AlarmType.POWER_DISCONNECTED), AlertSettings(), nowMs = 0L)
+        assertEquals(AlarmScreenStart.OPEN, alarmScreenStart(none, screenOn, isInUse = true, canAppearOnTop = true))
+    }
+
+    /**
+     * ISSUE-DEC6.1-O205, the user's case: Siren unchecked, Red alert screen checked, Ambient Light Sensor off. A light
+     * row raises no red alert (no pending alarm, no screen, no siren); it is only recorded, as inhibited.
+     */
+    @Test
+    fun anInhibitedLightRaisesNoRedAlertWithTheSirenOffAndTheScreenOn() {
+        val settings = AlertSettings(globalMute = true, alertScreen = true, lightAlert = false)
+        val light = TrackerReading(1_000L, 1_000L, 80, true, 30f, 32.0, 34.0, 5f, com.jd.core.shared.LIGHT_ALERT_STATUS)
+        val holding = alarmConditions(light, watchingSinceMs = 0L, nowMs = 1_000L, active = emptySet())
+        assertEquals(setOf(AlarmType.LIGHT_ALERT), holding)
+
+        val book = AlarmBook().update(holding, settings, nowMs = 1_000L)
+        assertTrue(book.isAlertScreenOn)
+        assertEquals("No red alert", emptyList<Alarm>(), book.pending)
+        assertFalse(book.needsSiren)
+        assertEquals(AlarmScreenStart.NONE, alarmScreenStart(none, book, isInUse = true, canAppearOnTop = true))
+        assertEquals("Alarm: Tracker light detected (inhibited)", alarmEvents(none, book, 1_000L).single().message)
+
+        val passed = book.update(emptySet(), settings, nowMs = 2_000L)
+        assertEquals("Gone once its row has passed", emptyList<Alarm>(), passed.alarms)
+
+        // The same light with its switch on: a red alert, silent.
+        val shown = AlarmBook().update(holding, settings.copy(lightAlert = true), nowMs = 1_000L)
+        assertEquals(listOf(AlarmType.LIGHT_ALERT), shown.pending.map { it.type })
+        assertFalse(shown.needsSiren)
+        assertEquals(AlarmScreenStart.OPEN, alarmScreenStart(none, shown, isInUse = true, canAppearOnTop = true))
+    }
+
+    /** ISSUE-DEC6.1-O205: every alarm type with its switch off raises no red alert. */
+    @Test
+    fun everyInhibitedTypeRaisesNoRedAlert() {
+        val allOff = AlertSettings(
+            localInternet = false, serverConnection = false, relayConnection = false, jammerDetection = false,
+            signalLoss = false, distance = false, power = false, lowBattery = false, highTemperature = false,
+            tamperAlert = false, tiltAlert = false, acousticAlert = false, liftAlert = false, lightAlert = false,
+            sitAlert = false, tamperSuspicion = false
+        )
+        val book = AlarmBook().update(AlarmType.entries.toSet(), allOff, nowMs = 0L)
+        assertEquals(AlarmType.entries.size, book.alarms.size)
+        assertTrue(book.alarms.all { it.isInhibited })
+        assertEquals(emptyList<Alarm>(), book.pending)
+        assertEquals(AlarmScreenStart.NONE, alarmScreenStart(none, book, isInUse = true, canAppearOnTop = true))
     }
 
     @Test

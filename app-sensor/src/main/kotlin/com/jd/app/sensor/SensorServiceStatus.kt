@@ -150,7 +150,7 @@ data class MotionState(
     val isVibrationArmed: Boolean = false
 )
 
-/** The motion kinds silent on the Monitor, in the order of the line's title (ISSUE-NOV15.2-O97); they are still detected (ISSUE-NOV25.9-O140). */
+/** The motion kinds inhibited on the Monitor (ISSUE-DEC6.1-O205), in the order of the line's title (ISSUE-NOV15.2-O97); they are still detected (ISSUE-NOV25.9-O140). */
 fun switchedOffMotionKinds(behaviour: SensorBehaviour): List<String> = listOfNotNull(
     "tilt".takeUnless { behaviour.tiltAlert },
     "lift".takeUnless { behaviour.liftAlert },
@@ -169,7 +169,7 @@ private fun List<String>.joinedWithAnd(): String =
 fun motionStatusText(state: MotionState, behaviour: SensorBehaviour = SensorBehaviour()): String {
     val rest = "after the phone rests ${com.jd.core.shared.MOTION_ARM_AFTER_STILL_MS / 1000} s"
     val off = switchedOffMotionKinds(behaviour)
-    val switchedOff = if (state.isRunning && off.isNotEmpty()) "; ${off.joinedWithAnd()} silent on the Monitor" else ""
+    val switchedOff = if (state.isRunning && off.isNotEmpty()) "; ${off.joinedWithAnd()} inhibited on the Monitor" else ""
     return when {
         !state.isRunning -> "Off"
         state.isArmed && state.isVibrationArmed ->

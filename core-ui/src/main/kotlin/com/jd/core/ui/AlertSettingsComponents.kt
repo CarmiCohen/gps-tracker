@@ -28,18 +28,18 @@ import com.jd.core.shared.vibrationLimitLabel
 
 /**
  * Under the Sensor's switches on the Monitor: they and the sliders are sent to the Sensor (ISSUE-NOV10.8-O83); every
- * sensor is always used, and a switch chooses siren or silent (ISSUE-NOV25.9-O140).
+ * sensor is always used (ISSUE-NOV25.9-O140), and a switched-off one is inhibited here (ISSUE-DEC6.1-O205).
  */
 const val SENSOR_SETTINGS_SENT_NOTE =
-    "Sent to the Sensor: every sensor is always used; a switched-off one is silent here but counts for Tamper Suspected. The sliders set the limits."
+    "Sent to the Sensor: every sensor is always used; a switched-off one raises no alarm here (only an Events line) but counts for Tamper Suspected. The sliders set the limits."
 
 /** Under the relay traffic meter's heading (ISSUE-NOV27.1-O166). */
 const val TRAFFIC_PLAN_NOTE =
     "Sent to the Sensor, which keeps the month: a WARNING event and an ALARM event when the relay's traffic reaches these shares of the host's monthly limit."
 
-/** Under the Silent switch (ISSUE-DEC4.0-O200): Silent and each switch below choose only the siren. */
-const val SILENT_NOTE =
-    "No siren for any alarm. Each switch below silences only its own alarm. Every alarm is still shown and recorded in Events."
+/** Under the Siren and Red alert screen boxes (ISSUE-DEC6.1-O204, O205). */
+const val MASTER_CONTROLS_NOTE =
+    "Siren: the siren sounds for alarms. Red alert screen: alarms pop up full-screen; otherwise only the notification shows them. A switch below turned off inhibits its alarm: no siren, no red alert, only an Events line."
 
 /** Under the Tamper Suspected switch (ISSUE-NOV25.9-O140). */
 const val TAMPER_SCORE_NOTE =
@@ -125,13 +125,16 @@ fun AlertManagementOverlay(
                     }
                 }
             }
-            // Silent: no siren, yet every alarm is raised and recorded (ISSUE-DEC4.0-O200).
+            // Siren and pop-up apart: either may be off while every alarm is still raised (ISSUE-DEC6.1-O204).
             Text("MASTER CONTROLS", color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmToggle("Silent (No Siren)", draftAlertSettings.globalMute) {
-                onUpdateAlertSettings(draftAlertSettings.copy(globalMute = it))
+            AlarmCheckbox("Siren", !draftAlertSettings.globalMute) {
+                onUpdateAlertSettings(draftAlertSettings.copy(globalMute = !it))
+            }
+            AlarmCheckbox("Red alert screen", draftAlertSettings.alertScreen) {
+                onUpdateAlertSettings(draftAlertSettings.copy(alertScreen = it))
             }
             Text(
-                SILENT_NOTE,
+                MASTER_CONTROLS_NOTE,
                 color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp)
             )
             // Section 1: Communication & Link
@@ -410,6 +413,29 @@ private fun PlanNumberField(label: String, value: Int, onCommit: (Int) -> Unit) 
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
         modifier = Modifier.fillMaxWidth().padding(start = 12.dp, bottom = 4.dp)
     )
+}
+
+/** A master control as a checkbox, set apart from the per-alarm switches (ISSUE-DEC6.1-O204). */
+@Composable
+fun AlarmCheckbox(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = CheckboxDefaults.colors(checkedColor = StatusGreen, checkmarkColor = Color.Black, uncheckedColor = Slate500)
+        )
+        Text(text = label, color = Color.White, fontSize = 13.sp)
+    }
 }
 
 @Composable

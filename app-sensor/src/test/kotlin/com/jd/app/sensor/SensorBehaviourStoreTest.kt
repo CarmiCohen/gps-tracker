@@ -60,15 +60,15 @@ class SensorBehaviourStoreTest {
     @Test
     fun theReadOnlyPageShowsEachSwitchAndLimit() {
         val lines = sensorBehaviourLines(SensorBehaviour(tiltAlert = false, noiseSensitivity = 1.0f))
-        // ISSUE-NOV25.9-O140: every kind is detected; a switch chooses siren or silent, and the limit always applies.
+        // ISSUE-NOV25.9-O140: every kind is detected; a switch raises or inhibits the alarm (ISSUE-DEC6.1-O205), and the limit always applies.
         assertEquals(
             listOf(
-                "Sit: Siren, placement Chair", // ISSUE-NOV25.22-O150, ISSUE-NOV26.0-O163
-                "Vibration: Siren, alert above 0.13 g",
-                "Tilt: Silent, alert above 15°",
-                "Noise: Siren, alert above 15 dB over the background",
-                "Light: Siren, alert above 4× the background", // ISSUE-NOV22.4-O130
-                "Lift: Siren"
+                "Sit: Alarm, placement Chair", // ISSUE-NOV25.22-O150, ISSUE-NOV26.0-O163
+                "Vibration: Alarm, alert above 0.13 g",
+                "Tilt: Inhibited, alert above 15°",
+                "Noise: Alarm, alert above 15 dB over the background",
+                "Light: Alarm, alert above 4× the background", // ISSUE-NOV22.4-O130
+                "Lift: Alarm"
             ),
             lines
         )
@@ -79,8 +79,8 @@ class SensorBehaviourStoreTest {
     @Test
     fun theReadOnlyPageNamesTheSeatPlacement() {
         val car = SensorBehaviour(placement = SeatPlacement(id = 2L, name = "Driver", type = SeatType.CAR_SEAT))
-        assertEquals("Sit: Siren, placement Driver (car seat)", sensorBehaviourLines(car).first())
-        assertEquals("Sit: Silent, placement Driver (car seat)", sensorBehaviourLines(car.copy(sitAlert = false)).first())
+        assertEquals("Sit: Alarm, placement Driver (car seat)", sensorBehaviourLines(car).first())
+        assertEquals("Sit: Inhibited, placement Driver (car seat)", sensorBehaviourLines(car.copy(sitAlert = false)).first())
         assertEquals("A placement survives the store", car, decodeSensorBehaviour(Json.encodeToString(car)))
     }
 

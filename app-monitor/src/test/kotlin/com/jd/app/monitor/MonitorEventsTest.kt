@@ -33,9 +33,12 @@ class MonitorEventsTest {
         assertEquals("A condition that still holds records nothing", emptyList<LoggedEvent>(), alarmEvents(raised, again, 2_000L))
     }
 
-    /** ISSUE-DEC4.0-O200: an alarm raised under Silent, or with its switch off, is recorded and marked silent. */
+    /**
+     * ISSUE-DEC4.0-O200: an alarm raised with the Siren box unchecked is recorded and marked silent; one with its switch
+     * off is recorded and marked inhibited (ISSUE-DEC6.1-O205).
+     */
     @Test
-    fun `a silent alarm is recorded as silent, and Silent ends no alarm`() {
+    fun `a silent alarm is recorded as silent, an inhibited one as inhibited, and the Siren box ends no alarm`() {
         val silent = settings.copy(globalMute = true)
         val raised = AlarmBook().update(setOf(AlarmType.GEOFENCE_BREACH), silent, nowMs = 1_000L)
         assertEquals(
@@ -43,7 +46,7 @@ class MonitorEventsTest {
             alarmEvents(AlarmBook(), raised, 1_000L)
         )
         val switchedOff = AlarmBook().update(setOf(AlarmType.TILT_ALERT), settings.copy(tiltAlert = false), nowMs = 1_000L)
-        assertEquals("Alarm: Tracker tilted (silent)", alarmEvents(AlarmBook(), switchedOff, 1_000L).single().message)
+        assertEquals("Alarm: Tracker tilted (inhibited)", alarmEvents(AlarmBook(), switchedOff, 1_000L).single().message)
 
         val sounding = AlarmBook().update(setOf(AlarmType.GEOFENCE_BREACH), settings, nowMs = 1_000L)
         val silenced = sounding.update(setOf(AlarmType.GEOFENCE_BREACH), silent, nowMs = 2_000L)
@@ -62,8 +65,10 @@ class MonitorEventsTest {
         val changed = settings.copy(globalMute = true, tiltAlert = false, tiltSensitivity = 1.0f)
         val event = settingsChangeEvent(settings, changed)!!
         assertEquals(EventLevel.INFO, event.level)
-        assertEquals("Settings: Silent on, Tilt Angle Detection Sensor off, Tilt limit ${com.jd.core.shared.tiltLimitLabel(1.0f)}", event.message)
-        assertEquals("Settings: Silent off", settingsChangeEvent(changed, changed.copy(globalMute = false))!!.message)
+        assertEquals("Settings: Siren off, Tilt Angle Detection Sensor off, Tilt limit ${com.jd.core.shared.tiltLimitLabel(1.0f)}", event.message)
+        assertEquals("Settings: Siren on", settingsChangeEvent(changed, changed.copy(globalMute = false))!!.message)
+        // ISSUE-DEC6.1-O204.
+        assertEquals("Settings: Red alert screen off", settingsChangeEvent(settings, settings.copy(alertScreen = false))!!.message)
         assertNull("Nothing listed changed", settingsChangeEvent(settings, settings.copy(alarmVolume = 0.3f, sensorRevision = 9L)))
     }
 

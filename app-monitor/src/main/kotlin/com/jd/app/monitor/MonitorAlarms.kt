@@ -98,10 +98,16 @@ enum class AlarmType(
 }
 
 /**
- * The siren sounds for [type]: Silent ([AlertSettings.globalMute]) is off and the type's switch is on. Every alarm is
- * raised, shown and recorded either way (ISSUE-DEC4.0-O200).
+ * The siren sounds for [type]: the Siren box is checked ([AlertSettings.globalMute] off, ISSUE-DEC4.0-O200) and the
+ * type is not inhibited ([allows]).
  */
-fun AlertSettings.sounds(type: AlarmType): Boolean = !globalMute && when (type) {
+fun AlertSettings.sounds(type: AlarmType): Boolean = !globalMute && allows(type)
+
+/**
+ * The type's switch is on. A switched-off type is inhibited (ISSUE-DEC6.1-O205): its alarm is recorded in Events,
+ * but never pending, so it shows no red alert and sounds no siren.
+ */
+fun AlertSettings.allows(type: AlarmType): Boolean = when (type) {
     AlarmType.TAMPER_SUSPECTED -> tamperSuspicion // ISSUE-NOV25.9-O140
     AlarmType.TRACKER_FORCED_OFFLINE, AlarmType.TRACKER_OFFLINE -> serverConnection // "Peer Connection Offline"
     AlarmType.POWER_DISCONNECTED -> power
@@ -280,7 +286,8 @@ fun violationAlarm(type: String): AlarmType = SENSOR_VIOLATION_ALARMS[type] ?: A
 /**
  * One raised alarm. [isActive] is false once its condition has cleared, which only an event alarm outlives.
  * [acknowledgedAtMs] starts an acknowledged alarm's [AlarmType.repeatAfterMs]. [isSilent]: the siren does not sound
- * for it, by the settings of the newest evaluation (ISSUE-DEC4.0-O200).
+ * for it, by the settings of the newest evaluation (ISSUE-DEC4.0-O200). [isInhibited]: its type's switch is off
+ * (ISSUE-DEC6.1-O205).
  */
 data class Alarm(
     val type: AlarmType,
@@ -288,7 +295,8 @@ data class Alarm(
     val isActive: Boolean,
     val isAcknowledged: Boolean,
     val acknowledgedAtMs: Long? = null,
-    val isSilent: Boolean = false
+    val isSilent: Boolean = false,
+    val isInhibited: Boolean = false
 ) {
     fun isDueAgain(nowMs: Long): Boolean {
         val repeatMs = type.repeatAfterMs ?: return false
@@ -300,7 +308,9 @@ data class Alarm(
  * Every raised alarm. An alarm is raised when its condition starts to hold. An event alarm stays until it is
  * acknowledged, even if its condition clears first; a state alarm ends as soon as its condition clears, acknowledged
  * or not (ISSUE-NOV17.10-O110). An acknowledged alarm is raised again only after its condition has cleared.
- * The settings never drop an alarm: they only make it silent ([Alarm.isSilent], ISSUE-DEC4.0-O200).
+ * The settings never drop an alarm. The Siren box only makes it silent ([Alarm.isSilent], ISSUE-DEC4.0-O200); a
+ * switched-off type is inhibited ([Alarm.isInhibited], ISSUE-DEC6.1-O205): recorded, yet counted as acknowledged without
+ * a repeat, so it is never pending. [isAlertScreenOn]: the Red alert screen box (ISSUE-DEC6.1-O204).
  *
  * [isTrackerOnline] tells whether the tracker is heard, whatever the alarm settings, so the Events log records its
  * going offline and returning also with the alarm muted (ISSUE-NOV15.4-O98 part 2); null until it is first heard.
@@ -311,7 +321,8 @@ data class AlarmBook(
     val alarms: List<Alarm> = emptyList(),
     val isTrackerOnline: Boolean? = null,
     val sitEnd: SitEnd? = null,
-    val tamperFinding: TamperFinding? = null
+    val tamperFinding: TamperFinding? = null,
+    val isAlertScreenOn: Boolean = true
 ) {
     val conditions: Set<AlarmType> get() = alarms.filter { it.isActive }.mapTo(mutableSetOf()) { it.type }
     val pending: List<Alarm> get() = alarms.filter { !it.isAcknowledged }
@@ -340,11 +351,22 @@ data class AlarmBook(
                 alarm.isAcknowledged || !alarm.type.isEvent -> null
                 else -> alarm.copy(isActive = false)
             }
-        }.map { it.copy(isSilent = !settings.sounds(it.type)) }
+        }.map { it.following(settings) }
         val raised = (holding - kept.mapTo(mutableSetOf()) { it.type })
             .sortedBy { it.ordinal }
-            .map { Alarm(it, nowMs, isActive = true, isAcknowledged = false, isSilent = !settings.sounds(it)) }
-        return copy(alarms = kept + raised)
+            .map { Alarm(it, nowMs, isActive = true, isAcknowledged = false).following(settings) }
+        return copy(alarms = kept + raised, isAlertScreenOn = settings.alertScreen)
+    }
+
+    /** An inhibited alarm counts as acknowledged, with no time, so it is never pending and never repeats. */
+    private fun Alarm.following(settings: AlertSettings): Alarm {
+        val isInhibited = !settings.allows(type)
+        return copy(
+            isSilent = !settings.sounds(type),
+            isInhibited = isInhibited,
+            isAcknowledged = isAcknowledged || isInhibited,
+            acknowledgedAtMs = if (isInhibited) null else acknowledgedAtMs
+        )
     }
 
     /** [nowMs] starts the repeat of an alarm that has one; an alarm already acknowledged keeps its time. */

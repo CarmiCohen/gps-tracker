@@ -185,23 +185,31 @@ class MonitorAlarmsTest {
         assertEquals(start + 2_000, back.alarms.single().raisedAtMs)
     }
 
-    /** ISSUE-DEC4.0-O200: a switch only silences its alarm; the alarm is kept, raised and recorded. */
+    /**
+     * ISSUE-DEC6.1-O205: a switched-off alarm is inhibited: kept and recorded, but never pending, so no red alert and
+     * no siren; switched on again while it holds, it stays quiet, and is raised normally after it clears.
+     */
     @Test
-    fun aSwitchedOffAlarmIsKeptAndRaisedSilent() {
+    fun aSwitchedOffAlarmIsKeptButInhibited() {
         val off = settings.copy(power = false)
-        val silenced = AlarmBook().update(power, settings, start).update(power, off, start + 1_000)
+        val inhibited = AlarmBook().update(power, settings, start).update(power, off, start + 1_000)
 
-        assertEquals("The same alarm, kept", start, silenced.alarms.single().raisedAtMs)
-        assertTrue(silenced.alarms.single().isSilent)
-        assertEquals(listOf(AlarmType.POWER_DISCONNECTED), silenced.pending.map { it.type })
-        assertFalse("No siren", silenced.needsSiren)
+        assertEquals("The same alarm, kept", start, inhibited.alarms.single().raisedAtMs)
+        assertTrue(inhibited.alarms.single().isInhibited && inhibited.alarms.single().isSilent)
+        assertEquals("No red alert", emptyList<Alarm>(), inhibited.pending)
+        assertFalse("No siren", inhibited.needsSiren)
 
-        val raisedSilent = AlarmBook().update(power, off, start)
-        assertTrue(raisedSilent.alarms.single().isSilent)
-        assertFalse("Switched on again: it sounds", raisedSilent.update(power, settings, start + 1_000).alarms.single().isSilent)
+        val raisedInhibited = AlarmBook().update(power, off, start)
+        assertTrue(raisedInhibited.alarms.single().isInhibited)
+        assertEquals(emptyList<Alarm>(), raisedInhibited.pending)
+        assertFalse("Inhibited: no repeat", raisedInhibited.alarms.single().isDueAgain(start + 60 * 60_000L))
+        val switchedOn = raisedInhibited.update(power, settings, start + 1_000)
+        assertEquals("Switched on while it holds: still quiet", emptyList<AlarmType>(), switchedOn.newlyPendingTypes(raisedInhibited).toList())
+        val again = switchedOn.update(emptySet(), settings, start + 2_000).update(power, settings, start + 3_000)
+        assertTrue("Raised again after it cleared", again.needsSiren)
     }
 
-    /** ISSUE-DEC4.0-O200: Silent raises every alarm, without the siren. */
+    /** ISSUE-DEC4.0-O200: the Siren box unchecked raises every alarm, without the siren. */
     @Test
     fun silentRaisesEveryAlarmWithoutTheSiren() {
         val silent = settings.copy(globalMute = true)

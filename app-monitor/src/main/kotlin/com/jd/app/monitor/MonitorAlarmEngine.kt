@@ -43,7 +43,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Raises the Monitor alarms while a tracker is paired: it keeps the [AlarmBook], sounds the siren for the
- * unacknowledged alarms that are not silent, and shows the full-screen alarm notification for every one. Started by [MonitorSessionService], so alarms
+ * unacknowledged alarms that are not silent, and shows the alarm notification for every one, full-screen with the Red
+ * alert screen box checked (ISSUE-DEC6.1-O204). Started by [MonitorSessionService], so alarms
  * work with the screen off or the app in the background.
  *
  * It reads the tracker's rows from the relay connection and, for alarm rows, from [PushedRows] as well
@@ -242,7 +243,7 @@ class MonitorAlarmEngine @Inject constructor(
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openAlarm)
-            .setFullScreenIntent(openAlarm, true)
+            .apply { if (book.isAlertScreenOn) setFullScreenIntent(openAlarm, true) }
             .build()
         manager.notify(ALARM_NOTIFICATION_ID, notification)
     }
@@ -273,11 +274,12 @@ enum class AlarmScreenStart { NONE, OPEN, NO_ACCESS }
 /**
  * Opens the alarm screen when an alarm type became pending (newly raised, or raised again after an acknowledgement) while
  * the phone is in use; with the screen off the full-screen notification opens it. Without the overlay access Android
- * would block the start, so the engine reports that instead.
+ * would block the start, so the engine reports that instead. Never with the Red alert screen box unchecked
+ * (ISSUE-DEC6.1-O204).
  */
 fun alarmScreenStart(previous: AlarmBook, book: AlarmBook, isInUse: Boolean, canAppearOnTop: Boolean): AlarmScreenStart {
     return when {
-        book.newlyPendingTypes(previous).isEmpty() || !isInUse -> AlarmScreenStart.NONE
+        book.newlyPendingTypes(previous).isEmpty() || !isInUse || !book.isAlertScreenOn -> AlarmScreenStart.NONE
         canAppearOnTop -> AlarmScreenStart.OPEN
         else -> AlarmScreenStart.NO_ACCESS
     }

@@ -161,7 +161,8 @@ class MonitorActivity : ComponentActivity() {
 
                 if (pairing == null) {
                     // The stored pairing is not read yet; drawing the pairing screen here would flash it.
-                } else if (trackerId != null && alarmBook.pending.isNotEmpty()) {
+                } else if (trackerId != null && alarmBook.pending.isNotEmpty() && alarmBook.isAlertScreenOn) {
+                    // With the Red alert screen box unchecked, the alarm notification opens it (ISSUE-DEC6.1-O204).
                     AlarmAlertScreen(alarmBook.pending, trackerId, onAcknowledge = viewModel::acknowledgeAlarms, onSilence = viewModel::silenceSiren)
                 } else if (trackerId == null) {
                     PairingWizard(

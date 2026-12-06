@@ -66,21 +66,30 @@ class MotionAlarmTest {
         pendingAlarmsFor(status, settings).map { it.type }
 
     /** The pending alarms after one row with [status], without the power alarm; see [pendingFor]. */
-    private fun pendingAlarmsFor(status: String, settings: AlertSettings): List<Alarm> = runBlocking {
+    private fun pendingAlarmsFor(status: String, settings: AlertSettings): List<Alarm> =
+        bookFor(status, settings).pending.filter { it.type != AlarmType.POWER_DISCONNECTED }
+
+    /** The book after one row with [status]; see [pendingFor]. */
+    private fun bookFor(status: String, settings: AlertSettings): AlarmBook = runBlocking {
         val watch = Watch(this)
         watch.settings.emit(settings)
         watch.ready()
         watch.telemetry.emit(unpluggedRow(status))
         val book = watch.awaitBook { book -> book.pending.any { it.type == AlarmType.POWER_DISCONNECTED } }
         watch.job.cancel()
-        book.pending.filter { it.type != AlarmType.POWER_DISCONNECTED }
+        book
     }
 
-    /** The one alarm [status] raises with its switch off: raised, and silent (ISSUE-DEC4.0-O200). */
-    private fun assertRaisedSilent(expected: AlarmType, status: String, settings: AlertSettings) {
-        val alarm = pendingAlarmsFor(status, settings).single()
+    /**
+     * The one alarm [status] raises with its switch off: recorded, yet inhibited, so not pending: no red alert and no
+     * siren (ISSUE-DEC6.1-O205).
+     */
+    private fun assertRaisedInhibited(expected: AlarmType, status: String, settings: AlertSettings) {
+        val book = bookFor(status, settings)
+        val alarm = book.alarms.single { it.type != AlarmType.POWER_DISCONNECTED }
         assertEquals(expected, alarm.type)
-        assertTrue(alarm.isSilent)
+        assertTrue(alarm.isInhibited && alarm.isSilent)
+        assertEquals("Not pending", listOf(AlarmType.POWER_DISCONNECTED), book.pending.map { it.type })
     }
 
     @Test
@@ -94,9 +103,9 @@ class MotionAlarmTest {
     }
 
     @Test
-    fun `switched off tilt and lift alarms stay silent`() {
-        assertRaisedSilent(AlarmType.TILT_ALERT, TILT_ALERT_STATUS, AlertSettings(tiltAlert = false))
-        assertRaisedSilent(AlarmType.LIFT_ALERT, LIFT_ALERT_STATUS, AlertSettings(liftAlert = false))
+    fun `switched off tilt and lift alarms are inhibited`() {
+        assertRaisedInhibited(AlarmType.TILT_ALERT, TILT_ALERT_STATUS, AlertSettings(tiltAlert = false))
+        assertRaisedInhibited(AlarmType.LIFT_ALERT, LIFT_ALERT_STATUS, AlertSettings(liftAlert = false))
     }
 
     /** SIMP-NOV8.13-S2: the lift row is the alarm's only path, so the alarm must outlast the next normal row. */
@@ -138,8 +147,8 @@ class MotionAlarmTest {
     fun `a sit status raises the sit alarm, switched by its own setting`() {
         assertEquals(listOf(AlarmType.SIT_ALERT), pendingFor(SIT_ALERT_STATUS))
         assertEquals("Tracker sit detected", AlarmType.SIT_ALERT.title)
-        // Switched off: still raised, without the siren (ISSUE-DEC4.0-O200).
-        assertEquals(listOf(AlarmType.SIT_ALERT), pendingFor(SIT_ALERT_STATUS, AlertSettings(sitAlert = false)))
+        // Switched off: inhibited, not pending (ISSUE-DEC6.1-O205).
+        assertRaisedInhibited(AlarmType.SIT_ALERT, SIT_ALERT_STATUS, AlertSettings(sitAlert = false))
         assertFalse(AlertSettings(sitAlert = false).sounds(AlarmType.SIT_ALERT))
         assertTrue(AlertSettings(sitAlert = false).sounds(AlarmType.TILT_ALERT))
         assertTrue(AlertSettings(tiltAlert = false, liftAlert = false, tamperAlert = false).sounds(AlarmType.SIT_ALERT))
@@ -179,8 +188,8 @@ class MotionAlarmTest {
     }
 
     @Test
-    fun `a switched off vibration alarm stays silent`() {
-        assertRaisedSilent(AlarmType.VIBRATION_ALERT, VIBRATION_ALERT_STATUS, AlertSettings(tamperAlert = false))
+    fun `a switched off vibration alarm is inhibited`() {
+        assertRaisedInhibited(AlarmType.VIBRATION_ALERT, VIBRATION_ALERT_STATUS, AlertSettings(tamperAlert = false))
     }
 
     /**

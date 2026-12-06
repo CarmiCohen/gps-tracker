@@ -230,7 +230,10 @@ data class AlertSettings(
     val acousticAlert: Boolean = true,
     val liftAlert: Boolean = true,
     val tamperAlert: Boolean = true,
+    /** The Siren box unchecked: no siren for any alarm (ISSUE-DEC4.0-O200); the stored name stays. */
     val globalMute: Boolean = false,
+    /** The Red alert screen box (ISSUE-DEC6.1-O204): alarms pop up full-screen; absent from older files: on. */
+    val alertScreen: Boolean = true,
     val systemStorageLow: Boolean = true,
     val vibrationSensitivity: Float = DEFAULT_VIBRATION_SENSITIVITY,
     val tiltSensitivity: Float = DEFAULT_TILT_SENSITIVITY,
@@ -253,7 +256,7 @@ data class AlertSettings(
     val stateStyle: AlarmStyle = AlarmStyle(),
     val eventStyle: AlarmStyle = AlarmStyle(),
     /**
-     * ISSUE-NOV25.9-O140: the Sensor always measures, and the switches above only choose siren or silent; the microphone
+     * ISSUE-NOV25.9-O140: the Sensor always measures, and a switch above off inhibits its alarm (ISSUE-DEC6.1-O205); the microphone
      * is opened only with [useMicrophone] (privacy). [tamperSuspicion] and [tamperSensitivity] are the combined alarm.
      */
     val useMicrophone: Boolean = true,
@@ -289,8 +292,8 @@ data class AlertSettings(
 
 /**
  * The Sensor's detection settings, set on the Monitor and sent by relay like the geofence (ISSUE-NOV10.8-O83): the
- * sliders set the limits. Every kind is always detected (ISSUE-NOV25.9-O140); a switched-off kind is silent on the
- * Monitor, and the Sensor logs it so. The microphone is opened only with [useMicrophone]. [revision] is the Monitor's
+ * sliders set the limits. Every kind is always detected (ISSUE-NOV25.9-O140); a switched-off kind is inhibited on the
+ * Monitor (ISSUE-DEC6.1-O205), and the Sensor logs it so. The microphone is opened only with [useMicrophone]. [revision] is the Monitor's
  * edit time: the Sensor keeps only the newest.
  */
 @Serializable
@@ -314,7 +317,7 @@ data class SensorBehaviour(
     /** A Monitor before O166 sends none: the defaults (ISSUE-NOV27.1-O166). */
     val trafficPlan: TrafficPlan = TrafficPlan()
 ) {
-    /** False for an alert [status] whose kind is switched off: it is detected and sent, but silent on the Monitor. */
+    /** False for an alert [status] whose kind is switched off: it is detected and sent, but inhibited on the Monitor. */
     fun allows(status: String): Boolean = when (status) {
         TILT_ALERT_STATUS -> tiltAlert
         VIBRATION_ALERT_STATUS -> vibrationAlert

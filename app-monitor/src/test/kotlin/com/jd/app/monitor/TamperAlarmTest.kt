@@ -27,8 +27,8 @@ import org.junit.Test
 
 /**
  * ISSUE-NOV25.9-O140: the Monitor sums the Sensor's evidence of the last 3 min, also from silent alarms, and sounds one
- * `Tamper suspected` alarm when it exceeds the limit; again only when the evidence grows. Silent and its own
- * switch silence it.
+ * `Tamper suspected` alarm when it exceeds the limit; again only when the evidence grows, also from inhibited alarms
+ * (ISSUE-DEC6.1-O205). The Siren box silences it; its own switch inhibits it.
  */
 class TamperAlarmTest {
 
@@ -98,7 +98,8 @@ class TamperAlarmTest {
             row(SIT_ALERT_STATUS)
             row(VIBRATION_ALERT_STATUS)
             tick()
-            // The silent alarms are raised too; only the suspicion sounds (ISSUE-DEC4.0-O200).
+            // The inhibited alarms are recorded, not pending; only the suspicion shows and sounds (ISSUE-DEC6.1-O205).
+            assertEquals(listOf(AlarmType.TAMPER_SUSPECTED), pending())
             assertEquals(listOf(AlarmType.TAMPER_SUSPECTED), latest.value!!.sounding.map { it.type })
             assertEquals(listOf(TamperEvidence.SIT, TamperEvidence.VIBRATION), latest.value!!.tamperFinding!!.evidence)
         }
@@ -156,15 +157,17 @@ class TamperAlarmTest {
         assertFalse(AlarmType.TAMPER_SUSPECTED in pending())
     }
 
-    /** ISSUE-DEC4.0-O200: they make it silent; it is still raised and recorded. */
+    /** ISSUE-DEC6.1-O205: its own switch inhibits it; the Siren box (ISSUE-DEC4.0-O200) only silences it. */
     @Test
-    fun `its own switch and Silent silence it`() {
+    fun `its own switch inhibits it and the Siren box silences it`() {
         watching(AlertSettings(tamperSuspicion = false)) {
             row(SIT_ALERT_STATUS)
             row(VIBRATION_ALERT_STATUS)
-            assertTrue(AlarmType.TAMPER_SUSPECTED in pending())
+            assertFalse(AlarmType.TAMPER_SUSPECTED in pending())
             val alarms = latest.value!!.alarms
-            assertTrue(alarms.single { it.type == AlarmType.TAMPER_SUSPECTED }.isSilent)
+            // Found and recorded, but inhibited: it holds one evaluation, so its alarm has passed by now.
+            assertTrue("Found", latest.value!!.tamperFinding != null)
+            assertTrue(alarms.none { it.type == AlarmType.TAMPER_SUSPECTED && !it.isInhibited })
             assertFalse("Its own switch only", alarms.single { it.type == AlarmType.VIBRATION_ALERT }.isSilent)
         }
         watching(AlertSettings(globalMute = true)) {

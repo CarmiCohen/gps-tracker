@@ -1425,8 +1425,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **280.1 Unit:** `MapTrailTest`: a typed 1 to 999 hours or days applies, anything else does not; the choice and both checkboxes survive a restart, the old stored names (`DAYS_7`, `SENSOR`) still load; the button reads `6 h`, `3 d`, `4 d 7 h`.
 *   **280.2 Monitor on the S21FE:** SPAN: type 4, Days: the button reads `4 d` and the map draws 4 days; Hours, 103: `4 d 7 h`; the chips 1 h, 6 h, 1 d, 3 d, All apply in one tap; 0 or empty shows `Enter 1 to 999` and keeps the last span. Uncheck one trail: only the other is drawn; both unchecked: `Nothing to draw`. Restart the Monitor: the choice is kept.
 
+## Chapter 281 - Siren And Red Alert Screen Checkboxes, Switched-Off Alarms Inhibited (Dec6.1)
+**Status: PENDING** - 281.1 unit passed; 281.2 on the phones (ISSUE-DEC6.1-O204, O205)
+*   **281.1 Unit:** `AlarmScreenStartTest` (Siren off, Red alert screen on, Light off: no red alert, Events `(inhibited)`; every type switched off: none pending; screen off: no pop-up, siren apart), `MonitorAlarmsTest.aSwitchedOffAlarmIsKeptButInhibited`, `MotionAlarmTest`, `TamperAlarmTest`, `LightAlarmTest`, `MonitorEventsTest`.
+*   **281.2 Phones (Sensor on the A15, Monitor on the S21FE):** Alerts & Sensors shows the Siren and Red alert screen checkboxes. Siren off, screen on, Ambient Light off: a light on the A15 gives no red alert, Events `Alarm: Tracker light detected (inhibited)`. Light on: a red alert without siren. Screen off, Siren on: a tilt sounds the siren with only the notification; tapping it opens the red screen. Events show `Settings: Siren off` / `Red alert screen off`. Restore Siren on, screen on, Light on.
+
 ---
-**Active Testing Chapters: 266 of 280**
+**Active Testing Chapters: 267 of 281**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

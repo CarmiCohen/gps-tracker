@@ -26,8 +26,8 @@ data class LoggedEvent(val level: EventLevel, val message: String, val atMs: Lon
 /**
  * The events between two alarm books (ISSUE-NOV10.8-O84): each newly raised alarm, and each condition that no longer
  * holds; and the tracker going offline or returning (ISSUE-NOV15.4-O98 part 2). Acknowledgements are recorded where
- * the user gives them. An alarm raised silent (Silent, or its switch off) reads `Alarm: <type> (silent)`, so the list
- * tells which alarms sounded (ISSUE-DEC4.0-O200).
+ * the user gives them. An alarm raised with the Siren box unchecked reads `Alarm: <type> (silent)`, so the list tells
+ * which alarms sounded (ISSUE-DEC4.0-O200); one with its switch off `Alarm: <type> (inhibited)` (ISSUE-DEC6.1-O205).
  * An end is a detail (ISSUE-NOV23.4-O139): the list shows the alarm, and its end only under All. The end of a state
  * alarm at [nowMs] says how long its condition held (ISSUE-NOV25.22-O147): `Ended: <type>, for 3 min 5 s`; an event
  * alarm's condition holds only for its one telemetry row, so its end names no length. The sit's holds for the Sensor's
@@ -72,7 +72,11 @@ fun trackerLinkEvent(previous: Boolean?, current: Boolean?): LoggedEvent? = when
 
 fun alarmMessage(type: AlarmType): String = "$ALARM_PREFIX${type.title}"
 
-private fun raisedMessage(alarm: Alarm): String = alarmMessage(alarm.type) + if (alarm.isSilent) SILENT_SUFFIX else ""
+private fun raisedMessage(alarm: Alarm): String = alarmMessage(alarm.type) + when {
+    alarm.isInhibited -> INHIBITED_SUFFIX
+    alarm.isSilent -> SILENT_SUFFIX
+    else -> ""
+}
 
 /**
  * The type of a Monitor alarm's raise (an ALARM event) or end (a DETAIL event) by its kind (ISSUE-DEC1.2-O185); an
@@ -169,13 +173,14 @@ private fun shortTime(timeMs: Long): String = SimpleDateFormat("HH:mm", Locale.g
 
 private const val ALARM_PREFIX = "Alarm: "
 private const val SILENT_SUFFIX = " (silent)"
+private const val INHIBITED_SUFFIX = " (inhibited)"
 private const val ENDED_PREFIX = "Ended: "
 private const val ACKNOWLEDGED_PREFIX = "Acknowledged: "
 private const val LENGTH_PREFIX = ", for "
 
 /**
  * One line naming what a save changed in the alert and siren settings, or null when nothing listed changed
- * (ISSUE-DEC4.0-O201): `Settings: Silent on, Tilt Angle Detection Sensor off`, so the Events tell why alarms went
+ * (ISSUE-DEC4.0-O201): `Settings: Siren off, Tilt Angle Detection Sensor off`, so the Events tell why alarms went
  * silent or loud. The volumes and the traffic plan, saved at each slider step or typed digit, are left out.
  */
 fun settingsChangeEvent(before: AlertSettings, after: AlertSettings): LoggedEvent? {
@@ -192,7 +197,8 @@ private fun onOff(isOn: Boolean): String = if (isOn) "on" else "off"
 
 /** Each listed setting as the Events name it, and its value as text; the labels follow the settings screens. */
 private val SETTING_TEXTS: List<Pair<String, (AlertSettings) -> String>> = listOf(
-    "Silent" to { onOff(it.globalMute) },
+    "Siren" to { onOff(!it.globalMute) },
+    "Red alert screen" to { onOff(it.alertScreen) },
     "Local Internet Offline" to { onOff(it.localInternet) },
     "Relay Server Disconnected" to { onOff(it.relayConnection) },
     "Peer Connection Offline" to { onOff(it.serverConnection) },

@@ -144,20 +144,20 @@ class SensorServiceStatusTest {
         val behaviour = com.jd.core.shared.SensorBehaviour()
         assertEquals("Armed (accelerometer)", motionStatusText(armed, behaviour))
         assertEquals(
-            "Armed (accelerometer); vibration silent on the Monitor",
+            "Armed (accelerometer); vibration inhibited on the Monitor",
             motionStatusText(armed, behaviour.copy(vibrationAlert = false))
         )
         assertEquals(
-            "Arms after the phone rests 30 s; tilt and lift silent on the Monitor",
+            "Arms after the phone rests 30 s; tilt and lift inhibited on the Monitor",
             motionStatusText(MotionState(isRunning = true), behaviour.copy(tiltAlert = false, liftAlert = false))
         )
         // ISSUE-NOV25.22-O150: sit is a motion kind too.
         assertEquals(
-            "Armed (accelerometer); tilt, sit and vibration silent on the Monitor",
+            "Armed (accelerometer); tilt, sit and vibration inhibited on the Monitor",
             motionStatusText(armed, behaviour.copy(tiltAlert = false, sitAlert = false, vibrationAlert = false))
         )
         val allOff = behaviour.copy(tiltAlert = false, liftAlert = false, sitAlert = false, vibrationAlert = false)
-        assertEquals("Armed (accelerometer); tilt, lift, sit and vibration silent on the Monitor", motionStatusText(armed, allOff))
+        assertEquals("Armed (accelerometer); tilt, lift, sit and vibration inhibited on the Monitor", motionStatusText(armed, allOff))
         // A stopped service says Off, whatever the switches.
         assertEquals("Off", motionStatusText(MotionState(), allOff))
         // Noise is the microphone line's, not this one's.

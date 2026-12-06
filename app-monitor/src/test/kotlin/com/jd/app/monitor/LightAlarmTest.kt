@@ -40,15 +40,17 @@ class LightAlarmTest {
     }
 
     @Test
-    fun `the light switch silences only the light alarm`() {
+    fun `the light switch inhibits only the light alarm`() {
         val off = AlertSettings(lightAlert = false)
         assertFalse(off.sounds(AlarmType.LIGHT_ALERT))
         assertTrue(off.sounds(AlarmType.ACOUSTIC_ALERT))
         assertFalse(AlertSettings(acousticAlert = false).sounds(AlarmType.ACOUSTIC_ALERT))
         assertTrue(AlertSettings(acousticAlert = false).sounds(AlarmType.LIGHT_ALERT))
         assertFalse(AlertSettings(globalMute = true).sounds(AlarmType.LIGHT_ALERT))
-        // Raised and recorded, without the siren (ISSUE-DEC4.0-O200).
-        assertTrue(AlarmBook().update(setOf(AlarmType.LIGHT_ALERT), off, 1_000L).alarms.single().isSilent)
+        // Recorded, yet inhibited: no red alert, no siren (ISSUE-DEC6.1-O205).
+        val book = AlarmBook().update(setOf(AlarmType.LIGHT_ALERT), off, 1_000L)
+        assertTrue(book.alarms.single().isInhibited)
+        assertTrue(book.pending.isEmpty())
     }
 
     /** One status per row (SIMP-NOV8.13-S2): a light row and a noise row on the next tick leave both alarms pending. */
