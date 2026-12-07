@@ -93,6 +93,10 @@ class SensorServiceStatusTest {
         assertEquals("Noise detection off - tap to enable", restartNotificationTitle(RefusedAccess(microphone = true)))
         assertEquals(null, restartNotificationTitle(RefusedAccess()))
         assertFalse(RefusedAccess().isAny)
+        // ISSUE-DEC1.3-O187: the camera's light check comes last.
+        assertEquals("Light check off - tap to enable", restartNotificationTitle(RefusedAccess(camera = true)))
+        assertEquals("Noise detection off - tap to enable", restartNotificationTitle(RefusedAccess(microphone = true, camera = true)))
+        assertTrue(RefusedAccess(camera = true).isAny)
 
         val status = SensorServiceStatus()
         status.markRunning(1000L)

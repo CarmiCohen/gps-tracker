@@ -12,7 +12,9 @@ enum class SensorSetupItem(val label: String, val optional: Boolean = false) {
     BATTERY_UNRESTRICTED("Battery 'Unrestricted'"),
     KEEP_WHEN_UNUSED("Keep the Sensor When Unused"),
     SAMSUNG_NEVER_SLEEPING("Samsung 'Never sleeping apps'"),
-    NOTIFICATION_ACCESS("Notification Access (optional)", optional = true)
+    NOTIFICATION_ACCESS("Notification Access (optional)", optional = true),
+    /** The front camera as a second light meter (ISSUE-DEC1.3-O187); last, as optional items are never sent. */
+    CAMERA("Camera for the Light Check (optional)", optional = true)
 }
 
 /**
@@ -28,7 +30,12 @@ enum class SensorFault(val text: String, val isMicrophone: Boolean = false, val 
     ),
     MICROPHONE_SILENCED("The microphone is silenced by the Sensor phone", isMicrophone = true),
     MICROPHONE_UNAVAILABLE("The Sensor phone's microphone is not available", isMicrophone = true),
-    NO_LIGHT_SENSOR("The Sensor phone has no light sensor", isLight = true)
+    NO_LIGHT_SENSOR("The Sensor phone has no light sensor", isLight = true),
+    /** ISSUE-DEC1.3-O187: without the camera a 0 lx the light sensor cannot measure is held as the last light. */
+    CAMERA_NEEDS_TAP(
+        "The light check by camera is off since the Sensor phone restarted: tap its notification or open the Sensor app",
+        isLight = true
+    )
 }
 
 /**

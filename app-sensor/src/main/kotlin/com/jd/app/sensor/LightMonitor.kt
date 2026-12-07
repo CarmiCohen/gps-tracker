@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
 import com.jd.core.shared.CameraCheckSchedule
+import com.jd.core.shared.CameraLightVerdict
 import com.jd.core.shared.LIGHT_RISE_RATIO
 import com.jd.core.shared.cameraLightVerdict
 import com.jd.core.shared.cameraLux
@@ -31,7 +32,7 @@ import com.jd.core.shared.lightAlertLimitLux
  */
 class LightMonitor(
     private val sensorManager: SensorManager,
-    /** The camera as a third reading while the sensor does not measure (ISSUE-DEC1.3-O187); for now only logged. */
+    /** The camera, which decides a 0 that neither light reading measures (ISSUE-DEC1.3-O187). */
     private val cameraMeter: CameraLightMeter? = null,
     /** Called with the light, the background the rise was compared against, and whether the sensor was saturated. */
     private val onAlert: (lux: Double, referenceLux: Double, saturated: Boolean) -> Unit
@@ -46,6 +47,18 @@ class LightMonitor(
 
     /** False on a phone without a light sensor, which the Monitor is told (ISSUE-NOV22.4-O130). */
     val hasSensor: Boolean get() = sensor != null
+
+    /**
+     * True on a phone whose light sensor can read 0 without measuring (a second reading on the same chip) and which has
+     * a front camera: only there the camera check is used and its permission asked (ISSUE-DEC1.3-O187).
+     */
+    val usesCameraCheck: Boolean get() = sensor != null && secondSensor != null && cameraMeter?.hasFrontCamera == true
+
+    /**
+     * True while the foreground service holds the camera type: a start in the background (a reboot, an update) is
+     * refused it until the Sensor app is opened or its notification tapped, and the check is then not tried.
+     */
+    @Volatile var canUseCamera = false
 
     /**
      * True while the phone itself rings or notifies ([OwnVibrationWatch]); its screen lights the sensor in a dark room,
@@ -82,18 +95,12 @@ class LightMonitor(
             sensorManager.registerListener(started, light, SensorManager.SENSOR_DELAY_NORMAL, started.handler)
             secondSensor?.let { sensorManager.registerListener(started, it, SensorManager.SENSOR_DELAY_NORMAL, started.handler) }
             started.handler.postDelayed(started, LIGHT_TICK_MS)
-            // One check beside a measured light, to compare the camera's scale with the sensor's (ISSUE-DEC1.3-O187).
-            started.handler.postDelayed({ started.checkCamera("start", lux ?: 0.0) }, CAMERA_START_CHECK_DELAY_MS)
             SystemLogger.i(
                 "Light",
                 "Measuring (alert at ${riseRatio}x the background, sensor range ${light.maximumRange.toInt()} lx, " +
                     "second reading ${if (secondSensor != null) "yes" else "no"})"
             )
         }
-    }
-
-    private companion object {
-        const val CAMERA_START_CHECK_DELAY_MS = 5_000L
     }
 
     fun stop() {
@@ -118,24 +125,36 @@ class LightMonitor(
         private var wasUnmeasured = false
         private val cameraSchedule = CameraCheckSchedule()
 
-        /** Asks the camera and logs its light beside the sensor's [sensorLux]; nothing acts on it yet (ISSUE-DEC1.3-O187). */
-        fun checkCamera(reason: String, sensorLux: Double) {
+        /**
+         * Asks the camera about the unclear 0 and hands its verdict against the [heldLux] to [saturation] on this run's
+         * thread (ISSUE-DEC1.3-O187). A failure leaves the light held.
+         */
+        private fun checkCamera(heldLux: Double) {
             val meter = cameraMeter ?: return
-            if (run !== this) return
+            val askedAt = saturation.measuredCount
             meter.measure { exposure, failure ->
                 val estimate = exposure?.let { cameraLux(it) }
                 if (exposure == null || estimate == null) {
-                    SystemLogger.i("Light", "Camera check ($reason) failed: ${failure ?: "no exposure values"}")
+                    SystemLogger.i("Light", "Camera check failed: ${failure ?: "no exposure values"}; ${heldLux.toInt()} lx held")
                     return@measure
                 }
-                val verdict = cameraLightVerdict(estimate, sensorLux).name.lowercase()
-                SystemLogger.i(
-                    "Light",
-                    String.format(
-                        Locale.US, "Camera check (%s, log only): %.1f lx estimated (exposure %.2f ms, ISO %d, f/%.2f, luma %.1f), sensor %.0f lx: %s",
-                        reason, estimate, exposure.exposureNs / 1e6, exposure.iso, exposure.fNumber, exposure.meanLuma, sensorLux, verdict
+                val verdict = cameraLightVerdict(estimate, heldLux)
+                handler.post {
+                    if (run !== this) return@post
+                    val taken = saturation.onCameraVerdict(verdict, askedAt)
+                    SystemLogger.i(
+                        "Light",
+                        String.format(
+                            Locale.US, "Camera check: %.1f lx estimated (exposure %.2f ms, ISO %d, f/%.2f, luma %.1f), %.0f lx held: %s",
+                            estimate, exposure.exposureNs / 1e6, exposure.iso, exposure.fNumber, exposure.meanLuma, heldLux,
+                            when {
+                                !taken -> "ignored, the sensor measured meanwhile"
+                                verdict == CameraLightVerdict.DARK -> "darkness, the 0 lx is measured"
+                                else -> "light, the held light stays"
+                            }
+                        )
                     )
-                )
+                }
             }
         }
 
@@ -166,16 +185,18 @@ class LightMonitor(
         private fun offer(reading: Double, nowMs: Long) {
             if (run !== this) return // Stopped.
             val saturated = saturation.isGuessedSaturation(reading, nowMs)
-            val unmeasured = saturation.isUnmeasured(reading, nowMs)
-            if (unmeasured != wasUnmeasured) {
-                wasUnmeasured = unmeasured
+            val unclear = saturation.isUnclear(reading, nowMs)
+            if (unclear != wasUnmeasured) {
+                wasUnmeasured = unclear
                 SystemLogger.i(
                     "Light",
-                    if (unmeasured) "Sensor not measuring (0 lx, no second reading): ${saturation.heldLightLux.toInt()} lx held"
+                    if (unclear) "Sensor not measuring (0 lx, no second reading): ${saturation.heldLightLux.toInt()} lx held"
                     else "Sensor measuring again"
                 )
             }
-            if (cameraMeter != null && cameraSchedule.isDue(unmeasured, nowMs)) checkCamera("not measuring", saturation.heldLightLux)
+            if (cameraSchedule.isDue(unclear && canUseCamera && usesCameraCheck, nowMs)) {
+                checkCamera(saturation.heldLightLux)
+            }
             val shown = saturation.shownLux(reading, nowMs)
             lux = shown
             luxPeaks.offer(shown)

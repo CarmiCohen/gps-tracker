@@ -45,6 +45,15 @@ class SensorPhoneSetupTest {
         assertEquals(7, items.size)
     }
 
+    /** ISSUE-DEC1.3-O187: the camera only where the light sensor can read 0 without measuring, last and optional. */
+    @Test
+    fun cameraItemOnlyWhereTheLightCheckUsesIt() {
+        assertFalse(SensorSetupItem.CAMERA in sensorSetupItems(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, "samsung"))
+        val items = sensorSetupItems(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, "samsung", usesCameraCheck = true)
+        assertEquals(SensorSetupItem.CAMERA, items.last())
+        assertTrue(SensorSetupItem.CAMERA.optional)
+    }
+
     @Test
     fun manufacturerMatchIgnoresCase() {
         assertTrue(SensorSetupItem.SAMSUNG_NEVER_SLEEPING in sensorSetupItems(Build.VERSION_CODES.TIRAMISU, "SAMSUNG"))

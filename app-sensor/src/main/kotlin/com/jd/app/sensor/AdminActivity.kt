@@ -289,6 +289,12 @@ fun startSensorService(context: android.content.Context) {
 internal const val OPTIONAL_MICROPHONE_PERMISSION = Manifest.permission.RECORD_AUDIO
 
 /**
+ * Asked only on the Phone Setup page, and only on a phone whose light sensor can read 0 without measuring: the front
+ * camera's exposure then tells darkness from a saturated sensor (ISSUE-DEC1.3-O187). Without it the last light is held.
+ */
+internal const val OPTIONAL_CAMERA_PERMISSION = Manifest.permission.CAMERA
+
+/**
  * "Allow all the time" location: asked on its own after the required permissions (Android 11+ shows it only in the
  * app's location settings), but not required. With it, a Sensor restarted after a reboot tracks at once; without it,
  * tracking waits for a tap on its notification (ISSUE-NOV8.103-O60, user decision 2026-11-09). Before Android 10 every

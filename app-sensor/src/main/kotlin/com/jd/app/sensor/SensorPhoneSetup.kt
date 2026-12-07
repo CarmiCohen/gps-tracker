@@ -53,7 +53,8 @@ internal data class SensorSetupStatus(
     val notifications: Boolean,
     val batteryUnrestricted: Boolean,
     val keptWhenUnused: Boolean,
-    val notificationAccess: Boolean
+    val notificationAccess: Boolean,
+    val camera: Boolean = false
 ) {
     /** True or false, or null where Android does not let an app read the setting (Samsung's sleeping-apps lists). */
     fun isGranted(item: SensorSetupItem): Boolean? = when (item) {
@@ -65,6 +66,7 @@ internal data class SensorSetupStatus(
         SensorSetupItem.KEEP_WHEN_UNUSED -> keptWhenUnused
         SensorSetupItem.SAMSUNG_NEVER_SLEEPING -> null
         SensorSetupItem.NOTIFICATION_ACCESS -> notificationAccess
+        SensorSetupItem.CAMERA -> camera
     }
 
     /** The items of [items] known to be missing, optional ones not counted: what the Monitor is told. */
@@ -97,21 +99,41 @@ internal fun sensorSetupReport(
             MicrophoneState.UNAVAILABLE -> SensorFault.MICROPHONE_UNAVAILABLE
             MicrophoneState.OFF, MicrophoneState.NO_PERMISSION, MicrophoneState.LISTENING, MicrophoneState.TURNED_OFF -> null
         },
-        SensorFault.NO_LIGHT_SENSOR.takeUnless { hasLightSensor }
+        SensorFault.NO_LIGHT_SENSOR.takeUnless { hasLightSensor },
+        SensorFault.CAMERA_NEEDS_TAP.takeIf { refused.camera }
     ),
     behaviourRevision = behaviourRevision
 )
 
-/** The items this phone shows: "all the time" exists from Android 10, the unused-app pause from Android 11. */
-internal fun sensorSetupItems(sdkInt: Int = Build.VERSION.SDK_INT, manufacturer: String = Build.MANUFACTURER): List<SensorSetupItem> =
+/**
+ * The items this phone shows: "all the time" exists from Android 10, the unused-app pause from Android 11, the camera
+ * only where the light check uses it ([usesCameraCheck], ISSUE-DEC1.3-O187).
+ */
+internal fun sensorSetupItems(
+    sdkInt: Int = Build.VERSION.SDK_INT,
+    manufacturer: String = Build.MANUFACTURER,
+    usesCameraCheck: Boolean = false
+): List<SensorSetupItem> =
     SensorSetupItem.entries.filter { item ->
         when (item) {
             SensorSetupItem.BACKGROUND_LOCATION -> sdkInt >= Build.VERSION_CODES.Q
             SensorSetupItem.KEEP_WHEN_UNUSED -> sdkInt >= Build.VERSION_CODES.R
             SensorSetupItem.SAMSUNG_NEVER_SLEEPING -> manufacturer.equals("samsung", ignoreCase = true)
+            SensorSetupItem.CAMERA -> usesCameraCheck
             else -> true
         }
     }
+
+/**
+ * True where the light sensor can read 0 without measuring (Samsung's second reading on the same chip) and a front
+ * camera can tell darkness from saturation (ISSUE-DEC1.3-O187); the same test as [LightMonitor.usesCameraCheck].
+ */
+internal fun phoneUsesCameraLightCheck(context: Context): Boolean {
+    val sensors = context.getSystemService(Context.SENSOR_SERVICE) as android.hardware.SensorManager
+    return sensors.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT) != null &&
+        sensors.getSensorList(android.hardware.Sensor.TYPE_ALL).any { it.stringType == com.jd.core.shared.SAMSUNG_LIGHT_CCT_TYPE } &&
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT)
+}
 
 internal fun readSensorSetupStatus(context: Context): SensorSetupStatus {
     fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -123,7 +145,8 @@ internal fun readSensorSetupStatus(context: Context): SensorSetupStatus {
         notifications = NotificationManagerCompat.from(context).areNotificationsEnabled(),
         batteryUnrestricted = powerManager.isIgnoringBatteryOptimizations(context.packageName),
         keptWhenUnused = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || context.packageManager.isAutoRevokeWhitelisted,
-        notificationAccess = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
+        notificationAccess = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context),
+        camera = granted(OPTIONAL_CAMERA_PERMISSION)
     )
 }
 
@@ -150,9 +173,12 @@ internal fun SensorPhoneSetupOverlay(
 ) {
     val context = LocalContext.current
     val status by rememberSensorSetupStatus()
-    val items = remember { sensorSetupItems() }
+    val items = remember { sensorSetupItems(usesCameraCheck = phoneUsesCameraLightCheck(context)) }
     val microphoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted && isServiceRunning) startSensorService(context) // The service takes the microphone on its next start command.
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && isServiceRunning) startSensorService(context) // The same for the camera.
     }
     val backgroundLocationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -252,6 +278,13 @@ internal fun SensorPhoneSetupOverlay(
                             "3. Press Back to return here.",
                         "Grant Notification Access"
                     ) { open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                    SensorSetupItem.CAMERA -> SetupStatusItem(
+                        "$number. ${item.label}", granted,
+                        "This phone's light sensor reads 0 lx both in darkness and under a light too strong for it. When it does, the front camera takes one short look to tell which; no picture is kept. Without it the last light is kept, so a room going dark is not learned. Android shows a green dot while the camera looks.\n" +
+                            "1. Tap the button; a question opens.\n" +
+                            "2. Tap 'While using the app'.",
+                        "Grant Camera"
+                    ) { cameraLauncher.launch(OPTIONAL_CAMERA_PERMISSION) }
                 }
                 Spacer(Modifier.height(12.dp))
             }

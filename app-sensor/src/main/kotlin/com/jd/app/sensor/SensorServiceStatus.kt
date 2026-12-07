@@ -121,16 +121,18 @@ enum class MicrophoneState {
 /**
  * The while-in-use access Android refused the service because it was started in the background, after a reboot
  * (ISSUE-NOV8.103-O60). [microphone] counts only when RECORD_AUDIO is granted. A notification tap or opening the Sensor
- * app sends a start command that Android allows to take both.
+ * app sends a start command that Android allows to take both. [camera] counts only where the light check uses it and
+ * CAMERA is granted (ISSUE-DEC1.3-O187).
  */
-data class RefusedAccess(val location: Boolean = false, val microphone: Boolean = false) {
-    val isAny: Boolean get() = location || microphone
+data class RefusedAccess(val location: Boolean = false, val microphone: Boolean = false, val camera: Boolean = false) {
+    val isAny: Boolean get() = location || microphone || camera
 }
 
 /** The title of the tap-to-enable notification, or null when nothing was refused (user decision, 2026-11-09). */
 fun restartNotificationTitle(refused: RefusedAccess): String? = when {
     refused.location -> "Tracking off - tap to enable"
     refused.microphone -> "Noise detection off - tap to enable"
+    refused.camera -> "Light check off - tap to enable"
     else -> null
 }
 

@@ -140,6 +140,7 @@ class SensorService : Service(), SensorEventListener {
     private var hasForegroundStart = false
     private var isLocationRefused = false
     private var hasMicrophoneType = false
+    private var hasCameraType = false
     private val acousticMonitor = AcousticMonitor(
         onAlert = { level, floor -> onAcousticAlert(level, floor) },
         onState = { serviceStatus.setMicrophone(it) }
@@ -444,6 +445,8 @@ class SensorService : Service(), SensorEventListener {
         hasForegroundStart = true
         isLocationRefused = !start.hasLocation
         hasMicrophoneType = start.hasMicrophone
+        hasCameraType = start.hasCamera
+        lightMonitor.canUseCamera = start.hasCamera
         applyAccess()
     }
 
@@ -454,7 +457,11 @@ class SensorService : Service(), SensorEventListener {
     private fun applyAccess() {
         if (!hasForegroundStart || !isBehaviourRead) return // The first read of the stored behaviour applies it.
         val isNoiseOn = sensorBehaviour.useMicrophone
-        val refused = RefusedAccess(location = isLocationRefused, microphone = isNoiseOn && !hasMicrophoneType && hasMicrophonePermission())
+        val refused = RefusedAccess(
+            location = isLocationRefused,
+            microphone = isNoiseOn && !hasMicrophoneType && hasMicrophonePermission(),
+            camera = lightMonitor.usesCameraCheck && !hasCameraType && hasCameraPermission()
+        )
         serviceStatus.setRefusedAccess(refused)
         updateMicrophone(isNoiseOn, hasMicrophoneType)
         updateRestartNotification(refused)
@@ -492,8 +499,11 @@ class SensorService : Service(), SensorEventListener {
         val notification = NotificationCompat.Builder(this, SensorApp.WARNING_CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(
-                if (refused.location) "Location and noise detection stopped when the phone restarted"
-                else "The microphone stopped when the phone restarted"
+                when {
+                    refused.location -> "Location and noise detection stopped when the phone restarted"
+                    refused.microphone -> "The microphone stopped when the phone restarted"
+                    else -> "The camera's light check stopped when the phone restarted"
+                }
             )
             .setSmallIcon(android.R.drawable.stat_notify_error)
             .setContentIntent(restore)
@@ -510,6 +520,9 @@ class SensorService : Service(), SensorEventListener {
 
     private fun hasMicrophonePermission(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun hasCameraPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, OPTIONAL_CAMERA_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
     private fun onAcousticAlert(levelDbfs: Double, referenceDbfs: Double) {
         queueAlert(ACOUSTIC_ALERT_STATUS, acousticAlertText(levelDbfs, referenceDbfs))
@@ -1263,7 +1276,7 @@ class SensorService : Service(), SensorEventListener {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             return try {
                 startForeground(1, notification)
-                ForegroundStart(hasLocation = true, hasMicrophone = hasMicrophonePermission())
+                ForegroundStart(hasLocation = true, hasMicrophone = hasMicrophonePermission(), hasCamera = hasCameraPermission())
             } catch (e: Exception) {
                 SystemLogger.e("SensorService", "Foreground service start failed: ${e.message}")
                 null
@@ -1272,16 +1285,17 @@ class SensorService : Service(), SensorEventListener {
         val location = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         val withMicrophone = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasMicrophonePermission()
         val microphone = if (withMicrophone) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
-        // The camera as a second light meter (ISSUE-DEC1.3-O187); without its type the check only fails and is logged.
-        val withCamera = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        // The camera as a second light meter (ISSUE-DEC1.3-O187), only where the light sensor needs it.
+        val withCamera = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && lightMonitor.usesCameraCheck && hasCameraPermission()
+        val camera = if (withCamera) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0
         for (type in foregroundTypeAttempts(Build.VERSION.SDK_INT, withMicrophone, withCamera)) {
             try {
                 startForeground(1, notification, type)
                 return ForegroundStart(
                     hasLocation = type and location != 0,
                     // Before Android 11 the microphone needs no service type.
-                    hasMicrophone = if (microphone != 0) type and microphone != 0 else Build.VERSION.SDK_INT < Build.VERSION_CODES.R && hasMicrophonePermission()
+                    hasMicrophone = if (microphone != 0) type and microphone != 0 else Build.VERSION.SDK_INT < Build.VERSION_CODES.R && hasMicrophonePermission(),
+                    hasCamera = if (camera != 0) type and camera != 0 else Build.VERSION.SDK_INT < Build.VERSION_CODES.R && hasCameraPermission()
                 )
             } catch (e: Exception) {
                 SystemLogger.w("SensorService", "Foreground service type 0x${type.toString(16)} refused: ${e.message}")
@@ -1293,7 +1307,7 @@ class SensorService : Service(), SensorEventListener {
     override fun onBind(intent: Intent?): IBinder? = null
 
     /** The while-in-use service types a start command obtained (ISSUE-NOV8.103-O60). */
-    private class ForegroundStart(val hasLocation: Boolean, val hasMicrophone: Boolean)
+    private class ForegroundStart(val hasLocation: Boolean, val hasMicrophone: Boolean, val hasCamera: Boolean)
 
     companion object {
         const val ACTION_STOP_SERVICE = "com.jd.app.sensor.ACTION_STOP_SERVICE"

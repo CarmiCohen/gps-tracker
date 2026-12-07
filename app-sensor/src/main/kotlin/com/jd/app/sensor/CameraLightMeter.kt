@@ -43,6 +43,8 @@ class CameraLightMeter(private val context: Context) {
         }
     }
 
+    val hasFrontCamera: Boolean get() = frontCameraId != null
+
     fun hasPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 

@@ -217,6 +217,71 @@ class LightSaturationTest {
         assertEquals(471.0, path.shown, 0.0)
     }
 
+    /** The office light switched off at 20_000 (the A15 2026-12-01 20:51:48: 0 lx and blank frames) and the camera asked. */
+    private fun lightOffAndCameraSays(verdict: CameraLightVerdict): LightPath {
+        val path = room(223.0, hasSecond = true)
+        path.ticks(20_000 - 2_000, 20_000, second = 223.0)
+        path.reading(0.0, 20_000)
+        path.ticks(20_000 + LIGHT_TICK_MS, 25_000, second = 0.0)
+        assertTrue(path.saturation.isUnclear(0.0, 25_000))
+        assertTrue(path.saturation.onCameraVerdict(verdict, path.saturation.measuredCount))
+        return path
+    }
+
+    @Test
+    fun aLightSwitchedOffIsLearnedWhenTheCameraSeesDarkness() {
+        // ISSUE-DEC1.3-O187: before the camera, the 0 was held as 59 lx and the dark room never learned.
+        val path = lightOffAndCameraSays(CameraLightVerdict.DARK)
+        path.ticks(25_000, 25_000 + 10 * 60_000, second = 0.0)
+        assertEquals(0.0, path.shown, 0.0)
+        assertFalse(path.saturation.isUnmeasured(0.0, 25_000 + 10 * 60_000))
+        assertTrue("The background learned the dark", path.detector.floorLux!! < 20.0)
+        assertTrue(path.alerts.isEmpty())
+    }
+
+    @Test
+    fun aLightSwitchedOnInTheDarkAlertsWhenTheCameraSeesLight() {
+        val path = lightOffAndCameraSays(CameraLightVerdict.DARK)
+        val darkUntil = 25_000L + 10 * 60_000
+        path.ticks(25_000, darkUntil, second = 0.0)
+        // The light comes back so strong that the sensor stays at 0 with blank frames: only the camera sees it.
+        assertTrue(path.saturation.onCameraVerdict(CameraLightVerdict.LIGHT, path.saturation.measuredCount))
+        path.ticks(darkUntil, darkUntil + 20_000, second = 0.0)
+        assertEquals(223.0, path.shown, 0.0)
+        assertEquals("The light alerts once", 1, path.alerts.size)
+    }
+
+    @Test
+    fun aCameraThatSeesLightKeepsTheLightHeld() {
+        val path = lightOffAndCameraSays(CameraLightVerdict.LIGHT)
+        path.ticks(25_000, 25_000 + 3 * 60_000, second = 0.0)
+        assertEquals(223.0, path.shown, 0.0)
+        assertTrue(path.detector.floorLux!! > 200.0)
+        assertTrue(path.alerts.isEmpty())
+    }
+
+    @Test
+    fun aVerdictAskedBeforeTheSensorMeasuredAgainIsIgnored() {
+        val path = room(223.0, hasSecond = true)
+        path.reading(0.0, 20_000)
+        val askedAt = path.saturation.measuredCount
+        path.reading(210.0, 21_000) // The sensor measures before the camera answers.
+        path.reading(0.0, 22_000)
+        assertFalse(path.saturation.onCameraVerdict(CameraLightVerdict.DARK, askedAt))
+        path.ticks(22_000 + LIGHT_TICK_MS, 40_000, second = 0.0)
+        assertEquals(210.0, path.shown, 0.0)
+    }
+
+    @Test
+    fun aMeasurementEndsTheDarkVerdict() {
+        val path = lightOffAndCameraSays(CameraLightVerdict.DARK)
+        path.reading(150.0, 30_000)
+        path.reading(0.0, 31_000) // A new unclear 0: held again until the camera answers anew.
+        path.ticks(31_000 + LIGHT_TICK_MS, 40_000, second = 0.0)
+        assertTrue(path.saturation.isUnmeasured(0.0, 40_000))
+        assertEquals(150.0, path.shown, 0.0)
+    }
+
     @Test
     fun aSensorStartingInTheDarkLearnsTheDark() {
         val path = LightPath(hasSecond = true)
