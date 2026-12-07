@@ -43,7 +43,7 @@ fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<Logg
         .map { LoggedEvent(EventLevel.ALARM, raisedMessage(it), kind = it.type.name) }
     val acknowledged = previous.alarms.filter { it.isAcknowledged }.mapTo(HashSet()) { it.type to it.raisedAtMs }
     val repeated = current.alarms.filter { !it.isAcknowledged && (it.type to it.raisedAtMs) in acknowledged }
-        .map { LoggedEvent(EventLevel.ALARM, "${raisedMessage(it)}, again: ${it.type.repeatCause}", kind = it.type.name) }
+        .map { LoggedEvent(EventLevel.ALARM, "${raisedMessage(it)}$REPEAT_INFIX${it.type.repeatCause}", kind = it.type.name) }
     val ended = previous.alarms.filter { it.isActive && it.type !in current.conditions }.sortedBy { it.type.ordinal }
         .map { alarm ->
             val sitEnd = current.sitEnd?.takeIf { alarm.type == AlarmType.SIT_ALERT }
@@ -71,6 +71,9 @@ fun trackerLinkEvent(previous: Boolean?, current: Boolean?): LoggedEvent? = when
 }
 
 fun alarmMessage(type: AlarmType): String = "$ALARM_PREFIX${type.title}"
+
+/** Marks a repeat's alarm line; the map finds the breach reminders by it (ISSUE-DEC6.4-O209). */
+const val REPEAT_INFIX = ", again: "
 
 private fun raisedMessage(alarm: Alarm): String = alarmMessage(alarm.type) + when {
     alarm.isInhibited -> INHIBITED_SUFFIX

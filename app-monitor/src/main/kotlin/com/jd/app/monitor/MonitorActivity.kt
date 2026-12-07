@@ -696,8 +696,9 @@ fun MonitorScreen(
     // The Monitor phone's own trail in pieces too: its 1200 m cell fixes and fixes hours apart drew spikes (ISSUE-NOV26.29-O164).
     val localSegments = remember(localTrail) { trailSegments(localTrail) }
     val breaches = remember(trail) { geofenceBreaches(trail) }
+    val reminders = remember(events, trail) { breachReminders(events, trail) }
     val jumps = remember(trail) { gpsJumps(trail) }
-    val sensorSegments = remember(trail) { trailSegments(trail) }
+    val sensorPieces = remember(trail) { sensorTrailPieces(trail) }
     val mapCenter = resolveMapCenter(followMode, remoteHudState.isPeerActive, sensorPosition, localPosition)
 
     LaunchedEffect(needsCenter, mapCenter != null) {
@@ -712,7 +713,7 @@ fun MonitorScreen(
 
     // Overlays
     LaunchedEffect(remoteHudState.isPeerActive, trail, sensorPosition, localTrail, localPosition, geofence, isEditingHome, isEditingRadius,
-        isFenceVisible, isJumpsVisible, isBreachesVisible) {
+        isFenceVisible, isJumpsVisible, isBreachesVisible, reminders) {
         mapView.overlays.clear()
         mapView.overlays.add(scaleBar)
 
@@ -760,6 +761,16 @@ fun MonitorScreen(
                 snippet = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(breach.timestamp))
             })
         }
+        // The 5-minute reminders of a held breach, where the tracker was at each (ISSUE-DEC6.4-O209); with the OUT markers.
+        if (isBreachesVisible) reminders.forEach { reminder ->
+            mapView.overlays.add(Marker(mapView).apply {
+                position = GeoPoint(reminder.row.lat, reminder.row.lng)
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                icon = reminderMarkerIcon(context)
+                title = "Still outside the home area"
+                snippet = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(reminder.atMs))
+            })
+        }
 
         // Jump markers: fixes the tracker marked JUMP or OUTLIER, kept off the trail line (ISSUE-NOV25.22-O149, O153).
         if (isJumpsVisible) jumps.forEach { jump ->
@@ -792,11 +803,12 @@ fun MonitorScreen(
             mapView.overlays.add(localMarker)
         }
 
-        // One line per piece, so jumps, coarse fixes and outages draw no straight lines (ISSUE-NOV25.22-O153).
-        sensorSegments.forEach { segment ->
+        // One line per piece, so jumps, coarse fixes and outages draw no straight lines (ISSUE-NOV25.22-O153); in the
+        // Sensor's dot color (SIMP-NOV17.6-S1), red while out of the home area (ISSUE-DEC6.4-O209).
+        sensorPieces.forEach { piece ->
             mapView.overlays.add(Polyline().apply {
-                setPoints(segment.map { GeoPoint(it.lat, it.lng) })
-                outlinePaint.color = SENSOR_MARKER_COLOR // the trail in the Sensor's dot color (SIMP-NOV17.6-S1)
+                setPoints(piece.points.map { GeoPoint(it.lat, it.lng) })
+                outlinePaint.color = if (piece.isOutsideHome) OUTSIDE_HOME_TRAIL_COLOR else SENSOR_MARKER_COLOR
                 outlinePaint.strokeWidth = 5f
             })
         }
@@ -1374,6 +1386,23 @@ private fun jumpMarkerIcon(context: android.content.Context): android.graphics.d
     android.graphics.Canvas(bitmap).drawRect(off, off, sizePx - off, sizePx - off, paint)
     return android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
 }
+
+/** A hollow red ring, smaller than the OUT dot: a breach reminder (ISSUE-DEC6.4-O209). */
+private fun reminderMarkerIcon(context: android.content.Context): android.graphics.drawable.Drawable {
+    val density = context.resources.displayMetrics.density
+    val sizePx = (14 * density).toInt()
+    val bitmap = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        color = android.graphics.Color.RED
+        strokeWidth = 3f * density
+    }
+    android.graphics.Canvas(bitmap).drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f - paint.strokeWidth / 2f, paint)
+    return android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
+}
+
+/** The Sensor's trail while out of the home area (ISSUE-DEC6.4-O209, the user's choice: red). */
+private val OUTSIDE_HOME_TRAIL_COLOR = android.graphics.Color.RED
 
 private const val JUMP_CIRCLE_COLOR = 0x60FF00FF
 private const val BREACH_CIRCLE_COLOR = 0x60FF0000

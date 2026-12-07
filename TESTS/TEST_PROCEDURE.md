@@ -1430,8 +1430,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **281.1 Unit:** `AlarmScreenStartTest` (Siren off, Red alert screen on, Light off: no red alert, Events `(inhibited)`; every type switched off: none pending; screen off: no pop-up, siren apart), `MonitorAlarmsTest.aSwitchedOffAlarmIsKeptButInhibited`, `MotionAlarmTest`, `TamperAlarmTest`, `LightAlarmTest`, `MonitorEventsTest`.
 *   **281.2 Phones (Sensor on the A15, Monitor on the S21FE):** Alerts & Sensors shows the Siren and Red alert screen checkboxes. Siren off, screen on, Ambient Light off: a light on the A15 gives no red alert, Events `Alarm: Tracker light detected (inhibited)`. Light on: a red alert without siren. Screen off, Siren on: a tilt sounds the siren with only the notification; tapping it opens the red screen. Events show `Settings: Siren off` / `Red alert screen off`. Restore Siren on, screen on, Light on.
 
+## Chapter 282 - Jumps By The GPS Speed, The Trail Outside Home In Red (Dec6.4)
+**Status: PENDING** - 282.1 unit passed (A15 migration included); 282.2 on a real drive (ISSUE-DEC6.4-O208, O209)
+*   **282.1 Unit:** `SentinelLogicTest`, `SentinelHindsightTest`, `GeofenceIntegrityTest`, `MovementCheckTest` (the Dec4 drive replayed: no jump; a fake fix away from a still phone: JUMP), `OutsideHomeTrailTest`; on the A15 `TrailMigrationTest` (database 4 to 5 keeps the rows).
+*   **282.2 Phones (release Sensor Dec6.4 on the A15, Monitor Dec6.4 on the S21FE):** update the S21FE Monitor: its stored trails are kept. Drive out of the home area with the A15: no JUMP markers along a normal drive; the trail red from the OUT marker until home again; a red ring at each 5-minute reminder (OUT hides them).
+
 ---
-**Active Testing Chapters: 267 of 281**
+**Active Testing Chapters: 268 of 282**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

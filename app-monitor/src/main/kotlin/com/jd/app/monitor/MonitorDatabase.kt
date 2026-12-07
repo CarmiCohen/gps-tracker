@@ -31,7 +31,12 @@ data class TrailEntity(
     val lng: Double,
     val accuracy: Float,
     val status: String,
-    val isLocalUser: Boolean = false
+    val isLocalUser: Boolean = false,
+    /**
+     * The Sensor's own verdict that the tracker is out of the home area (ISSUE-DEC6.4-O209), from the row's `breach`;
+     * null when unknown: a backfilled row, a row from a Sensor before Dec2.12 or stored before Dec6.4.
+     */
+    val isOutsideHome: Boolean? = null
 )
 
 /** A run of missing sequence numbers, both ends included. */
@@ -151,7 +156,14 @@ interface TrailDao {
     suspend fun pruneOldestRows(id: String, keep: Int): Int
 }
 
-@Database(entities = [TrailEntity::class], version = 4, exportSchema = false)
+@Database(entities = [TrailEntity::class], version = 5, exportSchema = false)
 abstract class MonitorDatabase : RoomDatabase() {
     abstract fun trailDao(): TrailDao
+}
+
+/** Adds [TrailEntity.isOutsideHome] and keeps the stored trails (ISSUE-DEC6.4-O209). */
+val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE trails ADD COLUMN isOutsideHome INTEGER")
+    }
 }

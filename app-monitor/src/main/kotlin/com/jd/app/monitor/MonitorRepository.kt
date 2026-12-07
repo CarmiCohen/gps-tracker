@@ -251,7 +251,8 @@ class MonitorRepository @Inject constructor(
         lng = lng,
         accuracy = accuracy,
         status = status,
-        isLocalUser = false
+        isLocalUser = false,
+        isOutsideHome = isHomeBreached
     )
 
     /**

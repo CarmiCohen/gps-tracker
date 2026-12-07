@@ -21,7 +21,7 @@ class MovementCheck {
      * the last checked fix, because a fix sent again is not a movement, and when [fix] is too coarse to tell a movement.
      * The first usable fix has nothing to compare with.
      */
-    fun check(fix: LocationUpdate, hasPhysicalMotion: Boolean): SentinelLogic.ValidationResult? {
+    fun check(fix: LocationUpdate): SentinelLogic.ValidationResult? {
         val previous = lastFix
         if (previous != null && fix.timestamp <= previous.timestamp) return null
         if (fix.accuracy <= 0f || fix.accuracy > MOVEMENT_CHECK_MAX_ACCURACY_M) return null
@@ -29,7 +29,7 @@ class MovementCheck {
         return if (previous == null) {
             SentinelLogic.ValidationResult(SentinelLogic.SentinelStatus.VALID)
         } else {
-            SentinelLogic.validateMovement(previous, fix, hasPhysicalMotion)
+            SentinelLogic.validateMovement(previous, fix)
         }
     }
 }
@@ -40,6 +40,9 @@ class MovementCheck {
  */
 const val MOVEMENT_CHECK_MAX_ACCURACY_M = 100f
 
-/** The fields [SentinelLogic.validateMovement] reads, timed by the fix's monotonic clock, so a wall clock change cannot fake a speed. */
+/**
+ * The fields [SentinelLogic.validateMovement] reads, timed by the fix's monotonic clock, so a wall clock change cannot
+ * fake a speed; [speed] is the fix's measured speed, negative when it has none.
+ */
 fun fixForMovementCheck(lat: Double, lng: Double, accuracy: Float, speed: Float, elapsedRealtimeNanos: Long) =
     LocationUpdate(lat = lat, lng = lng, accuracy = accuracy, speed = speed, timestamp = elapsedRealtimeNanos / 1_000_000L)

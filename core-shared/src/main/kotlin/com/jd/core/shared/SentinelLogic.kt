@@ -3,17 +3,16 @@ package com.jd.core.shared
 import kotlin.math.*
 
 /**
- * SentinelLogic: The core validation engine for Project Revolution.
- * Determines if a location update is a "Visual Jump" or valid movement.
- * Nov23.12 (SIMP-NOV8.13-S1): [evaluateHomeZone] is the one geofence rule; the single-fence check of Revol31.8 is gone.
- * Updated Nov2.21: Increased MAX_PHYSICAL_SPEED_MPS to 55.0 to support high-speed rail/transport (ISSUE-REVOL38.1-F1).
+ * SentinelLogic: tells a GPS jump from a real movement ([validateMovement]) and checks the home area ([evaluateHomeZone]).
  */
 object SentinelLogic {
 
-    private const val MAX_PHYSICAL_SPEED_MPS = 55.0 // ~200 km/h
-    private const val JUMP_GATE_SPEED_ACCURACY_LOW_MPS = 22.2
-    private const val JUMP_GATE_ACCURACY_LOW_THRESHOLD = 40.0
-    private const val ACCEL_LIMIT = 5.0 // m/s^2 (Raised from 2.0 to allow for rapid acceleration in vehicles)
+    /** Faster than this between two fixes is a JUMP (~200 km/h, fast trains included). */
+    private const val MAX_PHYSICAL_SPEED_MPS = 55.0
+    /** Faster than this is an OUTLIER (~500 km/h). */
+    private const val OUTLIER_SPEED_MPS = 138.8
+    /** The hardest a vehicle speeds up or brakes, m/s². */
+    private const val ACCEL_LIMIT = 5.0
 
     enum class SentinelStatus {
         VALID,
@@ -44,52 +43,46 @@ object SentinelLogic {
     )
 
     /**
-     * Validates if the movement from [last] to [current] is physically possible.
+     * Whether the move from [last] to [current] is physically possible (ISSUE-DEC6.4-O208).
+     * - Within the two fixes' accuracies added together: GPS noise, VALID.
+     * - Faster than [OUTLIER_SPEED_MPS]: OUTLIER.
+     * - The fixes' own measured (Doppler) speed, [LocationUpdate.speed] (negative: unknown), bounds the move: starting
+     *   at the mean of the known speeds and changing by at most [ACCEL_LIMIT], nothing covers more than
+     *   `mean * t + ACCEL_LIMIT * t² / 4`; a move beyond that plus the accuracies is a JUMP.
+     * - Faster than [MAX_PHYSICAL_SPEED_MPS]: JUMP, also when neither fix has a measured speed.
+     * The phone's shaking is no evidence: a car or a train moves the phone smoothly.
      */
-    fun validateMovement(
-        last: LocationUpdate,
-        current: LocationUpdate,
-        hasPhysicalMotion: Boolean = true
-    ): ValidationResult {
+    fun validateMovement(last: LocationUpdate, current: LocationUpdate): ValidationResult {
         if (last.lat == 0.0) return ValidationResult(SentinelStatus.VALID)
 
         val dist = SpatialMath.calculateDistance(last.lat, last.lng, current.lat, current.lng)
         val timeDeltaSec = max(0.1, (current.timestamp - last.timestamp) / 1000.0)
         val speedMps = dist / timeDeltaSec
 
-        // 0. GPS error: a displacement inside the fixes' own error radius is noise, not movement (ISSUE-NOV7.17-O42).
-        // A still A15 reported 23 m in 1.6 s between fixes of 68 m and 59 m accuracy as a jump.
-        if (dist < max(last.accuracy, current.accuracy)) {
-            return ValidationResult(SentinelStatus.VALID, "Within GPS error")
-        }
+        // Both fixes may be off by their accuracy, in opposite directions (ISSUE-NOV7.17-O42).
+        val gpsError = last.accuracy.toDouble() + current.accuracy.toDouble()
+        if (dist <= gpsError) return ValidationResult(SentinelStatus.VALID, "Within GPS error")
 
-        // 1. Hard Outlier Check
-        if (speedMps > 138.8) { // > 500 km/h (Bullet train / Extreme outliers)
+        if (speedMps > OUTLIER_SPEED_MPS) {
             return ValidationResult(SentinelStatus.OUTLIER, "Speed Outlier: ${speedMps.toInt()} m/s")
-        }
-
-        var jumpScore = 0
-        
-        // 2. Sensor Fusion: Speed without vibration (e.g. GPS drift while stationary)
-        if (!hasPhysicalMotion && speedMps > 3.0) {
-            jumpScore += 60
-        }
-
-        // 3. Kinematic Consistency (Acceleration)
-        // Use the calculated speed of the current segment for future comparisons
-        val accel = abs(speedMps - last.speed) / timeDeltaSec
-        if (accel > ACCEL_LIMIT && dist > 15.0) {
-            jumpScore += 40
         }
 
         // The measured movement, kept in the reason for the forensic log.
         val measured = "%.1f m/s, %.0f m in %.1f s, accuracy %.0f to %.0f m"
             .format(java.util.Locale.ROOT, speedMps, dist, timeDeltaSec, last.accuracy, current.accuracy)
-        return when {
-            jumpScore >= 50 -> ValidationResult(SentinelStatus.JUMP, "Kinematic Violation: $measured", jumpScore)
-            speedMps > MAX_PHYSICAL_SPEED_MPS -> ValidationResult(SentinelStatus.JUMP, "Speed Threshold Exceeded: $measured", jumpScore)
-            else -> ValidationResult(SentinelStatus.VALID)
+        val gpsSpeeds = listOf(last.speed, current.speed).filter { it >= 0f }
+        if (gpsSpeeds.isNotEmpty()) {
+            val meanGpsSpeed = gpsSpeeds.average()
+            val reachable = meanGpsSpeed * timeDeltaSec + ACCEL_LIMIT * timeDeltaSec * timeDeltaSec / 4 + gpsError
+            if (dist > reachable) {
+                val gps = "; GPS speed %.1f m/s, reachable %.0f m".format(java.util.Locale.ROOT, meanGpsSpeed, reachable)
+                return ValidationResult(SentinelStatus.JUMP, "Kinematic Violation: $measured$gps")
+            }
         }
+        if (speedMps > MAX_PHYSICAL_SPEED_MPS) {
+            return ValidationResult(SentinelStatus.JUMP, "Speed Threshold Exceeded: $measured")
+        }
+        return ValidationResult(SentinelStatus.VALID)
     }
 
     /** The home area's GPS margin: this many times the fix's accuracy, added to the radius (ISSUE-DEC2.9-O193). */

@@ -13,7 +13,7 @@ class LocalSensingEngine {
     fun processLocalLocation(rawUpdate: LocationUpdate): LocationUpdate? {
         val last = lastLocation ?: return rawUpdate.also { lastLocation = it }
         
-        val result = SentinelLogic.validateMovement(last, rawUpdate, hasPhysicalMotion = true)
+        val result = SentinelLogic.validateMovement(last, rawUpdate)
         
         return if (result.status == SentinelLogic.SentinelStatus.VALID) {
             lastLocation = rawUpdate

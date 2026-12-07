@@ -1058,7 +1058,6 @@ class SensorService : Service(), SensorEventListener {
                     SystemLogger.i("Motion", "Sitting period end sent on row ${update.sequenceId}: seated ${update.sitForMs} ms, ended ${update.sitAgoMs} ms ago")
                 }
                 
-                val hasPhysicalMotion = update.vibrationG > 0.12f
                 // A fix older than FIX_CURRENT_MS is no longer the current position: send NO_FIX without one.
                 val currentFix = fixStore.currentLocation()
                 if (currentFix == null) update.status = NO_FIX_STATUS
@@ -1108,8 +1107,7 @@ class SensorService : Service(), SensorEventListener {
                     }
 
                     movementCheck.check(
-                        fixForMovementCheck(loc.latitude, loc.longitude, loc.accuracy, update.speed, loc.elapsedRealtimeNanos),
-                        hasPhysicalMotion
+                        fixForMovementCheck(loc.latitude, loc.longitude, loc.accuracy, update.speed, loc.elapsedRealtimeNanos)
                     )
                 }
 

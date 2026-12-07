@@ -26,7 +26,8 @@ object MonitorModule {
             MonitorDatabase::class.java,
             "monitor_db"
         )
-        .fallbackToDestructiveMigration(dropAllTables = false) // A schema change rebuilds Room's own tables.
+        .addMigrations(MIGRATION_4_5)
+        .fallbackToDestructiveMigration(dropAllTables = false) // A schema change without a migration rebuilds Room's own tables.
         .build()
     }
 

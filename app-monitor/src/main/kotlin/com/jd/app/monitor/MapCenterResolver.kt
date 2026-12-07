@@ -44,6 +44,79 @@ fun trailSegments(trail: List<TrailEntity>): List<List<MapPosition>> {
     return segments
 }
 
+/** A piece of the Sensor's trail line, drawn red when the tracker was out of the home area (ISSUE-DEC6.4-O209). */
+data class TrailPiece(val points: List<MapPosition>, val isOutsideHome: Boolean)
+
+/**
+ * The Sensor's trail line as [trailSegments] cuts it, cut also where the tracker leaves or comes back home
+ * (ISSUE-DEC6.4-O209). A row without the Sensor's verdict ([TrailEntity.isOutsideHome] null: a backfilled row) takes
+ * the last verdict before it: the Sensor sends the rows of both changes at once, so the stored rows hold every change.
+ * Rows before any verdict count as at home. A piece after a change starts at the last point before it, so the line
+ * stays joined. Works on either time order.
+ */
+fun sensorTrailPieces(trail: List<TrailEntity>): List<TrailPiece> {
+    val pieces = mutableListOf<TrailPiece>()
+    var points = mutableListOf<MapPosition>()
+    var isPieceOutside = false
+    fun finishPiece() {
+        if (points.isNotEmpty()) pieces.add(TrailPiece(points, isPieceOutside))
+    }
+    var verdict: Boolean? = null
+    var previous: TrailPoint? = null
+    for (row in trail.sortedBy { it.timestamp }) {
+        row.isOutsideHome?.let { verdict = it } // Also from rows off the line: a jump still carries the verdict.
+        val point = row.toTrailPoint()
+        if (!point.isLinePoint()) continue
+        val isOutside = verdict == true
+        val position = MapPosition(row.lat, row.lng)
+        val last = previous
+        when {
+            last == null || breaksTrailLine(last, point) -> {
+                finishPiece()
+                points = mutableListOf(position)
+                isPieceOutside = isOutside
+            }
+            isOutside != isPieceOutside -> {
+                val joint = points.last()
+                finishPiece()
+                points = mutableListOf(joint, position)
+                isPieceOutside = isOutside
+            }
+            else -> points.add(position)
+        }
+        previous = point
+    }
+    finishPiece()
+    return pieces
+}
+
+/** How far in time a reminder's position may be from it: the Sensor's rows come at least every 10 s while it is heard. */
+const val REMINDER_POSITION_MAX_MS = 60_000L
+
+/** A 5-minute reminder of a held breach and where the tracker was at that time (ISSUE-DEC6.4-O209). */
+data class BreachReminder(val atMs: Long, val row: TrailEntity)
+
+/**
+ * The Monitor's breach reminders (`Alarm: Geofence boundary breach, again: ...`) placed on the Sensor's [trail]: each at
+ * the row with a position nearest in time, within [REMINDER_POSITION_MAX_MS]; a reminder with no such row (the Sensor
+ * not heard, or the row outside the map's span) is left out.
+ */
+fun breachReminders(events: List<com.jd.core.shared.EventEntry>, trail: List<TrailEntity>): List<BreachReminder> {
+    val rows = trail.filter { it.toTrailPoint().hasPosition() }.sortedBy { it.timestamp }
+    if (rows.isEmpty()) return emptyList()
+    val times = rows.map { it.timestamp }
+    return events.filter {
+        it.source == com.jd.core.shared.EventSource.MONITOR && it.level == com.jd.core.shared.EventLevel.ALARM &&
+            it.kind == AlarmType.GEOFENCE_BREACH.name && REPEAT_INFIX in it.message
+    }.mapNotNull { event ->
+        val at = times.binarySearch(event.timestampMs).let { if (it >= 0) it else -it - 1 }
+        val nearest = listOfNotNull(rows.getOrNull(at - 1), rows.getOrNull(at))
+            .minByOrNull { kotlin.math.abs(it.timestamp - event.timestampMs) }
+        nearest?.takeIf { kotlin.math.abs(it.timestamp - event.timestampMs) <= REMINDER_POSITION_MAX_MS }
+            ?.let { BreachReminder(event.timestampMs, it) }
+    }
+}
+
 /** Trail rows the tracker marked as GPS jumps (JUMP, OUTLIER), shown as jump markers (ISSUE-NOV25.22-O149). */
 fun gpsJumps(trail: List<TrailEntity>): List<TrailEntity> =
     trail.filter { it.toTrailPoint().let { point -> point.isJump() && point.hasPosition() } }

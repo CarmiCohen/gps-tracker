@@ -62,7 +62,7 @@ class GeofenceIntegrityTest {
         val last = LocationUpdate(lat = 32.0, lng = 34.0, timestamp = 1000L)
         val current = LocationUpdate(lat = 33.0, lng = 35.0, timestamp = 2000L) // Massive jump
 
-        val validation = SentinelLogic.validateMovement(last, current, hasPhysicalMotion = true)
+        val validation = SentinelLogic.validateMovement(last, current)
         
         assertEquals(
             "Impossible movement must be flagged as JUMP or OUTLIER",

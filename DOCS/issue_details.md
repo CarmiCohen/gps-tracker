@@ -66,6 +66,9 @@ The A15's light sensor stuck at 0 lx: a better way to tell saturation from darkn
 ## Open Gaps
 The sit limits (O155, O163 learning, O173) stay below as sub-sections of O188 (Work Queue).
 
+### ISSUE-DEC6.4-O208 / O209 (Low) - Jump rule and red trail limits
+A fix without a measured speed (network or test-provider fix) is judged only by the speed limits (JUMP above 55 m/s), so a slower fake move from such a fix passes unless the fix before it had a speed. The red trail needs the Sensor's `breach` flag: rows stored before Dec6.4 (the Dec4 drive) stay uncolored; a backfilled row takes the last flag before it, exact while the Sensor sends both changes live. A reminder with no Sensor row within 60 s (Sensor not heard) gets no ring. Chapter 282.2 (a real drive) pending.
+
 ### ISSUE-NOV22.5-O133 (High) - Relay suspended
 Back since 2026-12-01 (Dec1.0). On 2026-11-22 `https://gps-survival-relay.onrender.com` answered `Service Suspended` (Render), down since 2026-11-18. **Cause found in Nov22.8** (archive): the Hobby workspace used its 5 GB free monthly bandwidth; the plugged-in A15 sent 10 rows a second and the relay sent each back to the Sensor too. Fixed in Nov22.8 (one row a second at most; relay v6.048 without the echo). Still open: the reset, deploy and checks of Work Queue row 73.
 
