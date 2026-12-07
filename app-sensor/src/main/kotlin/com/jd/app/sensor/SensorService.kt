@@ -270,7 +270,7 @@ class SensorService : Service(), SensorEventListener {
         }
         
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        lightMonitor = LightMonitor(sensorManager) { lux, referenceLux, saturated -> queueAlert(LIGHT_ALERT_STATUS, lightAlertText(lux, referenceLux, saturated)) }
+        lightMonitor = LightMonitor(sensorManager, CameraLightMeter(this)) { lux, referenceLux, saturated -> queueAlert(LIGHT_ALERT_STATUS, lightAlertText(lux, referenceLux, saturated)) }
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
     }
@@ -1272,7 +1272,10 @@ class SensorService : Service(), SensorEventListener {
         val location = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         val withMicrophone = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasMicrophonePermission()
         val microphone = if (withMicrophone) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
-        for (type in foregroundTypeAttempts(Build.VERSION.SDK_INT, withMicrophone)) {
+        // The camera as a second light meter (ISSUE-DEC1.3-O187); without its type the check only fails and is logged.
+        val withCamera = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        for (type in foregroundTypeAttempts(Build.VERSION.SDK_INT, withMicrophone, withCamera)) {
             try {
                 startForeground(1, notification, type)
                 return ForegroundStart(
@@ -1306,15 +1309,17 @@ class SensorService : Service(), SensorEventListener {
          * keeps the service and its relay connection running. On API 34+ it is `remoteMessaging` alone: Android 15
          * forbids starting a `dataSync` service from `BOOT_COMPLETED` once `targetSdk` is 35+, and limits `dataSync` to
          * 6 hours a day (ISSUE-NOV9.1-O61). Below API 34 `remoteMessaging` does not exist, so `dataSync` stays the base.
+         * The camera (ISSUE-DEC1.3-O187) is dropped first, as it only checks the light sensor.
          * The type constants are compile-time ints, inlined, so reading them below their API level is safe.
          */
         @android.annotation.SuppressLint("InlinedApi")
-        internal fun foregroundTypeAttempts(sdkInt: Int, withMicrophone: Boolean): List<Int> {
+        internal fun foregroundTypeAttempts(sdkInt: Int, withMicrophone: Boolean, withCamera: Boolean = false): List<Int> {
             val base = if (sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING
                 else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             val location = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-            val full = base or location or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            return listOfNotNull(full.takeIf { withMicrophone }, base or location, base)
+            val microphone = if (withMicrophone) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+            val camera = if (withCamera) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0
+            return listOf(base or location or microphone or camera, base or location or microphone, base or location, base).distinct()
         }
     }
 

@@ -7,7 +7,11 @@ import android.hardware.SensorManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import com.jd.core.shared.CameraCheckSchedule
 import com.jd.core.shared.LIGHT_RISE_RATIO
+import com.jd.core.shared.cameraLightVerdict
+import com.jd.core.shared.cameraLux
+import java.util.Locale
 import com.jd.core.shared.LIGHT_TICK_MS
 import com.jd.core.shared.LightDetector
 import com.jd.core.shared.LightSaturation
@@ -27,6 +31,8 @@ import com.jd.core.shared.lightAlertLimitLux
  */
 class LightMonitor(
     private val sensorManager: SensorManager,
+    /** The camera as a third reading while the sensor does not measure (ISSUE-DEC1.3-O187); for now only logged. */
+    private val cameraMeter: CameraLightMeter? = null,
     /** Called with the light, the background the rise was compared against, and whether the sensor was saturated. */
     private val onAlert: (lux: Double, referenceLux: Double, saturated: Boolean) -> Unit
 ) {
@@ -76,12 +82,18 @@ class LightMonitor(
             sensorManager.registerListener(started, light, SensorManager.SENSOR_DELAY_NORMAL, started.handler)
             secondSensor?.let { sensorManager.registerListener(started, it, SensorManager.SENSOR_DELAY_NORMAL, started.handler) }
             started.handler.postDelayed(started, LIGHT_TICK_MS)
+            // One check beside a measured light, to compare the camera's scale with the sensor's (ISSUE-DEC1.3-O187).
+            started.handler.postDelayed({ started.checkCamera("start", lux ?: 0.0) }, CAMERA_START_CHECK_DELAY_MS)
             SystemLogger.i(
                 "Light",
                 "Measuring (alert at ${riseRatio}x the background, sensor range ${light.maximumRange.toInt()} lx, " +
                     "second reading ${if (secondSensor != null) "yes" else "no"})"
             )
         }
+    }
+
+    private companion object {
+        const val CAMERA_START_CHECK_DELAY_MS = 5_000L
     }
 
     fun stop() {
@@ -104,6 +116,28 @@ class LightMonitor(
         // ISSUE-DEC1.0-O182, ISSUE-DEC1.3-O187: a 0 lx that means too bright.
         private val saturation = LightSaturation(hasSecondReading = secondSensor != null)
         private var wasUnmeasured = false
+        private val cameraSchedule = CameraCheckSchedule()
+
+        /** Asks the camera and logs its light beside the sensor's [sensorLux]; nothing acts on it yet (ISSUE-DEC1.3-O187). */
+        fun checkCamera(reason: String, sensorLux: Double) {
+            val meter = cameraMeter ?: return
+            if (run !== this) return
+            meter.measure { exposure, failure ->
+                val estimate = exposure?.let { cameraLux(it) }
+                if (exposure == null || estimate == null) {
+                    SystemLogger.i("Light", "Camera check ($reason) failed: ${failure ?: "no exposure values"}")
+                    return@measure
+                }
+                val verdict = cameraLightVerdict(estimate, sensorLux).name.lowercase()
+                SystemLogger.i(
+                    "Light",
+                    String.format(
+                        Locale.US, "Camera check (%s, log only): %.1f lx estimated (exposure %.2f ms, ISO %d, f/%.2f, luma %.1f), sensor %.0f lx: %s",
+                        reason, estimate, exposure.exposureNs / 1e6, exposure.iso, exposure.fNumber, exposure.meanLuma, sensorLux, verdict
+                    )
+                )
+            }
+        }
 
         override fun onSensorChanged(event: SensorEvent) {
             val nowMs = SystemClock.elapsedRealtime()
@@ -141,6 +175,7 @@ class LightMonitor(
                     else "Sensor measuring again"
                 )
             }
+            if (cameraMeter != null && cameraSchedule.isDue(unmeasured, nowMs)) checkCamera("not measuring", saturation.heldLightLux)
             val shown = saturation.shownLux(reading, nowMs)
             lux = shown
             luxPeaks.offer(shown)
