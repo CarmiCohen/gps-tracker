@@ -2,6 +2,9 @@ package com.jd.app.monitor
 
 import com.jd.core.network.SensorSilence
 import com.jd.core.shared.AlertSettings
+import com.jd.core.shared.JAMMING_BEFORE_FROM_MS
+import com.jd.core.shared.JammingJudge
+import com.jd.core.shared.RadioSample
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.SilenceCause
 import com.jd.core.shared.TamperFinding
@@ -78,6 +81,7 @@ enum class AlarmType(
     RELAY_DISCONNECTED("Relay disconnected"),
     LOCAL_INTERNET_OFFLINE("Monitor internet lost"),
     GPS_SIGNAL_LOSS("Tracker GPS signal loss"),
+    JAMMING_SUSPECTED("Tracker jamming suspected", isEvent = true), // ISSUE-DEC1.2-O184
     // The most important Sensor event, above leaving range (user 2026-11-25, ISSUE-NOV25.22-O150).
     SIT_ALERT("Tracker sit detected", isEvent = true),
     GPS_JUMP("Tracker GPS jump", isEvent = true),
@@ -116,7 +120,7 @@ fun AlertSettings.allows(type: AlarmType): Boolean = when (type) {
     AlarmType.RELAY_DISCONNECTED -> relayConnection
     AlarmType.LOCAL_INTERNET_OFFLINE -> localInternet
     AlarmType.GPS_SIGNAL_LOSS -> signalLoss
-    AlarmType.GPS_JUMP -> jammerDetection
+    AlarmType.GPS_JUMP, AlarmType.JAMMING_SUSPECTED -> jammerDetection // "Jammer / GPS Jump Detection"
     AlarmType.GEOFENCE_BREACH -> distance
     // The Sensor always detects these; a switched-off one is silent, yet tamper evidence (ISSUE-NOV25.9-O140).
     AlarmType.ACOUSTIC_ALERT -> acousticAlert // "Acoustic / Microphone Noise Sensor"
@@ -150,7 +154,11 @@ data class TrackerReading(
     /** Alerts the Sensor's cool-down held back since its previous row (ISSUE-NOV25.9-O140). */
     val heldBackAlerts: Int = 0,
     /** Out of the home area since leaving it (ISSUE-DEC2.11-O194); null when the row does not tell. */
-    val isHomeBreached: Boolean? = null
+    val isHomeBreached: Boolean? = null,
+    /** The jamming check's signals (ISSUE-DEC1.2-O184), live rows only; see [LocationUpdate]. */
+    val gnssCn0DbHz: Float? = null,
+    val cellDbm: Int? = null,
+    val isCellNoService: Boolean = false
 ) {
     /** A charger is connected; without the plugged-in flag, charging is the best guess. */
     val hasPower: Boolean get() = isPluggedIn ?: isCharging
@@ -172,7 +180,10 @@ fun LocationUpdate.toTrackerReading(receivedAtMs: Long) =
         isSeated = isSeated,
         sitEnd = sitForMs?.let { SitEnd(lengthMs = it, atMs = receivedAtMs - (sitAgoMs ?: 0L)) },
         heldBackAlerts = heldBackAlerts,
-        isHomeBreached = isHomeBreached
+        isHomeBreached = isHomeBreached,
+        gnssCn0DbHz = gnssCn0DbHz,
+        cellDbm = cellDbm,
+        isCellNoService = isCellNoService
     )
 
 /** A sitting period's end as the Sensor measured it (ISSUE-NOV29.4-O173): how long the person sat, and when, Monitor time. */
@@ -277,7 +288,8 @@ private val SENSOR_VIOLATION_ALARMS = mapOf(
     com.jd.core.shared.TILT_ALERT_STATUS to AlarmType.TILT_ALERT,
     com.jd.core.shared.LIFT_ALERT_STATUS to AlarmType.LIFT_ALERT,
     com.jd.core.shared.SIT_ALERT_STATUS to AlarmType.SIT_ALERT,
-    com.jd.core.shared.VIBRATION_ALERT_STATUS to AlarmType.VIBRATION_ALERT
+    com.jd.core.shared.VIBRATION_ALERT_STATUS to AlarmType.VIBRATION_ALERT,
+    com.jd.core.shared.JAMMING_ALERT_STATUS to AlarmType.JAMMING_SUSPECTED
 )
 
 /** The alarm a Sensor violation of [type] raises (ISSUE-NOV23.4-O139: the Events list matches the two). */
@@ -316,13 +328,16 @@ data class Alarm(
  * going offline and returning also with the alarm muted (ISSUE-NOV15.4-O98 part 2); null until it is first heard.
  * [sitEnd] is the sitting period's end the newest row reports, for the sit alarm's end (ISSUE-NOV29.4-O173).
  * [tamperFinding] is the evidence of the newest tamper suspicion raised or grown (ISSUE-NOV25.9-O140).
+ * [isJammingSuspected]: the newest rows show the satellites and the cellular network fallen together (ISSUE-DEC1.2-O184),
+ * so a silence or a GPS loss that follows reads `JAMMED?`.
  */
 data class AlarmBook(
     val alarms: List<Alarm> = emptyList(),
     val isTrackerOnline: Boolean? = null,
     val sitEnd: SitEnd? = null,
     val tamperFinding: TamperFinding? = null,
-    val isAlertScreenOn: Boolean = true
+    val isAlertScreenOn: Boolean = true,
+    val isJammingSuspected: Boolean = false
 ) {
     val conditions: Set<AlarmType> get() = alarms.filter { it.isActive }.mapTo(mutableSetOf()) { it.type }
     val pending: List<Alarm> get() = alarms.filter { !it.isAcknowledged }
@@ -432,6 +447,7 @@ fun alarmBooks(
                 val isOldBreach = isNew && told.isHomeBreached == null && told.status == com.jd.core.shared.GEOFENCE_BREACH_STATUS
                 state.copy(
                     reading = reading,
+                    radio = if (isNew) state.radio.withRow(event.reading) else state.radio,
                     isOldBreachHeld = (state.isOldBreachHeld || isOldBreach) && reading.isHomeBreached == null,
                     tamper = if (isNew) state.tamper.onRow(event.reading.status, event.reading.heldBackAlerts, event.reading.receivedAtMs)
                     else state.tamper,
@@ -492,7 +508,10 @@ fun alarmBooks(
         next.copy(
             tamper = tamper,
             book = next.book.update(withTamper, alertSettings, nowMs)
-                .copy(isTrackerOnline = isOnline, sitEnd = next.reading?.sitEnd, tamperFinding = finding ?: next.book.tamperFinding)
+                .copy(
+                    isTrackerOnline = isOnline, sitEnd = next.reading?.sitEnd, tamperFinding = finding ?: next.book.tamperFinding,
+                    isJammingSuspected = JammingJudge.bothFell(next.radio) != null
+                )
         )
     }.map { it.book }
 }.distinctUntilChanged()
@@ -515,8 +534,20 @@ private data class WatchState(
     val linkBackAtMs: Long? = null,
     /** A breach from a Sensor before Dec2.12 waits for its acknowledgement (ISSUE-DEC2.11-O194). */
     val isOldBreachHeld: Boolean = false,
-    val tamper: TamperWatch = TamperWatch()
+    val tamper: TamperWatch = TamperWatch(),
+    /** The newest live rows' signals, Monitor time, for [AlarmBook.isJammingSuspected] (ISSUE-DEC1.2-O184). */
+    val radio: List<RadioSample> = emptyList()
 )
+
+/**
+ * These samples with [row]'s signals, the stillness unknown here, so taken as still; rows older than the jamming
+ * check's span are dropped. A row without the satellites' signal (backfill, an older Sensor) adds nothing.
+ */
+internal fun List<RadioSample>.withRow(row: TrackerReading): List<RadioSample> {
+    val cn0 = row.gnssCn0DbHz ?: return this
+    val sample = RadioSample(row.receivedAtMs, cn0, row.cellDbm, row.isCellNoService)
+    return filter { sample.atMs - it.atMs <= JAMMING_BEFORE_FROM_MS } + sample
+}
 
 private sealed interface BookEvent {
     data class Reading(val reading: TrackerReading) : BookEvent

@@ -59,6 +59,27 @@ class LocationRowWireTest {
         assertTrue(live.getBoolean("crit"))
     }
 
+    /** ISSUE-DEC1.2-O184: the jamming check's signals travel on live rows only, left out while not known. */
+    @Test
+    fun liveRowsCarryTheJammingSignals() {
+        val jammed = row().apply { gnssCn0DbHz = 0f; isCellNoService = true }
+        val live = LocationRowWire.decode(LocationRowWire.encode(jammed, "S1", live = true))
+        assertEquals(0f, live.gnssCn0DbHz!!, 0f)
+        assertNull(live.cellDbm)
+        assertTrue(live.isCellNoService)
+
+        val clear = LocationRowWire.decode(LocationRowWire.encode(row().apply { gnssCn0DbHz = 31.5f; cellDbm = -87 }, "S1", live = true))
+        assertEquals(31.5f, clear.gnssCn0DbHz!!, 0.001f)
+        assertEquals(-87, clear.cellDbm)
+        assertFalse(clear.isCellNoService)
+
+        val backfill = LocationRowWire.encode(jammed, "S1", live = false)
+        listOf("gnssCn0", "cellDbm", "cellNone").forEach { assertFalse(it, backfill.has(it)) }
+        val unknown = LocationRowWire.encode(LocationUpdate(sequenceId = 1L), "S1", live = true)
+        listOf("gnssCn0", "cellDbm", "cellNone").forEach { assertFalse(it, unknown.has(it)) }
+        assertNull(LocationRowWire.decode(unknown).gnssCn0DbHz)
+    }
+
     @Test
     fun unknownValuesAreLeftOutAndReadBackAsUnknown() {
         val encoded = LocationRowWire.encode(LocationUpdate(sequenceId = 1L), "S1", live = false)

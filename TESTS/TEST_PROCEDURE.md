@@ -1435,8 +1435,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **282.1 Unit:** `SentinelLogicTest`, `SentinelHindsightTest`, `GeofenceIntegrityTest`, `MovementCheckTest` (the Dec4 drive replayed: no jump; a fake fix away from a still phone: JUMP), `OutsideHomeTrailTest`; on the A15 `TrailMigrationTest` (database 4 to 5 keeps the rows).
 *   **282.2 Phones (release Sensor Dec6.4 on the A15, Monitor Dec6.4 on the S21FE):** update the S21FE Monitor: its stored trails are kept. Drive out of the home area with the A15: no JUMP markers along a normal drive; the trail red from the OUT marker until home again; a red ring at each 5-minute reminder (OUT hides them).
 
+## Chapter 283 - Jamming Detector (Dec7.0)
+**Status: PENDING** - 283.1 unit passed; 283.2 blocking tests with the user (ISSUE-DEC1.2-O184)
+*   **283.1 Unit:** `JammingWatchTest`, `CellLevelTest`, `LocationRowWireTest`, `JammingAlarmTest`, `MonitorAlarmsTest`.
+*   **283.2 Phones (Sensor Dec7.0 on the A15 with its SIM, Monitor on the S21FE):** the A15 resting still on Wi-Fi, then put into a shielding box (or a metal tin): within about 20 s a `Jamming suspected: satellites X -> Y dB-Hz, cellular ...` alarm and the `JAMMED?` chip; if Wi-Fi dies too, the Monitor's OFFLINE chip reads `JAMMED?`, and the Sensor's alarm arrives on reconnection. Carried into a garage or a lift: no jamming alarm. Note the dB levels in the events for the thresholds.
+
 ---
-**Active Testing Chapters: 268 of 282**
+**Active Testing Chapters: 269 of 283**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

@@ -155,7 +155,8 @@ class MonitorAlarmsTest {
         val events = setOf(
             AlarmType.GPS_JUMP, AlarmType.ACOUSTIC_ALERT, AlarmType.LIGHT_ALERT, // The breach is a state (ISSUE-DEC2.11-O194).
             AlarmType.TILT_ALERT, AlarmType.LIFT_ALERT, AlarmType.VIBRATION_ALERT, AlarmType.SIT_ALERT,
-            AlarmType.TAMPER_SUSPECTED // ISSUE-NOV25.9-O140
+            AlarmType.TAMPER_SUSPECTED, // ISSUE-NOV25.9-O140
+            AlarmType.JAMMING_SUSPECTED // ISSUE-DEC1.2-O184
         )
         assertEquals(events, AlarmType.entries.filter { it.isEvent }.toSet())
 

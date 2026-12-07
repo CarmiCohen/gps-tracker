@@ -147,6 +147,9 @@ class SensorService : Service(), SensorEventListener {
     // For the Info screens and the rows (ISSUE-NOV10.8-O84 part 2); written on their own threads, read anywhere.
     @Volatile private var satellites: List<SatelliteReading> = emptyList()
     private var isGnssRegistered = false // Main thread only.
+    // The jamming check (ISSUE-DEC1.2-O184): the cellular level, and the watch fed on the sensing loop only.
+    private val cellSignalWatch by lazy { CellSignalWatch(this) }
+    private val jammingWatch = JammingWatch()
     // The light detection (ISSUE-NOV22.4-O130), created with the sensor manager; it runs while light detection is on.
     private lateinit var lightMonitor: LightMonitor
     @Volatile private var selfId = ""
@@ -290,6 +293,7 @@ class SensorService : Service(), SensorEventListener {
         setupGraphs()
         registerSensors()
         startLocationUpdates()
+        cellSignalWatch.start()
         connectSignaling()
         infoSource.register(::buildInfo)
         
@@ -1048,7 +1052,11 @@ class SensorService : Service(), SensorEventListener {
                     update.satsUsed = gnss.used
                     update.satsInView = gnss.inView
                     update.meanCn0DbHz = gnss.meanCn0DbHz
+                    update.gnssCn0DbHz = medianCn0DbHz(satellites)
                 }
+                val cell = cellSignalWatch.level
+                update.cellDbm = cell.dbm
+                update.isCellNoService = cell.isNoService
                 update.noiseDbfs = acousticMonitor.levelDbfs?.toFloat()
                 update.lightLux = lightMonitor.lux?.toFloat() // SIMP-NOV22.4-S1
                 update.heldBackAlerts = heldBackAlerts.getAndSet(0) // ISSUE-NOV25.9-O140
@@ -1115,6 +1123,14 @@ class SensorService : Service(), SensorEventListener {
                 val movement = validation?.takeIf { it.status != SentinelLogic.SentinelStatus.VALID }?.let {
                     PendingAlarms.Alarm(it.status.name, "Violation detected: ${it.status} - ${it.reason}")
                 }
+
+                // Still: rested by the motion sentinel and not moving by GPS (ISSUE-DEC1.2-O184).
+                val radio = RadioSample(
+                    SystemClock.elapsedRealtime(), update.gnssCn0DbHz, cell.dbm, cell.isNoService,
+                    isStill = motionSentinel.isArmed && !fixStore.isMoving,
+                    pressureHpa = motionSentinel.pressureHpa?.toFloat()
+                )
+                jammingWatch.onSample(radio)?.let { queueAlert(JAMMING_ALERT_STATUS, "Jamming suspected: ${it.text}") }
 
                 // One alarm per row, the oldest waiting; the others follow on the next ticks, run at once (SIMP-NOV8.103-S1).
                 pendingAlarms.takeForTick(breach, movement)?.let { reportViolation(update, it.status, it.logLine) }
@@ -1300,6 +1316,7 @@ class SensorService : Service(), SensorEventListener {
             motionThread?.quitSafely()
             fusedLocationClient.removeLocationUpdates(locationCallback)
             if (isGnssRegistered) getSystemService(LocationManager::class.java)?.let { LocationManagerCompat.unregisterGnssStatusCallback(it, gnssCallback) }
+            cellSignalWatch.stop()
             try { unregisterReceiver(batteryReceiver) } catch (e: Exception) {}
             try { unregisterReceiver(lastWordReceiver) } catch (e: Exception) {}
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

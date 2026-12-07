@@ -28,7 +28,14 @@ data class LocationUpdate(
     var isPluggedIn: Boolean? = null,
     /** Battery percent, null when not known (SIMP-NOV17.7-S1). */
     var batteryLevel: Int? = null,
-    var gsmSignalDbm: Int = 0,
+    /**
+     * The jamming check's signals (ISSUE-DEC1.2-O184), live rows only: the cellular level, null with no service
+     * ([isCellNoService]) or while not known (`cellDbm`, `cellNone`), and the median signal of the satellites in view,
+     * 0 with none, null while not known (`gnssCn0`).
+     */
+    var cellDbm: Int? = null,
+    var isCellNoService: Boolean = false,
+    var gnssCn0DbHz: Float? = null,
     var networkType: String = "--",
     var isBuffered: Boolean = false,
     var isHistoricalLkg: Boolean = false,
@@ -82,7 +89,8 @@ data class LocationUpdate(
     fun reset() {
         deviceId = ""; lat = 0.0; lng = 0.0; accuracy = 0f; speed = -1f; bearing = 0f; altitude = 0.0
         timestamp = 0L; monotonicNanos = 0L; serverArrivalTs = 0L; sequenceId = 0L
-        isCharging = false; isPluggedIn = null; batteryLevel = null; gsmSignalDbm = 0; networkType = "--"
+        isCharging = false; isPluggedIn = null; batteryLevel = null; networkType = "--"
+        cellDbm = null; isCellNoService = false; gnssCn0DbHz = null
         isBuffered = false; isHistoricalLkg = false; tempCelsius = null
         isThermalThrottled = false; cumulativeBytesSent = 0L; status = "VALID"; isNoiseDetectionOff = false; isCritical = false
         satsUsed = -1; satsInView = -1; meanCn0DbHz = null; noiseDbfs = null; lightLux = null; vibrationG = 0f
@@ -148,6 +156,9 @@ const val VIBRATION_ALERT_STATUS = "VIBRATION_ALERT"
 
 /** Telemetry status and violation type the Sensor sends when the light at it rises suddenly (ISSUE-NOV22.4-O130). */
 const val LIGHT_ALERT_STATUS = "LIGHT_ALERT"
+
+/** Telemetry status and violation type the Sensor sends when it judges its signals jammed (ISSUE-DEC1.2-O184). */
+const val JAMMING_ALERT_STATUS = "JAMMING_ALERT"
 
 /** A user-defined Home Point; the tracker is home while it is within the geofence radius of any one of them. */
 @Serializable

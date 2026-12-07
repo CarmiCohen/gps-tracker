@@ -601,6 +601,10 @@ object LocationRowWire {
             if (update.heldBackAlerts > 0) put("held", update.heldBackAlerts) // ISSUE-NOV25.9-O140
             update.isHomeBreached?.let { put("breach", it) } // ISSUE-DEC2.11-O194
             update.pacedFromSeq?.let { put("pf", it) } // SIMP-NOV22.8-S2
+            // The jamming check's signals (ISSUE-DEC1.2-O184); left out while not known.
+            update.gnssCn0DbHz?.let { put("gnssCn0", it.toDouble()) }
+            update.cellDbm?.let { put("cellDbm", it) }
+            if (update.isCellNoService) put("cellNone", true)
         }
     }
 
@@ -636,7 +640,11 @@ object LocationRowWire {
             heldBackAlerts = data.optInt("held", 0), // Absent before Nov29.32 and from backfill (ISSUE-NOV25.9-O140).
             // Absent before Dec2.12 and from backfill: not known (ISSUE-DEC2.11-O194).
             isHomeBreached = if (data.has("breach")) data.optBoolean("breach") else null,
-            pacedFromSeq = if (data.has("pf")) data.optLong("pf") else null // Absent before Nov29.33 and from backfill.
+            pacedFromSeq = if (data.has("pf")) data.optLong("pf") else null, // Absent before Nov29.33 and from backfill.
+            // Absent before Dec7.0, from backfill, and while not known (ISSUE-DEC1.2-O184).
+            gnssCn0DbHz = if (data.has("gnssCn0")) data.optDouble("gnssCn0").toFloat() else null,
+            cellDbm = if (data.has("cellDbm")) data.optInt("cellDbm") else null,
+            isCellNoService = data.optBoolean("cellNone", false)
         )
     }
 
