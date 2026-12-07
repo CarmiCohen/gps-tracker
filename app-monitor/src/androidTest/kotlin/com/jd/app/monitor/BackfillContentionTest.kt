@@ -289,9 +289,9 @@ class FakeSignalingClient : SignalingClient {
     override val sensorInfoFlow: StateFlow<com.jd.core.shared.ReceivedSensorInfo?> = MutableStateFlow(null)
     override suspend fun sendSensorInfo(info: com.jd.core.shared.SensorInfo): Boolean = true
     override val graphRequestFlow: Flow<com.jd.core.shared.GraphRequest> = MutableSharedFlow()
-    override suspend fun requestGraphSamples(targetId: String, afterMs: Long): Boolean = true
+    override suspend fun requestGraphSamples(targetId: String, afterMs: Long, secondsAfterMs: Long?): Boolean = true
     override val graphSamplesFlow: Flow<com.jd.core.shared.SensorGraphBatch> = MutableSharedFlow()
-    override suspend fun sendGraphSamples(samples: List<com.jd.core.shared.GraphSample>, compressed: Boolean): Boolean = true
+    override suspend fun sendGraphSamples(samples: List<com.jd.core.shared.GraphSample>, compressed: Boolean, isSeconds: Boolean): Boolean = true
     override val monitorIdFlow: StateFlow<String?> = MutableStateFlow(null)
     override val sitLearnRequestFlow: Flow<com.jd.core.shared.SitLearnRequest> = MutableSharedFlow()
     override suspend fun requestSitLearning(targetId: String, request: com.jd.core.shared.SitLearnRequest): Boolean = true

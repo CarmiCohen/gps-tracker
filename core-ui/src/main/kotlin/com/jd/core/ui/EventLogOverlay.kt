@@ -160,7 +160,7 @@ fun EventLogOverlay(
                     ) {
                         header {} // The narrow column has no room for the buttons beside the title.
                         Row(content = actions)
-                        ViewPeriod.entries.chunked(2).forEach { pair ->
+                        ViewPeriod.eventPeriods.chunked(2).forEach { pair ->
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 pair.forEach { option ->
                                     EventChip(option.label, isOn = option == period, modifier = Modifier.weight(1f), onClick = { period = option })
@@ -186,7 +186,7 @@ fun EventLogOverlay(
                     PeriodsAndFilters(
                         periods = {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                ViewPeriod.entries.forEach { option ->
+                                ViewPeriod.eventPeriods.forEach { option ->
                                     EventChip(option.label, isOn = option == period, onClick = { period = option })
                                 }
                             }

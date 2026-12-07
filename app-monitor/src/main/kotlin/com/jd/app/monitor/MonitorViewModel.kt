@@ -14,6 +14,7 @@ import com.jd.core.shared.EventLog
 import com.jd.core.shared.ForensicIdentity
 import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.GRAPH_REQUEST_INTERVAL_MS
+import com.jd.core.shared.GRAPH_SECONDS_REQUEST_INTERVAL_MS
 import com.jd.core.shared.GraphScreenState
 import com.jd.core.shared.graphScreenClock
 import com.jd.core.shared.monitorGraphScreen
@@ -110,7 +111,7 @@ class MonitorViewModel @Inject constructor(
             val message = try {
                 val file = settingsTransfer.import(uri)
                 // Another Sensor's samples must not mix with the imported one's (ISSUE-NOV10.8-O84 part 3).
-                if (file.trackerId != pairedBefore) graphs.sensor.clear()
+                if (file.trackerId != pairedBefore) graphs.clearSensor()
                 "Settings imported: tracker ${file.trackerId ?: "none"}, ${file.geofence.points.size} home points, ${file.trails.size} trail points"
                     .also { eventLog.record(EventLevel.INFO, it) }
             } catch (e: Exception) {
@@ -384,7 +385,7 @@ class MonitorViewModel @Inject constructor(
             _latestTelemetry.value = null
             alarmEngine.acknowledge()
         }
-        graphs.sensor.clear()
+        graphs.clearSensor()
         graphs.own.clear()
         eventLog.record(EventLevel.WARNING, "Full re-initialization: unpaired from ${pairing.value?.trackerId}, settings reset")
     }
@@ -640,12 +641,19 @@ class MonitorViewModel @Inject constructor(
 
     /**
      * Asks the paired Sensor for the samples newer than the newest held, at once and every [GRAPH_REQUEST_INTERVAL_MS]
-     * while collected. Emits nothing.
+     * while collected; while a short period is shown also for its per-second samples, every
+     * [GRAPH_SECONDS_REQUEST_INTERVAL_MS] (ISSUE-NOV30.1-O180). Emits nothing.
      */
-    private val graphRequests = flow<GraphScreenState> {
-        while (true) {
-            identityManager.targetId.first()?.let { signalingClient.requestGraphSamples(it, graphs.sensor.newestTimeMs) }
-            delay(GRAPH_REQUEST_INTERVAL_MS)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val graphRequests: Flow<GraphScreenState> = graphPeriod.map { it.isShort }.distinctUntilChanged().flatMapLatest { isShort ->
+        flow {
+            while (true) {
+                identityManager.targetId.first()?.let { target ->
+                    val secondsAfterMs = if (isShort) graphs.sensorSeconds.newestTimeMs else null
+                    signalingClient.requestGraphSamples(target, graphs.sensor.newestTimeMs, secondsAfterMs)
+                }
+                delay(if (isShort) GRAPH_SECONDS_REQUEST_INTERVAL_MS else GRAPH_REQUEST_INTERVAL_MS)
+            }
         }
     }
 
@@ -654,16 +662,17 @@ class MonitorViewModel @Inject constructor(
      * period and minute while it is open; only then is the Sensor asked for its samples, so a closed screen costs no data.
      * The paired Sensor's events in this phone's log give its service stops (ISSUE-NOV15.6-O100 parts 3 and 7).
      */
+    @OptIn(ExperimentalCoroutinesApi::class)
     val graphScreen: StateFlow<GraphScreenState> = merge(
         graphRequests,
         combine(
-            graphs.sensor.samples,
+            combine(graphs.sensor.samples, graphs.sensorSeconds.samples, ::Pair),
             graphs.own.samples,
             combine(eventLog.events, identityManager.targetId, ::Pair),
             combine(graphPeriod, graphFocus, ::Pair),
-            graphScreenClock()
-        ) { sensorSamples, ownSamples, (events, trackerId), (period, focus), now ->
-            monitorGraphScreen(sensorSamples, ownSamples, period, now, events, focus, trackerId)
+            graphPeriod.flatMapLatest { graphScreenClock(it) }
+        ) { (sensorSamples, sensorSeconds), ownSamples, (events, trackerId), (period, focus), now ->
+            monitorGraphScreen(sensorSamples, ownSamples, period, now, events, focus, trackerId, sensorSeconds)
         }
     )
         .flowOn(Dispatchers.Default)
@@ -678,7 +687,7 @@ class MonitorViewModel @Inject constructor(
 
     fun clearTargetId() {
         eventLog.record(EventLevel.WARNING, "Unpaired from tracker ${pairing.value?.trackerId}")
-        graphs.sensor.clear() // The next Sensor's samples must not mix with this one's (ISSUE-NOV10.8-O84 part 3).
+        graphs.clearSensor() // The next Sensor's samples must not mix with this one's (ISSUE-NOV10.8-O84 part 3).
         viewModelScope.launch {
             identityManager.clearTargetId()
             setupReports.forget() // The Sensor phone warnings were about the unpaired tracker.

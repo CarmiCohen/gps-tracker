@@ -3,6 +3,9 @@ package com.jd.app.sensor
 import com.jd.core.shared.GnssSummary
 import com.jd.core.shared.GraphField
 import com.jd.core.shared.GraphSample
+import com.jd.core.shared.HomeDistance
+import com.jd.core.shared.SIT_MOVEMENT_BREATH_ACROSS_MG
+import com.jd.core.shared.SitMinute
 import com.jd.core.shared.STANDARD_GRAVITY
 import com.jd.core.shared.SensorBehaviour
 
@@ -31,7 +34,11 @@ fun sensorGraphSample(
     queuedRows: Int,
     batteryPercent: Int?,
     isCharging: Boolean,
-    temperatureC: Float?
+    temperatureC: Float?,
+    /** The minute's seat; null while sit detection is off (ISSUE-NOV30.1-O180). */
+    sit: SitMinute? = null,
+    /** The minute's farthest fix from home; null without home points or a fix (ISSUE-NOV30.1-O180). */
+    homeDistance: HomeDistance? = null
 ): GraphSample = GraphSample.of(
     timeMs,
     mapOf(
@@ -52,6 +59,34 @@ fun sensorGraphSample(
         GraphField.TEMPERATURE_C to temperatureC,
         GraphField.LIGHT_LUX to lightPeakLux,
         GraphField.NOISE_LIMIT_DBFS to noiseLimitDbfs?.takeIf { behaviour.noiseAlert },
+        GraphField.LIGHT_LIMIT_LUX to lightLimitLux?.takeIf { behaviour.lightAlert },
+        GraphField.SIT_STATE to sit?.state?.code,
+        GraphField.SIT_STARTS to sit?.starts,
+        GraphField.SIT_ENDS to sit?.ends,
+        GraphField.BREATH_ACROSS_MG to sit?.breathAcrossPeakMg,
+        GraphField.BREATH_ACROSS_LIMIT_MG to sit?.let { SIT_MOVEMENT_BREATH_ACROSS_MG },
+        GraphField.HOME_DISTANCE_M to homeDistance?.distanceM,
+        GraphField.HOME_LIMIT_M to homeDistance?.limitM
+    )
+)
+
+/**
+ * The Sensor's noise and light of one second, for the Graphs' short periods (ISSUE-NOV30.1-O180); the limits as in
+ * [sensorGraphSample].
+ */
+fun sensorSecondSample(
+    timeMs: Long,
+    noisePeakDbfs: Double?,
+    lightPeakLux: Double?,
+    behaviour: SensorBehaviour,
+    noiseLimitDbfs: Double?,
+    lightLimitLux: Double?
+): GraphSample = GraphSample.of(
+    timeMs,
+    mapOf(
+        GraphField.NOISE_DBFS to noisePeakDbfs,
+        GraphField.NOISE_LIMIT_DBFS to noiseLimitDbfs?.takeIf { behaviour.noiseAlert },
+        GraphField.LIGHT_LUX to lightPeakLux,
         GraphField.LIGHT_LIMIT_LUX to lightLimitLux?.takeIf { behaviour.lightAlert }
     )
 )

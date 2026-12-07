@@ -3,12 +3,19 @@ package com.jd.app.monitor
 import com.jd.core.shared.GraphField
 import com.jd.core.shared.GraphHistory
 import com.jd.core.shared.GraphSample
+import com.jd.core.shared.SecondHistory
 
 /**
  * The Monitor's two sample stores for the Graphs (ISSUE-NOV10.8-O84 part 3): [sensor] holds the paired Sensor's samples
- * as received, [own] this phone's own connection. Unpairing clears [sensor], so another Sensor's samples never mix in.
+ * as received, [own] this phone's own connection, [sensorSeconds] the Sensor's per-second samples of the short periods,
+ * in memory (ISSUE-NOV30.1-O180). Unpairing clears the Sensor's, so another Sensor's samples never mix in.
  */
-class MonitorGraphs(val sensor: GraphHistory, val own: GraphHistory)
+class MonitorGraphs(val sensor: GraphHistory, val own: GraphHistory, val sensorSeconds: SecondHistory = SecondHistory()) {
+    fun clearSensor() {
+        sensor.clear()
+        sensorSeconds.clear()
+    }
+}
 
 /** The paired Sensor's rows as this Monitor received them in one minute, and how many are known to be missing. */
 data class RowCounts(val live: Int, val backfilled: Int, val missing: Long)

@@ -51,7 +51,7 @@ class SensorHudValuesTest {
     fun setup() {
         hiltRule.inject()
         fixStore.clear()
-        viewModel = SensorViewModel(identityManager, signalingClient, sensorDataStore, fixStore, serviceStatus, eventLog, infoSource, graphHistory, settingsTransfer, context)
+        viewModel = SensorViewModel(identityManager, signalingClient, sensorDataStore, fixStore, serviceStatus, eventLog, infoSource, graphHistory, com.jd.core.shared.SecondHistory(), settingsTransfer, context)
     }
 
     @After

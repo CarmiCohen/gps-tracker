@@ -2,10 +2,15 @@ package com.jd.app.sensor
 
 import com.jd.core.shared.GnssSummary
 import com.jd.core.shared.GraphField
+import com.jd.core.shared.HomeDistance
+import com.jd.core.shared.SIT_MOVEMENT_BREATH_ACROSS_MG
 import com.jd.core.shared.STANDARD_GRAVITY
 import com.jd.core.shared.SensorBehaviour
+import com.jd.core.shared.SitGraphState
+import com.jd.core.shared.SitMinute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Chapter 192 (ISSUE-NOV10.8-O84 part 3): what the Sensor's minute sample holds. */
@@ -93,5 +98,44 @@ class SensorGraphsTest {
         val sample = sample(noiseLimit = null, lightLimit = null)
         assertNull(sample[GraphField.NOISE_LIMIT_DBFS])
         assertNull(sample[GraphField.LIGHT_LIMIT_LUX])
+    }
+
+    // ISSUE-NOV30.1-O180: the Sitting and Distance from home points panels, and the per-second noise and light.
+
+    @Test
+    fun `the seat and the distance from home land in their fields, unknown when not given`() {
+        val sample = sensorGraphSample(
+            timeMs = 1_800_000_000_000L, vibrationPeakMps2 = null, tiltPeakDeg = null, noisePeakDbfs = null, lightPeakLux = null,
+            behaviour = SensorBehaviour(), vibrationLimitMps2 = 1.0, tiltLimitDeg = 15.0, noiseLimitDbfs = null, lightLimitLux = null,
+            fixAccuracyM = null, gnss = null, linkUpPercent = 100f, latencyMs = null, queuedRows = 0, batteryPercent = null,
+            isCharging = false, temperatureC = null,
+            sit = SitMinute(SitGraphState.CONFIRMED, starts = 1, ends = 0, breathAcrossPeakMg = 1.734),
+            homeDistance = HomeDistance(158.4, 146.0)
+        )
+        assertEquals(2f, sample[GraphField.SIT_STATE])
+        assertEquals(1f, sample[GraphField.SIT_STARTS])
+        assertEquals(0f, sample[GraphField.SIT_ENDS])
+        assertEquals(1.73f, sample[GraphField.BREATH_ACROSS_MG])
+        assertEquals(SIT_MOVEMENT_BREATH_ACROSS_MG.toFloat(), sample[GraphField.BREATH_ACROSS_LIMIT_MG])
+        assertEquals(158f, sample[GraphField.HOME_DISTANCE_M])
+        assertEquals(146f, sample[GraphField.HOME_LIMIT_M])
+
+        val off = sample()
+        assertNull("Sit detection off", off[GraphField.SIT_STATE])
+        assertNull(off[GraphField.BREATH_ACROSS_LIMIT_MG])
+        assertNull("No home points or no fix", off[GraphField.HOME_DISTANCE_M])
+    }
+
+    @Test
+    fun `a second's sample holds only noise and light, with limits only for the kinds that alert`() {
+        val second = sensorSecondSample(1_800_000_001_000L, -33.0, 12.0, SensorBehaviour(), -42.0, 30.0)
+        assertEquals(-33f, second[GraphField.NOISE_DBFS])
+        assertEquals(12f, second[GraphField.LIGHT_LUX])
+        assertEquals(GraphField.entries.filter { second[it] != null }.toSet(), setOf(GraphField.NOISE_DBFS, GraphField.LIGHT_LUX) + listOfNotNull(
+            GraphField.NOISE_LIMIT_DBFS.takeIf { SensorBehaviour().noiseAlert },
+            GraphField.LIGHT_LIMIT_LUX.takeIf { SensorBehaviour().lightAlert }
+        ))
+        val silent = sensorSecondSample(1_800_000_001_000L, null, null, SensorBehaviour(noiseAlert = false, lightAlert = false), -42.0, 30.0)
+        assertTrue(GraphField.entries.all { silent[it] == null })
     }
 }

@@ -7,6 +7,8 @@ data class GraphTick(val fraction: Float, val timeMs: Long)
 
 /** The tick step of each period: about six segments (ISSUE-NOV25.17-O143). */
 fun ViewPeriod.tickStepMs(): Long = when (this) {
+    ViewPeriod.MINUTE -> 10_000L
+    ViewPeriod.SIX_MINUTES -> 60_000L
     ViewPeriod.HOUR -> 10 * 60_000L
     ViewPeriod.SIX_HOURS -> 3_600_000L
     ViewPeriod.DAY -> 4 * 3_600_000L
@@ -15,7 +17,7 @@ fun ViewPeriod.tickStepMs(): Long = when (this) {
 
 /**
  * The time axis ticks of the Graphs (ISSUE-NOV25.17-O143), on whole local times so the labels read as round clock
- * times: 1 h every 10 minutes, 6 h every hour, 24 h every 4 hours (00, 04, 08...) and 7 d every midnight.
+ * times: 1 min every 10 seconds, 6 min every minute, 1 h every 10 minutes, 6 h every hour, 24 h every 4 hours (00, 04, 08...) and 7 d every midnight.
  * [offsetMs] gives the phone's UTC offset at a time (daylight saving included).
  */
 fun graphTicks(

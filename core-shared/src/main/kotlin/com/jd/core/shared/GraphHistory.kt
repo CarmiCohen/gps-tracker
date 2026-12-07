@@ -77,7 +77,21 @@ enum class GraphField(val decimals: Int, val aggregate: GraphAggregate) {
     /** The noise level that alerts: the background plus the slider's jump; unknown while not listening (ISSUE-NOV25.22-O144). */
     NOISE_LIMIT_DBFS(1, GraphAggregate.MAX),
     /** The light that alerts: the background times the slider's factor; unknown while not measuring (ISSUE-NOV25.22-O144). */
-    LIGHT_LIMIT_LUX(0, GraphAggregate.MAX)
+    LIGHT_LIMIT_LUX(0, GraphAggregate.MAX),
+    /** The seat's [SitGraphState.code]; unknown while sit detection is off (ISSUE-NOV30.1-O180). */
+    SIT_STATE(0, GraphAggregate.MAX),
+    /** Sitting periods that began in the minute. */
+    SIT_STARTS(0, GraphAggregate.MAX),
+    /** Sitting periods that ended in the minute. */
+    SIT_ENDS(0, GraphAggregate.MAX),
+    /** The peak breathing band across the gravity of the minute's stillness windows, in mg. */
+    BREATH_ACROSS_MG(2, GraphAggregate.MAX),
+    /** [SIT_MOVEMENT_BREATH_ACROSS_MG] while sit detection is on. */
+    BREATH_ACROSS_LIMIT_MG(1, GraphAggregate.MAX),
+    /** The farthest fix of the minute from the nearest home point, in m; unknown without home points or a fix. */
+    HOME_DISTANCE_M(0, GraphAggregate.MAX),
+    /** The breach limit at that fix: the radius plus the GPS margin ([SentinelLogic.homeBoundaryMeters]). */
+    HOME_LIMIT_M(0, GraphAggregate.MAX)
 }
 
 /** One minute of a phone's history; [timeMs] is the minute's end on that phone's clock. Unknown values are absent. */
@@ -164,10 +178,18 @@ fun decodeGraphSamplesCompressed(text: String): List<GraphSample> = runCatching 
  * A Monitor's ask for the Sensor's samples after [afterMs] on the Sensor's clock (ISSUE-NOV10.8-O84 part 3); with
  * [compressed] (Monitors since Nov17.2) it reads them in [encodeGraphSamplesCompressed]' form.
  */
-data class GraphRequest(val afterMs: Long, val compressed: Boolean)
+data class GraphRequest(
+    val afterMs: Long,
+    val compressed: Boolean,
+    /** With a short period shown, also the per-second samples after this time; null for none (ISSUE-NOV30.1-O180). */
+    val secondsAfterMs: Long? = null
+)
 
-/** The Sensor's samples as the Monitor receives them (ISSUE-NOV10.8-O84 part 3). */
-data class SensorGraphBatch(val trackerId: String, val samples: List<GraphSample>)
+/**
+ * The Sensor's samples as the Monitor receives them (ISSUE-NOV10.8-O84 part 3); [isSeconds] for the per-second
+ * samples of the short periods (ISSUE-NOV30.1-O180).
+ */
+data class SensorGraphBatch(val trackerId: String, val samples: List<GraphSample>, val isSeconds: Boolean = false)
 
 /** Phones sample once a minute, on the minute of their own clock. */
 const val GRAPH_SAMPLE_INTERVAL_MS = 60_000L
@@ -181,22 +203,26 @@ const val GRAPH_REQUEST_INTERVAL_MS = 60_000L
  */
 const val GRAPH_SAMPLES_PER_MESSAGE = 720
 
-/** The wall-clock time of the next whole minute after [nowMs]. */
-fun nextGraphSampleTimeMs(nowMs: Long): Long = (nowMs / GRAPH_SAMPLE_INTERVAL_MS + 1) * GRAPH_SAMPLE_INTERVAL_MS
+/** The wall-clock time of the next whole [intervalMs] (a minute by default) after [nowMs]. */
+fun nextGraphSampleTimeMs(nowMs: Long, intervalMs: Long = GRAPH_SAMPLE_INTERVAL_MS): Long = (nowMs / intervalMs + 1) * intervalMs
 
-/** Emits each whole minute of [clock] as it passes, for as long as it is collected. */
-fun graphSampleTimes(clock: () -> Long = System::currentTimeMillis): Flow<Long> = flow {
+/** Emits each whole [intervalMs] (a minute by default) of [clock] as it passes, for as long as it is collected. */
+fun graphSampleTimes(clock: () -> Long = System::currentTimeMillis, intervalMs: Long = GRAPH_SAMPLE_INTERVAL_MS): Flow<Long> = flow {
     while (true) {
-        val next = nextGraphSampleTimeMs(clock())
+        val next = nextGraphSampleTimeMs(clock(), intervalMs)
         delay((next - clock()).coerceAtLeast(0L))
         emit(next)
     }
 }
 
-/** The time now, and again at each whole minute, for a Graphs screen whose period ends now. */
-fun graphScreenClock(clock: () -> Long = System::currentTimeMillis): Flow<Long> = flow {
+/**
+ * The time now, and again at each whole minute, for a Graphs screen whose period ends now; for a short [period] at
+ * each whole second (ISSUE-NOV30.1-O180).
+ */
+fun graphScreenClock(period: ViewPeriod? = null, clock: () -> Long = System::currentTimeMillis): Flow<Long> = flow {
     emit(clock())
-    graphSampleTimes(clock).collect { emit(clock()) }
+    val intervalMs = if (period?.isShort == true) GRAPH_SECOND_INTERVAL_MS else GRAPH_SAMPLE_INTERVAL_MS
+    graphSampleTimes(clock, intervalMs).collect { emit(clock()) }
 }
 
 /**

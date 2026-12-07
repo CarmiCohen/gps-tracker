@@ -4,6 +4,7 @@ import android.content.Context
 import com.jd.core.shared.EventLog
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.GraphHistory
+import com.jd.core.shared.SecondHistory
 import com.jd.core.shared.TickOrchestrator
 import dagger.Module
 import dagger.Provides
@@ -55,4 +56,16 @@ object GraphHistoryModule {
     @Singleton
     fun provideGraphHistory(@ApplicationContext context: Context): GraphHistory =
         GraphHistory(File(context.createDeviceProtectedStorageContext().filesDir, GraphHistory.SENSOR_FILE_NAME))
+}
+
+/**
+ * The noise and light of each second, for the Graphs' short periods (ISSUE-NOV30.1-O180); in memory only, so tests
+ * that replace [GraphHistoryModule] keep it.
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+object SecondHistoryModule {
+    @Provides
+    @Singleton
+    fun provideSecondHistory(): SecondHistory = SecondHistory()
 }

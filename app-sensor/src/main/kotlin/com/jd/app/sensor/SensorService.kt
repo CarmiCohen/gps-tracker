@@ -73,6 +73,7 @@ class SensorService : Service(), SensorEventListener {
     @Inject lateinit var eventLog: EventLog
     @Inject lateinit var infoSource: SensorInfoSource
     @Inject lateinit var graphHistory: GraphHistory
+    @Inject lateinit var secondHistory: SecondHistory
     private lateinit var forensicBuffer: ForensicBuffer
     private lateinit var sensorManager: SensorManager
     private lateinit var fusedLocationClient: FusedLocationProviderClient
@@ -163,6 +164,8 @@ class SensorService : Service(), SensorEventListener {
     // The minute's peaks for the Graphs (ISSUE-NOV10.8-O84 part 3): offered on the motion sensor thread, taken each minute.
     private val vibrationPeaks = PeakTracker()
     private val tiltPeaks = PeakTracker()
+    private val sitGraph = SitGraphTracker() // ISSUE-NOV30.1-O180: the Graphs' Sitting panel.
+    private val homeDistances = HomeDistanceTracker() // ISSUE-NOV30.1-O180: the Graphs' Distance from home points.
 
     private val gnssCallback = object : GnssStatusCompat.Callback() {
         override fun onSatelliteStatusChanged(status: GnssStatusCompat) {
@@ -752,11 +755,27 @@ class SensorService : Service(), SensorEventListener {
     /**
      * Takes one sample a minute for the Graphs, and answers each request of a Monitor's Graphs screen with the samples
      * newer than the newest it holds, oldest first, so a request cut short still leaves the Monitor without holes
-     * (ISSUE-NOV10.8-O84 part 3).
+     * (ISSUE-NOV10.8-O84 part 3). Noise and light are also sampled each second for the short periods, and sent when a
+     * request asks for them (ISSUE-NOV30.1-O180).
      */
     private fun setupGraphs() {
         var previousLink: LinkStats? = null
         var previousMs = 0L
+        graphSampleTimes(intervalMs = GRAPH_SECOND_INTERVAL_MS)
+            .onEach { timeMs ->
+                secondHistory.add(
+                    sensorSecondSample(
+                        timeMs = timeMs,
+                        noisePeakDbfs = acousticMonitor.levelSecondPeaks.take(),
+                        // The light sensor reports changes only: a steady light keeps its last reading.
+                        lightPeakLux = lightMonitor.luxSecondPeaks.take() ?: lightMonitor.lux,
+                        behaviour = sensorBehaviour,
+                        noiseLimitDbfs = acousticMonitor.limitDbfs,
+                        lightLimitLux = lightMonitor.limitLux
+                    )
+                )
+            }
+            .launchIn(serviceScope)
         graphSampleTimes()
             .onEach { timeMs ->
                 val link = signalingClient.linkStats.value
@@ -779,7 +798,9 @@ class SensorService : Service(), SensorEventListener {
                         queuedRows = signalingClient.queuedRowCount(),
                         batteryPercent = lastBatteryLevel,
                         isCharging = lastIsCharging,
-                        temperatureC = lastTempCelsius
+                        temperatureC = lastTempCelsius,
+                        sit = sitGraph.take().takeIf { motionSentinel.isSitEnabled },
+                        homeDistance = homeDistances.take()
                     )
                 )
                 previousLink = link
@@ -798,8 +819,13 @@ class SensorService : Service(), SensorEventListener {
                 for (chunk in lifecycle.chunked(EventLog.PEER_EVENTS_SENT)) {
                     if (!signalingClient.sendSensorEvents(chunk)) break
                 }
-                val form = if (request.compressed) "compressed" else "plain"
-                SystemLogger.i("SensorGraphs", "Graph request after ${request.afterMs}: ${newer.size} samples sent ($form), ${lifecycle.size} start and stop events")
+                val seconds = request.secondsAfterMs?.let { after -> secondHistory.samples.value.filter { it.timeMs > after } }.orEmpty()
+                if (seconds.isNotEmpty()) signalingClient.sendGraphSamples(seconds, request.compressed, isSeconds = true)
+                // A short period asks every 5 s: logged only when minute samples went too.
+                if (request.secondsAfterMs == null || newer.isNotEmpty()) {
+                    val form = if (request.compressed) "compressed" else "plain"
+                    SystemLogger.i("SensorGraphs", "Graph request after ${request.afterMs}: ${newer.size} samples sent ($form), ${lifecycle.size} start and stop events")
+                }
             }
             .launchIn(serviceScope)
     }
@@ -902,6 +928,7 @@ class SensorService : Service(), SensorEventListener {
                 lastAccel[1] = event.values[1].toDouble()
                 lastAccel[2] = event.values[2].toDouble()
                 motionSentinel.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], eventMs).forEach(::onMotionAlert)
+                sitGraph.onSeated(motionSentinel.isSeated)
                 vibrationPeaks.offer(motionSentinel.vibration)
                 motionSentinel.tiltDegrees?.let(tiltPeaks::offer)
                 if (motionSentinel.isArmed != publishedMotionArmed) {
@@ -959,6 +986,7 @@ class SensorService : Service(), SensorEventListener {
     private fun onStillnessWindow(window: StillnessMeter.Window) {
         // ISSUE-NOV26.0-O163: every window, to compare an occupied seat with an empty one without a sit or stand-up.
         SystemLogger.i("Stillness", window.describe())
+        sitGraph.onWindow(window)
         val (placementId, envelope) = sitLearner.onWindow(window, SystemClock.elapsedRealtime(), System.currentTimeMillis()) ?: return
         serviceScope.launch {
             val book = sensorDataStore.updateSitExamples { it.withOccupied(placementId, envelope, Build.MODEL, hasBarometer) }
@@ -1011,6 +1039,7 @@ class SensorService : Service(), SensorEventListener {
      */
     private fun onSitPeriodEvent(event: SitPeriodEvent) {
         seatedRows.onSitPeriod(event)
+        if (event.kind == SitPeriodEvent.Kind.CONFIRMED) sitGraph.onConfirmed()
         if (event.isEnd) orchestrator.preemptLoop("sensing_loop")
         val wallOffsetMs = System.currentTimeMillis() - SystemClock.elapsedRealtime()
         val format = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
@@ -1093,6 +1122,9 @@ class SensorService : Service(), SensorEventListener {
                     }
                     val zone = SentinelLogic.evaluateHomeZone(loc.latitude, loc.longitude, loc.accuracy, geofence, geofenceState)
                     geofenceState = zone.currentState
+                    if (geofence.isActive) {
+                        homeDistances.offer(HomeDistance(zone.distanceToCenter, SentinelLogic.homeBoundaryMeters(geofence.radiusMeters, loc.accuracy)))
+                    }
                     val wasBreached = homeBreach.isBreached
                     val isBreachEnded = homeBreach.onZone(zone, geofence.isActive)
                     if (homeBreach.isBreached != wasBreached) {

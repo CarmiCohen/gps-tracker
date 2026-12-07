@@ -507,11 +507,11 @@ class SocketioSignalingClient @Inject constructor(
     override suspend fun sendSensorInfo(info: SensorInfo): Boolean =
         emitFromSensor { deviceId -> SensorInfoWire.encode(info.sensorId.ifEmpty { deviceId }, info) }
 
-    override suspend fun requestGraphSamples(targetId: String, afterMs: Long): Boolean =
-        emitFromMonitor { GraphRequestWire.encode(targetId, afterMs) }
+    override suspend fun requestGraphSamples(targetId: String, afterMs: Long, secondsAfterMs: Long?): Boolean =
+        emitFromMonitor { GraphRequestWire.encode(targetId, afterMs, secondsAfterMs) }
 
-    override suspend fun sendGraphSamples(samples: List<GraphSample>, compressed: Boolean): Boolean =
-        emitFromSensor { deviceId -> GraphSamplesWire.encode(deviceId, samples, compressed) }
+    override suspend fun sendGraphSamples(samples: List<GraphSample>, compressed: Boolean, isSeconds: Boolean): Boolean =
+        emitFromSensor { deviceId -> GraphSamplesWire.encode(deviceId, samples, compressed, isSeconds) }
 
     override suspend fun requestSitLearning(targetId: String, request: com.jd.core.shared.SitLearnRequest): Boolean =
         emitFromMonitor { SitLearnWire.encode(targetId, request) }

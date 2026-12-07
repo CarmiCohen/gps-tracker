@@ -190,9 +190,10 @@ interface SignalingClient {
 
     /**
      * Monitor: asks the tracker [targetId] for its samples newer than [afterMs], the newest the Monitor holds, while the
-     * Graphs screen is open (ISSUE-NOV10.8-O84 part 3). Returns false when not connected.
+     * Graphs screen is open (ISSUE-NOV10.8-O84 part 3); with [secondsAfterMs] also its per-second samples newer than
+     * it, while a short period is shown (ISSUE-NOV30.1-O180). Returns false when not connected.
      */
-    suspend fun requestGraphSamples(targetId: String, afterMs: Long): Boolean
+    suspend fun requestGraphSamples(targetId: String, afterMs: Long, secondsAfterMs: Long? = null): Boolean
 
     /** Monitor: each batch of samples a Sensor sends (ISSUE-NOV10.8-O84 part 3). */
     val graphSamplesFlow: Flow<SensorGraphBatch>
@@ -206,9 +207,9 @@ interface SignalingClient {
     /**
      * Sensor: sends [samples] to the Monitors of its room, at most [com.jd.core.shared.GRAPH_SAMPLES_PER_MESSAGE] a call
      * (ISSUE-NOV10.8-O84 part 3), [compressed] when the asking Monitor reads that form (ISSUE-NOV15.6-O100 part 1).
-     * Returns false when not connected.
+     * Returns false when not connected. [isSeconds] for the per-second samples (ISSUE-NOV30.1-O180).
      */
-    suspend fun sendGraphSamples(samples: List<GraphSample>, compressed: Boolean): Boolean
+    suspend fun sendGraphSamples(samples: List<GraphSample>, compressed: Boolean, isSeconds: Boolean = false): Boolean
 
     /** Sensor: each request of a Monitor's SEAT PLACEMENT screen about the learned sit examples (ISSUE-NOV26.0-O163 part 2). */
     val sitLearnRequestFlow: Flow<com.jd.core.shared.SitLearnRequest>

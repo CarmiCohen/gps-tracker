@@ -1,0 +1,168 @@
+package com.jd.core.shared
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * ISSUE-NOV30.1-O180: the Graphs' Sitting and Distance from home points panels, and the short periods with noise and
+ * light one point a second.
+ */
+class GraphsSittingTest {
+
+    private val nowMs = 1_800_000_000_000L
+
+    private fun window(breathAcrossMg: Double, over20Mg: Int = 0) =
+        StillnessMeter.Window(500, 3.0, 0, over20Mg, 8.0, 0.1, 0.01, 0.5, breathAcrossMg)
+
+    @Test
+    fun `a minute shows the highest seat state it saw and counts the sits that began and ended`() {
+        val tracker = SitGraphTracker()
+        assertEquals(SitMinute(SitGraphState.EMPTY, 0, 0, null), tracker.take())
+
+        tracker.onSeated(true)
+        tracker.onSeated(true) // The same state again is no new sit.
+        assertEquals(SitMinute(SitGraphState.UNCONFIRMED, 1, 0, null), tracker.take())
+
+        tracker.onConfirmed()
+        tracker.onSeated(false)
+        assertEquals("Confirmed, then ended within the minute", SitMinute(SitGraphState.CONFIRMED, 0, 1, null), tracker.take())
+        assertEquals(SitGraphState.EMPTY, tracker.take().state)
+    }
+
+    @Test
+    fun `a new sit starts unconfirmed, and a movement window makes the minute a movement`() {
+        val tracker = SitGraphTracker()
+        tracker.onSeated(true)
+        tracker.onConfirmed()
+        tracker.take()
+        tracker.onSeated(false)
+        tracker.take()
+        tracker.onSeated(true)
+        tracker.take()
+        assertEquals("Carried into the next minute, not confirmed", SitGraphState.UNCONFIRMED, tracker.take().state)
+
+        tracker.onWindow(window(0.6))
+        tracker.onWindow(window(SIT_MOVEMENT_BREATH_ACROSS_MG + 0.2))
+        tracker.onWindow(window(0.9))
+        val minute = tracker.take()
+        assertEquals(SitGraphState.MOVING, minute.state)
+        assertEquals(SIT_MOVEMENT_BREATH_ACROSS_MG + 0.2, minute.breathAcrossPeakMg!!, 1e-9)
+        assertNull("The peak starts again", tracker.take().breathAcrossPeakMg)
+    }
+
+    @Test
+    fun `the farthest fix of the minute is kept with its own limit`() {
+        val tracker = HomeDistanceTracker()
+        assertNull(tracker.take())
+        tracker.offer(HomeDistance(40.0, 146.0))
+        tracker.offer(HomeDistance(158.0, 146.0))
+        tracker.offer(HomeDistance(90.0, 110.0))
+        assertEquals(HomeDistance(158.0, 146.0), tracker.take())
+        assertNull(tracker.take())
+    }
+
+    @Test
+    fun `the breach limit drawn is the geofence's own boundary`() {
+        assertEquals(50.0 + 16.0 * SentinelLogic.HOME_ACCURACY_MULT, SentinelLogic.homeBoundaryMeters(50.0, 16f), 1e-9)
+    }
+
+    @Test
+    fun `sitting and the distance from home come right after the connection strip, from the Sensor's samples`() {
+        val sensor = listOf(
+            GraphSample.of(
+                nowMs - 3 * GRAPH_SAMPLE_INTERVAL_MS,
+                mapOf(
+                    GraphField.SIT_STATE to SitGraphState.CONFIRMED.code,
+                    GraphField.SIT_STARTS to 1,
+                    GraphField.BREATH_ACROSS_MG to 0.8,
+                    GraphField.BREATH_ACROSS_LIMIT_MG to SIT_MOVEMENT_BREATH_ACROSS_MG,
+                    GraphField.HOME_DISTANCE_M to 158,
+                    GraphField.HOME_LIMIT_M to 146
+                )
+            ),
+            GraphSample.of(nowMs - GRAPH_SAMPLE_INTERVAL_MS, mapOf(GraphField.SIT_STATE to SitGraphState.EMPTY.code, GraphField.SIT_ENDS to 1))
+        )
+        for (screen in listOf(sensorGraphScreen(sensor, ViewPeriod.HOUR, nowMs), monitorGraphScreen(sensor, emptyList(), ViewPeriod.HOUR, nowMs))) {
+            val sitting = screen.sitting!!
+            assertEquals(60, sitting.states.size)
+            assertEquals(SitGraphState.CONFIRMED, sitting.states[56])
+            assertEquals(SitGraphState.EMPTY, sitting.states[58])
+            assertNull("Unknown without a sample", sitting.states[0])
+            assertTrue(sitting.ends[58])
+            assertEquals(listOf(56), sitting.starts.indices.filter { sitting.starts[it] })
+            assertEquals("Seated or moving 50% of the known time · 1 sits", sitting.summary)
+            assertEquals(listOf(GraphField.BREATH_ACROSS_MG, GraphField.BREATH_ACROSS_LIMIT_MG), sittingBreathSpec.lines.map { it.field })
+            assertEquals(SIT_MOVEMENT_BREATH_ACROSS_MG.toFloat(), sitting.breath.lines[1].points[56]!!, 1e-6f)
+
+            val distance = screen.homeDistance!!
+            assertEquals("Distance from home points", distance.title)
+            assertEquals(158f, distance.lines[0].points[56])
+            assertEquals(GraphTone.LIMIT, distance.lines[1].tone)
+            assertEquals(146f, distance.lines[1].points[56])
+        }
+    }
+
+    @Test
+    fun `a sit spanning a week's point shows the most active minute`() {
+        val samples = listOf(
+            GraphSample.of(nowMs - 20 * GRAPH_SAMPLE_INTERVAL_MS, mapOf(GraphField.SIT_STATE to SitGraphState.UNCONFIRMED.code)),
+            GraphSample.of(nowMs - 19 * GRAPH_SAMPLE_INTERVAL_MS, mapOf(GraphField.SIT_STATE to SitGraphState.MOVING.code)),
+            GraphSample.of(nowMs - 18 * GRAPH_SAMPLE_INTERVAL_MS, mapOf(GraphField.SIT_STATE to SitGraphState.EMPTY.code))
+        )
+        val sitting = sittingPanel(samples, nowMs - ViewPeriod.WEEK.durationMs, nowMs, graphPointCount(ViewPeriod.WEEK))
+        assertEquals(listOf(SitGraphState.MOVING), sitting.states.filterNotNull())
+    }
+
+    @Test
+    fun `the short periods are the Graphs' alone, with second ticks`() {
+        assertEquals(listOf(ViewPeriod.HOUR, ViewPeriod.SIX_HOURS, ViewPeriod.DAY, ViewPeriod.WEEK), ViewPeriod.eventPeriods)
+        assertEquals(1, graphPointCount(ViewPeriod.MINUTE))
+        assertEquals(6, graphPointCount(ViewPeriod.SIX_MINUTES))
+        assertEquals(60, graphSecondCount(ViewPeriod.MINUTE))
+        assertEquals(360, graphSecondCount(ViewPeriod.SIX_MINUTES))
+        assertEquals(listOf(0L, 10L, 20L, 30L, 40L, 50L, 60L), graphTicks(ViewPeriod.MINUTE, nowMs, nowMs + 60_000L) { 0 }.map { (it.timeMs - nowMs) / 1_000L })
+        assertEquals(7, graphTicks(ViewPeriod.SIX_MINUTES, nowMs, nowMs + 360_000L) { 0 }.size)
+    }
+
+    @Test
+    fun `in a short period noise and light have a point a second, a sound of a few seconds included`() {
+        val seconds = (1..60).map { age ->
+            GraphSample.of(
+                nowMs - age * GRAPH_SECOND_INTERVAL_MS,
+                mapOf(GraphField.NOISE_DBFS to if (age in 10..12) -20.0 else -60.0, GraphField.LIGHT_LUX to 5.0)
+            )
+        }
+        val minutes = listOf(GraphSample.of(nowMs, mapOf(GraphField.NOISE_DBFS to -20.0, GraphField.VIBRATION_G to 0.1)))
+        for (screen in listOf(
+            sensorGraphScreen(minutes, ViewPeriod.MINUTE, nowMs, secondSamples = seconds),
+            monitorGraphScreen(minutes, emptyList(), ViewPeriod.MINUTE, nowMs, sensorSecondSamples = seconds)
+        )) {
+            val motion = screen.sections.first()
+            val noise = motion.panels.single { it.title == "Noise" }.lines.first().points
+            assertEquals(60, noise.size)
+            assertEquals(listOf(47, 48, 49), noise.indices.filter { noise[it] == -20f })
+            assertEquals(60, motion.panels.single { it.title == "Light" }.lines.first().points.size)
+            assertEquals("The other panels keep a point a minute", 1, motion.panels.single { it.title == "Vibration" }.lines.first().points.size)
+        }
+        val hour = sensorGraphScreen(minutes, ViewPeriod.HOUR, nowMs, secondSamples = seconds)
+        assertEquals("Not in the longer periods", 60, hour.sections.first().panels.single { it.title == "Noise" }.lines.first().points.size)
+        assertFalse(hour.sections.first().panels.single { it.title == "Noise" }.lines.first().points.dropLast(1).any { it != null })
+    }
+
+    @Test
+    fun `the per-second history keeps the last six minutes before its newest second`() {
+        val history = SecondHistory()
+        history.add((0..400).map { GraphSample.of(nowMs + it * 1_000L, mapOf(GraphField.NOISE_DBFS to -50.0)) })
+        history.add(GraphSample.of(nowMs + 400_000L, mapOf(GraphField.NOISE_DBFS to -10.0)))
+        val kept = history.samples.value
+        assertEquals(360, kept.size)
+        assertEquals(nowMs + 41_000L, kept.first().timeMs)
+        assertEquals("A second already kept is not replaced", -50f, kept.last()[GraphField.NOISE_DBFS])
+        assertEquals(nowMs + 400_000L, history.newestTimeMs)
+        history.clear()
+        assertEquals(0L, history.newestTimeMs)
+    }
+}

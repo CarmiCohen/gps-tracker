@@ -171,7 +171,9 @@ class MonitorSessionService : Service() {
 
             // The paired Sensor's samples arrive while the Graphs screen asks for them; this phone samples its own link (ISSUE-NOV10.8-O84 part 3).
             launch {
-                signalingClient.graphSamplesFlow.filter { it.trackerId == targetId }.collect { graphs.sensor.add(it.samples) }
+                signalingClient.graphSamplesFlow.filter { it.trackerId == targetId }.collect { batch ->
+                    if (batch.isSeconds) graphs.sensorSeconds.add(batch.samples) else graphs.sensor.add(batch.samples)
+                }
             }
             launch {
                 var previousLink: LinkStats? = null

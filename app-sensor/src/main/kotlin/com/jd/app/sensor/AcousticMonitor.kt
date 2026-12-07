@@ -54,6 +54,9 @@ class AcousticMonitor(
     /** Every frame's level, so the Graphs keep the loudest of each minute (ISSUE-NOV10.8-O84 part 3). */
     val levelPeaks = PeakTracker()
 
+    /** The same levels, taken each second for the Graphs' short periods (ISSUE-NOV30.1-O180). */
+    val levelSecondPeaks = PeakTracker()
+
     /** Starts listening; does nothing while already listening. */
     fun start(context: Context) {
         synchronized(lock) {
@@ -134,6 +137,7 @@ class AcousticMonitor(
                 }
                 silentSinceMs = null
                 levelPeaks.offer(level)
+                levelSecondPeaks.offer(level)
                 report(MicrophoneState.LISTENING)
                 val floor = detector.floorDbfs
                 floorDbfs = floor

@@ -26,7 +26,9 @@ data class GraphPanelSpec(
     val bandField: GraphField? = null,
     val bandLabel: String = "",
     val floor: Float? = null,
-    val ceiling: Float? = null
+    val ceiling: Float? = null,
+    /** In the short periods drawn from the per-second samples, one point a second (ISSUE-NOV30.1-O180). */
+    val hasSeconds: Boolean = false
 )
 
 data class GraphSectionSpec(val title: String, val panels: List<GraphPanelSpec>)
@@ -85,11 +87,59 @@ data class GraphScreenState(
     /** The times this Monitor did not run, shaded in every graph and the strip; empty on the Sensor's screen (ISSUE-DEC6.3-O207). */
     val monitorOffSpans: List<GraphSpan> = emptyList(),
     /** How long this Monitor did not run within the period. */
-    val monitorOffMs: Long = 0L
+    val monitorOffMs: Long = 0L,
+    /** The Sensor's seat, right after the connection strip (ISSUE-NOV30.1-O180). */
+    val sitting: SittingPanel? = null,
+    /** The Sensor's distance from the home points, after [sitting] (ISSUE-NOV30.1-O180). */
+    val homeDistance: GraphPanel? = null,
+    /** The Sensor's service stops, shaded in [sitting] and [homeDistance]. */
+    val sensorStoppedSpans: List<GraphSpan> = emptyList()
 ) {
     /** Where [focusMs] falls in the period, as a share of its width; null without one or outside the period. */
     val focusFraction: Float?
         get() = focusMs?.takeIf { endMs > startMs && it in startMs..endMs }?.let { (it - startMs).toFloat() / (endMs - startMs) }
+}
+
+/**
+ * The Sitting panel (ISSUE-NOV30.1-O180): the seat at each point (null where unknown), where sitting periods began and
+ * ended, and the breathing band across the gravity against its limit.
+ */
+data class SittingPanel(
+    val states: List<SitGraphState?>,
+    val starts: List<Boolean>,
+    val ends: List<Boolean>,
+    val breath: GraphPanel,
+    val summary: String
+)
+
+val sittingBreathSpec = GraphPanelSpec(
+    "Sitting",
+    "mg",
+    listOf(GraphLineSpec(GraphField.BREATH_ACROSS_MG, "Breathing band across"), GraphLineSpec(GraphField.BREATH_ACROSS_LIMIT_MG, "Movement limit", GraphTone.LIMIT)),
+    floor = 0f
+)
+
+val homeDistanceSpec = GraphPanelSpec(
+    "Distance from home points",
+    "m",
+    listOf(GraphLineSpec(GraphField.HOME_DISTANCE_M, "Farthest fix"), GraphLineSpec(GraphField.HOME_LIMIT_M, "Breach limit", GraphTone.LIMIT)),
+    floor = 0f
+)
+
+fun sittingPanel(samples: List<GraphSample>, startMs: Long, endMs: Long, count: Int): SittingPanel {
+    val states = graphPoints(samples, GraphField.SIT_STATE, startMs, endMs, count).map { code ->
+        code?.let { value -> SitGraphState.entries.firstOrNull { it.code == value.toInt() } }
+    }
+    val starts = graphPoints(samples, GraphField.SIT_STARTS, startMs, endMs, count).map { (it ?: 0f) > 0f }
+    val ends = graphPoints(samples, GraphField.SIT_ENDS, startMs, endMs, count).map { (it ?: 0f) > 0f }
+    val known = states.filterNotNull()
+    val summary = if (known.isEmpty()) {
+        "No data in this period"
+    } else {
+        val seated = 100 * known.count { it != SitGraphState.EMPTY } / known.size
+        "Seated or moving $seated% of the known time · ${starts.count { it }} sits"
+    }
+    return SittingPanel(states, starts, ends, graphPanel(sittingBreathSpec, samples, startMs, endMs, count), summary)
 }
 
 /** One point of the [ConnectionStrip]: both links up and no rows missing, or not (ISSUE-NOV25.22-O146). */
@@ -212,23 +262,33 @@ fun monitorOffSpans(periods: List<MonitorOff>, startMs: Long, endMs: Long): List
 /** A graph has at most this many points, so a week is drawn as fast as an hour. */
 const val MAX_GRAPH_POINTS = 360
 
-/** One point a minute up to [MAX_GRAPH_POINTS]: 60 for an hour, 360 for 6 hours and more. */
+/** One point a minute up to [MAX_GRAPH_POINTS]: 1 for a minute, 60 for an hour, 360 for 6 hours and more. */
 fun graphPointCount(period: ViewPeriod): Int =
     (period.durationMs / GRAPH_SAMPLE_INTERVAL_MS).toInt().coerceIn(1, MAX_GRAPH_POINTS)
 
+/** A short period's per-second panels: one point a second (ISSUE-NOV30.1-O180). */
+fun graphSecondCount(period: ViewPeriod): Int = (period.durationMs / GRAPH_SECOND_INTERVAL_MS).toInt().coerceIn(1, MAX_GRAPH_POINTS)
+
 /**
  * [field]'s value at each of [count] equal points from [startMs] to [endMs], combined by the field's [GraphAggregate];
- * null where no sample fell. A sample covers the minute before its time; one up to a minute after [endMs] still counts,
- * since a Monitor's clock may lag the Sensor's.
+ * null where no sample fell. A sample covers the [intervalMs] before its time; one up to [intervalMs] after [endMs]
+ * still counts, since a Monitor's clock may lag the Sensor's.
  */
-fun graphPoints(samples: List<GraphSample>, field: GraphField, startMs: Long, endMs: Long, count: Int): List<Float?> {
+fun graphPoints(
+    samples: List<GraphSample>,
+    field: GraphField,
+    startMs: Long,
+    endMs: Long,
+    count: Int,
+    intervalMs: Long = GRAPH_SAMPLE_INTERVAL_MS
+): List<Float?> {
     if (count <= 0 || endMs <= startMs) return emptyList()
     val width = (endMs - startMs).toDouble() / count
     val sums = DoubleArray(count)
     val counts = IntArray(count)
     val peaks = DoubleArray(count) { Double.NEGATIVE_INFINITY }
     for (sample in samples) {
-        if (sample.timeMs <= startMs || sample.timeMs > endMs + GRAPH_SAMPLE_INTERVAL_MS) continue
+        if (sample.timeMs <= startMs || sample.timeMs > endMs + intervalMs) continue
         val value = sample[field]?.toDouble() ?: continue
         val index = ((sample.timeMs - startMs - 1) / width).toInt().coerceIn(0, count - 1)
         sums[index] += value
@@ -251,8 +311,8 @@ fun sensorGraphSections(titlePrefix: String = ""): List<GraphSectionSpec> = list
         listOf(
             GraphPanelSpec("Vibration", "g", listOf(GraphLineSpec(GraphField.VIBRATION_G, "Peak"), GraphLineSpec(GraphField.VIBRATION_LIMIT_G, "Limit", GraphTone.LIMIT)), floor = 0f),
             GraphPanelSpec("Tilt", "°", listOf(GraphLineSpec(GraphField.TILT_DEG, "Peak"), GraphLineSpec(GraphField.TILT_LIMIT_DEG, "Limit", GraphTone.LIMIT)), floor = 0f),
-            GraphPanelSpec("Noise", "dBFS", listOf(GraphLineSpec(GraphField.NOISE_DBFS, "Peak"), GraphLineSpec(GraphField.NOISE_LIMIT_DBFS, "Limit", GraphTone.LIMIT))),
-            GraphPanelSpec("Light", "lx", listOf(GraphLineSpec(GraphField.LIGHT_LUX, "Peak"), GraphLineSpec(GraphField.LIGHT_LIMIT_LUX, "Limit", GraphTone.LIMIT)), floor = 0f)
+            GraphPanelSpec("Noise", "dBFS", listOf(GraphLineSpec(GraphField.NOISE_DBFS, "Peak"), GraphLineSpec(GraphField.NOISE_LIMIT_DBFS, "Limit", GraphTone.LIMIT)), hasSeconds = true),
+            GraphPanelSpec("Light", "lx", listOf(GraphLineSpec(GraphField.LIGHT_LUX, "Peak"), GraphLineSpec(GraphField.LIGHT_LIMIT_LUX, "Limit", GraphTone.LIMIT)), floor = 0f, hasSeconds = true)
         )
     ),
     GraphSectionSpec(
@@ -299,17 +359,35 @@ val monitorGraphSection = GraphSectionSpec(
     )
 )
 
+/** Per-second samples and their point count, for a short period's [GraphPanelSpec.hasSeconds] panels (ISSUE-NOV30.1-O180). */
+data class GraphSeconds(val samples: List<GraphSample>, val count: Int)
+
 fun graphSection(
     spec: GraphSectionSpec,
     samples: List<GraphSample>,
     startMs: Long,
     endMs: Long,
     count: Int,
-    stoppedSpans: List<GraphSpan> = emptyList()
-): GraphSection = GraphSection(spec.title, spec.panels.map { graphPanel(it, samples, startMs, endMs, count) }, stoppedSpans)
+    stoppedSpans: List<GraphSpan> = emptyList(),
+    seconds: GraphSeconds? = null
+): GraphSection = GraphSection(
+    spec.title,
+    spec.panels.map { panel ->
+        if (seconds != null && panel.hasSeconds) graphPanel(panel, seconds.samples, startMs, endMs, seconds.count, GRAPH_SECOND_INTERVAL_MS)
+        else graphPanel(panel, samples, startMs, endMs, count)
+    },
+    stoppedSpans
+)
 
-fun graphPanel(spec: GraphPanelSpec, samples: List<GraphSample>, startMs: Long, endMs: Long, count: Int): GraphPanel {
-    val lines = spec.lines.map { GraphLine(it.label, it.tone, graphPoints(samples, it.field, startMs, endMs, count)) }
+fun graphPanel(
+    spec: GraphPanelSpec,
+    samples: List<GraphSample>,
+    startMs: Long,
+    endMs: Long,
+    count: Int,
+    intervalMs: Long = GRAPH_SAMPLE_INTERVAL_MS
+): GraphPanel {
+    val lines = spec.lines.map { GraphLine(it.label, it.tone, graphPoints(samples, it.field, startMs, endMs, count, intervalMs)) }
     val values = lines.flatMap { line -> line.points.filterNotNull() }
     val minY = listOfNotNull(spec.floor, values.minOrNull()).minOrNull() ?: 0f
     val maxY = (listOfNotNull(spec.ceiling, values.maxOrNull()).maxOrNull() ?: minY).let { if (it > minY) it else minY + 1f }
@@ -317,7 +395,7 @@ fun graphPanel(spec: GraphPanelSpec, samples: List<GraphSample>, startMs: Long, 
         title = spec.title,
         unit = spec.unit,
         lines = lines,
-        band = spec.bandField?.let { field -> graphPoints(samples, field, startMs, endMs, count).map { (it ?: 0f) > 0f } } ?: emptyList(),
+        band = spec.bandField?.let { field -> graphPoints(samples, field, startMs, endMs, count, intervalMs).map { (it ?: 0f) > 0f } } ?: emptyList(),
         bandLabel = spec.bandLabel,
         minY = minY,
         maxY = maxY,
@@ -345,17 +423,22 @@ fun sensorGraphScreen(
     period: ViewPeriod,
     nowMs: Long,
     events: List<EventEntry> = emptyList(),
-    focusMs: Long? = null
+    focusMs: Long? = null,
+    secondSamples: List<GraphSample> = emptyList()
 ): GraphScreenState {
     val endMs = graphPeriodEndMs(period, nowMs, focusMs)
     val startMs = endMs - period.durationMs
     val count = graphPointCount(period)
     val stops = serviceStops(events, startMs, endMs, nowMs)
     val spans = stoppedSpans(stops, startMs, endMs)
+    val seconds = if (period.isShort) GraphSeconds(secondSamples, graphSecondCount(period)) else null
     return GraphScreenState(
         startMs = startMs,
         endMs = endMs,
-        sections = sensorGraphSections().map { graphSection(it, samples, startMs, endMs, count, spans) },
+        sections = sensorGraphSections().map { graphSection(it, samples, startMs, endMs, count, spans, seconds) },
+        sitting = sittingPanel(samples, startMs, endMs, count),
+        homeDistance = graphPanel(homeDistanceSpec, samples, startMs, endMs, count),
+        sensorStoppedSpans = spans,
         note = if (samples.isEmpty()) "No samples yet: the Sensor takes one a minute while its service runs" else null,
         focusMs = focusMs,
         serviceStops = stops
@@ -376,7 +459,9 @@ fun monitorGraphScreen(
     nowMs: Long,
     events: List<EventEntry> = emptyList(),
     focusMs: Long? = null,
-    trackerId: String? = null
+    trackerId: String? = null,
+    /** The Sensor's per-second samples received, for the short periods (ISSUE-NOV30.1-O180). */
+    sensorSecondSamples: List<GraphSample> = emptyList()
 ): GraphScreenState {
     val endMs = graphPeriodEndMs(period, nowMs, focusMs)
     val startMs = endMs - period.durationMs
@@ -387,11 +472,15 @@ fun monitorGraphScreen(
     val monitorOff = monitorOffPeriods(ownSamples, startMs, endMs, nowMs)
     val monitorOffMs = monitorOff.sumOf { it.endMs - it.startMs }
     val strip = connectionStrip(sensorSamples, ownSamples, startMs, endMs, count)
+    val seconds = if (period.isShort) GraphSeconds(sensorSecondSamples, graphSecondCount(period)) else null
     return GraphScreenState(
         startMs = startMs,
         endMs = endMs,
-        sections = sensorGraphSections("SENSOR - ").map { graphSection(it, sensorSamples, startMs, endMs, count, spans) } +
+        sections = sensorGraphSections("SENSOR - ").map { graphSection(it, sensorSamples, startMs, endMs, count, spans, seconds) } +
             graphSection(monitorGraphSection, ownSamples, startMs, endMs, count),
+        sitting = sittingPanel(sensorSamples, startMs, endMs, count),
+        homeDistance = graphPanel(homeDistanceSpec, sensorSamples, startMs, endMs, count),
+        sensorStoppedSpans = spans,
         note = when {
             newestSensorMs == null -> "No Sensor samples yet: they are asked for while this screen is open and the Sensor is online"
             nowMs - newestSensorMs > SENSOR_GRAPH_STALE_MS -> "Newest Sensor sample ${durationText(nowMs - newestSensorMs)} ago"

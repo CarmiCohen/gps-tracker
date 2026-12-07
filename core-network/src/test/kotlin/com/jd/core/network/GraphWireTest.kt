@@ -113,4 +113,19 @@ class GraphWireTest {
         val broken = JSONObject().put("id", "T").put("type", "graph_samples").put("gz", "not gzip")
         assertTrue("A malformed compressed text gives no samples", GraphSamplesWire.decode(broken)!!.samples.isEmpty())
     }
+
+    // ISSUE-NOV30.1-O180: the short periods ask for the per-second samples too, and the answer is marked as such.
+
+    @Test
+    fun `a short period's request asks for the seconds and their answer is marked`() {
+        val request = JSONObject(GraphRequestWire.encode("T", 5L, secondsAfterMs = 7L).toString())
+        assertEquals(GraphRequest(5L, compressed = true, secondsAfterMs = 7L), GraphRequestWire.decode(request))
+        val minutesOnly = JSONObject(GraphRequestWire.encode("T", 5L).toString())
+        assertNull(GraphRequestWire.decode(minutesOnly)!!.secondsAfterMs)
+
+        val seconds = JSONObject(GraphSamplesWire.encode("T", samples, compressed = true, isSeconds = true).toString())
+        assertEquals(SensorGraphBatch("T", samples, isSeconds = true), GraphSamplesWire.decode(seconds))
+        val minutes = JSONObject(GraphSamplesWire.encode("T", samples, compressed = true).toString())
+        assertFalse(GraphSamplesWire.decode(minutes)!!.isSeconds)
+    }
 }

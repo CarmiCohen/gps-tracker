@@ -2,6 +2,7 @@ package com.jd.core.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +40,8 @@ import com.jd.core.shared.GraphScreenState
 import com.jd.core.shared.GraphSpan
 import com.jd.core.shared.ServiceStop
 import com.jd.core.shared.GraphTone
+import com.jd.core.shared.SitGraphState
+import com.jd.core.shared.SittingPanel
 import com.jd.core.shared.durationText
 import com.jd.core.shared.graphTicks
 import java.text.SimpleDateFormat
@@ -70,7 +73,14 @@ fun GraphsOverlay(
     val timeFormat = remember(withDate) { SimpleDateFormat(if (withDate) "dd/MM HH:mm" else "HH:mm", Locale.getDefault()) }
     // Ticks and their labels on the time axis (ISSUE-NOV25.17-O143): clock times, days on 7 d.
     val ticks = remember(period, state.startMs, state.endMs) { graphTicks(period, state.startMs, state.endMs) }
-    val tickFormat = remember(period) { SimpleDateFormat(if (period == ViewPeriod.WEEK) "dd/MM" else "HH:mm", Locale.getDefault()) }
+    val tickFormat = remember(period) {
+        val pattern = when (period) {
+            ViewPeriod.WEEK -> "dd/MM"
+            ViewPeriod.MINUTE -> "HH:mm:ss"
+            else -> "HH:mm"
+        }
+        SimpleDateFormat(pattern, Locale.getDefault())
+    }
     val tickLabels = remember(ticks, tickFormat) { ticks.map { it.fraction to tickFormat.format(Date(it.timeMs)) } }
     val notes = @Composable {
         state.focusMs?.let {
@@ -118,12 +128,17 @@ fun GraphsOverlay(
                 } else {
                     Column(modifier = Modifier.fillMaxSize()) {
                         OverlayHeader(title = title, color = MonitorBrown, onClose = onClose, fontSize = 18.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // Six periods: scrolls sideways where the phone is too narrow for them.
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.horizontalScroll(rememberScrollState())
+                        ) {
                             ViewPeriod.entries.forEach { option ->
                                 EventChip(option.label, isOn = option == period, onClick = { onPeriod(option) })
                             }
                             if (state.focusMs != null) {
-                                Spacer(Modifier.weight(1f))
+                                Spacer(Modifier.width(6.dp))
                                 EventChip("Now", isOn = false, onClick = onNow)
                             }
                         }
@@ -136,12 +151,18 @@ fun GraphsOverlay(
     }
 }
 
-/** The connection strip and each section's panels, scrolling. */
+/** The connection strip, Sitting, Distance from home points, then each section's panels, scrolling (ISSUE-NOV30.1-O180). */
 @Composable
 private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, String>>, modifier: Modifier) {
     LazyColumn(modifier = modifier) {
         state.connectionStrip?.let { strip ->
             item(key = "connection-strip") { ConnectionStripView(strip, state.monitorOffSpans, state.focusFraction, tickLabels) }
+        }
+        state.sitting?.let { sitting ->
+            item(key = "sitting") { SittingPanelView(sitting, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels) }
+        }
+        state.homeDistance?.let { panel ->
+            item(key = "home-distance") { GraphPanelView(panel, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels) }
         }
         state.sections.forEach { section ->
             item(key = "section-${section.title}") {
@@ -218,13 +239,82 @@ private fun ConnectionStripView(strip: ConnectionStrip, monitorOffSpans: List<Gr
     }
 }
 
+/**
+ * The Sitting panel (ISSUE-NOV30.1-O180): a strip of the seat at each point above the breathing band across the
+ * gravity and its dashed limit, with a line where each sitting period began and ended.
+ */
+@Composable
+private fun SittingPanelView(
+    sitting: SittingPanel,
+    stoppedSpans: List<GraphSpan>,
+    monitorOffSpans: List<GraphSpan>,
+    focusFraction: Float?,
+    tickLabels: List<Pair<Float, String>>
+) {
+    GraphPanelView(
+        panel = sitting.breath,
+        stoppedSpans = stoppedSpans,
+        monitorOffSpans = monitorOffSpans,
+        focusFraction = focusFraction,
+        tickLabels = tickLabels,
+        summary = sitting.summary,
+        extraLegend = SitGraphState.entries.map { it.label to sitColor(it) } + listOf("Sit begins" to SIT_START_COLOR, "Sit ends" to SIT_END_COLOR),
+        strip = {
+            drawRect(Color.White.copy(alpha = 0.06f))
+            val step = if (sitting.states.isEmpty()) 0f else size.width / sitting.states.size
+            sitting.states.forEachIndexed { index, state ->
+                if (state != null) drawRect(sitColor(state), topLeft = Offset(index * step, 0f), size = Size(step + 0.5f, size.height))
+            }
+            drawSpans(stoppedSpans, STOPPED_COLOR)
+            drawSpans(monitorOffSpans, MONITOR_OFF_COLOR)
+        },
+        overlay = {
+            drawMarks(sitting.starts, SIT_START_COLOR)
+            drawMarks(sitting.ends, SIT_END_COLOR)
+        }
+    )
+}
+
+private val SitGraphState.label: String
+    get() = when (this) {
+        SitGraphState.EMPTY -> "Empty"
+        SitGraphState.UNCONFIRMED -> "Seated, unconfirmed"
+        SitGraphState.CONFIRMED -> "Seated, confirmed"
+        SitGraphState.MOVING -> "Movement"
+    }
+
+private fun sitColor(state: SitGraphState): Color = when (state) {
+    SitGraphState.EMPTY -> Slate500.copy(alpha = 0.4f)
+    SitGraphState.UNCONFIRMED -> BrandGold
+    SitGraphState.CONFIRMED -> StatusGreen
+    SitGraphState.MOVING -> InfoBlue
+}
+
+/** A vertical line at the middle of each point that is on. */
+private fun DrawScope.drawMarks(points: List<Boolean>, color: Color) {
+    if (points.isEmpty()) return
+    val step = size.width / points.size
+    points.forEachIndexed { index, isOn ->
+        if (isOn) {
+            val x = (index + 0.5f) * step
+            drawLine(color, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+        }
+    }
+}
+
 @Composable
 private fun GraphPanelView(
     panel: GraphPanel,
     stoppedSpans: List<GraphSpan>,
     monitorOffSpans: List<GraphSpan>,
     focusFraction: Float?,
-    tickLabels: List<Pair<Float, String>>
+    tickLabels: List<Pair<Float, String>>,
+    summary: String = panel.summary,
+    extraLegend: List<Pair<String, Color>> = emptyList(),
+    /** Drawn in a thin strip above the graph, when given. */
+    strip: (DrawScope.() -> Unit)? = null,
+    /** Drawn over the graph's lines. */
+    overlay: DrawScope.() -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -236,29 +326,38 @@ private fun GraphPanelView(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(panel.title + if (panel.unit.isEmpty()) "" else " (${panel.unit})", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(8.dp))
-            Text(panel.summary, color = Slate500, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text(summary, color = Slate500, fontSize = 11.sp, modifier = Modifier.weight(1f))
         }
-        if (panel.lines.size > 1 || panel.band.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
+        if (panel.lines.size > 1 || panel.band.isNotEmpty() || extraLegend.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
                 panel.lines.forEach { Legend(it.label, toneColor(it.tone)) }
                 if (panel.band.isNotEmpty()) Legend(panel.bandLabel, BAND_COLOR)
+                extraLegend.forEach { (label, color) -> Legend(label, color) }
             }
         }
         Row {
-            Column(modifier = Modifier.height(GRAPH_HEIGHT), verticalArrangement = Arrangement.SpaceBetween) {
-                // Three equal labels spaced between: the middle one sits at the middle grid line (ISSUE-NOV25.22-O144).
-                Text(axisText(panel.maxY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
-                Text(axisText(panel.midY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
-                Text(axisText(panel.minY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+            Column {
+                if (strip != null) Spacer(Modifier.height(STRIP_HEIGHT + STRIP_GAP))
+                Column(modifier = Modifier.height(GRAPH_HEIGHT), verticalArrangement = Arrangement.SpaceBetween) {
+                    // Three equal labels spaced between: the middle one sits at the middle grid line (ISSUE-NOV25.22-O144).
+                    Text(axisText(panel.maxY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                    Text(axisText(panel.midY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                    Text(axisText(panel.minY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                }
             }
             Spacer(Modifier.width(4.dp))
             Column(modifier = Modifier.weight(1f)) {
+                if (strip != null) {
+                    Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT), onDraw = strip)
+                    Spacer(Modifier.height(STRIP_GAP))
+                }
                 Box(modifier = Modifier.fillMaxWidth().height(GRAPH_HEIGHT)) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         drawSpans(stoppedSpans, STOPPED_COLOR.copy(alpha = 0.3f))
                         drawSpans(monitorOffSpans, MONITOR_OFF_COLOR.copy(alpha = 0.3f))
                         drawTicks(tickLabels)
                         drawPanel(panel)
+                        overlay()
                         focusFraction?.let { drawFocus(it) }
                     }
                     if (!panel.hasData) {
@@ -420,6 +519,9 @@ val GraphsIcon: ImageVector = materialIcon(name = "Filled.ShowChart") {
 
 private val GRAPH_HEIGHT = 80.dp
 private val STRIP_HEIGHT = 10.dp
+private val STRIP_GAP = 2.dp
+private val SIT_START_COLOR = StatusYellow
+private val SIT_END_COLOR = StatusOrange
 
 /** The least room between two tick labels (ISSUE-NOV26.29-O165). */
 private val TICK_LABEL_GAP = 8.dp

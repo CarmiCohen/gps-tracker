@@ -3,23 +3,23 @@
 *The one file read at a session's start. One line per item; full texts in `DOCS/issue_details.md` (standing decisions at its top, then one section per ID: read only what is needed), device and build procedures in `DOCS/operational_notes.md`, what each version did in its commit message (`git log`).*
 
 ## ▶️ Resumption State
-- **Git**: every version up to Dec7.3 committed, tagged and pushed; relay v6.051 (`35ddd05`).
+- **Git**: every version up to Dec7.4 committed, tagged and pushed; relay v6.051 (`35ddd05`).
 - **Relay**: live since 2026-12-01, v6.051 since 2026-12-03 (traffic meter, O166), `push: on`; Render free plan 5 GB a month (46 MB used by 2026-12-03).
 - **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only (about 1101). Build troubles: `DOCS/operational_notes.md`.
 - **Release builds**: R8 on in both apps since Dec2.13 (keep files `app-*/proguard-rules.pro`); a library failing only in release usually needs a keep rule there.
-- **Phones**: A15 (`R58X40GV2AR`): release (R8) Sensor Dec3.0 code (`T`, Unrestricted), debug Monitor Dec7.2 code (database v5; uninstall before a Two-phone test; daily trail folder Download/GPS-Tracker picked, `2026-W49/` holds test days Dec05 and Dec06); Sensor Dec6.4 and Dec7.0 not installed yet (user decision 2026-12-07). S21FE (`R5CRC14PG4F`, personal use: check `com.jd.app.monitor` in front inside the same `adb shell` command as the taps): release (R8) Monitor Dec4.0 (`Appear on top` allowed), ID `V3`, follows `T` (do not re-pair), placement `Chair`, one Home Point, radius 150 m, Silent off (since Dec4.0 Silent stops only the siren: alarms are still raised and recorded), Power alert on, full-screen alarms and DND access granted. With both connected install pinned (`adb -s <serial> install -r`).
+- **Phones**: A15 (`R58X40GV2AR`): release (R8) Sensor Dec7.4 (`T`, Unrestricted), debug Monitor Dec7.4 (`V`, follows `T`; database v5; uninstall before a Two-phone test; daily trail folder Download/GPS-Tracker picked, `2026-W49/` holds test days Dec05 and Dec06). Dec7.4 changed the graph wire: the S21FE's Monitor Dec4.0 gets no Sitting, Distance or per-second data from this Sensor until it is updated. S21FE (`R5CRC14PG4F`, personal use: check `com.jd.app.monitor` in front inside the same `adb shell` command as the taps): release (R8) Monitor Dec4.0 (`Appear on top` allowed), ID `V3`, follows `T` (do not re-pair), placement `Chair`, one Home Point, radius 150 m, Silent off (since Dec4.0 Silent stops only the siren: alarms are still raised and recorded), Power alert on, full-screen alarms and DND access granted. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`).
 
-## 🟢 Status: PASSED (Dec7.2)
-Last version: Dec7.2 (O145: daily trail archive into a picked folder, `2026-W49/T-Dec06.json`, written before thinning or the cap deletes rows, 14 weeks kept, 500 MB floor; map DAYS view of saved days, one colour per day; checked on the A15). Details: `git log`.
+## 🟢 Status: PASSED (Dec7.4)
+Last version: Dec7.4 (O180: Graphs order connection strip, Sitting, Distance from home points; 1 min and 6 min periods with noise and light one point a second, a wire change; checked on the A15 in both apps). Details: `git log`.
 
 ## 🎯 Next Resumption Focus
 1. Row 73, O133 (`/effort low`): 265.2's outage over a day; compare the meter with Render's dashboard after a few days.
-3. Row 104, O188 (`/effort high`): design discussion first, then recordings with the user; then O180.
+3. Row 104, O188 (`/effort high`): design discussion first, then recordings with the user.
 5. Chapters with the S21FE: 274.2 (reboot consent), 268.2 (a tap outside); O112 after the user's notes.
 6. Chapter 270.2 (O16) with the user and the relay.
 7. Chapters 280.2 and 281.2 (`/effort low`): the new SPAN dialog, and the Siren / Red alert screen checkboxes with an inhibited light, on the phones, with the next Monitor install (and a Sensor install for its `Inhibited` texts).
-8. Chapter 282.2 (`/effort low`): a real drive with release Sensor Dec6.4 on the A15 and Monitor Dec6.4 on the S21FE, when the user allows the install.
+8. Chapter 282.2 (`/effort low`): a real drive with release Sensor Dec7.4 on the A15 (installed) and Monitor Dec7.4 on the S21FE, when the user allows that install.
 9. Chapter 283.2 (`/effort low`): the jamming detector in a shielding box, a garage and a lift with the user; then set the thresholds from the noted levels.
 
 ## Work Queue
@@ -32,7 +32,6 @@ Take one item at a time and display it before fixing it (Rule 1); read its secti
 | 73 | ISSUE-NOV22.5-O133 | Relay live again: the remaining live checks | The user at the A15 for some |
 | 81 | ISSUE-NOV25.22-O148 | Live audio or video, playback | Very low; discussion only |
 | 85 | ISSUE-NOV25.22-O152 | English or Hebrew (RTL) | Deferred (user 2026-12-07); very low |
-| 100 | ISSUE-NOV30.1-O180 | Graphs: connection, Sitting, Distance from home points first | `/effort medium`; after O188 |
 | 102 | ISSUE-DEC1.3-O187 | Light sensor stuck at 0 lx: tell saturation from darkness better | `/effort high`; the user at the A15 |
 | 104 | ISSUE-DEC1.6-O188 | Sit detection umbrella (O150, O155, O163, O173): profile-based sit and stand-up recognition | `/effort high`; design discussion first; the user on a chair, later a parked car |
 

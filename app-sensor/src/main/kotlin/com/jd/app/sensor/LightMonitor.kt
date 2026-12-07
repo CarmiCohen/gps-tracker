@@ -62,6 +62,9 @@ class LightMonitor(
     /** Every reading and tick, so the Graphs keep the brightest light of each minute. */
     val luxPeaks = PeakTracker()
 
+    /** The same, taken each second for the Graphs' short periods (ISSUE-NOV30.1-O180). */
+    val luxSecondPeaks = PeakTracker()
+
     /** Starts measuring; does nothing while already measuring or without a light sensor. */
     fun start() {
         synchronized(lock) {
@@ -141,6 +144,7 @@ class LightMonitor(
             val shown = saturation.shownLux(reading, nowMs)
             lux = shown
             luxPeaks.offer(shown)
+            luxSecondPeaks.offer(shown)
             detector.riseRatio = riseRatio // A slider change applies at once, without relearning the background.
             val isAlert = detector.onLux(saturation.fedLux(reading, nowMs), nowMs)
             floorLux = detector.floorLux

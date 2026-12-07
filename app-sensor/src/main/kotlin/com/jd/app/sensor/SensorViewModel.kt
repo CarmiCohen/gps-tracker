@@ -14,6 +14,7 @@ import com.jd.core.shared.settingsFileName
 import com.jd.core.shared.EventLog
 import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.GraphHistory
+import com.jd.core.shared.SecondHistory
 import com.jd.core.shared.GraphScreenState
 import com.jd.core.shared.graphScreenClock
 import com.jd.core.shared.sensorGraphScreen
@@ -49,6 +50,7 @@ class SensorViewModel @Inject constructor(
     private val eventLog: EventLog,
     private val infoSource: SensorInfoSource,
     private val graphHistory: GraphHistory,
+    private val secondHistory: SecondHistory,
     private val settingsTransfer: SensorSettingsTransfer,
     @param:ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -139,16 +141,18 @@ class SensorViewModel @Inject constructor(
 
     /**
      * The Graphs screen, rebuilt at each new sample, event, period and minute while it is open (ISSUE-NOV10.8-O84 part 3);
-     * the events give the service's stops (ISSUE-NOV15.6-O100 part 3).
+     * the events give the service's stops (ISSUE-NOV15.6-O100 part 3); a short period each second, with noise and light
+     * from the per-second samples (ISSUE-NOV30.1-O180).
      */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val graphScreen: StateFlow<GraphScreenState> = combine(
-        graphHistory.samples,
+        combine(graphHistory.samples, secondHistory.samples, ::Pair),
         eventLog.events,
         graphPeriod,
         graphFocus,
-        graphScreenClock()
-    ) { samples, events, period, focus, now ->
-        sensorGraphScreen(samples, period, now, events, focus)
+        graphPeriod.flatMapLatest { graphScreenClock(it) }
+    ) { (samples, seconds), events, period, focus, now ->
+        sensorGraphScreen(samples, period, now, events, focus, seconds)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), GraphScreenState())
