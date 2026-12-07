@@ -20,9 +20,6 @@ Bring the relay back. **Dec1.0**: v6.050 (`c460e25`) deployed by the user 2026-1
 ### ISSUE-NOV22.10-O138 limits (Low) - What the per-group alert style gives up
 Since Nov29.8 the Monitor has two styles, not one per alarm type: state alarms and event alarms (`AlarmType.isEvent`; the sit counts as an event), each with sound, vibration and a share of the siren volume over the shared Siren & Audio settings. Several groups pending at once sound with the strongest of their styles, so a quiet group's alarm pending beside a loud one is loud. All groups share one wave type and the 30 s siren episode; each newly raised alarm starts a fresh episode, also beside older unacknowledged ones (O199, Dec3.6), so a burst of alarms sounds 30 s after the last. A group with neither sound nor vibration (also through the shared vibration switch) raises no siren. The notification is unchanged. TEST SIREN AUDIO plays the shared settings, not a group. Chapter 272.2 passed on the S21FE (Dec3.6).
 
-### ISSUE-NOV25.22-O145 (row 78)
-Trails: (a) found 2026-11-25: nothing is saved to a file automatically; the Monitor stores rows in Room and `TrailPruningWorker` (every 15 min) keeps the newest 50,000 Sensor rows per tracker (about 14 h at one row a second, 5.8 days at one per 10 s) and 48 h of the Monitor's own trail; the map shows the newest 1000. The Sensor's ring buffer holds 10,000 rows of fixed file size and overwrites the oldest. So storage never fills; old rows are lost silently. Only the map's SAVE writes a file, where the user picks. (b) Proposal: an automatic daily save into a folder picked once (a persisted SAF tree permission), one subfolder per week (`2026-W48/`), short file names (`T-1125.json`), deleting the oldest weeks when free space is low or after N weeks. **Needs**: discussion first: daily or on prune, how many weeks, which folder.
-
 
 ### ISSUE-NOV25.22-O148 (row 81)
 Discussion: live audio (and later video) from the Sensor to the Monitor, plus playback of recorded audio or video events. The relay (Render free bandwidth, O133) cannot carry a stream; a peer-to-peer channel can (WebRTC, the relay only for signalling, or Tailscale). A separate app keeps the Sensor's battery, permissions and Play policy simple (camera and microphone foreground types). **Needs**: very low priority (user request 2026-11-25); discussion only.
@@ -65,6 +62,9 @@ The A15's light sensor stuck at 0 lx: a better way to tell saturation from darkn
 
 ## Open Gaps
 The sit limits (O155, O163 learning, O173) stay below as sub-sections of O188 (Work Queue).
+
+### ISSUE-DEC7.2-O145 (Low) - Daily trail archive limits
+Without a picked folder, or when writing fails (folder deleted, access revoked; one `Trail archive failed` warning per new problem), thinning and the cap still delete rows, so those rows are lost as before. Rows removed by the map's CLEAR are not archived (by design). Today's rows are written only after midnight, unless the 100,000-row cap cuts into them first. The writer (`TrailArchiver`, SAF) has no automated test: it needs a folder the user grants; checked by hand on the A15 (Dec7.2).
 
 ### ISSUE-DEC6.4-O208 / O209 (Low) - Jump rule and red trail limits
 A fix without a measured speed (network or test-provider fix) is judged only by the speed limits (JUMP above 55 m/s), so a slower fake move from such a fix passes unless the fix before it had a speed. The red trail needs the Sensor's `breach` flag: rows stored before Dec6.4 (the Dec4 drive) stay uncolored; a backfilled row takes the last flag before it, exact while the Sensor sends both changes live. A reminder with no Sensor row within 60 s (Sensor not heard) gets no ring. Chapter 282.2 (a real drive) pending.

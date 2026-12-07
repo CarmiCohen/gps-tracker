@@ -150,6 +150,57 @@ class MonitorViewModel @Inject constructor(
         }
     }
 
+    // The saved days opened on the map, whole; the map gets them thinned together (ISSUE-NOV25.22-O145).
+    private val openedDays = MutableStateFlow<List<ViewedDay>>(emptyList())
+
+    /** The saved days the map shows instead of the live trails, thinned to [VIEW_MAX_POINTS]; empty for the live map. */
+    val viewedDays: StateFlow<List<ViewedDay>> = openedDays
+        .map { thinViewedDays(it) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Adds the trail files at [uris] to the map's view of saved days; nothing is stored. */
+    fun viewDayFiles(uris: List<Uri>) {
+        viewModelScope.launch {
+            val added = mutableListOf<ViewedDay>()
+            val problems = mutableListOf<String>()
+            for (uri in uris) {
+                try {
+                    viewedDayOf(trailTransfer.read(uri).trails)?.let(added::add) ?: problems.add("a file without trail points")
+                } catch (e: Exception) {
+                    problems.add(e.userMessage())
+                }
+            }
+            openedDays.update { withViewedDays(it, added) }
+            if (problems.isNotEmpty()) _transferMessages.emit("Not shown: ${problems.joinToString(", ")}")
+        }
+    }
+
+    fun closeDayView() {
+        openedDays.value = emptyList()
+    }
+
+    /** The daily trail archive's folder (ISSUE-NOV25.22-O145), null until the user picks one. */
+    val archiveFolder: StateFlow<String?> = dataStore.archiveFolder.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Keeps the access to the picked folder across restarts and gives up the one of the folder before. */
+    fun setArchiveFolder(uri: Uri) {
+        viewModelScope.launch {
+            val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            val message = try {
+                context.contentResolver.takePersistableUriPermission(uri, flags)
+                archiveFolder.value?.let(Uri::parse)?.takeIf { it != uri }?.let { old ->
+                    runCatching { context.contentResolver.releasePersistableUriPermission(old, flags) }
+                }
+                dataStore.saveArchiveFolder(uri.toString())
+                "Daily trail folder: ${archiveFolderName(uri.toString())}".also { eventLog.record(EventLevel.INFO, it) }
+            } catch (e: Exception) {
+                "Daily trail folder not set: ${e.userMessage()}".also { eventLog.record(EventLevel.WARNING, it) }
+            }
+            _transferMessages.emit(message)
+        }
+    }
+
     /** What the map CLEAR dialog's [choice] would delete (ISSUE-NOV27.1-O167). */
     suspend fun countTrailClear(choice: TrailClearChoice): TrailClearCount = repository.countTrailClear(choice)
 

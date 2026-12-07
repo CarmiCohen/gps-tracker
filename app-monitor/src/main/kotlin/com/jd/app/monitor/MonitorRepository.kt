@@ -114,13 +114,18 @@ class MonitorRepository @Inject constructor(
      * Thins every stored trail by age and bounds it by [MAX_STORED_TRAIL_POINTS] (ISSUE-NOV27.1-O168); returns the rows
      * deleted. A Sensor's rows are thinned only before its [TrailThinned] mark, which moves to a day ago only while
      * [mayAdvanceThinning]; the mark is stored before any row goes, so a gap scan never asks for a thinned row. This
-     * phone's own rows have no holes to ask for and are thinned up to a day ago.
+     * phone's own rows have no holes to ask for and are thinned up to a day ago. [beforePrune] gets the rows the storage
+     * cap is about to delete, so the daily archive writes them first (ISSUE-NOV25.22-O145).
      */
-    suspend fun thinTrails(nowMs: Long = System.currentTimeMillis()): Int {
+    suspend fun thinTrails(
+        nowMs: Long = System.currentTimeMillis(),
+        beforePrune: suspend (rows: List<TrailEntity>) -> Unit = {}
+    ): Int {
         var deleted = 0
         for (trackerId in trailDao.getTrackerIds()) {
             deleted += thinRows(trackerId, isLocalUser = true, thinBeforeMs = nowMs - TRAIL_KEEP_ALL_MS, nowMs)
             sensorThinBefore(trackerId, nowMs)?.let { deleted += thinRows(trackerId, isLocalUser = false, it, nowMs) }
+            trailDao.getPruneCutoff(trackerId, MAX_STORED_TRAIL_POINTS)?.let { beforePrune(trailDao.getRowsUpTo(trackerId, it)) }
             deleted += trailDao.pruneOldestRows(trackerId, MAX_STORED_TRAIL_POINTS)
         }
         if (deleted > 0) trailEdits.update { it + 1 }
@@ -144,6 +149,15 @@ class MonitorRepository @Inject constructor(
         val kept = thinTrail(rows, nowMs, thinBeforeMs) { it.toTrailPoint() }.toHashSet()
         val dropped = rows.filterNot { it in kept }
         return if (dropped.isEmpty()) 0 else trailDao.deleteRows(dropped)
+    }
+
+    /** Late rows of a day the archive already wrote make it write that day again (ISSUE-NOV25.22-O145). */
+    private suspend fun markArchiveDirty(rows: List<TrailEntity>) {
+        if (rows.isEmpty()) return
+        val byTrail = rows.groupBy({ it.trackerId }, { archiveDayOf(it.timestamp) })
+        dataStore.updateArchiveMarks { marks ->
+            marks + byTrail.mapNotNull { (id, days) -> marks[id]?.let { id to it.withDirty(days.toSet()) } }
+        }
     }
 
     /** Marks [deviceId] as in contact now, as a live row does; for tests (ISSUE-NOV27.1-O168). */
@@ -196,6 +210,7 @@ class MonitorRepository @Inject constructor(
                     update.toEntity()
                 }.filter { clear.keeps(it) }
                 trailDao.insertAll(entities)
+                markArchiveDirty(entities)
                 backfilledRows.addAndGet(entities.size)
 
                 ledgerMutex.withLock {

@@ -96,12 +96,17 @@ class MonitorTrailTransfer @Inject constructor(
 
     /** Adds the rows of [uri] to the stored ones; a row stored already is replaced by the file's copy. */
     suspend fun load(uri: Uri): MonitorTrailFile = withContext(Dispatchers.IO) {
-        val input = context.contentResolver.openInputStream(uri) ?: throw SettingsFileException("The file could not be opened")
-        val file = input.use { readMonitorTrails(it) }
+        val file = read(uri)
         if (file.trails.isNotEmpty()) {
             database.withTransaction { file.trails.chunked(TRAIL_LOAD_CHUNK).forEach { database.trailDao().insertAll(it) } }
         }
         file
+    }
+
+    /** Reads the trail file at [uri] without storing it: the map's view of saved days (ISSUE-NOV25.22-O145). */
+    suspend fun read(uri: Uri): MonitorTrailFile = withContext(Dispatchers.IO) {
+        val input = context.contentResolver.openInputStream(uri) ?: throw SettingsFileException("The file could not be opened")
+        input.use { readMonitorTrails(it) }
     }
 
     private companion object {

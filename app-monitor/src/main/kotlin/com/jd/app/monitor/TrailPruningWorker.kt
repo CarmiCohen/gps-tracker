@@ -14,18 +14,22 @@ import java.util.concurrent.TimeUnit
 
 /**
  * TrailPruningWorker: Bounds Monitor trail storage (ISSUE-NOV5.2-O14): thins the Sensor's and this phone's own trail
- * by age and keeps each under [MAX_STORED_TRAIL_POINTS] ([MonitorRepository.thinTrails], ISSUE-NOV27.1-O168).
+ * by age and keeps each under [MAX_STORED_TRAIL_POINTS] ([MonitorRepository.thinTrails], ISSUE-NOV27.1-O168). The daily
+ * archive writes the complete days and the rows the cap deletes first, so no row goes unwritten (ISSUE-NOV25.22-O145).
  */
 @HiltWorker
 class TrailPruningWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
-    private val repository: MonitorRepository
+    private val repository: MonitorRepository,
+    private val archiver: TrailArchiver
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         return try {
-            val removed = repository.thinTrails()
+            val written = archiver.archiveCompleteDays()
+            if (written > 0) SystemLogger.i("Archive", "Day files written: $written")
+            val removed = repository.thinTrails(beforePrune = { archiver.archiveBeforePrune(it) })
             SystemLogger.i("Pruning", "Trail cleanup finished. Rows removed: $removed")
             Result.success()
         } catch (e: Exception) {

@@ -3,15 +3,15 @@
 *The one file read at a session's start. One line per item; full texts in `DOCS/issue_details.md` (standing decisions at its top, then one section per ID: read only what is needed), device and build procedures in `DOCS/operational_notes.md`, what each version did in its commit message (`git log`).*
 
 ## ▶️ Resumption State
-- **Git**: every version up to Dec7.0 committed, tagged and pushed; relay v6.051 (`35ddd05`).
+- **Git**: every version up to Dec7.2 committed, tagged and pushed; relay v6.051 (`35ddd05`).
 - **Relay**: live since 2026-12-01, v6.051 since 2026-12-03 (traffic meter, O166), `push: on`; Render free plan 5 GB a month (46 MB used by 2026-12-03).
 - **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only (about 1101). Build troubles: `DOCS/operational_notes.md`.
 - **Release builds**: R8 on in both apps since Dec2.13 (keep files `app-*/proguard-rules.pro`); a library failing only in release usually needs a keep rule there.
-- **Phones**: A15 (`R58X40GV2AR`): release (R8) Sensor Dec3.0 code (`T`, Unrestricted), debug Monitor Dec6.4 code (database v5; uninstall before a Two-phone test); Sensor Dec6.4 and Dec7.0 not installed yet (user decision 2026-12-07). S21FE (`R5CRC14PG4F`, personal use: check `com.jd.app.monitor` in front inside the same `adb shell` command as the taps): release (R8) Monitor Dec4.0 (`Appear on top` allowed), ID `V3`, follows `T` (do not re-pair), placement `Chair`, one Home Point, radius 150 m, Silent off (since Dec4.0 Silent stops only the siren: alarms are still raised and recorded), Power alert on, full-screen alarms and DND access granted. With both connected install pinned (`adb -s <serial> install -r`).
+- **Phones**: A15 (`R58X40GV2AR`): release (R8) Sensor Dec3.0 code (`T`, Unrestricted), debug Monitor Dec7.2 code (database v5; uninstall before a Two-phone test; daily trail folder Download/GPS-Tracker picked, `2026-W49/` holds test days Dec05 and Dec06); Sensor Dec6.4 and Dec7.0 not installed yet (user decision 2026-12-07). S21FE (`R5CRC14PG4F`, personal use: check `com.jd.app.monitor` in front inside the same `adb shell` command as the taps): release (R8) Monitor Dec4.0 (`Appear on top` allowed), ID `V3`, follows `T` (do not re-pair), placement `Chair`, one Home Point, radius 150 m, Silent off (since Dec4.0 Silent stops only the siren: alarms are still raised and recorded), Power alert on, full-screen alarms and DND access granted. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`).
 
-## 🟢 Status: PASSED (Dec7.0)
-Last version: Dec7.0 (O184: jamming detector, satellites and cellular falling together while still; wire fields `gnssCn0`, `cellDbm`, `cellNone`; Monitor alarm and `JAMMED?` chip; unit-tested, not on a phone). Details: `git log`.
+## 🟢 Status: PASSED (Dec7.2)
+Last version: Dec7.2 (O145: daily trail archive into a picked folder, `2026-W49/T-Dec06.json`, written before thinning or the cap deletes rows, 14 weeks kept, 500 MB floor; map DAYS view of saved days, one colour per day; checked on the A15). Details: `git log`.
 
 ## 🎯 Next Resumption Focus
 1. Row 73, O133 (`/effort low`): 265.2's outage over a day; compare the meter with Render's dashboard after a few days.
@@ -30,7 +30,6 @@ Take one item at a time and display it before fixing it (Rule 1); read its secti
 | 18 | ISSUE-NOV6.0-O26 | Run the Sensor on the Redmi Note 9 (API 31) | The user; relay live |
 | 72 | ISSUE-NOV19.0-O122 | Monitor battery use with its permanent relay link | Very low; last |
 | 73 | ISSUE-NOV22.5-O133 | Relay live again: the remaining live checks | The user at the A15 for some |
-| 78 | ISSUE-NOV25.22-O145 | Trails: automatic daily save to a folder | Discussion first |
 | 81 | ISSUE-NOV25.22-O148 | Live audio or video, playback | Very low; discussion only |
 | 85 | ISSUE-NOV25.22-O152 | English or Hebrew (RTL) | Large; decide whether worth it |
 | 100 | ISSUE-NOV30.1-O180 | Graphs: connection, Sitting, Distance from home points first | `/effort medium`; after O188 |

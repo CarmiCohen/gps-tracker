@@ -154,6 +154,20 @@ interface TrailDao {
         """
     )
     suspend fun pruneOldestRows(id: String, keep: Int): Int
+
+    /** The time up to which [pruneOldestRows] would delete, or null when it deletes nothing (ISSUE-NOV25.22-O145). */
+    @Query("SELECT timestamp FROM trails WHERE trackerId = :id ORDER BY timestamp DESC LIMIT 1 OFFSET :keep")
+    suspend fun getPruneCutoff(id: String, keep: Int): Long?
+
+    @Query("SELECT MIN(timestamp) FROM trails WHERE trackerId = :id")
+    suspend fun getOldestTime(id: String): Long?
+
+    @Query("SELECT * FROM trails WHERE trackerId = :id AND timestamp <= :upToMs")
+    suspend fun getRowsUpTo(id: String, upToMs: Long): List<TrailEntity>
+
+    /** One trail's rows of [fromMs] until before [toMs]: a day for the archive (ISSUE-NOV25.22-O145). */
+    @Query("SELECT * FROM trails WHERE trackerId = :id AND timestamp >= :fromMs AND timestamp < :toMs ORDER BY timestamp")
+    suspend fun getRowsBetween(id: String, fromMs: Long, toMs: Long): List<TrailEntity>
 }
 
 @Database(entities = [TrailEntity::class], version = 5, exportSchema = false)

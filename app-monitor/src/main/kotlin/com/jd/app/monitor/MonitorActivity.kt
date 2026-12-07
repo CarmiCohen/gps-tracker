@@ -129,6 +129,13 @@ class MonitorActivity : ComponentActivity() {
                     com.jd.core.ui.OpenInGpsTrackerFolder()
                 ) { uri -> uri?.let(viewModel::loadTrails) }
                 val saveTrails: () -> Unit = { saveTrailsFile(viewModel.suggestedTrailFileName()) }
+                // The daily trail archive's folder and the map's view of saved days (ISSUE-NOV25.22-O145).
+                val archiveFolder by viewModel.archiveFolder.collectAsStateWithLifecycle()
+                val viewedDays by viewModel.viewedDays.collectAsStateWithLifecycle()
+                val archiveFolderLauncher = rememberLauncherForActivityResult(PickArchiveFolder()) { uri -> uri?.let(viewModel::setArchiveFolder) }
+                val dayFilesLauncher = rememberLauncherForActivityResult(PickDayFiles(PickDayFiles.folderDocument(archiveFolder))) { uris ->
+                    if (uris.isNotEmpty()) viewModel.viewDayFiles(uris)
+                }
                 val importSettings = { importLauncher.launch(arrayOf("*/*")) } // The content is checked on reading.
                 LaunchedEffect(Unit) {
                     viewModel.transferMessages.collect { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
@@ -223,7 +230,12 @@ class MonitorActivity : ComponentActivity() {
                         countTrailClear = viewModel::countTrailClear,
                         onClearTrails = viewModel::clearTrails,
                         mapSpan = mapSpan,
-                        onSetMapSpan = viewModel::setMapSpan
+                        onSetMapSpan = viewModel::setMapSpan,
+                        viewedDays = viewedDays,
+                        onViewDays = { dayFilesLauncher.launch(arrayOf("*/*")) }, // The content is checked on reading.
+                        onCloseDayView = viewModel::closeDayView,
+                        archiveFolder = archiveFolder?.let(::archiveFolderName),
+                        onPickArchiveFolder = { archiveFolderLauncher.launch(null) }
                     )
                 }
             }
@@ -403,6 +415,13 @@ fun MonitorScreen(
     /** The map's SPAN: how much of the trails is drawn (ISSUE-DEC3.1-O197). */
     mapSpan: MapSpanChoice = MapSpanChoice(),
     onSetMapSpan: (MapSpanChoice) -> Unit = {},
+    /** The saved days shown instead of the live trails, and their picker and CLOSE (ISSUE-NOV25.22-O145). */
+    viewedDays: List<ViewedDay> = emptyList(),
+    onViewDays: () -> Unit = {},
+    onCloseDayView: () -> Unit = {},
+    /** The daily trail archive's folder as shown, null while none is picked, and its picker (ISSUE-NOV25.22-O145). */
+    archiveFolder: String? = null,
+    onPickArchiveFolder: () -> Unit = {},
     sensorSetup: SensorSetupReport? = null,
     events: List<EventEntry> = emptyList(),
     /** The alarms whose condition still holds, marked `still active` in the Events list (ISSUE-NOV25.22-O147). */
@@ -693,13 +712,37 @@ fun MonitorScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    // Viewing saved days replaces the live trails and hides the live markers (ISSUE-NOV25.22-O145).
+    val isViewingDays = viewedDays.isNotEmpty()
+    val viewedSensorRows = remember(viewedDays) { viewedDays.flatMap { day -> day.rows.filterNot { it.isLocalUser } } }
+    val drawnTrail = if (isViewingDays) viewedSensorRows else trail
+    val drawnSensorPosition = if (isViewingDays) null else sensorPosition
+    val drawnLocalPosition = if (isViewingDays) null else localPosition
     // The Monitor phone's own trail in pieces too: its 1200 m cell fixes and fixes hours apart drew spikes (ISSUE-NOV26.29-O164).
-    val localSegments = remember(localTrail) { trailSegments(localTrail) }
-    val breaches = remember(trail) { geofenceBreaches(trail) }
-    val reminders = remember(events, trail) { breachReminders(events, trail) }
-    val jumps = remember(trail) { gpsJumps(trail) }
-    val sensorPieces = remember(trail) { sensorTrailPieces(trail) }
-    val mapCenter = resolveMapCenter(followMode, remoteHudState.isPeerActive, sensorPosition, localPosition)
+    val localSegments = remember(localTrail, viewedDays) {
+        if (isViewingDays) viewedDays.flatMap { day -> trailSegments(day.rows.filter { it.isLocalUser }) } else trailSegments(localTrail)
+    }
+    val breaches = remember(drawnTrail) { geofenceBreaches(drawnTrail) }
+    val reminders = remember(events, drawnTrail) { breachReminders(events, drawnTrail) }
+    val jumps = remember(drawnTrail) { gpsJumps(drawnTrail) }
+    // Each viewed day in its own colour.
+    val sensorPieces = remember(trail, viewedDays) {
+        if (isViewingDays) {
+            viewedDays.flatMapIndexed { i, day ->
+                val color = VIEW_DAY_COLORS[i % VIEW_DAY_COLORS.size]
+                sensorTrailPieces(day.rows.filterNot { it.isLocalUser }).map { it to color }
+            }
+        } else {
+            sensorTrailPieces(trail).map { it to SENSOR_MARKER_COLOR }
+        }
+    }
+    val mapCenter = resolveMapCenter(followMode, remoteHudState.isPeerActive, drawnSensorPosition, drawnLocalPosition)
+
+    // Opening days centers on the newest of them.
+    LaunchedEffect(viewedDays.map { it.label }) {
+        val last = viewedDays.lastOrNull()?.rows?.lastOrNull() ?: return@LaunchedEffect
+        mapView.controller.setCenter(GeoPoint(last.lat, last.lng))
+    }
 
     LaunchedEffect(needsCenter, mapCenter != null) {
         val step = pendingCentering(needsCenter, hasZoomed, mapCenter) ?: return@LaunchedEffect
@@ -712,8 +755,8 @@ fun MonitorScreen(
     }
 
     // Overlays
-    LaunchedEffect(remoteHudState.isPeerActive, trail, sensorPosition, localTrail, localPosition, geofence, isEditingHome, isEditingRadius,
-        isFenceVisible, isJumpsVisible, isBreachesVisible, reminders) {
+    LaunchedEffect(remoteHudState.isPeerActive, drawnTrail, drawnSensorPosition, localSegments, drawnLocalPosition, sensorPieces, geofence,
+        isEditingHome, isEditingRadius, isFenceVisible, isJumpsVisible, isBreachesVisible, reminders) {
         mapView.overlays.clear()
         mapView.overlays.add(scaleBar)
 
@@ -793,7 +836,7 @@ fun MonitorScreen(
             })
         }
 
-        localPosition?.let { pos ->
+        drawnLocalPosition?.let { pos ->
             val localMarker = Marker(mapView).apply {
                 position = GeoPoint(pos.lat, pos.lng)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
@@ -805,15 +848,15 @@ fun MonitorScreen(
 
         // One line per piece, so jumps, coarse fixes and outages draw no straight lines (ISSUE-NOV25.22-O153); in the
         // Sensor's dot color (SIMP-NOV17.6-S1), red while out of the home area (ISSUE-DEC6.4-O209).
-        sensorPieces.forEach { piece ->
+        sensorPieces.forEach { (piece, color) ->
             mapView.overlays.add(Polyline().apply {
                 setPoints(piece.points.map { GeoPoint(it.lat, it.lng) })
-                outlinePaint.color = if (piece.isOutsideHome) OUTSIDE_HOME_TRAIL_COLOR else SENSOR_MARKER_COLOR
+                outlinePaint.color = if (piece.isOutsideHome) OUTSIDE_HOME_TRAIL_COLOR else color
                 outlinePaint.strokeWidth = 5f
             })
         }
 
-        sensorPosition?.let { latest ->
+        drawnSensorPosition?.let { latest ->
             val marker = Marker(mapView).apply {
                 position = GeoPoint(latest.lat, latest.lng)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
@@ -894,7 +937,15 @@ fun MonitorScreen(
                 })
             }
 
-            if (sensorPosition == null) {
+            if (isViewingDays) {
+                BackHandler(onBack = onCloseDayView)
+                ViewedDaysBar(
+                    days = viewedDays,
+                    onAdd = onViewDays,
+                    onClose = onCloseDayView,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(start = 124.dp, end = 8.dp, bottom = 32.dp)
+                )
+            } else if (sensorPosition == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("Waiting for Telemetry...", color = Color.Gray, fontWeight = FontWeight.Medium)
                 }
@@ -982,6 +1033,13 @@ fun MonitorScreen(
                                         MapButton.CLEAR -> MapToolButton(icon = Icons.Default.Delete, label = "CLEAR", onClick = { isClearTrailsPending = true }, iconColor = com.jd.core.ui.Rose500)
                                         MapButton.LOAD -> MapToolButton(icon = TrailLoadIcon, label = "LOAD", onClick = onLoadTrails, iconColor = com.jd.core.ui.SensorGreen)
                                         MapButton.SAVE -> MapToolButton(icon = TrailSaveIcon, label = "SAVE", onClick = onSaveTrails, iconColor = Color(0xFF6366F1))
+                                        MapButton.DAYS -> MapToolButton(
+                                            label = "DAYS",
+                                            symbol = "▦",
+                                            onClick = onViewDays,
+                                            iconColor = if (isViewingDays) Color.White else Color(VIEW_DAY_COLORS[0]),
+                                            containerColor = if (isViewingDays) Color(VIEW_DAY_COLORS[0]) else Color.White
+                                        )
                                     }
                                 }
                             }
@@ -1082,6 +1140,12 @@ fun MonitorScreen(
                                 relayUrlInput = relayUrl
                                 isEditingRelayUrl = true
                             }
+                        }
+                    }
+                    // The daily trail archive saves nothing until its folder is picked (ISSUE-NOV25.22-O145).
+                    SetupIdentityGroup {
+                        SetupIdentityRow("Daily trails: ${archiveFolder ?: "not saved"}", if (archiveFolder == null) "CHOOSE" else "CHANGE") {
+                            onPickArchiveFolder()
                         }
                     }
                     Text("App Version: ${getAppVersionName(LocalContext.current)}")

@@ -31,6 +31,7 @@ class TrailStorageBoundTest {
     @Inject lateinit var database: MonitorDatabase
     @Inject lateinit var trailDao: TrailDao
     @Inject lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var repository: MonitorRepository
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
@@ -62,17 +63,39 @@ class TrailStorageBoundTest {
             .doWork()
     }
 
+    // The settings store is the installed Monitor's: its thinning mark of its paired `T` would thin these 1970 rows,
+    // so the cap tests use a tracker no phone is paired with.
+    private val capped = "CAP"
+
     @Test
     fun workerKeepsTheNewestRowsOfEachTrackerAtTheRealLimit() = runBlocking {
         val total = MAX_STORED_TRAIL_POINTS + 100L
-        trailDao.insertAll(rows("T", 1..total))
+        trailDao.insertAll(rows(capped, 1..total))
         trailDao.insertAll(rows("U", 1..10L))
 
         assertEquals(ListenableWorker.Result.success(), runWorker())
 
-        assertEquals(MAX_STORED_TRAIL_POINTS.toLong(), rowCount("T"))
-        assertEquals(101L, oldestSequence("T"))
+        assertEquals(MAX_STORED_TRAIL_POINTS.toLong(), rowCount(capped))
+        assertEquals(101L, oldestSequence(capped))
         assertEquals("A small tracker is not trimmed by a large one", 10L, rowCount("U"))
+    }
+
+    /** The archive is handed exactly the rows the cap deletes, before they go (ISSUE-NOV25.22-O145). */
+    @Test
+    fun theRowsTheCapDeletesAreHandedOverFirst() = runBlocking {
+        val total = MAX_STORED_TRAIL_POINTS + 100L
+        trailDao.insertAll(rows(capped, 1..total))
+        trailDao.insertAll(rows("U", 1..10L))
+        val handed = mutableListOf<TrailEntity>()
+
+        repository.thinTrails(beforePrune = { batch ->
+            assertEquals("Handed over while still stored", total, rowCount(capped))
+            handed += batch
+        })
+
+        assertEquals((1..100L).toList(), handed.map { it.sequenceId }.sorted())
+        assertEquals(setOf(capped), handed.map { it.trackerId }.toSet())
+        assertEquals(MAX_STORED_TRAIL_POINTS.toLong(), rowCount(capped))
     }
 
     @Test

@@ -63,6 +63,8 @@ class MonitorDataStore(private val context: Context) {
     private val pacedSpansKey = stringPreferencesKey("paced_spans")
     private val mapSpanKey = stringPreferencesKey("map_span")
     private val mapSpanScopeKey = stringPreferencesKey("map_span_scope")
+    private val archiveFolderKey = stringPreferencesKey("archive_folder")
+    private val archiveMarksKey = stringPreferencesKey("archive_marks")
 
     /**
      * The Sensor phone warnings the last setup notification covered, so each one is notified once, also across
@@ -140,6 +142,21 @@ class MonitorDataStore(private val context: Context) {
             prefs[mapSpanKey] = choice.storedSpan
             prefs[mapSpanScopeKey] = choice.storedScope
         }
+    }
+
+    /** The daily trail archive's folder, a tree uri the user picked, or null when none is picked (ISSUE-NOV25.22-O145). */
+    val archiveFolder: Flow<String?> = context.monitorDataStore.data.map { it[archiveFolderKey] }
+
+    suspend fun saveArchiveFolder(uri: String?) {
+        context.monitorDataStore.edit { prefs -> if (uri == null) prefs.remove(archiveFolderKey) else prefs[archiveFolderKey] = uri }
+    }
+
+    /** Per trail, which days are written to the archive ([ArchiveMark], ISSUE-NOV25.22-O145). */
+    val archiveMarks: Flow<Map<String, ArchiveMark>> = context.monitorDataStore.data.map { decodeArchiveMarks(it[archiveMarksKey]) }
+
+    /** Changes the archive marks in one read and write, so a backfill's dirty days and the archiver's progress do not race. */
+    suspend fun updateArchiveMarks(change: (Map<String, ArchiveMark>) -> Map<String, ArchiveMark>) {
+        context.monitorDataStore.edit { prefs -> prefs[archiveMarksKey] = encodeArchiveMarks(change(decodeArchiveMarks(prefs[archiveMarksKey]))) }
     }
 
     val relayUrl: Flow<String?> = context.monitorDataStore.data.map { it[relayUrlKey] }
