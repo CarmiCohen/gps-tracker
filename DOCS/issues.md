@@ -3,7 +3,7 @@
 *The one file read at a session's start. One line per item; full texts in `DOCS/issue_details.md` (standing decisions at its top, then one section per ID: read only what is needed), device and build procedures in `DOCS/operational_notes.md`, what each version did in its commit message (`git log`).*
 
 ## ▶️ Resumption State
-- **Git**: every version up to Dec7.2 committed, tagged and pushed; relay v6.051 (`35ddd05`).
+- **Git**: every version up to Dec7.3 committed, tagged and pushed; relay v6.051 (`35ddd05`).
 - **Relay**: live since 2026-12-01, v6.051 since 2026-12-03 (traffic meter, O166), `push: on`; Render free plan 5 GB a month (46 MB used by 2026-12-03).
 - **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only (about 1101). Build troubles: `DOCS/operational_notes.md`.
 - **Release builds**: R8 on in both apps since Dec2.13 (keep files `app-*/proguard-rules.pro`); a library failing only in release usually needs a keep rule there.
@@ -31,7 +31,7 @@ Take one item at a time and display it before fixing it (Rule 1); read its secti
 | 72 | ISSUE-NOV19.0-O122 | Monitor battery use with its permanent relay link | Very low; last |
 | 73 | ISSUE-NOV22.5-O133 | Relay live again: the remaining live checks | The user at the A15 for some |
 | 81 | ISSUE-NOV25.22-O148 | Live audio or video, playback | Very low; discussion only |
-| 85 | ISSUE-NOV25.22-O152 | English or Hebrew (RTL) | Large; decide whether worth it |
+| 85 | ISSUE-NOV25.22-O152 | English or Hebrew (RTL) | Deferred (user 2026-12-07); very low |
 | 100 | ISSUE-NOV30.1-O180 | Graphs: connection, Sitting, Distance from home points first | `/effort medium`; after O188 |
 | 102 | ISSUE-DEC1.3-O187 | Light sensor stuck at 0 lx: tell saturation from darkness better | `/effort high`; the user at the A15 |
 | 104 | ISSUE-DEC1.6-O188 | Sit detection umbrella (O150, O155, O163, O173): profile-based sit and stand-up recognition | `/effort high`; design discussion first; the user on a chair, later a parked car |
