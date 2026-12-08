@@ -35,6 +35,7 @@ import com.jd.core.network.SignalingClient
 import com.jd.core.network.peerDeliveries
 import com.jd.core.network.relayDeliveries
 import com.jd.core.shared.*
+import java.util.Locale
 import com.jd.core.ui.FIX_CURRENT_MS
 import com.jd.core.ui.getAppVersionName
 import com.jd.core.ui.readPhoneState
@@ -242,7 +243,12 @@ class SensorService : Service(), SensorEventListener {
     @Volatile private var liveSeat: LiveSeatDecoder? = null
     private var liveSeatJob: Job? = null // Under liveSeatLock.
     private val liveSeatLock = Any()
-    private val liveSeatFeatures = FeatureBuffer(capacity = 1) { row -> liveSeat?.onRow(row) }
+    private val liveSeatFeatures = FeatureBuffer(capacity = 1) { row ->
+        liveSeat?.onRow(row)
+        positionWatch?.let { watch -> watch.onRow(row)?.let { SystemLogger.w("SeatLive", it.describe(watch.limitDegrees)) } }
+    }
+    // Whether the phone still lies where the seat's examples were recorded; the live rows' tilt is measured from there.
+    @Volatile private var positionWatch: PositionWatch? = null
     private val seatModelFile by lazy { File(File(getExternalFilesDir(null) ?: filesDir, "models"), SEAT_MODEL_FILE) }
 
     private class SeatArgument(val state: Boolean?)
@@ -257,14 +263,22 @@ class SensorService : Service(), SensorEventListener {
 
     private fun loadSeatModel(state: Boolean?): String = synchronized(liveSeatLock) {
         val file = seatModelFile
-        val model = try {
+        val model: SeatModel
+        val position: SeatPosition?
+        try {
             if (!file.isFile) return "error: no model at ${file.absolutePath}"
-            SeatModelFile.decode(file.readText(Charsets.UTF_8))
+            val text = file.readText(Charsets.UTF_8)
+            model = SeatModelFile.decode(text)
+            position = SeatModelFile.decodePosition(text)
         } catch (e: Exception) {
             return "error: ${e.message}"
         }
         val decoder = LiveSeatDecoder(model, state)
         liveSeatJob?.cancel()
+        // Without a recorded position the tilt is measured from the next row: a move from where the phone lies now.
+        liveSeatFeatures.clear()
+        position?.let { liveSeatFeatures.setReference(it.gravity) }
+        positionWatch = PositionWatch(position?.limitDegrees ?: SeatPosition.MIN_LIMIT_DEGREES)
         liveSeat = decoder
         liveSeatJob = serviceScope.launch {
             while (isActive) {
@@ -276,12 +290,14 @@ class SensorService : Service(), SensorEventListener {
                 }
             }
         }
-        "model loaded: ${model.labels.keys.joinToString(",")}; seat ${LiveSpan.seatText(state)}".also { SystemLogger.i("SeatLive", it) }
+        val where = position?.let { String.format(Locale.US, "position recorded, limit %.1f deg", it.limitDegrees) }
+            ?: "no recorded position, moves from here watched"
+        "model loaded: ${model.labels.keys.joinToString(",")}; seat ${LiveSpan.seatText(state)}; $where".also { SystemLogger.i("SeatLive", it) }
     }
 
     private fun setLiveSeat(text: String?): String {
         val decoder = liveSeat ?: return "error: no model loaded"
-        if (text == null) return "seat ${LiveSpan.seatText(decoder.occupied)}"
+        if (text == null) return "seat ${LiveSpan.seatText(decoder.occupied)}${if (positionWatch?.moved == true) "; phone moved, re-record the seat" else ""}"
         val seat = parseSeat(text) ?: return "error: seat must be empty, occupied or unknown"
         decoder.setOccupied(seat.state)
         return "seat ${LiveSpan.seatText(seat.state)}".also { SystemLogger.i("SeatLive", "set by the PC: $it") }
@@ -292,6 +308,7 @@ class SensorService : Service(), SensorEventListener {
         liveSeatJob?.cancel()
         liveSeatJob = null
         liveSeat = null
+        positionWatch = null
         seatModelFile.delete()
         "model unloaded".also { SystemLogger.i("SeatLive", it) }
     }

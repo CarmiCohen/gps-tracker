@@ -13,20 +13,33 @@ object SeatModelFile {
 
     @Serializable private class Gaussian(val mean: List<Double>, val variance: List<Double>)
     @Serializable private class Label(val label: String, val states: List<Gaussian>, val stay: List<Double>)
+    @Serializable private class Position(val gravity: List<Double>, val limitDegrees: Double)
+    /** [position]: absent in a model from takes without their gravity. */
     @Serializable private class File(
         val version: Int, val periodMs: Long, val median: List<Double>, val spread: List<Double>,
-        val background: Gaussian, val labels: List<Label>
+        val background: Gaussian, val labels: List<Label>, val position: Position? = null
     )
 
     private val json = Json { prettyPrint = true }
 
-    fun encode(model: SeatModel, periodMs: Long = MotionRowFeatures.PERIOD_MS): String = json.encodeToString(
+    fun encode(model: SeatModel, periodMs: Long = MotionRowFeatures.PERIOD_MS, position: SeatPosition? = null): String = json.encodeToString(
         File.serializer(),
         File(
             VERSION, periodMs, model.scale.median.toList(), model.scale.spread.toList(), model.background.toFile(),
-            model.labels.values.map { m -> Label(m.label.name, m.states.map { it.toFile() }, m.stay.toList()) }
+            model.labels.values.map { m -> Label(m.label.name, m.states.map { it.toFile() }, m.stay.toList()) },
+            position?.let { Position(it.gravity.toList(), it.limitDegrees) }
         )
     )
+
+    /** The recorded position, null when the file has none; throws [IllegalArgumentException] on a malformed one. */
+    fun decodePosition(text: String): SeatPosition? {
+        val f = runCatching { Json.decodeFromString(File.serializer(), text) }
+            .getOrElse { throw IllegalArgumentException("not a seat model: ${it.message}") }
+        val p = f.position ?: return null
+        require(p.limitDegrees > 0) { "seat position limit ${p.limitDegrees}" }
+        return runCatching { SeatPosition(p.gravity.toDoubleArray(), p.limitDegrees) }
+            .getOrElse { throw IllegalArgumentException("seat position: ${it.message}") }
+    }
 
     /** Throws [IllegalArgumentException] on another version, an unknown label or a size mismatch. */
     fun decode(text: String): SeatModel {

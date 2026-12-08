@@ -26,7 +26,7 @@ if ($expected -ne '') {
 }
 
 # Preflight: the right phone on adb with a Sensor that records, before anyone demonstrates.
-$minSensorCode = 284  # Dec8.3: the recording fixes
+$minSensorCode = 291  # Dec8.10: takes carry the phone's position (gravity)
 # adb's own error text must not stop the script before the message below (Windows PowerShell with 'Stop').
 $state = & { $ErrorActionPreference = 'Continue'; (adb -s $Serial get-state 2>$null | Out-String).Trim() }
 if ($state -ne 'device') { throw "Phone $Serial is not on adb ($(if ($state) { $state } else { 'not found' })); connect it and allow USB debugging." }

@@ -68,7 +68,7 @@ object RecordingEvaluation {
             Locale.US, "%d recordings, poor fits %d; leave one out: exact %d/%d, found %.0f%% of the labels, %.0f%% of the found right; seat changes right in %d/%d",
             recordings.size, poorCount, exact, recordings.size, percent(common, annotated), percent(common, found), seatRight, recordings.size
         )
-        return Report(summary, poor.toString(), "$summary\n\n$text", html, SeatModelFile.encode(full.model, periodMs))
+        return Report(summary, poor.toString(), "$summary\n\n$text", html, SeatModelFile.encode(full.model, periodMs, SeatPosition.fromRecordings(recordings)))
     }
 
     /**

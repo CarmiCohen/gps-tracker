@@ -79,6 +79,17 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
         dropped = 0
     }
 
+    /** The gravity direction the tilt is measured from, null before the first row. */
+    @Synchronized
+    fun reference(): DoubleArray? = referenceGravity?.copyOf()
+
+    /** Measures the tilt from [gravity] (a seat's recorded position, [SeatPosition]) instead of the first row; [clear] drops it. */
+    @Synchronized
+    fun setReference(gravity: DoubleArray) {
+        require(gravity.size == 3) { "gravity needs 3 values" }
+        referenceGravity = gravity.copyOf()
+    }
+
     @Synchronized
     fun snapshot(): List<FeatureSample> = rows.toList()
 
@@ -168,6 +179,7 @@ class DemoRecorder(private val buffer: FeatureBuffer, private val directory: Fil
             "period_ms" to buffer.periodMs.toString(),
             "rows" to samples.size.toString(),
             DROPPED_ROWS to buffer.droppedRows().toString(),
+            SeatPosition.HEADER to (buffer.reference()?.let { SeatPosition.formatGravity(it) } ?: ""),
             "labels" to MotionLabel.entries.joinToString("|")
         )
         directory.mkdirs()
