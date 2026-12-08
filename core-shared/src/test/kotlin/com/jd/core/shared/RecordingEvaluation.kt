@@ -9,7 +9,8 @@ import java.util.Locale
  * the models of the others, its found labels compared in order with its annotation.
  */
 object RecordingEvaluation {
-    class Report(val summary: String, val poorFits: String, val text: String)
+    /** [html]: every take's timeline ([TakeTimeline]). */
+    class Report(val summary: String, val poorFits: String, val text: String, val html: String = "")
 
     fun load(dir: File): List<MotionRecording> =
         (dir.listFiles { f -> f.isFile && f.extension == "csv" } ?: emptyArray())
@@ -31,28 +32,40 @@ object RecordingEvaluation {
             if (a.poorFit) poor.append(block)
         }
         var exact = 0; var seatRight = 0; var common = 0; var annotated = 0; var found = 0
+        val foundSpans = arrayOfNulls<List<LabelSpan>>(recordings.size)
+        val wrong = Array(recordings.size) { "" }
         if (recordings.size >= 2) {
             text.append("Leave one out:\n")
             recordings.indices.forEach { i ->
                 val others = recordings.filterIndexed { j, _ -> j != i }
                 val startOccupied = SeatOccupancy.before(recordings[i].annotation.first())
-                val decoded = foundLabels(SequenceTrainer.train(others).model.decode(recordings[i].samples, startOccupied))
+                val spans = SequenceTrainer.train(others).model.decode(recordings[i].samples, startOccupied)
+                foundSpans[i] = spans
+                val decoded = foundLabels(spans)
                 val truth = recordings[i].annotation
                 val match = commonInOrder(truth, decoded)
-                if (decoded == truth) exact++
+                if (decoded == truth) exact++ else wrong[i] = "  NOT EXACT"
                 val seat = seatChanges(decoded) == seatChanges(truth)
-                if (seat) seatRight++
+                if (seat) seatRight++ else wrong[i] += "  SEAT WRONG"
                 common += match; annotated += truth.size; found += decoded.size
                 text.append("  ${recordings[i].name}: ${truth.joinToString(",")} -> ${decoded.joinToString(",").ifEmpty { "(nothing)" }}${if (seat) "" else "  SEAT WRONG"}\n")
             }
         }
+        val aligned = full.recordings.associateBy { it.recording }
+        val html = TakeTimeline.html(recordings.mapIndexed { i, r ->
+            val a = aligned[r]
+            val missing = MotionRowFeatures.missingRows(r.samples)
+            val flags = (if (a == null || a.poorFit) "  POOR FIT" else "") +
+                (if (missing > 0) "  SENSOR PAUSED" else "") + wrong[i]
+            TakeTimeline.Take(r, a?.spans, foundSpans[i], flags.trim())
+        }, periodMs)
         val poorCount = full.recordings.count { it.poorFit }
         val summary = if (recordings.size < 2) "${recordings.size} recording, poor fits $poorCount; leave-one-out needs 2 or more"
         else String.format(
             Locale.US, "%d recordings, poor fits %d; leave one out: exact %d/%d, found %.0f%% of the labels, %.0f%% of the found right; seat changes right in %d/%d",
             recordings.size, poorCount, exact, recordings.size, percent(common, annotated), percent(common, found), seatRight, recordings.size
         )
-        return Report(summary, poor.toString(), "$summary\n\n$text")
+        return Report(summary, poor.toString(), "$summary\n\n$text", html)
     }
 
     /**
@@ -88,7 +101,10 @@ object RecordingEvaluation {
 fun main(args: Array<String>) {
     val dir = File(args.firstOrNull() ?: "RECORDINGS")
     val report = RecordingEvaluation.evaluate(RecordingEvaluation.load(dir))
-    if (dir.isDirectory) File(dir, "evaluation.txt").writeText(report.text, Charsets.UTF_8)
+    if (dir.isDirectory) {
+        File(dir, "evaluation.txt").writeText(report.text, Charsets.UTF_8)
+        if (report.html.isNotEmpty()) File(dir, "timelines.html").writeText(report.html, Charsets.UTF_8)
+    }
     if (report.poorFits.isNotEmpty()) print("Check these alignments:\n\n${report.poorFits}")
     println(report.summary)
 }

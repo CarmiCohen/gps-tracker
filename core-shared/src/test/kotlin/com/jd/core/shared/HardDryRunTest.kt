@@ -2,6 +2,7 @@ package com.jd.core.shared
 
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * ISSUE-DEC1.6-O188: sessions 1 and 2 rehearsed on takes made hard to tell apart ([HardDryRunTakes]). Every sit and
@@ -15,5 +16,7 @@ class HardDryRunTest {
         val report = RecordingEvaluation.evaluate(takes)
         assertTrue(report.text, report.summary.startsWith("${takes.size} recordings, poor fits 0;"))
         assertTrue(report.text, report.summary.endsWith("seat changes right in ${takes.size}/${takes.size}"))
+        // A sample of the evaluation's timelines page, to look at in a browser.
+        File("build").takeIf { it.isDirectory }?.let { File(it, "hard-dry-run-timelines.html").writeText(report.html, Charsets.UTF_8) }
     }
 }
