@@ -62,6 +62,19 @@ class RecordingEvaluationTest {
     }
 
     @Test
+    fun `record_demo checks the phone and the Sensor version before it starts`() {
+        val script = File("../TESTS/record_demo.ps1").readText(Charsets.UTF_8)
+        val start = script.indexOf("Send-Demo @('--es', 'cmd', 'start')")
+        val state = script.indexOf("get-state")
+        val version = script.indexOf("versionCode=")
+        assertTrue("phone checked before the start", state in 0 until start)
+        assertTrue("Sensor version checked before the start", version in 0 until start)
+        // The minimum is a Sensor with the recording fixes (Dec8.3, version code 284) or later.
+        val min = Regex("minSensorCode = (\\d+)").find(script)!!.groupValues[1].toInt()
+        assertTrue("minimum at least Dec8.3", min >= 284)
+    }
+
+    @Test
     fun `record_demo offers exactly the label list`() {
         val script = File("../TESTS/record_demo.ps1").readText(Charsets.UTF_8)
         val line = script.lines().single { it.trimStart().startsWith("\$labels = @(") }
