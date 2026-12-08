@@ -54,16 +54,16 @@ class SeatModel(val scale: SeatScale, val background: RowGaussian, val labels: M
         return alignScaled(obs, sequence)?.let { spans(it.graph, it.path, obs) }
     }
 
-    /** Any trained labels, in any order, with unknown stretches between. */
-    fun decode(samples: List<FeatureSample>): List<LabelSpan> {
+    /** Any trained labels, in any order, with unknown stretches between; [startOccupied] is the seat's state before the rows, null if unknown. */
+    fun decode(samples: List<FeatureSample>, startOccupied: Boolean? = null): List<LabelSpan> {
         if (samples.isEmpty() || labels.isEmpty()) return emptyList()
         val obs = observe(samples)
-        val graph = SequenceGraph.free(labels.values.toList(), background)
+        val graph = SequenceGraph.free(labels.values.toList(), background, startOccupied)
         val path = SequenceGraph.viterbi(graph, obs) ?: return emptyList()
         return spans(graph, path, obs)
     }
 
-    internal fun observe(samples: List<FeatureSample>) = scale.apply(MotionRowFeatures.raw(samples))
+    internal fun observe(samples: List<FeatureSample>) = MotionRowFeatures.splitGain(scale.apply(MotionRowFeatures.raw(samples)))
 
     internal class Alignment(val graph: SequenceGraph, val path: IntArray)
 
@@ -86,6 +86,31 @@ class SeatModel(val scale: SeatScale, val background: RowGaussian, val labels: M
             }
         }
         return result
+    }
+}
+
+/**
+ * The seat's state, empty or occupied, as the labels imply it (ISSUE-DEC1.6-O188): a still sitter and an empty seat
+ * may look the same, so the decoder tells them apart by the sit or stand-up before them.
+ */
+object SeatOccupancy {
+    fun allowed(label: MotionLabel, occupied: Boolean): Boolean = when (label) {
+        MotionLabel.EMPTY, MotionLabel.SIT -> !occupied
+        MotionLabel.STILL_SEATED, MotionLabel.SHIFT, MotionLabel.STAND_UP -> occupied
+        else -> true
+    }
+
+    /** The state a sequence starting with [label] starts in, null when the label fits both. */
+    fun before(label: MotionLabel): Boolean? = when {
+        !allowed(label, true) -> false
+        !allowed(label, false) -> true
+        else -> null
+    }
+
+    fun after(label: MotionLabel, occupied: Boolean): Boolean = when (label) {
+        MotionLabel.SIT -> true
+        MotionLabel.STAND_UP -> false
+        else -> occupied
     }
 }
 
@@ -149,30 +174,43 @@ internal class SequenceGraph(
             return SequenceGraph(b.nodes, start, end, b.arcs)
         }
 
-        /** Every label in any order and repeated, with background stretches between. */
-        fun free(models: List<LabelModel>, background: RowGaussian): SequenceGraph {
+        /**
+         * Every label in any order and repeated, with background stretches between, in two layers by the seat's
+         * state ([SeatOccupancy]): the quiet labels look alike, so the movements before them decide which one it is.
+         */
+        fun free(models: List<LabelModel>, background: RowGaussian, startOccupied: Boolean? = null): SequenceGraph {
+            class Layer(val filler: Int) {
+                val firsts = ArrayList<Int>()
+                val lasts = ArrayList<Pair<Int, LabelModel>>()
+                val entries get() = listOf(filler) + firsts
+            }
             val b = Builder()
-            val filler = b.node(Node(background, null, 0, 0))
-            val firsts = ArrayList<Int>(); val lasts = ArrayList<Int>()
-            models.forEach { model ->
-                val ids = model.states.indices.map { s -> b.node(Node(model.states[s], model.label, s, 0)) }
-                firsts += ids.first(); lasts += ids.last()
-                ids.forEachIndexed { s, id ->
-                    b.arc(id, id, model.stay[s])
-                    if (s + 1 < ids.size) b.arc(id, ids[s + 1], 1 - model.stay[s])
+            val layers = listOf(false, true).mapIndexed { index, occupied ->
+                val layer = Layer(b.node(Node(background, null, 0, index)))
+                models.filter { SeatOccupancy.allowed(it.label, occupied) }.forEach { model ->
+                    val ids = model.states.indices.map { s -> b.node(Node(model.states[s], model.label, s, index)) }
+                    layer.firsts += ids.first(); layer.lasts += ids.last() to model
+                    ids.forEachIndexed { s, id ->
+                        b.arc(id, id, model.stay[s])
+                        if (s + 1 < ids.size) b.arc(id, ids[s + 1], 1 - model.stay[s])
+                    }
+                }
+                layer
+            }
+            layers.forEachIndexed { index, layer ->
+                b.arc(layer.filler, layer.filler, FILLER_STAY)
+                layer.firsts.forEach { b.arc(layer.filler, it, (1 - FILLER_STAY) / layer.firsts.size) }
+                layer.lasts.forEach { (last, model) ->
+                    val next = layers[if (SeatOccupancy.after(model.label, index == 1)) 1 else 0].entries
+                    val leave = 1 - model.stay.last()
+                    next.forEach { b.arc(last, it, leave / next.size) }
                 }
             }
-            val entries = listOf(filler) + firsts
-            b.arc(filler, filler, FILLER_STAY)
-            firsts.forEach { b.arc(filler, it, (1 - FILLER_STAY) / firsts.size) }
-            models.forEachIndexed { i, model ->
-                val leave = 1 - model.stay.last()
-                entries.forEach { b.arc(lasts[i], it, leave / entries.size) }
-            }
+            val entries = layers.filterIndexed { index, _ -> startOccupied == null || startOccupied == (index == 1) }.flatMap { it.entries }
             val start = DoubleArray(b.nodes.size) { NEG }
             entries.forEach { start[it] = ln(1.0 / entries.size) }
             val end = BooleanArray(b.nodes.size)
-            end[filler] = true; lasts.forEach { end[it] = true }
+            layers.forEach { layer -> end[layer.filler] = true; layer.lasts.forEach { end[it.first] = true } }
             return SequenceGraph(b.nodes, start, end, b.arcs)
         }
 
@@ -238,7 +276,7 @@ object SequenceTrainer {
         require(usable.isNotEmpty()) { "no annotated recording" }
         val raw = usable.map { MotionRowFeatures.raw(it.samples) }
         val scale = SeatScale.fit(raw.flatten())
-        val obs = raw.map { scale.apply(it) }
+        val obs = raw.map { MotionRowFeatures.splitGain(scale.apply(it)) }
         val background = RowGaussian.fit(obs.flatten())!!
 
         var model = SeatModel(scale, background, initialModels(usable, obs, background))

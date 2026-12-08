@@ -37,10 +37,35 @@ class MotionSequenceModelTest {
     @Test
     fun `a new recording is decoded into its movements`() {
         val model = SequenceTrainer.train(training()).model
-        listOf(listOf(SIT, SHIFT, STAND_UP), listOf(SHIFT, SIT, STAND_UP)).forEachIndexed { i, labels ->
-            val spans = model.decode(MotionSynth.demo(900L + i, labels).samples)
+        listOf(listOf(SIT, SHIFT, STAND_UP), listOf(SIT, STAND_UP, SIT, SHIFT, STAND_UP)).forEachIndexed { i, labels ->
+            val spans = model.decode(MotionSynth.demo(900L + i, labels).samples, startOccupied = false)
             assertEquals(labels, spans.mapNotNull { it.label })
         }
+    }
+
+    @Test
+    fun `the seat's state follows sits and stand-ups, the quiet labels only in their own state`() {
+        assertTrue(SeatOccupancy.allowed(MotionLabel.EMPTY, occupied = false))
+        assertFalse(SeatOccupancy.allowed(MotionLabel.EMPTY, occupied = true))
+        assertFalse(SeatOccupancy.allowed(MotionLabel.STILL_SEATED, occupied = false))
+        assertFalse(SeatOccupancy.allowed(SHIFT, occupied = false))
+        assertTrue(SeatOccupancy.allowed(MotionLabel.KNOCK, occupied = true) && SeatOccupancy.allowed(MotionLabel.KNOCK, occupied = false))
+        assertTrue(SeatOccupancy.after(SIT, occupied = false))
+        assertFalse(SeatOccupancy.after(STAND_UP, occupied = true))
+        assertTrue(SeatOccupancy.after(MotionLabel.KNOCK, occupied = true))
+        assertEquals(false, SeatOccupancy.before(SIT))
+        assertEquals(true, SeatOccupancy.before(STAND_UP))
+        assertNull(SeatOccupancy.before(MotionLabel.KNOCK))
+    }
+
+    @Test
+    fun `a stronger movement of the same shape changes only the gain`() {
+        val row = doubleArrayOf(2.0, 1.0, 3.0, 0.5, 1.5, 0.7, 0.0)
+        val stronger = DoubleArray(row.size) { if (it < MotionRowFeatures.ACCELERATIONS) row[it] + 0.8 else row[it] }
+        val (a, b) = MotionRowFeatures.splitGain(listOf(row, stronger))
+        assertEquals(1.6 + 0.8, b[0], 1e-9)
+        assertEquals(1.6, a[0], 1e-9)
+        (1 until row.size).forEach { assertEquals(a[it], b[it], 1e-9) }
     }
 
     @Test

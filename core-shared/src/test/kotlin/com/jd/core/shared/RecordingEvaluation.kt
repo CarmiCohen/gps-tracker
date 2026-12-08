@@ -33,7 +33,8 @@ object RecordingEvaluation {
             text.append("Leave one out:\n")
             recordings.indices.forEach { i ->
                 val others = recordings.filterIndexed { j, _ -> j != i }
-                val decoded = foundLabels(SequenceTrainer.train(others).model.decode(recordings[i].samples))
+                val startOccupied = SeatOccupancy.before(recordings[i].annotation.first())
+                val decoded = foundLabels(SequenceTrainer.train(others).model.decode(recordings[i].samples, startOccupied))
                 val truth = recordings[i].annotation
                 val match = commonInOrder(truth, decoded)
                 if (decoded == truth) exact++

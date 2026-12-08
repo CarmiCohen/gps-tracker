@@ -85,6 +85,23 @@ object MotionRowFeatures {
             if (pressureNow != null && pressureBefore != null) abs(pressureNow - pressureBefore) else 0.0
         )
     }
+
+    /** The acceleration sizes, rows 0 to [ACCELERATIONS] - 1, move together with a movement's strength. */
+    const val ACCELERATIONS = 5
+
+    /**
+     * Scaled rows with the acceleration sizes split into their common level (the gain) and the differences from it
+     * (the shape; the last one is left out, the differences summing to 0). A gentler or stronger movement of the same
+     * shape then differs in one value, not in five that a diagonal model would count five times.
+     */
+    fun splitGain(scaled: List<DoubleArray>): List<DoubleArray> = scaled.map { r ->
+        val gain = (0 until ACCELERATIONS).sumOf { r[it] } / ACCELERATIONS
+        DoubleArray(r.size) { i -> when {
+            i == 0 -> gain
+            i < ACCELERATIONS -> r[i - 1] - gain
+            else -> r[i]
+        } }
+    }
 }
 
 /**
