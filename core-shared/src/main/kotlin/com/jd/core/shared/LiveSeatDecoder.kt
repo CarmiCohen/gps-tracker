@@ -1,0 +1,167 @@
+package com.jd.core.shared
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.util.Locale
+
+/**
+ * A seat's trained models as a file (ISSUE-DEC1.6-O188): written on the PC by the evaluation, read by the Sensor's
+ * live decoder. A file of another format version is refused rather than misread.
+ */
+object SeatModelFile {
+    const val VERSION = 1
+
+    @Serializable private class Gaussian(val mean: List<Double>, val variance: List<Double>)
+    @Serializable private class Label(val label: String, val states: List<Gaussian>, val stay: List<Double>)
+    @Serializable private class File(
+        val version: Int, val periodMs: Long, val median: List<Double>, val spread: List<Double>,
+        val background: Gaussian, val labels: List<Label>
+    )
+
+    private val json = Json { prettyPrint = true }
+
+    fun encode(model: SeatModel, periodMs: Long = MotionRowFeatures.PERIOD_MS): String = json.encodeToString(
+        File.serializer(),
+        File(
+            VERSION, periodMs, model.scale.median.toList(), model.scale.spread.toList(), model.background.toFile(),
+            model.labels.values.map { m -> Label(m.label.name, m.states.map { it.toFile() }, m.stay.toList()) }
+        )
+    )
+
+    /** Throws [IllegalArgumentException] on another version, an unknown label or a size mismatch. */
+    fun decode(text: String): SeatModel {
+        val f = runCatching { Json.decodeFromString(File.serializer(), text) }
+            .getOrElse { throw IllegalArgumentException("not a seat model: ${it.message}") }
+        require(f.version == VERSION) { "seat model version ${f.version}, $VERSION expected" }
+        require(f.periodMs == MotionRowFeatures.PERIOD_MS) { "seat model rows of ${f.periodMs} ms, ${MotionRowFeatures.PERIOD_MS} expected" }
+        val size = MotionRowFeatures.SIZE
+        require(f.median.size == size && f.spread.size == size) { "seat model scale of ${f.median.size} features, $size expected" }
+        val labels = f.labels.associate { l ->
+            val label = MotionLabel.entries.firstOrNull { it.name == l.label } ?: throw IllegalArgumentException("unknown label '${l.label}'")
+            require(l.states.isNotEmpty() && l.states.size == l.stay.size) { "${l.label}: ${l.states.size} states, ${l.stay.size} stay chances" }
+            label to LabelModel(label, l.states.map { it.toGaussian(size) }, l.stay.toDoubleArray())
+        }
+        return SeatModel(SeatScale(f.median.toDoubleArray(), f.spread.toDoubleArray()), f.background.toGaussian(size), labels)
+    }
+
+    private fun RowGaussian.toFile() = Gaussian(mean.toList(), variance.toList())
+
+    private fun Gaussian.toGaussian(size: Int): RowGaussian {
+        require(mean.size == size && variance.size == size && variance.all { it > 0 }) { "a state of ${mean.size} features, $size expected" }
+        return RowGaussian(mean.toDoubleArray(), variance.toDoubleArray())
+    }
+}
+
+/** A stretch the live decoder settled: a label, or unknown (null), and the seat's state after it (null: not known). */
+data class LiveSpan(val label: MotionLabel?, val startMs: Long, val endMs: Long, val meanLogRatio: Double, val occupiedAfter: Boolean?) {
+    fun describe(nowMs: Long): String = String.format(
+        Locale.US, "%s %.1f s, ended %.1f s ago, %+.1f, seat %s",
+        label?.name ?: "unknown", (endMs - startMs) / 1000.0, (nowMs - endMs) / 1000.0, meanLogRatio, seatText(occupiedAfter)
+    )
+
+    companion object {
+        fun seatText(occupied: Boolean?) = when (occupied) { true -> "occupied"; false -> "empty"; null -> "unknown" }
+    }
+}
+
+/**
+ * The seat's label models run on the live rows (ISSUE-DEC1.6-O188). Each [step] decodes the last [windowMs] with the
+ * offline decoder, starting from the seat's state at the window's start, and reports the spans that ended at least
+ * [lagMs] before the newest row: by then later rows rarely move them. A sit or stand-up changes the carried state;
+ * a quiet label tells it too ([SeatOccupancy]), so an unknown start state is learned from the first label that implies it.
+ * [onRow] runs on the sensor thread, [step] on one worker thread.
+ */
+class LiveSeatDecoder(
+    private val model: SeatModel,
+    startOccupied: Boolean? = null,
+    val windowMs: Long = 60_000L,
+    val lagMs: Long = 5_000L,
+    val periodMs: Long = MotionRowFeatures.PERIOD_MS
+) {
+    private val rows = ArrayDeque<FeatureSample>()
+    /** The seat's state from each time on, in time order; the first entry holds from the start. */
+    private val changes = ArrayList<Pair<Long, Boolean?>>().apply { add(Long.MIN_VALUE to startOccupied) }
+    /** The end of the last settled span: what ends by then was reported (or deliberately not). */
+    private var settledUntilMs = Long.MIN_VALUE
+    /** Raised by [setOccupied], so a step decoded before it does not report. */
+    private var generation = 0
+
+    val occupied: Boolean? @Synchronized get() = changes.last().second
+
+    /** The newest row's time, the clock of the spans' times. */
+    val newestRowMs: Long? @Synchronized get() = rows.lastOrNull()?.timeMs
+
+    @Synchronized
+    fun onRow(sample: FeatureSample) {
+        rows.addLast(sample)
+        while (rows.first().timeMs <= sample.timeMs - windowMs) rows.removeFirst()
+    }
+
+    /** The seat's state from now on, e.g. told by the PC: the rows so far are dropped, so nothing before it is decoded against it. */
+    @Synchronized
+    fun setOccupied(state: Boolean?) {
+        rows.clear()
+        changes.clear()
+        changes += Long.MIN_VALUE to state
+        settledUntilMs = Long.MIN_VALUE
+        generation++
+    }
+
+    fun step(): List<LiveSpan> {
+        val window: List<FeatureSample>
+        val startState: Boolean?
+        val decodedGeneration: Int
+        synchronized(this) {
+            if (rows.isEmpty()) return emptyList()
+            window = rows.toList()
+            startState = stateAt(window.first().timeMs)
+            decodedGeneration = generation
+        }
+        val spans = model.decode(window, startState)
+        val times = rowTimes(window)
+        val lastMs = window.last().timeMs
+        synchronized(this) {
+            if (decodedGeneration != generation) return emptyList()
+            val result = ArrayList<LiveSpan>()
+            for (span in spans) {
+                val startMs = times[span.startRow]
+                val endMs = if (span.endRow < times.size) times[span.endRow] else lastMs + periodMs
+                if (endMs > lastMs + periodMs - lagMs) break
+                if (endMs <= settledUntilMs) continue
+                val mostlyNew = startMs / 2 + endMs / 2 >= settledUntilMs
+                settledUntilMs = endMs
+                // A span mostly reported by an earlier step, its end only moved a little: not a second event.
+                if (!mostlyNew) continue
+                result += LiveSpan(span.label, startMs, endMs, span.meanLogRatio, apply(span.label, startMs, endMs))
+            }
+            val windowStart = window.first().timeMs
+            while (changes.size > 1 && changes[1].first <= windowStart) changes.removeAt(0)
+            return result
+        }
+    }
+
+    /** The state after a span of [label]; the newest evidence wins over the carried state. */
+    private fun apply(label: MotionLabel?, startMs: Long, endMs: Long): Boolean? {
+        val current = changes.last().second
+        if (label == null) return current
+        val before = SeatOccupancy.before(label) ?: current
+        if (before != current) change(startMs, before)
+        val after = before?.let { SeatOccupancy.after(label, it) }
+        if (after != before) change(endMs, after)
+        return after
+    }
+
+    private fun change(atMs: Long, state: Boolean?) {
+        changes += maxOf(atMs, changes.last().first) to state
+    }
+
+    private fun stateAt(timeMs: Long): Boolean? = changes.last { it.first <= timeMs }.second
+
+    /** Each grid row's time ([MotionRowFeatures.grid]): a sample's own, a missing row one period after the row before. */
+    private fun rowTimes(window: List<FeatureSample>): LongArray {
+        val grid = MotionRowFeatures.grid(window, periodMs)
+        val times = LongArray(grid.size)
+        grid.forEachIndexed { r, s -> times[r] = s?.timeMs ?: (times[r - 1] + periodMs) }
+        return times
+    }
+}

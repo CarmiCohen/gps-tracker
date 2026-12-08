@@ -29,10 +29,10 @@ data class FeatureSample(
 
 /**
  * The last minute of motion features at one row per [periodMs] (ISSUE-DEC1.6-O188), the raw
- * material for recorded demonstrations and later the sequence matcher. Sensor thread writes,
- * any thread reads.
+ * material for recorded demonstrations and the live decoder. Sensor thread writes, any thread reads;
+ * [onRow] gets each new row on the sensor thread.
  */
-class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L) {
+class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private val onRow: ((FeatureSample) -> Unit)? = null) {
     private val rows = ArrayDeque<FeatureSample>(capacity)
     private var windowStartMs = -1L
     private var count = 0
@@ -91,18 +91,18 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L) {
             val mean = DoubleArray(3) { gravitySum[it] / count }
             val reference = referenceGravity ?: mean.copyOf().also { referenceGravity = it }
             if (rows.size == capacity) { rows.removeFirst(); dropped++ }
-            rows.addLast(
-                FeatureSample(
-                    timeMs = windowStartMs,
-                    verticalMean = sumVertical / count,
-                    verticalPeak = peakVertical,
-                    horizontalMean = sumHorizontal / count,
-                    horizontalPeak = peakHorizontal,
-                    energy = sqrt(sumSquares / count),
-                    tiltDegrees = angleDegrees(reference, mean),
-                    pressureHPa = pressure
-                )
+            val row = FeatureSample(
+                timeMs = windowStartMs,
+                verticalMean = sumVertical / count,
+                verticalPeak = peakVertical,
+                horizontalMean = sumHorizontal / count,
+                horizontalPeak = peakHorizontal,
+                energy = sqrt(sumSquares / count),
+                tiltDegrees = angleDegrees(reference, mean),
+                pressureHPa = pressure
             )
+            rows.addLast(row)
+            onRow?.invoke(row)
         }
         resetWindow()
         windowStartMs = -1L

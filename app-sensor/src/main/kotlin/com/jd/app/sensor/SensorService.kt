@@ -222,14 +222,84 @@ class SensorService : Service(), SensorEventListener {
     private val demoReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val now = System.currentTimeMillis()
+            val seat = intent.getStringExtra(DEMO_EXTRA_SEAT)
             val result = when (intent.getStringExtra(DEMO_EXTRA_COMMAND)) {
                 "start" -> { demoRecorder.start(now); "started" }
                 "save" -> demoRecorder.save(intent.getStringExtra(DEMO_EXTRA_NAME).orEmpty(), now)
                     ?.let { "saved ${it.absolutePath}" } ?: "error: invalid name or nothing recorded"
+                "model" -> parseSeat(seat)?.let { loadSeatModel(it.state) } ?: "error: seat must be empty, occupied or unknown"
+                "seat" -> setLiveSeat(seat)
+                "unload" -> unloadSeatModel()
                 else -> "error: unknown command"
             }
             SystemLogger.i("DemoRecorder", result)
             resultData = result
+        }
+    }
+
+    // The seat's live decoder (ISSUE-DEC1.6-O188): runs while a model pushed from the PC is loaded. Its own feature
+    // rows, so a demonstration's start (which empties the recording buffer) does not disturb it.
+    @Volatile private var liveSeat: LiveSeatDecoder? = null
+    private var liveSeatJob: Job? = null // Under liveSeatLock.
+    private val liveSeatLock = Any()
+    private val liveSeatFeatures = FeatureBuffer(capacity = 1) { row -> liveSeat?.onRow(row) }
+    private val seatModelFile by lazy { File(File(getExternalFilesDir(null) ?: filesDir, "models"), SEAT_MODEL_FILE) }
+
+    private class SeatArgument(val state: Boolean?)
+
+    /** null for a wrong word; an absent extra is an unknown state. */
+    private fun parseSeat(text: String?): SeatArgument? = when (text?.lowercase()) {
+        null, "", "unknown" -> SeatArgument(null)
+        "empty" -> SeatArgument(false)
+        "occupied" -> SeatArgument(true)
+        else -> null
+    }
+
+    private fun loadSeatModel(state: Boolean?): String = synchronized(liveSeatLock) {
+        val file = seatModelFile
+        val model = try {
+            if (!file.isFile) return "error: no model at ${file.absolutePath}"
+            SeatModelFile.decode(file.readText(Charsets.UTF_8))
+        } catch (e: Exception) {
+            return "error: ${e.message}"
+        }
+        val decoder = LiveSeatDecoder(model, state)
+        liveSeatJob?.cancel()
+        liveSeat = decoder
+        liveSeatJob = serviceScope.launch {
+            while (isActive) {
+                delay(LIVE_SEAT_STEP_MS)
+                try {
+                    decoder.step().forEach { SystemLogger.i("SeatLive", it.describe(decoder.newestRowMs ?: it.endMs)) }
+                } catch (e: Exception) {
+                    SystemLogger.e("SeatLive", "decoding failed: ${e.message}")
+                }
+            }
+        }
+        "model loaded: ${model.labels.keys.joinToString(",")}; seat ${LiveSpan.seatText(state)}".also { SystemLogger.i("SeatLive", it) }
+    }
+
+    private fun setLiveSeat(text: String?): String {
+        val decoder = liveSeat ?: return "error: no model loaded"
+        if (text == null) return "seat ${LiveSpan.seatText(decoder.occupied)}"
+        val seat = parseSeat(text) ?: return "error: seat must be empty, occupied or unknown"
+        decoder.setOccupied(seat.state)
+        return "seat ${LiveSpan.seatText(seat.state)}".also { SystemLogger.i("SeatLive", "set by the PC: $it") }
+    }
+
+    /** Stops the decoder and deletes the model, so the next service start does not load it again. */
+    private fun unloadSeatModel(): String = synchronized(liveSeatLock) {
+        liveSeatJob?.cancel()
+        liveSeatJob = null
+        liveSeat = null
+        seatModelFile.delete()
+        "model unloaded".also { SystemLogger.i("SeatLive", it) }
+    }
+
+    /** A model left on the phone runs again after a restart, the seat's state unknown until a label tells it. */
+    private fun setupLiveSeat() {
+        serviceScope.launch(Dispatchers.IO) {
+            if (seatModelFile.isFile) loadSeatModel(null)
         }
     }
 
@@ -321,6 +391,7 @@ class SensorService : Service(), SensorEventListener {
         setupRelayTraffic()
         setupSitLearning()
         setupGraphs()
+        setupLiveSeat()
         registerSensors()
         startLocationUpdates()
         cellSignalWatch.start()
@@ -978,6 +1049,7 @@ class SensorService : Service(), SensorEventListener {
                 lastAccel[2] = event.values[2].toDouble()
                 motionSentinel.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], eventMs).forEach(::onMotionAlert)
                 featureBuffer.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], motionSentinel.gravity(), eventMs)
+                if (liveSeat != null) liveSeatFeatures.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], motionSentinel.gravity(), eventMs)
                 sitGraph.onSeated(motionSentinel.isSeated)
                 vibrationPeaks.offer(motionSentinel.vibration)
                 motionSentinel.tiltDegrees?.let(tiltPeaks::offer)
@@ -999,6 +1071,7 @@ class SensorService : Service(), SensorEventListener {
             }
             Sensor.TYPE_PRESSURE -> {
                 featureBuffer.onPressure(event.values[0].toDouble())
+                liveSeatFeatures.onPressure(event.values[0].toDouble())
                 motionSentinel.onPressure(event.values[0].toDouble(), eventMs)?.let(::onMotionAlert)
             }
         }
@@ -1353,10 +1426,18 @@ class SensorService : Service(), SensorEventListener {
         const val ACTION_STOP_SERVICE = "com.jd.app.sensor.ACTION_STOP_SERVICE"
         /** Sent by a tap on the restart notification (ISSUE-NOV8.103-O60). */
         const val ACTION_RESTORE_ACCESS = "com.jd.app.sensor.ACTION_RESTORE_ACCESS"
-        /** Demonstration recording from the PC (ISSUE-DEC1.6-O188): extras `cmd` = start or save, `name`. */
+        /**
+         * Demonstration recording and the live seat decoder from the PC (ISSUE-DEC1.6-O188): extras `cmd` = start or
+         * save (`name`), model (load the pushed model; `seat`), seat (set the seat's state; without `seat`: read it),
+         * unload (stop and delete the model); `seat` = empty, occupied or unknown.
+         */
         const val DEMO_ACTION = "com.jd.app.sensor.DEMO_RECORD"
         const val DEMO_EXTRA_COMMAND = "cmd"
         const val DEMO_EXTRA_NAME = "name"
+        const val DEMO_EXTRA_SEAT = "seat"
+        /** Pushed by TESTS/push_seat_model.ps1 into the app's external files, `models/`. */
+        const val SEAT_MODEL_FILE = "seat_model.json"
+        private const val LIVE_SEAT_STEP_MS = 1_000L
         private const val RESTART_NOTIFICATION_ID = 2 // The foreground service notification is 1.
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
         private const val SETUP_STATUS_CHECK_MS = 30_000L

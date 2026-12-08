@@ -97,7 +97,8 @@ tasks.test {
         rootProject.file("core-network/build.gradle.kts"),
         rootProject.file("core-ui/build.gradle.kts"),
         rootProject.file("core-shared/build.gradle.kts"),
-        rootProject.file("TESTS/record_demo.ps1")
+        rootProject.file("TESTS/record_demo.ps1"),
+        rootProject.file("TESTS/push_seat_model.ps1")
     ).withPropertyName("trackingDocuments").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 

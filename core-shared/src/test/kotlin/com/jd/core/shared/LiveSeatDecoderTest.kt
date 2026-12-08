@@ -1,0 +1,116 @@
+package com.jd.core.shared
+
+import com.jd.core.shared.MotionLabel.SIT
+import com.jd.core.shared.MotionLabel.STAND_UP
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+/** ISSUE-DEC1.6-O188: the seat's models as a file, and the live decoder on rows arriving one by one. */
+class LiveSeatDecoderTest {
+    private val hardTakes = HardDryRunTakes.session1 + HardDryRunTakes.session2
+    private val hardModel by lazy { SequenceTrainer.train(hardTakes).model }
+
+    @Test
+    fun `a model read back from its file decodes the same`() {
+        val model = SequenceTrainer.train(DryRunTakes.session1).model
+        val back = SeatModelFile.decode(SeatModelFile.encode(model))
+        assertEquals(model.labels.keys, back.labels.keys)
+        DryRunTakes.session1.forEach { take ->
+            val start = SeatOccupancy.before(take.annotation.first())
+            assertEquals(take.name, model.decode(take.samples, start), back.decode(take.samples, start))
+        }
+    }
+
+    @Test
+    fun `a model file of another version, label or size is refused`() {
+        val text = SeatModelFile.encode(SequenceTrainer.train(DryRunTakes.session1).model)
+        assertThrows(IllegalArgumentException::class.java) { SeatModelFile.decode(text.replace("\"version\": 1", "\"version\": 2")) }
+        assertThrows(IllegalArgumentException::class.java) { SeatModelFile.decode(text.replace("\"SIT\"", "\"SITS\"")) }
+        assertThrows(IllegalArgumentException::class.java) { SeatModelFile.decode(text.replaceFirst("\"median\": [", "\"median\": [ 1.0,")) }
+        assertThrows(IllegalArgumentException::class.java) { SeatModelFile.decode("{}") }
+    }
+
+    /**
+     * All the hard takes one after the other, over 14 minutes, the long seated take last: the 1 min window slides
+     * and the seat's state is carried across it. Every sit and stand-up is reported once, in order, none extra.
+     */
+    @Test
+    fun `live rows of the hard takes keep every seat change, each once`() {
+        val ordered = hardTakes.filter { it.name != "HL01" } + hardTakes.single { it.name == "HL01" }
+        val decoder = LiveSeatDecoder(hardModel, startOccupied = false)
+        val reported = stream(decoder, join(ordered))
+        val expected = ordered.flatMap { RecordingEvaluation.seatChanges(it.annotation) }
+        assertEquals(expected, reported.mapNotNull { it.label }.filter { it == SIT || it == STAND_UP })
+        assertEquals(true, decoder.occupied)
+        reported.zipWithNext().forEach { (a, b) -> assertTrue("$a then $b", b.startMs >= a.startMs && b.endMs > a.endMs) }
+    }
+
+    @Test
+    fun `an unknown start state is learned from the labels`() {
+        val take = HardDryRunTakes.session1.first()
+        val decoder = LiveSeatDecoder(hardModel, startOccupied = null)
+        assertNull(decoder.occupied)
+        val reported = stream(decoder, take.samples)
+        assertEquals(listOf(SIT, STAND_UP), RecordingEvaluation.seatChanges(reported.mapNotNull { it.label }))
+        assertEquals(false, decoder.occupied)
+        assertEquals(true, reported.single { it.label == SIT }.occupiedAfter)
+    }
+
+    @Test
+    fun `a state set from outside drops the rows before it`() {
+        val take = HardDryRunTakes.session1.first()
+        val decoder = LiveSeatDecoder(hardModel, startOccupied = false)
+        take.samples.take(200).forEach(decoder::onRow)
+        decoder.setOccupied(true)
+        assertNull(decoder.newestRowMs)
+        assertEquals(emptyList<LiveSpan>(), decoder.step())
+        assertEquals(true, decoder.occupied)
+    }
+
+    @Test
+    fun `nothing is reported within the lag`() {
+        val decoder = LiveSeatDecoder(hardModel, startOccupied = false, lagMs = 5_000)
+        HardDryRunTakes.session1.first().samples.take(45).forEach(decoder::onRow)
+        assertEquals(emptyList<LiveSpan>(), decoder.step())
+    }
+
+    @Test
+    fun `the feature buffer hands each new row on`() {
+        val got = ArrayList<FeatureSample>()
+        val buffer = FeatureBuffer(capacity = 1, periodMs = 100) { got += it }
+        var t = 0L
+        while (t < 1_010) { buffer.onAccelerometer(0.0, 0.0, 9.8, doubleArrayOf(0.0, 0.0, 9.8), t); t += 10 }
+        assertEquals((0L..900L step 100).toList(), got.map { it.timeMs })
+        assertFalse(got.any { abs(it.energy) > 1e-9 })
+    }
+
+    /** Rows fed one by one with a step each second, then 10 s of the last take's calm so its end settles. */
+    private fun stream(decoder: LiveSeatDecoder, samples: List<FeatureSample>): List<LiveSpan> {
+        val tail = samples.takeLast(20)
+        val padded = samples + (1..5).flatMap { round ->
+            tail.mapIndexed { i, s -> s.copy(timeMs = samples.last().timeMs + (round - 1) * 2_000L + (i + 1) * 100L) }
+        }
+        val reported = ArrayList<LiveSpan>()
+        padded.forEachIndexed { i, s ->
+            decoder.onRow(s)
+            if (i % 10 == 9) reported += decoder.step()
+        }
+        return reported
+    }
+
+    /** Takes end to end in time, each one's tilt continuing from the one before (no jump where they meet). */
+    private fun join(takes: List<MotionRecording>): List<FeatureSample> {
+        val result = ArrayList<FeatureSample>()
+        takes.forEach { take ->
+            val timeShift = (result.lastOrNull()?.timeMs ?: -100L) + 100L - take.samples.first().timeMs
+            val tiltShift = (result.lastOrNull()?.tiltDegrees ?: 0.0) - take.samples.first().tiltDegrees
+            take.samples.forEach { result += it.copy(timeMs = it.timeMs + timeShift, tiltDegrees = it.tiltDegrees + tiltShift) }
+        }
+        return result
+    }
+}

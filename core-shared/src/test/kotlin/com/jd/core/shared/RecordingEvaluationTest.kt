@@ -30,6 +30,21 @@ class RecordingEvaluationTest {
         val report = RecordingEvaluation.evaluate(recordings)
         assertTrue(report.summary, report.summary.startsWith("6 recordings, poor fits 0; leave one out: exact 6/6"))
         assertEquals("", report.poorFits)
+        // The models trained on all of them, for the Sensor's live decoder.
+        assertEquals(setOf(SIT, SHIFT, STAND_UP), SeatModelFile.decode(report.model).labels.keys)
+    }
+
+    @Test
+    fun `push_seat_model checks the phone and the Sensor version before it pushes the evaluation's model`() {
+        val script = File("../TESTS/push_seat_model.ps1").readText(Charsets.UTF_8)
+        val push = script.indexOf("adb -s \$Serial push")
+        assertTrue("model file named as the evaluation writes it", script.contains("RECORDINGS\\${RecordingEvaluation.MODEL_FILE}"))
+        assertTrue("phone checked before the push", script.indexOf("get-state") in 0 until push)
+        assertTrue("Sensor version checked before the push", script.indexOf("versionCode=") in 0 until push)
+        // The minimum is a Sensor with the live decoder (Dec8.9, version code 290) or later.
+        val min = Regex("minSensorCode = (\\d+)").find(script)!!.groupValues[1].toInt()
+        assertTrue("minimum at least Dec8.9", min >= 290)
+        assertTrue("push checked", script.indexOf("\$LASTEXITCODE", push) > push)
     }
 
     @Test

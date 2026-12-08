@@ -6,11 +6,14 @@ import java.util.Locale
 /**
  * Offline evaluation of the annotated demonstrations in RECORDINGS/ (ISSUE-DEC1.6-O188), run by
  * TESTS/evaluate_recordings.ps1: training on all of them (poor fits shown for checking), then each one decoded by
- * the models of the others, its found labels compared in order with its annotation.
+ * the models of the others, its found labels compared in order with its annotation. The models trained on all of them
+ * are written for the Sensor's live decoder ([SeatModelFile], TESTS/push_seat_model.ps1).
  */
 object RecordingEvaluation {
-    /** [html]: every take's timeline ([TakeTimeline]). */
-    class Report(val summary: String, val poorFits: String, val text: String, val html: String = "")
+    const val MODEL_FILE = "seat_model.json"
+
+    /** [html]: every take's timeline ([TakeTimeline]); [model]: the models trained on all takes ([SeatModelFile]). */
+    class Report(val summary: String, val poorFits: String, val text: String, val html: String = "", val model: String = "")
 
     fun load(dir: File): List<MotionRecording> =
         (dir.listFiles { f -> f.isFile && f.extension == "csv" } ?: emptyArray())
@@ -65,7 +68,7 @@ object RecordingEvaluation {
             Locale.US, "%d recordings, poor fits %d; leave one out: exact %d/%d, found %.0f%% of the labels, %.0f%% of the found right; seat changes right in %d/%d",
             recordings.size, poorCount, exact, recordings.size, percent(common, annotated), percent(common, found), seatRight, recordings.size
         )
-        return Report(summary, poor.toString(), "$summary\n\n$text", html)
+        return Report(summary, poor.toString(), "$summary\n\n$text", html, SeatModelFile.encode(full.model, periodMs))
     }
 
     /**
@@ -104,6 +107,7 @@ fun main(args: Array<String>) {
     if (dir.isDirectory) {
         File(dir, "evaluation.txt").writeText(report.text, Charsets.UTF_8)
         if (report.html.isNotEmpty()) File(dir, "timelines.html").writeText(report.html, Charsets.UTF_8)
+        if (report.model.isNotEmpty()) File(dir, RecordingEvaluation.MODEL_FILE).writeText(report.model, Charsets.UTF_8)
     }
     if (report.poorFits.isNotEmpty()) print("Check these alignments:\n\n${report.poorFits}")
     println(report.summary)
