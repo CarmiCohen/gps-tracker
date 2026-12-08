@@ -73,6 +73,46 @@ class LiveSeatDecoderTest {
     }
 
     @Test
+    fun `a paused decoder forgets the state and ignores rows`() {
+        val take = HardDryRunTakes.session1.first()
+        val decoder = LiveSeatDecoder(hardModel, startOccupied = true)
+        take.samples.take(200).forEach(decoder::onRow)
+        assertTrue(decoder.pause())
+        assertFalse(decoder.pause())
+        assertTrue(decoder.paused)
+        assertNull(decoder.occupied)
+        assertNull(decoder.newestRowMs)
+        assertEquals(emptyList<LiveSpan>(), stream(decoder, take.samples))
+        assertNull(decoder.newestRowMs)
+        assertNull(decoder.occupied)
+    }
+
+    @Test
+    fun `a resumed decoder starts unknown and learns the state from the labels`() {
+        val take = HardDryRunTakes.session1.first()
+        val decoder = LiveSeatDecoder(hardModel, startOccupied = true)
+        decoder.pause()
+        assertTrue(decoder.resume())
+        assertFalse(decoder.resume())
+        assertFalse(decoder.paused)
+        assertNull(decoder.occupied)
+        val reported = stream(decoder, take.samples)
+        assertEquals(listOf(SIT, STAND_UP), RecordingEvaluation.seatChanges(reported.mapNotNull { it.label }))
+        assertEquals(false, decoder.occupied)
+    }
+
+    @Test
+    fun `a state set while paused holds from the resume`() {
+        val decoder = LiveSeatDecoder(hardModel, startOccupied = null)
+        decoder.pause()
+        decoder.setOccupied(false)
+        assertTrue(decoder.paused)
+        assertNull(decoder.occupied)
+        decoder.resume()
+        assertEquals(false, decoder.occupied)
+    }
+
+    @Test
     fun `nothing is reported within the lag`() {
         val decoder = LiveSeatDecoder(hardModel, startOccupied = false, lagMs = 5_000)
         HardDryRunTakes.session1.first().samples.take(45).forEach(decoder::onRow)

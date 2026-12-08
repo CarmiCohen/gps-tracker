@@ -244,8 +244,8 @@ class SensorService : Service(), SensorEventListener {
     private var liveSeatJob: Job? = null // Under liveSeatLock.
     private val liveSeatLock = Any()
     private val liveSeatFeatures = FeatureBuffer(capacity = 1) { row ->
+        positionWatch?.let { watch -> watch.onRow(row)?.let { onPositionChange(it, watch.limitDegrees) } }
         liveSeat?.onRow(row)
-        positionWatch?.let { watch -> watch.onRow(row)?.let { SystemLogger.w("SeatLive", it.describe(watch.limitDegrees)) } }
     }
     // Whether the phone still lies where the seat's examples were recorded; the live rows' tilt is measured from there.
     @Volatile private var positionWatch: PositionWatch? = null
@@ -295,9 +295,20 @@ class SensorService : Service(), SensorEventListener {
         "model loaded: ${model.labels.keys.joinToString(",")}; seat ${LiveSpan.seatText(state)}; $where".also { SystemLogger.i("SeatLive", it) }
     }
 
+    /**
+     * The seat's examples fit only the position they were recorded in: a phone moved away pauses the decoder (its
+     * state unknown) and tells the Monitors through the event log; back in place, it decodes again.
+     */
+    private fun onPositionChange(change: PositionWatch.Change, limitDegrees: Double) {
+        SystemLogger.w("SeatLive", change.describe(limitDegrees))
+        if (liveSeat?.follow(change) != true) return
+        if (change.moved) eventLog.record(EventLevel.WARNING, "$PHONE_MOVED_EVENT; put it back or record the seat again")
+        else eventLog.record(EventLevel.INFO, PHONE_BACK_EVENT)
+    }
+
     private fun setLiveSeat(text: String?): String {
         val decoder = liveSeat ?: return "error: no model loaded"
-        if (text == null) return "seat ${LiveSpan.seatText(decoder.occupied)}${if (positionWatch?.moved == true) "; phone moved, re-record the seat" else ""}"
+        if (text == null) return "seat ${LiveSpan.seatText(decoder.occupied)}${if (decoder.paused) "; phone moved, decoding paused: put it back or re-record the seat" else ""}"
         val seat = parseSeat(text) ?: return "error: seat must be empty, occupied or unknown"
         decoder.setOccupied(seat.state)
         return "seat ${LiveSpan.seatText(seat.state)}".also { SystemLogger.i("SeatLive", "set by the PC: $it") }
@@ -1455,6 +1466,9 @@ class SensorService : Service(), SensorEventListener {
         /** Pushed by TESTS/push_seat_model.ps1 into the app's external files, `models/`. */
         const val SEAT_MODEL_FILE = "seat_model.json"
         private const val LIVE_SEAT_STEP_MS = 1_000L
+        /** Events on the Monitors' list when the phone leaves, or returns to, the position the seat was recorded in. */
+        const val PHONE_MOVED_EVENT = "Sit learning: phone moved from where the seat was recorded, seat decoding paused"
+        const val PHONE_BACK_EVENT = "Sit learning: phone back where the seat was recorded, seat decoding resumed"
         private const val RESTART_NOTIFICATION_ID = 2 // The foreground service notification is 1.
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
         private const val SETUP_STATUS_CHECK_MS = 30_000L

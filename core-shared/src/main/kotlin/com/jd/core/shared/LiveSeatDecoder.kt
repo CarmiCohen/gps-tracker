@@ -82,6 +82,7 @@ data class LiveSpan(val label: MotionLabel?, val startMs: Long, val endMs: Long,
  * offline decoder, starting from the seat's state at the window's start, and reports the spans that ended at least
  * [lagMs] before the newest row: by then later rows rarely move them. A sit or stand-up changes the carried state;
  * a quiet label tells it too ([SeatOccupancy]), so an unknown start state is learned from the first label that implies it.
+ * While [paused] (the phone moved from where the examples were recorded) rows are ignored and the state is unknown.
  * [onRow] runs on the sensor thread, [step] on one worker thread.
  */
 class LiveSeatDecoder(
@@ -99,13 +100,18 @@ class LiveSeatDecoder(
     /** Raised by [setOccupied], so a step decoded before it does not report. */
     private var generation = 0
 
-    val occupied: Boolean? @Synchronized get() = changes.last().second
+    /** Not decoding: the seat's examples do not fit the phone's present position. */
+    @Volatile var paused = false
+        private set
+
+    val occupied: Boolean? @Synchronized get() = if (paused) null else changes.last().second
 
     /** The newest row's time, the clock of the spans' times. */
     val newestRowMs: Long? @Synchronized get() = rows.lastOrNull()?.timeMs
 
     @Synchronized
     fun onRow(sample: FeatureSample) {
+        if (paused) return
         rows.addLast(sample)
         while (rows.first().timeMs <= sample.timeMs - windowMs) rows.removeFirst()
     }
@@ -113,6 +119,34 @@ class LiveSeatDecoder(
     /** The seat's state from now on, e.g. told by the PC: the rows so far are dropped, so nothing before it is decoded against it. */
     @Synchronized
     fun setOccupied(state: Boolean?) {
+        reset(state)
+    }
+
+    /**
+     * Stops decoding until [resume]: the rows so far are dropped (the move's own rows among them) and the state is
+     * forgotten, since the seat may change unseen meanwhile. Returns false when already paused.
+     */
+    @Synchronized
+    fun pause(): Boolean {
+        if (paused) return false
+        reset(null)
+        paused = true
+        return true
+    }
+
+    /** Decodes again from the next row, the state unknown until a label tells it (or as set while paused). */
+    @Synchronized
+    fun resume(): Boolean {
+        if (!paused) return false
+        reset(changes.last().second)
+        paused = false
+        return true
+    }
+
+    /** A [PositionWatch]'s change: paused while the phone is away from the recorded position. False when no change. */
+    fun follow(change: PositionWatch.Change): Boolean = if (change.moved) pause() else resume()
+
+    private fun reset(state: Boolean?) {
         rows.clear()
         changes.clear()
         changes += Long.MIN_VALUE to state

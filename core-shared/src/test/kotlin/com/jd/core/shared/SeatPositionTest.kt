@@ -102,6 +102,31 @@ class SeatPositionTest {
     }
 
     @Test
+    fun `the live decoder pauses while the phone is moved and resumes back in place`() {
+        val watch = PositionWatch(limitDegrees = 3.0)
+        val decoder = LiveSeatDecoder(SequenceTrainer.train(DryRunTakes.session1).model, startOccupied = true)
+        fun live(fromMs: Long, seconds: Int, tilt: Double): List<Boolean> {
+            val followed = ArrayList<Boolean>()
+            for (i in 0 until seconds * 10) {
+                val r = row(fromMs + i * 100L, tilt)
+                watch.onRow(r)?.let { followed += decoder.follow(it) }
+                decoder.onRow(r)
+            }
+            return followed
+        }
+        assertTrue(live(0, 12, 0.3).isEmpty())
+        assertEquals(true, decoder.occupied)
+        assertEquals(listOf(true), live(12_000, 15, 20.0))
+        assertTrue(decoder.paused)
+        assertNull(decoder.occupied)
+        assertNull(decoder.newestRowMs)
+        assertEquals(listOf(true), live(27_000, 15, 0.3))
+        assertFalse(decoder.paused)
+        assertNull(decoder.occupied)
+        assertNotNull(decoder.newestRowMs)
+    }
+
+    @Test
     fun `a window cut by a sensor pause is not yet settled`() {
         val watch = PositionWatch(limitDegrees = 3.0)
         assertTrue(feed(watch, 0, 3) { 40.0 }.isEmpty())
