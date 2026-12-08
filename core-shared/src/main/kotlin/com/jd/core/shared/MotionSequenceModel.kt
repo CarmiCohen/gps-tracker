@@ -63,25 +63,30 @@ class SeatModel(val scale: SeatScale, val background: RowGaussian, val labels: M
         return spans(graph, path, obs)
     }
 
-    internal fun observe(samples: List<FeatureSample>) = MotionRowFeatures.splitGain(scale.apply(MotionRowFeatures.raw(samples)))
+    /** Rows in time, null where sensor delivery paused ([MotionRowFeatures.grid]); spans count rows in this grid. */
+    internal fun observe(samples: List<FeatureSample>) =
+        MotionRowFeatures.splitGain(scale.apply(MotionRowFeatures.raw(MotionRowFeatures.grid(samples))))
 
     internal class Alignment(val graph: SequenceGraph, val path: IntArray)
 
-    internal fun alignScaled(obs: List<DoubleArray>, sequence: List<MotionLabel>): Alignment? {
+    internal fun alignScaled(obs: List<DoubleArray?>, sequence: List<MotionLabel>): Alignment? {
         if (sequence.isEmpty() || sequence.any { it !in labels }) return null
         val graph = SequenceGraph.forced(sequence.map { labels.getValue(it) }, background)
         return SequenceGraph.viterbi(graph, obs)?.let { Alignment(graph, it) }
     }
 
-    private fun spans(graph: SequenceGraph, path: IntArray, obs: List<DoubleArray>): List<LabelSpan> {
+    private fun spans(graph: SequenceGraph, path: IntArray, obs: List<DoubleArray?>): List<LabelSpan> {
         val result = ArrayList<LabelSpan>()
         var start = 0
         for (t in 1..path.size) {
             if (t == path.size || graph.startsNewSpan(path[t - 1], path[t])) {
                 val node = graph.nodes[path[start]]
-                var ratio = 0.0
-                for (r in start until t) ratio += graph.nodes[path[r]].gaussian.logDensity(obs[r]) - background.logDensity(obs[r])
-                result += LabelSpan(node.label, start, t, ratio / (t - start))
+                var ratio = 0.0; var seen = 0
+                for (r in start until t) {
+                    val row = obs[r] ?: continue
+                    ratio += graph.nodes[path[r]].gaussian.logDensity(row) - background.logDensity(row); seen++
+                }
+                result += LabelSpan(node.label, start, t, if (seen == 0) 0.0 else ratio / seen)
                 start = t
             }
         }
@@ -214,13 +219,16 @@ internal class SequenceGraph(
             return SequenceGraph(b.nodes, start, end, b.arcs)
         }
 
+        /** A missing row is equally likely in every state: only the durations decide its node. */
+        private fun emission(node: Node, row: DoubleArray?) = if (row == null) 0.0 else node.gaussian.logDensity(row)
+
         /** The most likely node per row, or null when no path reaches an end node. */
-        fun viterbi(graph: SequenceGraph, obs: List<DoubleArray>): IntArray? {
+        fun viterbi(graph: SequenceGraph, obs: List<DoubleArray?>): IntArray? {
             val n = graph.nodes.size
             val rows = obs.size
             if (rows == 0) return null
             val back = Array(rows) { IntArray(n) }
-            var prev = DoubleArray(n) { j -> graph.start[j] + graph.nodes[j].gaussian.logDensity(obs[0]) }
+            var prev = DoubleArray(n) { j -> graph.start[j] + emission(graph.nodes[j], obs[0]) }
             for (t in 1 until rows) {
                 val cur = DoubleArray(n) { NEG }
                 for (j in 0 until n) {
@@ -230,7 +238,7 @@ internal class SequenceGraph(
                         if (v > best) { best = v; arg = arc.from }
                     }
                     if (arg >= 0) {
-                        cur[j] = best + graph.nodes[j].gaussian.logDensity(obs[t])
+                        cur[j] = best + emission(graph.nodes[j], obs[t])
                         back[t][j] = arg
                     }
                 }
@@ -274,12 +282,13 @@ object SequenceTrainer {
     fun train(recordings: List<MotionRecording>): TrainingResult {
         val usable = recordings.filter { it.samples.isNotEmpty() && it.annotation.isNotEmpty() }
         require(usable.isNotEmpty()) { "no annotated recording" }
-        val raw = usable.map { MotionRowFeatures.raw(it.samples) }
+        val grids = usable.map { MotionRowFeatures.grid(it.samples) }
+        val raw = grids.map { MotionRowFeatures.raw(it) }
         val scale = SeatScale.fit(raw.flatten())
         val obs = raw.map { MotionRowFeatures.splitGain(scale.apply(it)) }
-        val background = RowGaussian.fit(obs.flatten())!!
+        val background = RowGaussian.fit(obs.flatten().filterNotNull())!!
 
-        var model = SeatModel(scale, background, initialModels(usable, obs, background))
+        var model = SeatModel(scale, background, initialModels(usable, grids, obs, background))
         var previous: List<IntArray?>? = null
         var iterations = 0
         while (iterations < MAX_ITERATIONS) {
@@ -296,13 +305,16 @@ object SequenceTrainer {
 
     private infix fun IntArray?.contentEqualsNullable(other: IntArray?) = this?.contentEquals(other) ?: (other == null)
 
-    private fun initialModels(recordings: List<MotionRecording>, obs: List<List<DoubleArray>>, background: RowGaussian): Map<MotionLabel, LabelModel> {
+    private fun initialModels(
+        recordings: List<MotionRecording>, grids: List<List<FeatureSample?>>, obs: List<List<DoubleArray?>>, background: RowGaussian
+    ): Map<MotionLabel, LabelModel> {
         val activeRows = ArrayList<DoubleArray>(); val quietRows = ArrayList<DoubleArray>()
         val activeLengths = ArrayList<Int>(); val quietLengths = ArrayList<Int>()
-        recordings.forEachIndexed { i, rec ->
-            MotionSegmenter.split(rec.samples).forEach { seg ->
-                val rows = obs[i].subList(seg.startRow, seg.endRow)
-                if (seg.active) { activeRows += rows; activeLengths += rows.size } else { quietRows += rows; quietLengths += rows.size }
+        grids.forEachIndexed { i, grid ->
+            MotionSegmenter.split(grid).forEach { seg ->
+                val span = obs[i].subList(seg.startRow, seg.endRow)
+                val rows = span.filterNotNull()
+                if (seg.active) { activeRows += rows; activeLengths += span.size } else { quietRows += rows; quietLengths += span.size }
             }
         }
         val active = RowGaussian.fit(activeRows) ?: background
@@ -338,20 +350,22 @@ object SequenceTrainer {
         return codes
     }
 
-    private fun reestimate(old: Map<MotionLabel, LabelModel>, obs: List<List<DoubleArray>>, codes: List<IntArray?>): Map<MotionLabel, LabelModel> =
+    /** A missing row counts for a state's duration, not for its Gaussian. */
+    private fun reestimate(old: Map<MotionLabel, LabelModel>, obs: List<List<DoubleArray?>>, codes: List<IntArray?>): Map<MotionLabel, LabelModel> =
         old.mapValues { (label, model) ->
             val states = model.states.indices.map { s ->
                 val code = label.ordinal * 16 + s
-                val rows = ArrayList<DoubleArray>(); var visits = 0
+                val rows = ArrayList<DoubleArray>(); var duration = 0; var visits = 0
                 codes.forEachIndexed { i, c ->
                     if (c == null) return@forEachIndexed
                     for (t in c.indices) if (c[t] == code) {
-                        rows += obs[i][t]
+                        obs[i][t]?.let { rows += it }
+                        duration++
                         if (t == 0 || c[t - 1] != code) visits++
                     }
                 }
                 val gaussian = RowGaussian.fit(rows) ?: model.states[s]
-                val stay = if (visits == 0) model.stay[s] else stayFor(rows.size.toDouble() / visits)
+                val stay = if (visits == 0) model.stay[s] else stayFor(duration.toDouble() / visits)
                 gaussian to stay
             }
             LabelModel(label, states.map { it.first }, DoubleArray(states.size) { states[it].second })

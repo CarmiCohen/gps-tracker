@@ -3,21 +3,21 @@
 *The one file read at a session's start. One line per item; full texts in `DOCS/issue_details.md` (standing decisions at its top, then one section per ID: read only what is needed), device and build procedures in `DOCS/operational_notes.md`, what each version did in its commit message (`git log`).*
 
 ## ▶️ Resumption State
-- **Git**: every version up to Dec8.4 committed, tagged and pushed; relay v6.051 (`35ddd05`).
+- **Git**: every version up to Dec8.5 committed, tagged and pushed; relay v6.051 (`35ddd05`).
 - **Relay**: live since 2026-12-01, v6.051 since 2026-12-03 (traffic meter, O166), `push: on`; Render free plan 5 GB a month (46 MB used by 2026-12-03).
 - **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only (about 1190). Build troubles: `DOCS/operational_notes.md`.
 - **Release builds**: R8 on in both apps since Dec2.13 (keep files `app-*/proguard-rules.pro`); a library failing only in release usually needs a keep rule there.
 - **Phones**: A15 (`R58X40GV2AR`): release (R8) Sensor Dec7.6 (`T`, Unrestricted, CAMERA granted by `pm grant`; after an install open the Sensor app for the camera type; Dec7.7 not yet installed: the A15 left adb at 21:10), debug Monitor Dec7.4 (`V`, follows `T`; database v5; uninstall before a Two-phone test; daily trail folder Download/GPS-Tracker picked, `2026-W49/` holds test days Dec05 and Dec06). Dec7.4 changed the graph wire: the S21FE's Monitor Dec4.0 gets no Sitting, Distance or per-second data from this Sensor until it is updated. S21FE (`R5CRC14PG4F`, personal use: check `com.jd.app.monitor` in front inside the same `adb shell` command as the taps): release (R8) Monitor Dec4.0 (`Appear on top` allowed), ID `V3`, follows `T` (do not re-pair), placement `Chair`, one Home Point, radius 150 m, Silent off (since Dec4.0 Silent stops only the siren: alarms are still raised and recorded), Power alert on, full-screen alarms and DND access granted. With both connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: never `connectedDebugAndroidTest`; `am instrument` with `HiltTestRunner` (`DOCS/operational_notes.md`).
 
-## 🟢 Status: PASSED (Dec8.4)
-Last version: Dec8.4, O188 session 1 rehearsed on synthetic takes (0/5, now 5/5): the decoder follows the seat's state (empty or occupied) and the acceleration sizes become a gain plus a shape; PC only, no phone. Details: `git log`.
+## 🟢 Status: PASSED (Dec8.5)
+Last version: Dec8.5, O188 session 2 planned (`TESTS/record_session2.txt`) and rehearsed with session 1 on synthetic takes (13/13, no model change); a pause in sensor delivery becomes missing rows the models skip; PC only, no phone. Details: `git log`.
 
 ## 🎯 Next Resumption Focus
 0. Row 102, O187: install Dec8.3 (includes Dec7.7 and the O188 recording fixes) on the A15 when it is back on adb (`/effort low`); then with the user at the A15: office light, light off, light on in the dark, screen off (details).
 1. Row 73, O133 (`/effort low`): 265.2's outage over a day (the A15 in airplane mode with the Sensor running for over 24 h, then the S21FE's `REV_Backfill` `Requested` line).
 2. Row 105, O210 (`/effort medium`): Phone Setup review, the Monitor's page on the S21FE, then the Sensor's on the A15.
-3. Row 104, O188: with Dec8.3 or later on the A15 (phone on the chair's frame), session 1 of `TESTS/record_session1.txt` (about 5 min, `/effort low`), then `TESTS/evaluate_recordings.ps1` (`/effort high` if the label models need rethinking); a longer session only if it goes well.
+3. Row 104, O188: with Dec8.3 or later on the A15 (phone on the chair's frame), session 1 of `TESTS/record_session1.txt` (about 5 min, `/effort low`), then `TESTS/evaluate_recordings.ps1` (`/effort high` if the label models need rethinking); session 2 (`TESTS/record_session2.txt`, about 8 min) only if it goes well.
 5. Chapters with the S21FE: 274.2 (reboot consent), 268.2 (a tap outside); O112 after the user's notes.
 6. Chapter 270.2 (O16) with the user and the relay.
 7. Chapters 280.2 and 281.2 (`/effort low`): the new SPAN dialog, and the Siren / Red alert screen checkboxes with an inhibited light, on the phones, with the next Monitor install (and a Sensor install for its `Inhibited` texts).
@@ -35,7 +35,7 @@ Take one item at a time and display it before fixing it (Rule 1); read its secti
 | 81 | ISSUE-NOV25.22-O148 | Live audio or video, playback | Very low (confirmed 2026-12-08); discussion only |
 | 85 | ISSUE-NOV25.22-O152 | English or Hebrew (RTL) | Deferred (user 2026-12-07); very low |
 | 102 | ISSUE-DEC1.3-O187 | Light sensor stuck at 0 lx: the camera as a second light meter; phases 1 and 2 done, install and light tests left | `/effort high`; the user at the A15 |
-| 104 | ISSUE-DEC1.6-O188 | Sit detection umbrella (O150, O155, O163, O173): ML sequence learning and identification by annotated examples, the sit first; recording mode (Dec8.0), label models (Dec8.1), recording plan (Dec8.2), review (Dec8.3) and dry run (Dec8.4) done, session 1 next; Graphs' Sitting panel | `/effort high`; design discussion first; the user on a chair, later a parked car |
+| 104 | ISSUE-DEC1.6-O188 | Sit detection umbrella (O150, O155, O163, O173): ML sequence learning and identification by annotated examples, the sit first; recording mode (Dec8.0), label models (Dec8.1), recording plan (Dec8.2), review (Dec8.3), dry run (Dec8.4), session 2 plan and sensor pauses (Dec8.5) done, session 1 next; Graphs' Sitting panel | `/effort high`; design discussion first; the user on a chair, later a parked car |
 | 105 | ISSUE-DEC7.5-O210 | Phone Setup review by role: Monitor page on the S21FE, then Sensor page; each item checked, text corrected, how to make it green | The user at the S21FE; A15 for the Sensor page |
 
 ## Open Gaps

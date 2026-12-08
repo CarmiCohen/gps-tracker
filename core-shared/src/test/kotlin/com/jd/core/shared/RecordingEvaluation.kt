@@ -23,7 +23,9 @@ object RecordingEvaluation {
         val text = StringBuilder()
         val poor = StringBuilder()
         full.recordings.forEach { a ->
-            val block = "${a.recording.name}: ${a.recording.annotation.joinToString(",")}${if (a.poorFit) "  POOR FIT" else ""}\n" +
+            val missing = MotionRowFeatures.missingRows(a.recording.samples)
+            val pause = if (missing > 0) String.format(Locale.US, "  SENSOR PAUSED %.1f s", missing * periodMs / 1000.0) else ""
+            val block = "${a.recording.name}: ${a.recording.annotation.joinToString(",")}${if (a.poorFit) "  POOR FIT" else ""}$pause\n" +
                 (a.spans?.let { MotionTimeline.format(it, periodMs) } ?: "  too short for these labels") + "\n\n"
             text.append(block)
             if (a.poorFit) poor.append(block)

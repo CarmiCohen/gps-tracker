@@ -65,17 +65,44 @@ object FeatureCsv {
 /**
  * Per-row observations for the sequence models (ISSUE-DEC1.6-O188). Only sizes, never signs, so a
  * movement that begins up or down gives the same row; tilt and pressure as their change since the last row.
+ * A missing row (null, a pause in sensor delivery) stays null: the models skip it.
  */
 object MotionRowFeatures {
     const val ENERGY = 0
     const val TILT_STEP = 5
     const val SIZE = 7
+    const val PERIOD_MS = 100L
 
-    fun raw(samples: List<FeatureSample>): List<DoubleArray> = samples.mapIndexed { i, s ->
-        val prev = if (i > 0) samples[i - 1] else s
+    /**
+     * One row per [periodMs] in time: a pause in sensor delivery becomes missing (null) rows, so a row's index stays
+     * its time and the rows on either side of the pause are not joined. Rows a little over a period apart (the
+     * accelerometer's own timing) are not a pause.
+     */
+    fun grid(samples: List<FeatureSample>, periodMs: Long = PERIOD_MS): List<FeatureSample?> {
+        val result = ArrayList<FeatureSample?>(samples.size)
+        samples.forEachIndexed { i, s ->
+            if (i > 0) repeat(missingBetween(samples[i - 1].timeMs, s.timeMs, periodMs)) { result += null }
+            result += s
+        }
+        return result
+    }
+
+    fun missingRows(samples: List<FeatureSample>, periodMs: Long = PERIOD_MS): Int =
+        (1 until samples.size).sumOf { missingBetween(samples[it - 1].timeMs, samples[it].timeMs, periodMs) }
+
+    private fun missingBetween(beforeMs: Long, afterMs: Long, periodMs: Long): Int =
+        (Math.round((afterMs - beforeMs).toDouble() / periodMs) - 1).toInt().coerceAtLeast(0)
+
+    /** Tilt and pressure steps after a missing stretch are measured from the last row before it. */
+    fun raw(samples: List<FeatureSample?>): List<DoubleArray?> {
+        var prev: FeatureSample? = null
+        return samples.map { s -> s?.let { row(it, prev ?: it).also { _ -> prev = it } } }
+    }
+
+    private fun row(s: FeatureSample, prev: FeatureSample): DoubleArray {
         val pressureNow = s.pressureHPa
         val pressureBefore = prev.pressureHPa
-        doubleArrayOf(
+        return doubleArrayOf(
             s.energy,
             abs(s.verticalMean),
             abs(s.verticalPeak),
@@ -94,7 +121,8 @@ object MotionRowFeatures {
      * (the shape; the last one is left out, the differences summing to 0). A gentler or stronger movement of the same
      * shape then differs in one value, not in five that a diagonal model would count five times.
      */
-    fun splitGain(scaled: List<DoubleArray>): List<DoubleArray> = scaled.map { r ->
+    fun splitGain(scaled: List<DoubleArray?>): List<DoubleArray?> = scaled.map { r ->
+        if (r == null) return@map null
         val gain = (0 until ACCELERATIONS).sumOf { r[it] } / ACCELERATIONS
         DoubleArray(r.size) { i -> when {
             i == 0 -> gain
@@ -110,11 +138,13 @@ object MotionRowFeatures {
  */
 class SeatScale(val median: DoubleArray, val spread: DoubleArray) {
     /** asinh keeps small differences linear and compresses the large ones of a sharp movement. */
-    fun apply(raw: List<DoubleArray>): List<DoubleArray> =
-        raw.map { r -> DoubleArray(r.size) { asinh((r[it] - median[it]) / spread[it]) } }
+    fun apply(raw: List<DoubleArray?>): List<DoubleArray?> =
+        raw.map { r -> r?.let { DoubleArray(it.size) { d -> asinh((it[d] - median[d]) / spread[d]) } } }
 
     companion object {
-        fun fit(raw: List<DoubleArray>): SeatScale {
+        /** Missing rows are left out. */
+        fun fit(rows: List<DoubleArray?>): SeatScale {
+            val raw = rows.filterNotNull()
             val size = raw.firstOrNull()?.size ?: MotionRowFeatures.SIZE
             val median = DoubleArray(size)
             val spread = DoubleArray(size)
@@ -158,12 +188,13 @@ object MotionSegmenter {
     /** A calm shorter than this between two active stretches belongs to one movement (push, pause, sway). */
     const val MERGE_GAP_ROWS = 5
 
-    fun split(samples: List<FeatureSample>): List<MotionSegment> {
+    /** [samples] as [MotionRowFeatures.grid] gives them; a missing row counts as calm. */
+    fun split(samples: List<FeatureSample?>): List<MotionSegment> {
         val n = samples.size
         if (n == 0) return emptyList()
         val raw = MotionRowFeatures.raw(samples)
-        val energy = robustZ(raw.map { it[MotionRowFeatures.ENERGY] })
-        val tilt = robustZ(raw.map { it[MotionRowFeatures.TILT_STEP] })
+        val energy = robustZ(raw.map { it?.get(MotionRowFeatures.ENERGY) })
+        val tilt = robustZ(raw.map { it?.get(MotionRowFeatures.TILT_STEP) })
         val active = BooleanArray(n)
         var on = false
         for (i in 0 until n) {
@@ -194,9 +225,10 @@ object MotionSegmenter {
         }
     }
 
-    private fun robustZ(values: List<Double>): DoubleArray {
-        val median = SeatScale.median(values)
-        val spread = SeatScale.robustSpread(values, median)
-        return DoubleArray(values.size) { (values[it] - median) / spread }
+    private fun robustZ(values: List<Double?>): DoubleArray {
+        val known = values.filterNotNull()
+        val median = SeatScale.median(known)
+        val spread = SeatScale.robustSpread(known, median)
+        return DoubleArray(values.size) { i -> values[i]?.let { (it - median) / spread } ?: 0.0 }
     }
 }

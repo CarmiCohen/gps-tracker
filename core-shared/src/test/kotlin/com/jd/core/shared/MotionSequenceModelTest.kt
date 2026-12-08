@@ -19,6 +19,18 @@ class MotionSequenceModelTest {
     private fun training(scale: Double = 1.0) = (1..9).map { MotionSynth.demo(100L + it, sequences[it % sequences.size], scale) }
 
     @Test
+    fun `a pause in sensor delivery keeps the timeline and joins nothing`() {
+        val take = DryRunTakes.sitTake("A01", 301, 1.0, 1.0)
+        val paused = take.samples.filterIndexed { i, _ -> i !in 120 until 150 }
+        assertEquals(30, MotionRowFeatures.missingRows(paused))
+        val spans = SequenceTrainer.train(DryRunTakes.session1.drop(1)).model.decode(paused, startOccupied = false)
+        assertEquals(take.annotation, RecordingEvaluation.foundLabels(spans))
+        val standUp = spans.first { it.label == STAND_UP }
+        assertTrue("stand-up at row ${standUp.startRow}, 195 in time", abs(standUp.startRow - 195) <= 3)
+        assertEquals(take.samples.size, spans.last().endRow)
+    }
+
+    @Test
     fun `training finds each annotated movement without being told when`() {
         val result = SequenceTrainer.train(training())
         assertTrue("iterations ${result.iterations}", result.iterations < SequenceTrainer.MAX_ITERATIONS)
@@ -62,7 +74,7 @@ class MotionSequenceModelTest {
     fun `a stronger movement of the same shape changes only the gain`() {
         val row = doubleArrayOf(2.0, 1.0, 3.0, 0.5, 1.5, 0.7, 0.0)
         val stronger = DoubleArray(row.size) { if (it < MotionRowFeatures.ACCELERATIONS) row[it] + 0.8 else row[it] }
-        val (a, b) = MotionRowFeatures.splitGain(listOf(row, stronger))
+        val (a, b) = MotionRowFeatures.splitGain(listOf(row, stronger)).map { it!! }
         assertEquals(1.6 + 0.8, b[0], 1e-9)
         assertEquals(1.6, a[0], 1e-9)
         (1 until row.size).forEach { assertEquals(a[it], b[it], 1e-9) }

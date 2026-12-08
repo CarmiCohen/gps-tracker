@@ -83,5 +83,18 @@ class MotionRecordingTest {
         quiet.zip(loud).forEach { (a, b) -> assertTrue("$a vs $b", abs(a.startRow - b.startRow) <= 1 && abs(a.endRow - b.endRow) <= 1) }
     }
 
+    @Test
+    fun `a pause in sensor delivery becomes missing rows, the accelerometer's own timing does not`() {
+        val base = MotionSynth(1).rest(1).samples[0]
+        val samples = listOf(0L, 100L, 219L, 320L, 2320L, 2420L).mapIndexed { i, t -> base.copy(timeMs = t, tiltDegrees = i.toDouble()) }
+        val grid = MotionRowFeatures.grid(samples)
+        assertEquals(listOf<Long?>(0, 100, 219, 320) + List(19) { null } + listOf<Long?>(2320, 2420), grid.map { it?.timeMs })
+        assertEquals(19, MotionRowFeatures.missingRows(samples))
+        val raw = MotionRowFeatures.raw(grid)
+        assertEquals(19, raw.count { it == null })
+        assertEquals("The tilt step after the pause is from the last row before it", 1.0, raw[23]!![MotionRowFeatures.TILT_STEP], 1e-9)
+        assertEquals(listOf(false), MotionSegmenter.split(grid).map { it.active })
+    }
+
     private fun abs(x: Int) = kotlin.math.abs(x)
 }
