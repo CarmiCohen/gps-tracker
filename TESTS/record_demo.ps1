@@ -1,0 +1,30 @@
+# Records one demonstration on the Sensor phone and pulls it to RECORDINGS/ (ISSUE-DEC1.6-O188).
+# Usage: .\TESTS\record_demo.ps1 -Name sit_01 [-Serial R58X40GV2AR]
+# Start, demonstrate (at most 1 min is kept), press Enter, then annotate the pulled CSV on the PC.
+param(
+    [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9_-]{1,64}$')][string]$Name,
+    [string]$Serial = 'R58X40GV2AR'
+)
+$ErrorActionPreference = 'Stop'
+$action = 'com.jd.app.sensor.DEMO_RECORD'
+$pkg = 'com.jd.app.sensor'
+
+function Send-Demo([string[]]$extra) {
+    $out = adb -s $Serial shell am broadcast -a $action -p $pkg @extra 2>&1 | Out-String
+    if ($out -notmatch 'data="([^"]*)"') { throw "No answer from the Sensor (is its service running?):`n$out" }
+    return $Matches[1]
+}
+
+$started = Send-Demo @('--es', 'cmd', 'start')
+if ($started -ne 'started') { throw $started }
+Write-Host "Recording '$Name' on $Serial. Demonstrate now, then press Enter (the last minute is kept)."
+[void](Read-Host)
+
+$saved = Send-Demo @('--es', 'cmd', 'save', '--es', 'name', $Name)
+if ($saved -notmatch '^saved (.+)$') { throw $saved }
+$remote = $Matches[1]
+
+$dir = Join-Path $PSScriptRoot '..\RECORDINGS'
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+adb -s $Serial pull $remote (Join-Path $dir "$Name.csv") | Out-Null
+Write-Host "Saved RECORDINGS\$Name.csv"

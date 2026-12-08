@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
+import java.io.File
 import kotlin.math.max
 
 /**
@@ -208,6 +209,30 @@ class SensorService : Service(), SensorEventListener {
         }
     }
 
+    // Demonstration recording from the PC over adb (ISSUE-DEC1.6-O188); only the shell holds DUMP.
+    private val featureBuffer = FeatureBuffer()
+    private val demoRecorder by lazy {
+        DemoRecorder(
+            featureBuffer,
+            File(getExternalFilesDir(null) ?: filesDir, "recordings"),
+            mapOf("model" to Build.MODEL, "version" to getAppVersionName(this))
+        )
+    }
+
+    private val demoReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val now = System.currentTimeMillis()
+            val result = when (intent.getStringExtra(DEMO_EXTRA_COMMAND)) {
+                "start" -> { demoRecorder.start(now); "started" }
+                "save" -> demoRecorder.save(intent.getStringExtra(DEMO_EXTRA_NAME).orEmpty(), now)
+                    ?.let { "saved ${it.absolutePath}" } ?: "error: invalid name or nothing recorded"
+                else -> "error: unknown command"
+            }
+            SystemLogger.i("DemoRecorder", result)
+            resultData = result
+        }
+    }
+
     private fun sayStopWord(cause: SilenceCause) {
         if (stopWord != null) return
         stopWord = cause
@@ -283,6 +308,7 @@ class SensorService : Service(), SensorEventListener {
         
         registerBatteryReceiver()
         registerLastWordReceiver()
+        registerDemoReceiver()
         registerThermalListener()
         acquireWakeLock()
         setupBackfillListener()
@@ -346,6 +372,16 @@ class SensorService : Service(), SensorEventListener {
             ContextCompat.registerReceiver(this, lastWordReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         } catch (e: Exception) {
             SystemLogger.e("SensorService", "Failed to register the last-word receiver: ${e.message}")
+        }
+    }
+
+    private fun registerDemoReceiver() {
+        try {
+            ContextCompat.registerReceiver(
+                this, demoReceiver, IntentFilter(DEMO_ACTION), Manifest.permission.DUMP, null, ContextCompat.RECEIVER_EXPORTED
+            )
+        } catch (e: Exception) {
+            SystemLogger.e("SensorService", "Failed to register the demo receiver: ${e.message}")
         }
     }
 
@@ -941,6 +977,7 @@ class SensorService : Service(), SensorEventListener {
                 lastAccel[1] = event.values[1].toDouble()
                 lastAccel[2] = event.values[2].toDouble()
                 motionSentinel.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], eventMs).forEach(::onMotionAlert)
+                featureBuffer.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], motionSentinel.gravity(), eventMs)
                 sitGraph.onSeated(motionSentinel.isSeated)
                 vibrationPeaks.offer(motionSentinel.vibration)
                 motionSentinel.tiltDegrees?.let(tiltPeaks::offer)
@@ -960,7 +997,10 @@ class SensorService : Service(), SensorEventListener {
                 lastGravity[1] = event.values[1].toDouble()
                 lastGravity[2] = event.values[2].toDouble()
             }
-            Sensor.TYPE_PRESSURE -> motionSentinel.onPressure(event.values[0].toDouble(), eventMs)?.let(::onMotionAlert)
+            Sensor.TYPE_PRESSURE -> {
+                featureBuffer.onPressure(event.values[0].toDouble())
+                motionSentinel.onPressure(event.values[0].toDouble(), eventMs)?.let(::onMotionAlert)
+            }
         }
     }
 
@@ -1313,6 +1353,10 @@ class SensorService : Service(), SensorEventListener {
         const val ACTION_STOP_SERVICE = "com.jd.app.sensor.ACTION_STOP_SERVICE"
         /** Sent by a tap on the restart notification (ISSUE-NOV8.103-O60). */
         const val ACTION_RESTORE_ACCESS = "com.jd.app.sensor.ACTION_RESTORE_ACCESS"
+        /** Demonstration recording from the PC (ISSUE-DEC1.6-O188): extras `cmd` = start or save, `name`. */
+        const val DEMO_ACTION = "com.jd.app.sensor.DEMO_RECORD"
+        const val DEMO_EXTRA_COMMAND = "cmd"
+        const val DEMO_EXTRA_NAME = "name"
         private const val RESTART_NOTIFICATION_ID = 2 // The foreground service notification is 1.
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
         private const val SETUP_STATUS_CHECK_MS = 30_000L
@@ -1370,6 +1414,7 @@ class SensorService : Service(), SensorEventListener {
             cellSignalWatch.stop()
             try { unregisterReceiver(batteryReceiver) } catch (e: Exception) {}
             try { unregisterReceiver(lastWordReceiver) } catch (e: Exception) {}
+        try { unregisterReceiver(demoReceiver) } catch (e: Exception) {}
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 thermalListener?.let { powerManager.removeThermalStatusListener(it) }
             }

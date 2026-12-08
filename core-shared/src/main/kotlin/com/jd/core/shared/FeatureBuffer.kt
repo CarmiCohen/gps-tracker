@@ -1,0 +1,172 @@
+package com.jd.core.shared
+
+import java.io.File
+import java.util.Locale
+import kotlin.math.acos
+import kotlin.math.abs
+import kotlin.math.sqrt
+
+/** The fixed labels for annotated demonstrations (ISSUE-DEC1.6-O188); the car adds its own later. */
+enum class MotionLabel { SIT, STAND_UP, SHIFT, STILL_SEATED, EMPTY, KNOCK, PHONE_HANDLED, OTHER }
+
+/**
+ * One period's motion features in the gravity frame (ISSUE-DEC1.6-O188).
+ * Vertical is the deviation along gravity (signed, up positive), horizontal the size across it, both m/s².
+ */
+data class FeatureSample(
+    val timeMs: Long,
+    val verticalMean: Double,
+    val verticalPeak: Double,
+    val horizontalMean: Double,
+    val horizontalPeak: Double,
+    val energy: Double,
+    val tiltDegrees: Double,
+    val pressureHPa: Double?
+)
+
+/**
+ * The last minute of motion features at one row per [periodMs] (ISSUE-DEC1.6-O188), the raw
+ * material for recorded demonstrations and later the sequence matcher. Sensor thread writes,
+ * any thread reads.
+ */
+class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L) {
+    private val rows = ArrayDeque<FeatureSample>(capacity)
+    private var windowStartMs = -1L
+    private var count = 0
+    private var sumVertical = 0.0
+    private var peakVertical = 0.0
+    private var sumHorizontal = 0.0
+    private var peakHorizontal = 0.0
+    private var sumSquares = 0.0
+    private var gravitySum = DoubleArray(3)
+    private var referenceGravity: DoubleArray? = null
+    private var pressure: Double? = null
+
+    /** One accelerometer sample with the current gravity estimate; ignored before gravity is known. */
+    @Synchronized
+    fun onAccelerometer(x: Double, y: Double, z: Double, gravity: DoubleArray?, nowMs: Long) {
+        if (gravity == null) return
+        if (windowStartMs >= 0 && nowMs - windowStartMs >= periodMs) closeWindow()
+        if (windowStartMs < 0) windowStartMs = nowMs
+        val g = norm(gravity[0], gravity[1], gravity[2]).coerceAtLeast(1.0)
+        val dx = x - gravity[0]; val dy = y - gravity[1]; val dz = z - gravity[2]
+        val vertical = (dx * gravity[0] + dy * gravity[1] + dz * gravity[2]) / g
+        val total2 = dx * dx + dy * dy + dz * dz
+        val horizontal = sqrt((total2 - vertical * vertical).coerceAtLeast(0.0))
+        count++
+        sumVertical += vertical
+        if (abs(vertical) > abs(peakVertical)) peakVertical = vertical
+        sumHorizontal += horizontal
+        if (horizontal > peakHorizontal) peakHorizontal = horizontal
+        sumSquares += total2
+        for (i in 0..2) gravitySum[i] += gravity[i]
+    }
+
+    @Synchronized
+    fun onPressure(hPa: Double) { pressure = hPa }
+
+    /** Empties the buffer; the next row sets the tilt reference. */
+    @Synchronized
+    fun clear() {
+        rows.clear()
+        resetWindow()
+        windowStartMs = -1L
+        referenceGravity = null
+    }
+
+    @Synchronized
+    fun snapshot(): List<FeatureSample> = rows.toList()
+
+    private fun closeWindow() {
+        if (count > 0) {
+            val mean = DoubleArray(3) { gravitySum[it] / count }
+            val reference = referenceGravity ?: mean.copyOf().also { referenceGravity = it }
+            if (rows.size == capacity) rows.removeFirst()
+            rows.addLast(
+                FeatureSample(
+                    timeMs = windowStartMs,
+                    verticalMean = sumVertical / count,
+                    verticalPeak = peakVertical,
+                    horizontalMean = sumHorizontal / count,
+                    horizontalPeak = peakHorizontal,
+                    energy = sqrt(sumSquares / count),
+                    tiltDegrees = angleDegrees(reference, mean),
+                    pressureHPa = pressure
+                )
+            )
+        }
+        resetWindow()
+        windowStartMs = -1L
+    }
+
+    private fun resetWindow() {
+        count = 0
+        sumVertical = 0.0; peakVertical = 0.0
+        sumHorizontal = 0.0; peakHorizontal = 0.0
+        sumSquares = 0.0
+        gravitySum = DoubleArray(3)
+    }
+
+    companion object {
+        const val CSV_COLUMNS = "time_ms,vertical_mean,vertical_peak,horizontal_mean,horizontal_peak,energy,tilt_deg,pressure_hpa"
+
+        /** `#`-prefixed header lines (key=value), then the column line, then one row per sample. */
+        fun toCsv(samples: List<FeatureSample>, header: Map<String, String>): String = buildString {
+            header.forEach { (k, v) -> append("# ").append(k).append('=').append(v).append('\n') }
+            append(CSV_COLUMNS).append('\n')
+            samples.forEach { s ->
+                append(s.timeMs)
+                listOf(s.verticalMean, s.verticalPeak, s.horizontalMean, s.horizontalPeak, s.energy, s.tiltDegrees)
+                    .forEach { append(',').append(String.format(Locale.US, "%.4f", it)) }
+                append(',').append(s.pressureHPa?.let { String.format(Locale.US, "%.3f", it) } ?: "")
+                append('\n')
+            }
+        }
+
+        private fun norm(x: Double, y: Double, z: Double) = sqrt(x * x + y * y + z * z)
+
+        private fun angleDegrees(a: DoubleArray, b: DoubleArray): Double {
+            val na = norm(a[0], a[1], a[2]); val nb = norm(b[0], b[1], b[2])
+            if (na == 0.0 || nb == 0.0) return 0.0
+            val cos = ((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (na * nb)).coerceIn(-1.0, 1.0)
+            return Math.toDegrees(acos(cos))
+        }
+    }
+}
+
+/**
+ * Demonstration recording driven from the PC (ISSUE-DEC1.6-O188): [start] empties the buffer,
+ * [save] writes it as CSV into [directory]. Names are restricted so a command cannot escape the folder.
+ */
+class DemoRecorder(private val buffer: FeatureBuffer, private val directory: File, private val headerBase: Map<String, String> = emptyMap()) {
+    @Volatile var startedWallMs: Long? = null
+        private set
+
+    fun start(wallMs: Long) {
+        buffer.clear()
+        startedWallMs = wallMs
+    }
+
+    /** Returns the written file, or null for an invalid name or nothing recorded. */
+    fun save(name: String, wallMs: Long): File? {
+        if (!NAME.matches(name)) return null
+        val samples = buffer.snapshot()
+        if (samples.isEmpty()) return null
+        val header = headerBase + mapOf(
+            "name" to name,
+            "started_wall_ms" to (startedWallMs?.toString() ?: ""),
+            "saved_wall_ms" to wallMs.toString(),
+            "period_ms" to buffer.periodMs.toString(),
+            "rows" to samples.size.toString(),
+            "labels" to MotionLabel.entries.joinToString("|")
+        )
+        directory.mkdirs()
+        val file = File(directory, "$name.csv")
+        file.writeText(FeatureBuffer.toCsv(samples, header))
+        return file
+    }
+
+    companion object {
+        val NAME = Regex("[A-Za-z0-9_-]{1,64}")
+    }
+}
