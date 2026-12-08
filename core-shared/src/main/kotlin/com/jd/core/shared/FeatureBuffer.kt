@@ -6,8 +6,11 @@ import kotlin.math.acos
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-/** The fixed labels for annotated demonstrations (ISSUE-DEC1.6-O188); the car adds its own later. */
-enum class MotionLabel { SIT, STAND_UP, SHIFT, STILL_SEATED, EMPTY, KNOCK, PHONE_HANDLED, OTHER }
+/**
+ * The fixed labels for annotated demonstrations (ISSUE-DEC1.6-O188); the car adds its own later.
+ * `OBJECT_ON` and `OBJECT_OFF`: a bag or the like put on or taken off the seat, which may look like a sit or a stand-up.
+ */
+enum class MotionLabel { SIT, STAND_UP, SHIFT, STILL_SEATED, EMPTY, KNOCK, PHONE_HANDLED, OBJECT_ON, OBJECT_OFF, OTHER }
 
 /**
  * One period's motion features in the gravity frame (ISSUE-DEC1.6-O188).

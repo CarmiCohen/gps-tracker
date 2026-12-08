@@ -60,6 +60,8 @@ class MotionSynth(seed: Long, private val restLevel: Double = 0.05, private val 
             MotionLabel.SIT -> listOf(Phase(4, -3.0, 0.5, 2.0, tiltStep = 3.0), Phase(6, 0.5, 1.5, 1.0), Phase(5, 0.3, 0.3, 0.3))
             MotionLabel.STAND_UP -> listOf(Phase(5, 0.5, 2.5, 1.8), Phase(4, 3.0, 0.5, 2.0, tiltStep = -3.0), Phase(4, 0.3, 0.3, 0.3))
             MotionLabel.SHIFT -> listOf(Phase(5, 0.3, 0.8, 0.5))
+            MotionLabel.OBJECT_ON -> listOf(Phase(2, -1.5, 0.2, 2.5, tiltStep = 0.5), Phase(3, 0.2, 0.1, 0.2))
+            MotionLabel.OBJECT_OFF -> listOf(Phase(6, 0.6, 2.0, 0.6), Phase(3, 0.2, 0.1, 0.2))
             else -> listOf(Phase(5, 1.0, 1.0, 1.0))
         }
 

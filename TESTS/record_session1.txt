@@ -1,0 +1,10 @@
+# O188 recording session 1 (about 5 min): the office chair, the A15 on the chair's frame on its taped place, on the cable.
+# Each take: run the line, wait still at least 5 s, do the moves, wait still at least 5 s, press Enter (at most 50 s in all).
+# Then Enter if it went as planned, or type what really happened. Afterwards: .\TESTS\evaluate_recordings.ps1
+# A01 normal; A02 gentle sit, slow stand; A03 drop in, fast stand.
+.\TESTS\record_demo.ps1 -Name A01 -Expect "EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY"
+.\TESTS\record_demo.ps1 -Name A02 -Expect "EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY"
+.\TESTS\record_demo.ps1 -Name A03 -Expect "EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY"
+# C01 light tap on the seat, slap, knee bump; C02 kick to a leg, strong slap, tap on the frame (about 8 s apart).
+.\TESTS\record_demo.ps1 -Name C01 -Expect "EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY"
+.\TESTS\record_demo.ps1 -Name C02 -Expect "EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY"

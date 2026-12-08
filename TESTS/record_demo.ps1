@@ -1,13 +1,29 @@
 # Records one demonstration on the Sensor phone and pulls it to RECORDINGS/ (ISSUE-DEC1.6-O188).
-# Usage: .\TESTS\record_demo.ps1 -Name sit_01 [-Serial R58X40GV2AR]
-# Start, demonstrate (at most 1 min is kept), press Enter, then annotate the pulled CSV on the PC.
+# Usage: .\TESTS\record_demo.ps1 -Name A01 [-Expect "EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY"] [-Serial R58X40GV2AR]
+# Start, demonstrate (at most 1 min is kept), press Enter, then confirm or type the ordered labels.
+# -Expect: the take's planned labels; Enter accepts them, so only a take that went differently needs typing.
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9_-]{1,64}$')][string]$Name,
+    [string]$Expect = '',
     [string]$Serial = 'R58X40GV2AR'
 )
 $ErrorActionPreference = 'Stop'
 $action = 'com.jd.app.sensor.DEMO_RECORD'
 $pkg = 'com.jd.app.sensor'
+$labels = @('SIT', 'STAND_UP', 'SHIFT', 'STILL_SEATED', 'EMPTY', 'KNOCK', 'PHONE_HANDLED', 'OBJECT_ON', 'OBJECT_OFF', 'OTHER')
+
+function Normalize([string]$text) { return ($text -replace '\s', '').ToUpper() }
+function Get-Unknown([string]$sequence) {
+    if ($sequence -eq '') { return @('(empty)') }
+    return @($sequence -split ',' | Where-Object { $_ -notin $labels })
+}
+
+# A wrong planned label fails before the demonstration, not after it.
+$expected = Normalize $Expect
+if ($expected -ne '') {
+    $bad = Get-Unknown $expected
+    if ($bad.Count -gt 0) { throw "-Expect: not a label: '$($bad -join "', '")' (labels: $($labels -join ', '))" }
+}
 
 function Send-Demo([string[]]$extra) {
     $out = adb -s $Serial shell am broadcast -a $action -p $pkg @extra 2>&1 | Out-String
@@ -17,6 +33,7 @@ function Send-Demo([string[]]$extra) {
 
 $started = Send-Demo @('--es', 'cmd', 'start')
 if ($started -ne 'started') { throw $started }
+if ($expected -ne '') { Write-Host "Planned: $expected" }
 Write-Host "Recording '$Name' on $Serial. Demonstrate now, then press Enter (the last minute is kept)."
 [void](Read-Host)
 
@@ -30,11 +47,15 @@ $file = Join-Path $dir "$Name.csv"
 adb -s $Serial pull $remote $file | Out-Null
 
 # The annotation: only what happened, in order; the label models find when (evaluate_recordings.ps1).
-$labels = @('SIT', 'STAND_UP', 'SHIFT', 'STILL_SEATED', 'EMPTY', 'KNOCK', 'PHONE_HANDLED', 'OTHER')
 do {
-    $sequence = ((Read-Host "What happened, in order, comma-separated ($($labels -join ', '))") -replace '\s', '').ToUpper()
-    $bad = @($sequence -split ',' | Where-Object { $_ -notin $labels })
-    if ($bad.Count -gt 0) { Write-Host "Not a label: '$($bad -join "', '")'" }
+    if ($expected -ne '') {
+        $answer = Normalize (Read-Host "As planned ($expected)? Enter = yes, or type what happened, in order, comma-separated")
+        $sequence = if ($answer -eq '') { $expected } else { $answer }
+    } else {
+        $sequence = Normalize (Read-Host "What happened, in order, comma-separated ($($labels -join ', '))")
+    }
+    $bad = Get-Unknown $sequence
+    if ($bad.Count -gt 0) { Write-Host "Not a label: '$($bad -join "', '")' (labels: $($labels -join ', '))" }
 } while ($bad.Count -gt 0)
 $text = [IO.File]::ReadAllText($file)
 [IO.File]::WriteAllText($file, "# annotation=$sequence`n$text")

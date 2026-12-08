@@ -1,5 +1,7 @@
 package com.jd.core.shared
 
+import com.jd.core.shared.MotionLabel.OBJECT_OFF
+import com.jd.core.shared.MotionLabel.OBJECT_ON
 import com.jd.core.shared.MotionLabel.SHIFT
 import com.jd.core.shared.MotionLabel.SIT
 import com.jd.core.shared.MotionLabel.STAND_UP
@@ -50,6 +52,16 @@ class MotionSequenceModelTest {
         val spans = model.decode(synth.samples)
         val overlapping = spans.filter { it.label != null && it.endRow > handled.startRow && it.startRow < handled.endRow }
         assertTrue("labelled as $overlapping", overlapping.isEmpty())
+    }
+
+    @Test
+    fun `a bag put on and taken off is learned apart from a sit and a stand-up`() {
+        assertEquals(SequenceTrainer.MOVEMENT_STATES, SequenceTrainer.stateCount(OBJECT_ON))
+        assertEquals(SequenceTrainer.MOVEMENT_STATES, SequenceTrainer.stateCount(OBJECT_OFF))
+        val withBag = listOf(listOf(SIT, STAND_UP, OBJECT_ON, OBJECT_OFF), listOf(OBJECT_ON, OBJECT_OFF, SIT, STAND_UP), listOf(SIT, SHIFT, STAND_UP))
+        val model = SequenceTrainer.train((1..9).map { MotionSynth.demo(300L + it, withBag[it % withBag.size]) }).model
+        val labels = listOf(OBJECT_ON, OBJECT_OFF, SIT, SHIFT, STAND_UP)
+        assertEquals(labels, model.decode(MotionSynth.demo(990, labels).samples).mapNotNull { it.label })
     }
 
     @Test

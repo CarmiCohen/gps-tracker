@@ -43,4 +43,16 @@ class RecordingEvaluationTest {
         val offered = Regex("'([A-Z_]+)'").findAll(line).map { it.groupValues[1] }.toList()
         assertEquals(MotionLabel.entries.map { it.name }, offered)
     }
+
+    @Test
+    fun `the session take list plans only known labels and unique names`() {
+        val takes = File("../TESTS/record_session1.txt").readLines(Charsets.UTF_8).filter { it.startsWith(".\\TESTS\\record_demo.ps1") }
+        val parsed = takes.map { line ->
+            val take = Regex("-Name (\\S+) -Expect \"([^\"]+)\"").find(line) ?: throw AssertionError("no -Name/-Expect: $line")
+            take.groupValues[1] to FeatureCsv.parseAnnotation(take.groupValues[2])
+        }
+        assertEquals(5, parsed.size)
+        assertEquals(parsed.size, parsed.map { it.first }.toSet().size)
+        assertTrue(parsed.all { it.second.size >= 3 })
+    }
 }
