@@ -1,5 +1,7 @@
 package com.jd.core.shared
 
+import com.jd.core.shared.MotionLabel.EMPTY
+import com.jd.core.shared.MotionLabel.KNOCK
 import com.jd.core.shared.MotionLabel.SHIFT
 import com.jd.core.shared.MotionLabel.SIT
 import com.jd.core.shared.MotionLabel.STAND_UP
@@ -34,6 +36,23 @@ class RecordingEvaluationTest {
     fun `labels found in order`() {
         assertEquals(2, RecordingEvaluation.commonInOrder(listOf(SIT, SHIFT, STAND_UP), listOf(SHIFT, SIT, STAND_UP)))
         assertEquals(0, RecordingEvaluation.commonInOrder(listOf(SIT), emptyList()))
+    }
+
+    @Test
+    fun `a quiet state split by an unknown stretch is found once, two knocks stay two`() {
+        fun span(label: MotionLabel?) = LabelSpan(label, 0, 1, 0.0)
+        val spans = listOf(span(EMPTY), span(null), span(EMPTY), span(KNOCK), span(null), span(KNOCK), span(EMPTY))
+        assertEquals(listOf(EMPTY, KNOCK, KNOCK, EMPTY), RecordingEvaluation.foundLabels(spans))
+    }
+
+    @Test
+    fun `record_demo removes an old take, checks the pull and warns of a lost start`() {
+        val script = File("../TESTS/record_demo.ps1").readText(Charsets.UTF_8)
+        val remove = script.indexOf("Remove-Item -LiteralPath \$file")
+        val pull = script.indexOf("adb -s \$Serial pull")
+        assertTrue("old take removed before the pull", remove in 0 until pull)
+        assertTrue("pull checked", script.indexOf("\$LASTEXITCODE", pull) > pull)
+        assertTrue("lost start read from the header", script.contains("# ${DemoRecorder.DROPPED_ROWS}="))
     }
 
     @Test

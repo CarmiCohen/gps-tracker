@@ -44,7 +44,17 @@ $remote = $Matches[1]
 $dir = Join-Path $PSScriptRoot '..\RECORDINGS'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $file = Join-Path $dir "$Name.csv"
+# An older take of the same name goes first, so a failed pull can never leave it to be annotated again.
+Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
 adb -s $Serial pull $remote $file | Out-Null
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $file)) { throw "adb pull of $remote failed ($LASTEXITCODE)" }
+
+# The phone keeps the last minute only: a longer take lost its start, which the planned labels may still list.
+$dropped = [regex]::Match([IO.File]::ReadAllText($file), '(?m)^# dropped_rows=(\d+)')
+if ($dropped.Success -and [int]$dropped.Groups[1].Value -gt 0) {
+    Write-Host ("WARNING: the take ran over a minute; its first {0:N1} s are lost. Type only what is left." -f ([int]$dropped.Groups[1].Value / 10))
+    $expected = ''
+}
 
 # The annotation: only what happened, in order; the label models find when (evaluate_recordings.ps1).
 do {

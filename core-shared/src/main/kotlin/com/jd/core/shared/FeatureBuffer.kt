@@ -44,6 +44,7 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L) {
     private var gravitySum = DoubleArray(3)
     private var referenceGravity: DoubleArray? = null
     private var pressure: Double? = null
+    private var dropped = 0
 
     /** One accelerometer sample with the current gravity estimate; ignored before gravity is known. */
     @Synchronized
@@ -75,16 +76,21 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L) {
         resetWindow()
         windowStartMs = -1L
         referenceGravity = null
+        dropped = 0
     }
 
     @Synchronized
     fun snapshot(): List<FeatureSample> = rows.toList()
 
+    /** Rows pushed out since [clear] because the buffer was full: the start of a longer take is lost. */
+    @Synchronized
+    fun droppedRows(): Int = dropped
+
     private fun closeWindow() {
         if (count > 0) {
             val mean = DoubleArray(3) { gravitySum[it] / count }
             val reference = referenceGravity ?: mean.copyOf().also { referenceGravity = it }
-            if (rows.size == capacity) rows.removeFirst()
+            if (rows.size == capacity) { rows.removeFirst(); dropped++ }
             rows.addLast(
                 FeatureSample(
                     timeMs = windowStartMs,
@@ -161,6 +167,7 @@ class DemoRecorder(private val buffer: FeatureBuffer, private val directory: Fil
             "saved_wall_ms" to wallMs.toString(),
             "period_ms" to buffer.periodMs.toString(),
             "rows" to samples.size.toString(),
+            DROPPED_ROWS to buffer.droppedRows().toString(),
             "labels" to MotionLabel.entries.joinToString("|")
         )
         directory.mkdirs()
@@ -171,5 +178,7 @@ class DemoRecorder(private val buffer: FeatureBuffer, private val directory: Fil
 
     companion object {
         val NAME = Regex("[A-Za-z0-9_-]{1,64}")
+        /** Header key read by record_demo.ps1 to warn that a take lost its start. */
+        const val DROPPED_ROWS = "dropped_rows"
     }
 }

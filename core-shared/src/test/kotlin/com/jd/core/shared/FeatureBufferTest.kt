@@ -98,6 +98,20 @@ class FeatureBufferTest {
     }
 
     @Test
+    fun `a take longer than the buffer records how many rows it lost`() {
+        val buffer = FeatureBuffer(capacity = 5, periodMs = 100)
+        val recorder = DemoRecorder(buffer, temp.root)
+        recorder.start(wallMs = 0)
+        feed(buffer, 0, 410)
+        assertTrue(recorder.save("short", 1)!!.readText().contains("# ${DemoRecorder.DROPPED_ROWS}=0"))
+        feed(buffer, 410, 810)
+        assertEquals(3, buffer.droppedRows())
+        assertTrue(recorder.save("long", 2)!!.readText().contains("# ${DemoRecorder.DROPPED_ROWS}=3"))
+        recorder.start(wallMs = 3)
+        assertEquals(0, buffer.droppedRows())
+    }
+
+    @Test
     fun `recorder rejects names that could leave the folder`() {
         val buffer = FeatureBuffer(periodMs = 100)
         feed(buffer, 0, 210)

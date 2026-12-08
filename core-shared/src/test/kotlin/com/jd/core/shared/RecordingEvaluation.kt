@@ -33,7 +33,7 @@ object RecordingEvaluation {
             text.append("Leave one out:\n")
             recordings.indices.forEach { i ->
                 val others = recordings.filterIndexed { j, _ -> j != i }
-                val decoded = SequenceTrainer.train(others).model.decode(recordings[i].samples).mapNotNull { it.label }
+                val decoded = foundLabels(SequenceTrainer.train(others).model.decode(recordings[i].samples))
                 val truth = recordings[i].annotation
                 val match = commonInOrder(truth, decoded)
                 if (decoded == truth) exact++
@@ -48,6 +48,18 @@ object RecordingEvaluation {
             recordings.size, poorCount, exact, recordings.size, percent(common, annotated), percent(common, found)
         )
         return Report(summary, poor.toString(), "$summary\n\n$text")
+    }
+
+    /**
+     * The decoded labels in order, unknown stretches left out. A quiet state interrupted by an unknown stretch is
+     * still one state, so its repeats merge; two movements stay two (two knocks).
+     */
+    fun foundLabels(spans: List<LabelSpan>): List<MotionLabel> {
+        val result = ArrayList<MotionLabel>()
+        spans.mapNotNull { it.label }.forEach { label ->
+            if (label !in SequenceTrainer.QUIET_LABELS || result.lastOrNull() != label) result += label
+        }
+        return result
     }
 
     /** Longest common subsequence: the labels found in the annotated order. */

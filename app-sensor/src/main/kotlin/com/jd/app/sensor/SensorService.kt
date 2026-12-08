@@ -1414,7 +1414,7 @@ class SensorService : Service(), SensorEventListener {
             cellSignalWatch.stop()
             try { unregisterReceiver(batteryReceiver) } catch (e: Exception) {}
             try { unregisterReceiver(lastWordReceiver) } catch (e: Exception) {}
-        try { unregisterReceiver(demoReceiver) } catch (e: Exception) {}
+            try { unregisterReceiver(demoReceiver) } catch (e: Exception) {}
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 thermalListener?.let { powerManager.removeThermalStatusListener(it) }
             }
