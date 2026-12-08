@@ -39,6 +39,12 @@ class RecordingEvaluationTest {
     }
 
     @Test
+    fun `seat changes are the sits and stand-ups only`() {
+        assertEquals(listOf(SIT, STAND_UP), RecordingEvaluation.seatChanges(listOf(EMPTY, SIT, SHIFT, STAND_UP, KNOCK, EMPTY)))
+        assertEquals(emptyList<MotionLabel>(), RecordingEvaluation.seatChanges(listOf(EMPTY, KNOCK, EMPTY)))
+    }
+
+    @Test
     fun `a quiet state split by an unknown stretch is found once, two knocks stay two`() {
         fun span(label: MotionLabel?) = LabelSpan(label, 0, 1, 0.0)
         val spans = listOf(span(EMPTY), span(null), span(EMPTY), span(KNOCK), span(null), span(KNOCK), span(EMPTY))

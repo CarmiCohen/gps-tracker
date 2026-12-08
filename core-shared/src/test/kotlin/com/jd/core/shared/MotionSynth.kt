@@ -28,8 +28,14 @@ class MotionSynth(seed: Long, private val restLevel: Double = 0.05, private val 
 
     fun move(label: MotionLabel, phases: List<Phase> = shape(label), sign: Double = 1.0): MotionSynth {
         val start = samples.size
-        phases.forEach { p -> repeat(p.rows) { add(p.copy(vertical = p.vertical * sign, tiltStep = p.tiltStep / p.rows), restLevel) } }
+        unlabeled(phases, sign)
         placed += Placed(label, start, samples.size)
+        return this
+    }
+
+    /** A movement no one annotates, e.g. a sitter's fidget inside a quiet state. */
+    fun unlabeled(phases: List<Phase>, sign: Double = 1.0): MotionSynth {
+        phases.forEach { p -> repeat(p.rows) { add(p.copy(vertical = p.vertical * sign, tiltStep = p.tiltStep / p.rows), restLevel) } }
         return this
     }
 

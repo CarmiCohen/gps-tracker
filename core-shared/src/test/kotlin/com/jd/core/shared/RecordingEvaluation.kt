@@ -30,7 +30,7 @@ object RecordingEvaluation {
             text.append(block)
             if (a.poorFit) poor.append(block)
         }
-        var exact = 0; var common = 0; var annotated = 0; var found = 0
+        var exact = 0; var seatRight = 0; var common = 0; var annotated = 0; var found = 0
         if (recordings.size >= 2) {
             text.append("Leave one out:\n")
             recordings.indices.forEach { i ->
@@ -40,15 +40,17 @@ object RecordingEvaluation {
                 val truth = recordings[i].annotation
                 val match = commonInOrder(truth, decoded)
                 if (decoded == truth) exact++
+                val seat = seatChanges(decoded) == seatChanges(truth)
+                if (seat) seatRight++
                 common += match; annotated += truth.size; found += decoded.size
-                text.append("  ${recordings[i].name}: ${truth.joinToString(",")} -> ${decoded.joinToString(",").ifEmpty { "(nothing)" }}\n")
+                text.append("  ${recordings[i].name}: ${truth.joinToString(",")} -> ${decoded.joinToString(",").ifEmpty { "(nothing)" }}${if (seat) "" else "  SEAT WRONG"}\n")
             }
         }
         val poorCount = full.recordings.count { it.poorFit }
         val summary = if (recordings.size < 2) "${recordings.size} recording, poor fits $poorCount; leave-one-out needs 2 or more"
         else String.format(
-            Locale.US, "%d recordings, poor fits %d; leave one out: exact %d/%d, found %.0f%% of the labels, %.0f%% of the found right",
-            recordings.size, poorCount, exact, recordings.size, percent(common, annotated), percent(common, found)
+            Locale.US, "%d recordings, poor fits %d; leave one out: exact %d/%d, found %.0f%% of the labels, %.0f%% of the found right; seat changes right in %d/%d",
+            recordings.size, poorCount, exact, recordings.size, percent(common, annotated), percent(common, found), seatRight, recordings.size
         )
         return Report(summary, poor.toString(), "$summary\n\n$text")
     }
@@ -64,6 +66,13 @@ object RecordingEvaluation {
         }
         return result
     }
+
+    /**
+     * The sits and stand-ups only, what the alarm depends on: a take is right when they are found exactly, none missed
+     * and none extra, whatever the labels that keep the seat's state (a shift, a knock, a bag).
+     */
+    fun seatChanges(labels: List<MotionLabel>): List<MotionLabel> =
+        labels.filter { it == MotionLabel.SIT || it == MotionLabel.STAND_UP }
 
     /** Longest common subsequence: the labels found in the annotated order. */
     fun commonInOrder(a: List<MotionLabel>, b: List<MotionLabel>): Int {
