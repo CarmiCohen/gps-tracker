@@ -1,0 +1,331 @@
+package com.jd.core.shared
+
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.ln
+
+/** Diagonal Gaussian over scaled rows (ISSUE-DEC1.6-O188). */
+class RowGaussian(val mean: DoubleArray, val variance: DoubleArray) {
+    private val norm = -0.5 * variance.sumOf { ln(2 * PI * it) }
+
+    fun logDensity(x: DoubleArray): Double {
+        var s = norm
+        for (i in mean.indices) {
+            val d = x[i] - mean[i]
+            s -= 0.5 * d * d / variance[i]
+        }
+        return s
+    }
+
+    companion object {
+        /** Keeps a state seen in a few nearly equal rows from matching only those exact values. */
+        const val VARIANCE_FLOOR = 0.01
+
+        fun fit(rows: List<DoubleArray>): RowGaussian? {
+            if (rows.isEmpty()) return null
+            val size = rows[0].size
+            val mean = DoubleArray(size) { d -> rows.sumOf { it[d] } / rows.size }
+            val variance = DoubleArray(size) { d ->
+                (rows.sumOf { (it[d] - mean[d]) * (it[d] - mean[d]) } / rows.size).coerceAtLeast(VARIANCE_FLOOR)
+            }
+            return RowGaussian(mean, variance)
+        }
+    }
+}
+
+/**
+ * One label's model: left-to-right states (e.g. push, sway, settle), each with its own rows and a chance
+ * to stay, from which its typical duration follows (ISSUE-DEC1.6-O188).
+ */
+class LabelModel(val label: MotionLabel, val states: List<RowGaussian>, val stay: DoubleArray)
+
+/** A stretch of rows [startRow, endRow) given to a label, or to the background (`label == null`: unknown). */
+data class LabelSpan(val label: MotionLabel?, val startRow: Int, val endRow: Int, val meanLogRatio: Double)
+
+/**
+ * A seat's learned label models (ISSUE-DEC1.6-O188). The background model, fitted on all the seat's rows, stands
+ * for anything not demonstrated: a stretch no label explains better than it stays unknown.
+ */
+class SeatModel(val scale: SeatScale, val background: RowGaussian, val labels: Map<MotionLabel, LabelModel>) {
+
+    /** The labels in this order, each at least once, found in the rows; null when the rows are too short. */
+    fun align(samples: List<FeatureSample>, sequence: List<MotionLabel>): List<LabelSpan>? {
+        val obs = observe(samples)
+        return alignScaled(obs, sequence)?.let { spans(it.graph, it.path, obs) }
+    }
+
+    /** Any trained labels, in any order, with unknown stretches between. */
+    fun decode(samples: List<FeatureSample>): List<LabelSpan> {
+        if (samples.isEmpty() || labels.isEmpty()) return emptyList()
+        val obs = observe(samples)
+        val graph = SequenceGraph.free(labels.values.toList(), background)
+        val path = SequenceGraph.viterbi(graph, obs) ?: return emptyList()
+        return spans(graph, path, obs)
+    }
+
+    internal fun observe(samples: List<FeatureSample>) = scale.apply(MotionRowFeatures.raw(samples))
+
+    internal class Alignment(val graph: SequenceGraph, val path: IntArray)
+
+    internal fun alignScaled(obs: List<DoubleArray>, sequence: List<MotionLabel>): Alignment? {
+        if (sequence.isEmpty() || sequence.any { it !in labels }) return null
+        val graph = SequenceGraph.forced(sequence.map { labels.getValue(it) }, background)
+        return SequenceGraph.viterbi(graph, obs)?.let { Alignment(graph, it) }
+    }
+
+    private fun spans(graph: SequenceGraph, path: IntArray, obs: List<DoubleArray>): List<LabelSpan> {
+        val result = ArrayList<LabelSpan>()
+        var start = 0
+        for (t in 1..path.size) {
+            if (t == path.size || graph.startsNewSpan(path[t - 1], path[t])) {
+                val node = graph.nodes[path[start]]
+                var ratio = 0.0
+                for (r in start until t) ratio += graph.nodes[path[r]].gaussian.logDensity(obs[r]) - background.logDensity(obs[r])
+                result += LabelSpan(node.label, start, t, ratio / (t - start))
+                start = t
+            }
+        }
+        return result
+    }
+}
+
+/**
+ * The state graph searched by Viterbi (ISSUE-DEC1.6-O188): label states plus background fillers. `Node.instance` tells
+ * two neighbouring spans of the same label apart.
+ */
+internal class SequenceGraph(
+    val nodes: List<Node>,
+    val start: DoubleArray,
+    val end: BooleanArray,
+    val incoming: List<List<Arc>>
+) {
+    class Node(val gaussian: RowGaussian, val label: MotionLabel?, val state: Int, val instance: Int)
+    class Arc(val from: Int, val logP: Double)
+
+    fun startsNewSpan(from: Int, to: Int): Boolean {
+        val a = nodes[from]; val b = nodes[to]
+        return a.label != b.label || a.instance != b.instance || b.state < a.state
+    }
+
+    private class Builder {
+        val nodes = ArrayList<Node>()
+        val arcs = ArrayList<MutableList<Arc>>()
+        fun node(n: Node): Int { nodes += n; arcs += ArrayList<Arc>(); return nodes.size - 1 }
+        fun arc(from: Int, to: Int, p: Double) { if (p > 0) arcs[to] += Arc(from, ln(p)) }
+    }
+
+    companion object {
+        /** A background filler's chance to stay one more row. */
+        const val FILLER_STAY = 0.9
+        private const val NEG = Double.NEGATIVE_INFINITY
+
+        /** The given labels in order, an optional background stretch before, between and after them. */
+        fun forced(sequence: List<LabelModel>, background: RowGaussian): SequenceGraph {
+            val b = Builder()
+            val fillers = IntArray(sequence.size + 1)
+            val firsts = IntArray(sequence.size)
+            val lasts = IntArray(sequence.size)
+            fillers[0] = b.node(Node(background, null, 0, 0))
+            sequence.forEachIndexed { i, model ->
+                val ids = model.states.indices.map { s -> b.node(Node(model.states[s], model.label, s, i)) }
+                firsts[i] = ids.first(); lasts[i] = ids.last()
+                ids.forEachIndexed { s, id ->
+                    b.arc(id, id, model.stay[s])
+                    if (s + 1 < ids.size) b.arc(id, ids[s + 1], 1 - model.stay[s])
+                }
+                fillers[i + 1] = b.node(Node(background, null, 0, i + 1))
+            }
+            for (f in fillers) b.arc(f, f, FILLER_STAY)
+            sequence.indices.forEach { i ->
+                b.arc(fillers[i], firsts[i], 1 - FILLER_STAY)
+                val leave = 1 - sequence[i].stay.last()
+                b.arc(lasts[i], fillers[i + 1], leave / 2)
+                if (i + 1 < sequence.size) b.arc(lasts[i], firsts[i + 1], leave / 2)
+            }
+            val start = DoubleArray(b.nodes.size) { NEG }
+            start[fillers[0]] = ln(0.5); start[firsts[0]] = ln(0.5)
+            val end = BooleanArray(b.nodes.size)
+            end[lasts.last()] = true; end[fillers.last()] = true
+            return SequenceGraph(b.nodes, start, end, b.arcs)
+        }
+
+        /** Every label in any order and repeated, with background stretches between. */
+        fun free(models: List<LabelModel>, background: RowGaussian): SequenceGraph {
+            val b = Builder()
+            val filler = b.node(Node(background, null, 0, 0))
+            val firsts = ArrayList<Int>(); val lasts = ArrayList<Int>()
+            models.forEach { model ->
+                val ids = model.states.indices.map { s -> b.node(Node(model.states[s], model.label, s, 0)) }
+                firsts += ids.first(); lasts += ids.last()
+                ids.forEachIndexed { s, id ->
+                    b.arc(id, id, model.stay[s])
+                    if (s + 1 < ids.size) b.arc(id, ids[s + 1], 1 - model.stay[s])
+                }
+            }
+            val entries = listOf(filler) + firsts
+            b.arc(filler, filler, FILLER_STAY)
+            firsts.forEach { b.arc(filler, it, (1 - FILLER_STAY) / firsts.size) }
+            models.forEachIndexed { i, model ->
+                val leave = 1 - model.stay.last()
+                entries.forEach { b.arc(lasts[i], it, leave / entries.size) }
+            }
+            val start = DoubleArray(b.nodes.size) { NEG }
+            entries.forEach { start[it] = ln(1.0 / entries.size) }
+            val end = BooleanArray(b.nodes.size)
+            end[filler] = true; lasts.forEach { end[it] = true }
+            return SequenceGraph(b.nodes, start, end, b.arcs)
+        }
+
+        /** The most likely node per row, or null when no path reaches an end node. */
+        fun viterbi(graph: SequenceGraph, obs: List<DoubleArray>): IntArray? {
+            val n = graph.nodes.size
+            val rows = obs.size
+            if (rows == 0) return null
+            val back = Array(rows) { IntArray(n) }
+            var prev = DoubleArray(n) { j -> graph.start[j] + graph.nodes[j].gaussian.logDensity(obs[0]) }
+            for (t in 1 until rows) {
+                val cur = DoubleArray(n) { NEG }
+                for (j in 0 until n) {
+                    var best = NEG; var arg = -1
+                    for (arc in graph.incoming[j]) {
+                        val v = prev[arc.from] + arc.logP
+                        if (v > best) { best = v; arg = arc.from }
+                    }
+                    if (arg >= 0) {
+                        cur[j] = best + graph.nodes[j].gaussian.logDensity(obs[t])
+                        back[t][j] = arg
+                    }
+                }
+                prev = cur
+            }
+            var last = -1
+            for (j in 0 until n) if (graph.end[j] && prev[j] > NEG && (last < 0 || prev[j] > prev[last])) last = j
+            if (last < 0) return null
+            val path = IntArray(rows)
+            path[rows - 1] = last
+            for (t in rows - 1 downTo 1) path[t - 1] = back[t][path[t]]
+            return path
+        }
+    }
+}
+
+/** A recording's forced alignment after training; a poor fit is shown to the user for checking. */
+data class AlignedRecording(val recording: MotionRecording, val spans: List<LabelSpan>?) {
+    /** No alignment, or a label explaining its rows worse than the background does. */
+    val poorFit: Boolean get() = spans == null || spans.any { it.label != null && it.meanLogRatio <= 0.0 }
+}
+
+data class TrainingResult(val model: SeatModel, val recordings: List<AlignedRecording>, val iterations: Int)
+
+/**
+ * Learns a seat's label models from demonstrations annotated only with the order of what happened
+ * (ISSUE-DEC1.6-O188): Viterbi training. [MotionSegmenter]'s active and quiet stretches give the first models,
+ * then forced alignment and re-estimation repeat until the alignments stop changing.
+ */
+object SequenceTrainer {
+    const val MAX_ITERATIONS = 20
+    const val MOVEMENT_STATES = 3
+    private const val MIN_STAY = 0.01
+    private const val MAX_STAY = 0.999
+
+    /** Labels for a state rather than a movement: one state each. */
+    val QUIET_LABELS = setOf(MotionLabel.STILL_SEATED, MotionLabel.EMPTY)
+
+    fun stateCount(label: MotionLabel) = if (label in QUIET_LABELS) 1 else MOVEMENT_STATES
+
+    fun train(recordings: List<MotionRecording>): TrainingResult {
+        val usable = recordings.filter { it.samples.isNotEmpty() && it.annotation.isNotEmpty() }
+        require(usable.isNotEmpty()) { "no annotated recording" }
+        val raw = usable.map { MotionRowFeatures.raw(it.samples) }
+        val scale = SeatScale.fit(raw.flatten())
+        val obs = raw.map { scale.apply(it) }
+        val background = RowGaussian.fit(obs.flatten())!!
+
+        var model = SeatModel(scale, background, initialModels(usable, obs, background))
+        var previous: List<IntArray?>? = null
+        var iterations = 0
+        while (iterations < MAX_ITERATIONS) {
+            iterations++
+            val alignments = usable.indices.map { model.alignScaled(obs[it], usable[it].annotation) }
+            val codes = alignments.map { a -> a?.let { stateCodes(it, uniformWithinSpans = iterations == 1) } }
+            if (previous != null && codes.indices.all { codes[it] contentEqualsNullable previous[it] }) break
+            previous = codes
+            model = SeatModel(scale, background, reestimate(model.labels, obs, codes))
+        }
+        val aligned = usable.map { AlignedRecording(it, model.align(it.samples, it.annotation)) }
+        return TrainingResult(model, aligned, iterations)
+    }
+
+    private infix fun IntArray?.contentEqualsNullable(other: IntArray?) = this?.contentEquals(other) ?: (other == null)
+
+    private fun initialModels(recordings: List<MotionRecording>, obs: List<List<DoubleArray>>, background: RowGaussian): Map<MotionLabel, LabelModel> {
+        val activeRows = ArrayList<DoubleArray>(); val quietRows = ArrayList<DoubleArray>()
+        val activeLengths = ArrayList<Int>(); val quietLengths = ArrayList<Int>()
+        recordings.forEachIndexed { i, rec ->
+            MotionSegmenter.split(rec.samples).forEach { seg ->
+                val rows = obs[i].subList(seg.startRow, seg.endRow)
+                if (seg.active) { activeRows += rows; activeLengths += rows.size } else { quietRows += rows; quietLengths += rows.size }
+            }
+        }
+        val active = RowGaussian.fit(activeRows) ?: background
+        val quiet = RowGaussian.fit(quietRows) ?: background
+        val activeMean = activeLengths.average().takeIf { !it.isNaN() } ?: MOVEMENT_STATES.toDouble()
+        val quietMean = quietLengths.average().takeIf { !it.isNaN() } ?: 10.0
+        return recordings.flatMap { it.annotation }.distinct().associateWith { label ->
+            val k = stateCount(label)
+            val quietLabel = label in QUIET_LABELS
+            val rowsPerState = (if (quietLabel) quietMean else activeMean) / k
+            LabelModel(label, List(k) { if (quietLabel) quiet else active }, DoubleArray(k) { stayFor(rowsPerState) })
+        }
+    }
+
+    /** A state lasting [rows] rows on average stays with chance 1 - 1/rows. */
+    private fun stayFor(rows: Double) = (1 - 1 / rows.coerceAtLeast(1.0)).coerceIn(MIN_STAY, MAX_STAY)
+
+    /** Per row: -1 background, else label ordinal * 16 + state. The first pass splits each label's span evenly. */
+    private fun stateCodes(a: SeatModel.Alignment, uniformWithinSpans: Boolean): IntArray {
+        val codes = IntArray(a.path.size) { t -> a.graph.nodes[a.path[t]].let { if (it.label == null) -1 else it.label.ordinal * 16 + it.state } }
+        if (!uniformWithinSpans) return codes
+        var start = 0
+        for (t in 1..a.path.size) {
+            if (t == a.path.size || a.graph.startsNewSpan(a.path[t - 1], a.path[t])) {
+                val label = a.graph.nodes[a.path[start]].label
+                if (label != null) {
+                    val k = stateCount(label); val length = t - start
+                    for (r in start until t) codes[r] = label.ordinal * 16 + (r - start) * k / length
+                }
+                start = t
+            }
+        }
+        return codes
+    }
+
+    private fun reestimate(old: Map<MotionLabel, LabelModel>, obs: List<List<DoubleArray>>, codes: List<IntArray?>): Map<MotionLabel, LabelModel> =
+        old.mapValues { (label, model) ->
+            val states = model.states.indices.map { s ->
+                val code = label.ordinal * 16 + s
+                val rows = ArrayList<DoubleArray>(); var visits = 0
+                codes.forEachIndexed { i, c ->
+                    if (c == null) return@forEachIndexed
+                    for (t in c.indices) if (c[t] == code) {
+                        rows += obs[i][t]
+                        if (t == 0 || c[t - 1] != code) visits++
+                    }
+                }
+                val gaussian = RowGaussian.fit(rows) ?: model.states[s]
+                val stay = if (visits == 0) model.stay[s] else stayFor(rows.size.toDouble() / visits)
+                gaussian to stay
+            }
+            LabelModel(label, states.map { it.first }, DoubleArray(states.size) { states[it].second })
+        }
+}
+
+/** The spans as text lines for the user to check, e.g. `  4.1-  6.0 s  SIT           +3.2` (the number: how much better the label explains its rows than the background). */
+object MotionTimeline {
+    fun format(spans: List<LabelSpan>, periodMs: Long): String = spans.joinToString("\n") { s ->
+        String.format(
+            Locale.US, "%5.1f-%5.1f s  %-13s %+.1f",
+            s.startRow * periodMs / 1000.0, s.endRow * periodMs / 1000.0, s.label?.name ?: "unknown", s.meanLogRatio
+        )
+    }
+}

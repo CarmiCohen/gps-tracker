@@ -26,5 +26,16 @@ $remote = $Matches[1]
 
 $dir = Join-Path $PSScriptRoot '..\RECORDINGS'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
-adb -s $Serial pull $remote (Join-Path $dir "$Name.csv") | Out-Null
-Write-Host "Saved RECORDINGS\$Name.csv"
+$file = Join-Path $dir "$Name.csv"
+adb -s $Serial pull $remote $file | Out-Null
+
+# The annotation: only what happened, in order; the label models find when (evaluate_recordings.ps1).
+$labels = @('SIT', 'STAND_UP', 'SHIFT', 'STILL_SEATED', 'EMPTY', 'KNOCK', 'PHONE_HANDLED', 'OTHER')
+do {
+    $sequence = ((Read-Host "What happened, in order, comma-separated ($($labels -join ', '))") -replace '\s', '').ToUpper()
+    $bad = @($sequence -split ',' | Where-Object { $_ -notin $labels })
+    if ($bad.Count -gt 0) { Write-Host "Not a label: '$($bad -join "', '")'" }
+} while ($bad.Count -gt 0)
+$text = [IO.File]::ReadAllText($file)
+[IO.File]::WriteAllText($file, "# annotation=$sequence`n$text")
+Write-Host "Saved RECORDINGS\$Name.csv ($sequence); evaluate with .\TESTS\evaluate_recordings.ps1"

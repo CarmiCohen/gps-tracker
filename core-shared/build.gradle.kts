@@ -96,6 +96,14 @@ tasks.test {
         rootProject.file("app-sensor/build.gradle.kts"),
         rootProject.file("core-network/build.gradle.kts"),
         rootProject.file("core-ui/build.gradle.kts"),
-        rootProject.file("core-shared/build.gradle.kts")
+        rootProject.file("core-shared/build.gradle.kts"),
+        rootProject.file("TESTS/record_demo.ps1")
     ).withPropertyName("trackingDocuments").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// ISSUE-DEC1.6-O188: the offline evaluation of RECORDINGS/, run by TESTS/evaluate_recordings.ps1.
+tasks.register<JavaExec>("evaluateRecordings") {
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.jd.core.shared.RecordingEvaluationKt")
+    args(rootProject.file("RECORDINGS").absolutePath)
 }

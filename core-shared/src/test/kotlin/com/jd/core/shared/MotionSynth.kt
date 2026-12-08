@@ -1,0 +1,86 @@
+package com.jd.core.shared
+
+import java.util.Random
+import kotlin.math.abs
+
+/**
+ * Synthetic demonstrations for the O188 tests (ISSUE-DEC1.6-O188): a calm seat with movements of a fixed
+ * shape per label at known rows, so segmentation and alignment can be checked against the truth.
+ */
+class MotionSynth(seed: Long, private val restLevel: Double = 0.05, private val restJitter: Double = 0.01) {
+    private val random = Random(seed)
+
+    /** One phase of a movement: [rows] rows of these sizes (vertical signed). */
+    data class Phase(val rows: Int, val vertical: Double, val horizontal: Double, val energy: Double, val tiltStep: Double = 0.0)
+
+    data class Placed(val label: MotionLabel, val startRow: Int, val endRow: Int)
+
+    val samples = ArrayList<FeatureSample>()
+    val placed = ArrayList<Placed>()
+    private var tilt = 0.0
+
+    fun rest(rows: Int, label: MotionLabel? = null, level: Double = restLevel): MotionSynth {
+        val start = samples.size
+        repeat(rows) { add(Phase(1, 0.0, 0.0, 0.0), level) }
+        if (label != null) placed += Placed(label, start, samples.size)
+        return this
+    }
+
+    fun move(label: MotionLabel, phases: List<Phase> = shape(label), sign: Double = 1.0): MotionSynth {
+        val start = samples.size
+        phases.forEach { p -> repeat(p.rows) { add(p.copy(vertical = p.vertical * sign, tiltStep = p.tiltStep / p.rows), restLevel) } }
+        placed += Placed(label, start, samples.size)
+        return this
+    }
+
+    private fun add(p: Phase, level: Double) {
+        fun noisy(x: Double) = x * (1 + 0.1 * random.nextGaussian())
+        tilt += p.tiltStep + 0.005 * random.nextGaussian()
+        val calm = abs(level + restJitter * random.nextGaussian())
+        val direction = if (p.vertical < 0) -1.0 else 1.0
+        val vertical = direction * (noisy(abs(p.vertical)) + 0.3 * calm * random.nextGaussian())
+        val horizontal = abs(noisy(p.horizontal)) + calm * 0.5
+        samples += FeatureSample(
+            timeMs = samples.size * 100L,
+            verticalMean = vertical * 0.5,
+            verticalPeak = vertical + if (vertical >= 0) calm else -calm,
+            horizontalMean = horizontal * 0.5,
+            horizontalPeak = horizontal + calm,
+            energy = abs(noisy(p.energy)) + calm,
+            tiltDegrees = abs(tilt),
+            pressureHPa = null
+        )
+    }
+
+    fun recording(name: String, annotation: List<MotionLabel> = placed.map { it.label }) =
+        MotionRecording(name, emptyMap(), samples.toList(), annotation)
+
+    companion object {
+        fun shape(label: MotionLabel): List<Phase> = when (label) {
+            MotionLabel.SIT -> listOf(Phase(4, -3.0, 0.5, 2.0, tiltStep = 3.0), Phase(6, 0.5, 1.5, 1.0), Phase(5, 0.3, 0.3, 0.3))
+            MotionLabel.STAND_UP -> listOf(Phase(5, 0.5, 2.5, 1.8), Phase(4, 3.0, 0.5, 2.0, tiltStep = -3.0), Phase(4, 0.3, 0.3, 0.3))
+            MotionLabel.SHIFT -> listOf(Phase(5, 0.3, 0.8, 0.5))
+            else -> listOf(Phase(5, 1.0, 1.0, 1.0))
+        }
+
+        /** A recording of rest, the labels' movements with rest between them, then rest; gaps vary with [seed]. */
+        fun demoSynth(seed: Long, labels: List<MotionLabel>): MotionSynth {
+            val synth = MotionSynth(seed)
+            val random = Random(seed + 1)
+            synth.rest(40 + random.nextInt(40))
+            labels.forEach { synth.move(it).rest(60 + random.nextInt(80)) }
+            return synth
+        }
+
+        fun demo(seed: Long, labels: List<MotionLabel>, scale: Double = 1.0): MotionRecording {
+            val rec = demoSynth(seed, labels).recording("demo$seed")
+            return if (scale == 1.0) rec else rec.copy(samples = rec.samples.map { it.scaled(scale) })
+        }
+
+        fun FeatureSample.scaled(f: Double) = copy(
+            verticalMean = verticalMean * f, verticalPeak = verticalPeak * f,
+            horizontalMean = horizontalMean * f, horizontalPeak = horizontalPeak * f,
+            energy = energy * f, tiltDegrees = tiltDegrees * f
+        )
+    }
+}

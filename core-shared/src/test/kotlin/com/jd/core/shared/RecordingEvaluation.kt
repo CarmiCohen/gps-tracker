@@ -1,0 +1,70 @@
+package com.jd.core.shared
+
+import java.io.File
+import java.util.Locale
+
+/**
+ * Offline evaluation of the annotated demonstrations in RECORDINGS/ (ISSUE-DEC1.6-O188), run by
+ * TESTS/evaluate_recordings.ps1: training on all of them (poor fits shown for checking), then each one decoded by
+ * the models of the others, its found labels compared in order with its annotation.
+ */
+object RecordingEvaluation {
+    class Report(val summary: String, val poorFits: String, val text: String)
+
+    fun load(dir: File): List<MotionRecording> =
+        (dir.listFiles { f -> f.isFile && f.extension == "csv" } ?: emptyArray())
+            .sortedBy { it.name }
+            .map { FeatureCsv.parse(it.nameWithoutExtension, it.readText(Charsets.UTF_8)) }
+            .filter { it.annotation.isNotEmpty() }
+
+    fun evaluate(recordings: List<MotionRecording>, periodMs: Long = 100): Report {
+        if (recordings.isEmpty()) return Report("No annotated recording", "", "")
+        val full = SequenceTrainer.train(recordings)
+        val text = StringBuilder()
+        val poor = StringBuilder()
+        full.recordings.forEach { a ->
+            val block = "${a.recording.name}: ${a.recording.annotation.joinToString(",")}${if (a.poorFit) "  POOR FIT" else ""}\n" +
+                (a.spans?.let { MotionTimeline.format(it, periodMs) } ?: "  too short for these labels") + "\n\n"
+            text.append(block)
+            if (a.poorFit) poor.append(block)
+        }
+        var exact = 0; var common = 0; var annotated = 0; var found = 0
+        if (recordings.size >= 2) {
+            text.append("Leave one out:\n")
+            recordings.indices.forEach { i ->
+                val others = recordings.filterIndexed { j, _ -> j != i }
+                val decoded = SequenceTrainer.train(others).model.decode(recordings[i].samples).mapNotNull { it.label }
+                val truth = recordings[i].annotation
+                val match = commonInOrder(truth, decoded)
+                if (decoded == truth) exact++
+                common += match; annotated += truth.size; found += decoded.size
+                text.append("  ${recordings[i].name}: ${truth.joinToString(",")} -> ${decoded.joinToString(",").ifEmpty { "(nothing)" }}\n")
+            }
+        }
+        val poorCount = full.recordings.count { it.poorFit }
+        val summary = if (recordings.size < 2) "${recordings.size} recording, poor fits $poorCount; leave-one-out needs 2 or more"
+        else String.format(
+            Locale.US, "%d recordings, poor fits %d; leave one out: exact %d/%d, found %.0f%% of the labels, %.0f%% of the found right",
+            recordings.size, poorCount, exact, recordings.size, percent(common, annotated), percent(common, found)
+        )
+        return Report(summary, poor.toString(), "$summary\n\n$text")
+    }
+
+    /** Longest common subsequence: the labels found in the annotated order. */
+    fun commonInOrder(a: List<MotionLabel>, b: List<MotionLabel>): Int {
+        val table = Array(a.size + 1) { IntArray(b.size + 1) }
+        for (i in a.indices) for (j in b.indices)
+            table[i + 1][j + 1] = if (a[i] == b[j]) table[i][j] + 1 else maxOf(table[i][j + 1], table[i + 1][j])
+        return table[a.size][b.size]
+    }
+
+    private fun percent(part: Int, whole: Int) = if (whole == 0) 0.0 else 100.0 * part / whole
+}
+
+fun main(args: Array<String>) {
+    val dir = File(args.firstOrNull() ?: "RECORDINGS")
+    val report = RecordingEvaluation.evaluate(RecordingEvaluation.load(dir))
+    if (dir.isDirectory) File(dir, "evaluation.txt").writeText(report.text, Charsets.UTF_8)
+    if (report.poorFits.isNotEmpty()) print("Check these alignments:\n\n${report.poorFits}")
+    println(report.summary)
+}
