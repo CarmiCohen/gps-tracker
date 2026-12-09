@@ -297,6 +297,8 @@ class FakeSignalingClient : SignalingClient {
     override suspend fun requestSitLearning(targetId: String, request: com.jd.core.shared.SitLearnRequest): Boolean = true
     override val sitExamplesFlow: StateFlow<Pair<String, com.jd.core.shared.SitExampleReport>?> = MutableStateFlow(null)
     override suspend fun sendSitExamples(report: com.jd.core.shared.SitExampleReport): Boolean = true
+    override val seatTeachFlow: Flow<com.jd.core.shared.SeatTeachRequest> = MutableSharedFlow()
+    override suspend fun sendSeatTeach(targetId: String, request: com.jd.core.shared.SeatTeachRequest): Boolean = true
     override val monitorViewFlow: Flow<com.jd.core.network.MonitorView> = MutableSharedFlow()
     override suspend fun sendMonitorView(targetId: String, isForeground: Boolean): Boolean = true
 

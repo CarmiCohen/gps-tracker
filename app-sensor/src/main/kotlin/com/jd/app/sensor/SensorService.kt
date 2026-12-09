@@ -246,7 +246,11 @@ class SensorService : Service(), SensorEventListener {
     private val liveSeatFeatures = FeatureBuffer(capacity = 1) { row ->
         positionWatch?.let { watch -> watch.onRow(row)?.let { onPositionChange(it, watch.limitDegrees) } }
         liveSeat?.onRow(row)
+        seatTeacher.onRow(row).forEach(::onTaught)
     }
+    // Teach mode (ISSUE-DEC1.6-O188): the Monitor's taps snapped to these rows, with or without a model.
+    private val seatTeacher = SeatTeacher()
+    private val seatTeachStore by lazy { SeatTeachStore(File(File(getExternalFilesDir(null) ?: filesDir, "models"), SeatTeachStore.FILE_NAME)) }
     // Whether the phone still lies where the seat's examples were recorded; the live rows' tilt is measured from there.
     @Volatile private var positionWatch: PositionWatch? = null
     private val seatModelFile by lazy { File(File(getExternalFilesDir(null) ?: filesDir, "models"), SEAT_MODEL_FILE) }
@@ -309,6 +313,36 @@ class SensorService : Service(), SensorEventListener {
         val wallStartMs = span.startMs + System.currentTimeMillis() - SystemClock.elapsedRealtime()
         val id = eventLog.record(SeatSpanEvent.level(label), SeatSpanEvent.message(span), seatSpanKind(label), atMs = wallStartMs)
         seatSpans.add(StoredSeatSpan(id, wallStartMs, label, span.startMs, span.endMs, span.meanLogRatio, span.occupiedAfter, span.rows))
+        seatTeacher.onSpan(label, span.startMs, span.endMs)
+    }
+
+    /** Each word of a Monitor's teach page: a tap waits in the teacher for the rows after it; open or closed holds the alerts. */
+    private fun setupSeatTeaching() {
+        signalingClient.seatTeachFlow
+            .onEach { request ->
+                val label = seatTeacher.onRequest(request, SystemClock.elapsedRealtime())
+                SystemLogger.i("SeatTeach", when {
+                    label != null -> "tap ${label.name} ${request.sentMs - request.tapMs} ms before sending, placement ${request.placementId}"
+                    request.label != null -> "tap of an unknown label ${request.label} skipped"
+                    else -> if (request.teaching) "teach page open" else "teach page closed"
+                })
+            }
+            .launchIn(serviceScope)
+    }
+
+    /**
+     * A settled tap (sensor thread): the decoder takes the state it implies, the answer goes to the Monitors as an
+     * event dated at the tap, and the example is kept under the event's id.
+     */
+    private fun onTaught(example: TaughtExample) {
+        serviceScope.launch(Dispatchers.IO) {
+            val seatSet = liveSeat?.teach(example.label, example.endMs)
+            val wallMs = example.tapMs + System.currentTimeMillis() - SystemClock.elapsedRealtime()
+            val message = SeatTeachEvent.message(example, seatSet)
+            SystemLogger.i("SeatTeach", message)
+            val id = eventLog.record(EventLevel.INFO, message, SeatTeach.kind(example.label), atMs = wallMs)
+            seatTeachStore.add(id, wallMs, example)
+        }
     }
 
     /**
@@ -434,6 +468,7 @@ class SensorService : Service(), SensorEventListener {
         setupInfoAnswering()
         setupRelayTraffic()
         setupSitLearning()
+        setupSeatTeaching()
         setupGraphs()
         setupLiveSeat()
         registerSensors()
@@ -1093,7 +1128,7 @@ class SensorService : Service(), SensorEventListener {
                 lastAccel[2] = event.values[2].toDouble()
                 motionSentinel.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], eventMs).forEach(::onMotionAlert)
                 featureBuffer.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], motionSentinel.gravity(), eventMs)
-                if (liveSeat != null) liveSeatFeatures.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], motionSentinel.gravity(), eventMs)
+                liveSeatFeatures.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], motionSentinel.gravity(), eventMs)
                 sitGraph.onSeated(motionSentinel.isSeated)
                 vibrationPeaks.offer(motionSentinel.vibration)
                 motionSentinel.tiltDegrees?.let(tiltPeaks::offer)
@@ -1132,6 +1167,11 @@ class SensorService : Service(), SensorEventListener {
         val isRoundOwn = alert.kind == MotionSentinel.Kind.SIT || alert.kind == MotionSentinel.Kind.VIBRATION
         if (isRoundOwn && sitLearner.isHoldingAlerts(SystemClock.elapsedRealtime())) {
             eventLog.record(EventLevel.DETAIL, "Sit learning: ${alert.kind.name.lowercase()} alert not sent: ${alert.detail}")
+            return
+        }
+        // So are a teach page's demonstrations (ISSUE-DEC1.6-O188).
+        if (isRoundOwn && seatTeacher.isHoldingAlerts(SystemClock.elapsedRealtime())) {
+            eventLog.record(EventLevel.DETAIL, "Seat teaching: ${alert.kind.name.lowercase()} alert not sent: ${alert.detail}")
             return
         }
         when (alert.kind) {

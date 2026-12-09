@@ -195,6 +195,7 @@ class MonitorActivity : ComponentActivity() {
                         sensorSetup = sensorSetup,
                         sitExamples = sitExamples,
                         onSitLearn = viewModel::requestSitLearning,
+                        onSeatTeach = viewModel::sendSeatTeach,
                         driveQuestion = driveQuestion,
                         onDriveQuestionAnswered = viewModel::dismissDriveQuestion,
                         events = events,
@@ -438,6 +439,8 @@ fun MonitorScreen(
     /** The Sensor's learned sit examples and the SEAT PLACEMENT screen's requests (ISSUE-NOV26.0-O163 part 2). */
     sitExamples: com.jd.core.shared.SitExampleReport? = null,
     onSitLearn: (com.jd.core.shared.SitLearnRequest) -> Unit = {},
+    /** The teach page's sending (ISSUE-DEC1.6-O188); null hides TEACH. */
+    onSeatTeach: ((com.jd.core.shared.SeatTeachRequest, (Boolean) -> Unit) -> Unit)? = null,
     /** The after-drive question, null when none waits, and its answer (ISSUE-NOV26.0-O163 part 1). */
     driveQuestion: DriveEnd? = null,
     onDriveQuestionAnswered: () -> Unit = {}
@@ -595,7 +598,9 @@ fun MonitorScreen(
             onClose = { showPlacementsOverlay = false },
             sitExamples = sitExamples,
             onSitLearn = onSitLearn,
-            startOnPlacements = true
+            startOnPlacements = true,
+            teachEvents = events,
+            onSeatTeach = onSeatTeach
         )
         return
     }
@@ -622,7 +627,9 @@ fun MonitorScreen(
             onUpdateAlertSettings = onUpdateAlertSettings,
             onClose = { showAlertsOverlay = false },
             sitExamples = sitExamples,
-            onSitLearn = onSitLearn
+            onSitLearn = onSitLearn,
+            teachEvents = events,
+            onSeatTeach = onSeatTeach
         )
         return
     }

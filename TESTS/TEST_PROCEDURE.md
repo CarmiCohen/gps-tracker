@@ -1440,8 +1440,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **283.1 Unit:** `JammingWatchTest`, `CellLevelTest`, `LocationRowWireTest`, `JammingAlarmTest`, `MonitorAlarmsTest`.
 *   **283.2 Phones (Sensor Dec7.0 on the A15 with its SIM, Monitor on the S21FE):** the A15 resting still on Wi-Fi, then put into a shielding box (or a metal tin): within about 20 s a `Jamming suspected: satellites X -> Y dB-Hz, cellular ...` alarm and the `JAMMED?` chip; if Wi-Fi dies too, the Monitor's OFFLINE chip reads `JAMMED?`, and the Sensor's alarm arrives on reconnection. Carried into a garage or a lift: no jamming alarm. Note the dB levels in the events for the thresholds.
 
+## Chapter 284 - Teach Mode On The Monitor (Dec9.1)
+**Status: PENDING** - 284.1 unit passed; 284.2 on the phones (ISSUE-DEC1.6-O188)
+*   **284.1 Unit:** `SeatTeachTest`, `LiveSeatDecoderTest` (a taught state), `SettingsWireTest`, `SettingsSenderTest`.
+*   **284.2 Phones (Sensor Dec9.1 on the A15 on the chair's frame, Monitor Dec9.1):** SEAT PLACEMENT, TEACH on the chair's placement. Sit down and tap `Sit down` meanwhile: about 10 s later `Taught: sit, movement ... s, starting ... the tap` under the answers, and no sit or vibration alarm; stand up with `Stand up`; tap `Knock or bump` with no knock: `no movement within 5 s`; wait still and tap `Sitting still now`: `... s quiet before the tap`. With a model loaded (`push_seat_model.ps1 -Seat empty`): after a taught sit the answer ends `seat set occupied` unless the decoder found it, and `logcat -s REV_SeatTeach` shows each tap. Close the page: a sit after 15 s alarms again. `files/models/seat_teach.jsonl` holds one line per tap.
+
 ---
-**Active Testing Chapters: 269 of 283**
+**Active Testing Chapters: 270 of 284**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

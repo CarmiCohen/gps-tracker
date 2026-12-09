@@ -229,6 +229,12 @@ interface SignalingClient {
     /** Sensor: sends its sit examples to the Monitors of its room (ISSUE-NOV26.0-O163 part 2). Returns false when not connected. */
     suspend fun sendSitExamples(report: com.jd.core.shared.SitExampleReport): Boolean
 
+    /** Sensor: each word of a Monitor's teach page (ISSUE-DEC1.6-O188). */
+    val seatTeachFlow: Flow<com.jd.core.shared.SeatTeachRequest>
+
+    /** Monitor: sends its teach page's [request] to the tracker [targetId] (ISSUE-DEC1.6-O188). Returns false when not connected. */
+    suspend fun sendSeatTeach(targetId: String, request: com.jd.core.shared.SeatTeachRequest): Boolean
+
     /** Sensor: each view a Monitor of its room sends (SIMP-NOV22.8-S2). */
     val monitorViewFlow: Flow<MonitorView>
 

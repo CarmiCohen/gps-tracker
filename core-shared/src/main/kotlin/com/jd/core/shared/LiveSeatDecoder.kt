@@ -108,6 +108,8 @@ class LiveSeatDecoder(
     private var settledUntilMs = Long.MIN_VALUE
     /** Raised by [setOccupied], so a step decoded before it does not report. */
     private var generation = 0
+    /** A taught state's time: rows before it are kept as context but not decoded, so the decoder does not argue with it. */
+    private var decodeFromMs = Long.MIN_VALUE
 
     /** Not decoding: the seat's examples do not fit the phone's present position. */
     @Volatile var paused = false
@@ -152,6 +154,25 @@ class LiveSeatDecoder(
         return true
     }
 
+    /**
+     * A taught [label] ([SeatTeach]) ending at [endMs]: when the seat's state it implies differs from the decoder's,
+     * that state holds from [endMs] on, decoding restarts there and nothing ending by then is reported; the rows are
+     * kept. Returns the state set, null when unchanged (the label implies none, the decoder agrees, or paused).
+     */
+    @Synchronized
+    fun teach(label: MotionLabel, endMs: Long): Boolean? {
+        if (paused) return null
+        val after = SeatOccupancy.before(label)?.let { SeatOccupancy.after(label, it) } ?: return null
+        if (changes.last().second == after) return null
+        // The first entry, from the start, is never later than endMs.
+        changes.removeAll { it.first > endMs }
+        changes += maxOf(endMs, changes.last().first) to after
+        decodeFromMs = maxOf(decodeFromMs, endMs)
+        settledUntilMs = maxOf(settledUntilMs, endMs)
+        generation++
+        return after
+    }
+
     /** A [PositionWatch]'s change: paused while the phone is away from the recorded position. False when no change. */
     fun follow(change: PositionWatch.Change): Boolean = if (change.moved) pause() else resume()
 
@@ -160,6 +181,7 @@ class LiveSeatDecoder(
         changes.clear()
         changes += Long.MIN_VALUE to state
         settledUntilMs = Long.MIN_VALUE
+        decodeFromMs = Long.MIN_VALUE
         generation++
     }
 
@@ -168,8 +190,8 @@ class LiveSeatDecoder(
         val startState: Boolean?
         val decodedGeneration: Int
         synchronized(this) {
-            if (rows.isEmpty()) return emptyList()
-            window = rows.toList()
+            window = rows.filter { it.timeMs >= decodeFromMs }
+            if (window.isEmpty()) return emptyList()
             startState = stateAt(window.first().timeMs)
             decodedGeneration = generation
         }

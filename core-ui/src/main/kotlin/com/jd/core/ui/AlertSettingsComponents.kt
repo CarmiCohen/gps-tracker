@@ -56,7 +56,10 @@ fun AlertManagementOverlay(
     sitExamples: com.jd.core.shared.SitExampleReport? = null,
     onSitLearn: (com.jd.core.shared.SitLearnRequest) -> Unit = {},
     /** Opened from the after-drive question: the SEAT PLACEMENT screen at once, and its Back closes both (O163 part 1). */
-    startOnPlacements: Boolean = false
+    startOnPlacements: Boolean = false,
+    /** The teach page's answers and taps (ISSUE-DEC1.6-O188); null hides TEACH. */
+    teachEvents: List<com.jd.core.shared.EventEntry> = emptyList(),
+    onSeatTeach: ((com.jd.core.shared.SeatTeachRequest, (Boolean) -> Unit) -> Unit)? = null
 ) {
     // The SEAT PLACEMENT screen opens over this page; its Back returns here (ISSUE-NOV26.0-O163).
     var showPlacements by rememberSaveable { mutableStateOf(startOnPlacements) }
@@ -66,7 +69,9 @@ fun AlertManagementOverlay(
             onUpdateAlertSettings = onUpdateAlertSettings,
             onClose = { if (startOnPlacements) onClose() else showPlacements = false },
             sitExamples = sitExamples,
-            onSitLearn = onSitLearn
+            onSitLearn = onSitLearn,
+            teachEvents = teachEvents,
+            onSeatTeach = onSeatTeach
         )
         return
     }

@@ -71,6 +71,21 @@ class SettingsWireTest {
         val example = SitExample(SitLabel.SIT, 1_000L, SitFeatures(joltG = 0.45, firstMoveMs2 = -0.15, tiltDeg = 0.8, settleMs = 600L), SitVerdict.SIT)
         val examples = SitExampleReport("SM-A155F", hasBarometer = false, book = SitExampleBook(listOf(PlacementExamples(7L, "SM-A155F", false, listOf(example)))))
         assertEquals(SettingsMessage.SitExamples("T", examples), SettingsWire.decode(relayed(SitExamplesWire.encode("T", examples))))
+
+        // ISSUE-DEC1.6-O188: the teach page's tap and its open and closed words.
+        val tap = com.jd.core.shared.SeatTeachRequest.tap(7L, com.jd.core.shared.MotionLabel.SIT, tapMs = 1_000L, sentMs = 1_400L)
+        assertEquals(SettingsMessage.SeatTeach(tap), SettingsWire.decode(relayed(SeatTeachWire.encode("T", tap))))
+        val closed = com.jd.core.shared.SeatTeachRequest(7L, teaching = false)
+        assertEquals(SettingsMessage.SeatTeach(closed), SettingsWire.decode(relayed(SeatTeachWire.encode("T", closed))))
+    }
+
+    @Test
+    fun `a teach tap names its Monitor and a newer Monitor's label still reads`() {
+        val payload = SettingsWire.fromMonitor(SeatTeachWire.encode("T", com.jd.core.shared.SeatTeachRequest(7L, label = "WAVE")), "M1")
+        val message = SettingsWire.decode(payload)
+        assertEquals("M1", SettingsWire.monitorIdOf(payload, message))
+        // The message is read; only its label is unknown, so the Sensor skips the tap but still holds its alerts.
+        assertNull((message as SettingsMessage.SeatTeach).request.motionLabel())
     }
 
     @Test
@@ -81,6 +96,7 @@ class SettingsWireTest {
         assertNull("A malformed Info", SettingsWire.decode(JSONObject().put("type", SensorInfoWire.TYPE).put("info", "not json")))
         assertNull("A malformed learn request", SettingsWire.decode(JSONObject().put("type", SitLearnWire.TYPE).put("req", "{}")))
         assertNull("Examples without the Sensor's ID", SettingsWire.decode(JSONObject().put("type", SitExamplesWire.TYPE).put("report", "{}")))
+        assertNull("A malformed teach request", SettingsWire.decode(JSONObject().put("type", SeatTeachWire.TYPE).put("req", "{}")))
     }
 
     @Test
@@ -88,7 +104,7 @@ class SettingsWireTest {
         val types = listOf(
             GeofenceWire.TYPE, SensorBehaviourWire.TYPE, SensorSetupWire.TYPE, SensorEventsWire.TYPE, EventsRequestWire.TYPE,
             SensorInfoWire.TYPE, InfoRequestWire.TYPE, GraphRequestWire.TYPE, GraphSamplesWire.TYPE,
-            SitLearnWire.TYPE, SitExamplesWire.TYPE
+            SitLearnWire.TYPE, SitExamplesWire.TYPE, SeatTeachWire.TYPE
         )
         assertEquals(types.size, types.toSet().size)
     }

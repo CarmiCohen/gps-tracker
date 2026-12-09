@@ -1,0 +1,310 @@
+package com.jd.core.shared
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.util.Locale
+import kotlin.math.abs
+
+/**
+ * Teach mode (ISSUE-DEC1.6-O188): the person at the seat taps on the Monitor what they do as they do it; the Sensor
+ * snaps each tap to the nearest movement in its own rows and keeps the movement as a taught example, so a missed
+ * event can be taught too.
+ */
+object SeatTeach {
+    /** Movements: snapped to the nearest active stretch within [SNAP_MS] of the tap. */
+    val MOVEMENTS = listOf(
+        MotionLabel.SIT, MotionLabel.STAND_UP, MotionLabel.SHIFT, MotionLabel.KNOCK,
+        MotionLabel.OBJECT_ON, MotionLabel.OBJECT_OFF, MotionLabel.OTHER
+    )
+
+    /** States: the quiet rows up to [QUIET_MS] before the tap. Handling the phone is left out: it moves the phone. */
+    val QUIET = listOf(MotionLabel.EMPTY, MotionLabel.STILL_SEATED)
+
+    val LABELS = MOVEMENTS + QUIET
+
+    const val SNAP_MS = 5_000L
+    const val QUIET_MS = 10_000L
+    /** A quiet label needs at least this much calm before the tap. */
+    const val MIN_QUIET_MS = 2_000L
+    /** A movement still going on at the newest row is waited for up to this long after the tap. */
+    const val MOVE_WAIT_MS = 20_000L
+    /** The tap's age when sent is trusted up to this; a request queued longer is placed this far back. */
+    const val MAX_DELAY_MS = 60_000L
+    /** The rows kept for snapping: the oldest a tap may reach back, plus the context. */
+    const val KEEP_MS = MAX_DELAY_MS + SNAP_MS + 10_000L
+
+    /** The open page tells the Sensor this often; sit and vibration alerts stay held [HOLD_MS] after the last word. */
+    const val HEARTBEAT_MS = 60_000L
+    const val HOLD_MS = 90_000L
+    /** After the page closes: the sit check of a last tapped sit comes a few seconds after it. */
+    const val CLOSE_TAIL_MS = 15_000L
+
+    const val KIND_PREFIX = "SEAT_TEACH:"
+
+    fun kind(label: MotionLabel): String = KIND_PREFIX + label.name
+
+    /** The teach page's button text. */
+    fun buttonText(label: MotionLabel): String = when (label) {
+        MotionLabel.SIT -> "Sit down"
+        MotionLabel.STAND_UP -> "Stand up"
+        MotionLabel.SHIFT -> "Shift while seated"
+        MotionLabel.KNOCK -> "Knock or bump"
+        MotionLabel.OBJECT_ON -> "Bag on the seat"
+        MotionLabel.OBJECT_OFF -> "Bag off the seat"
+        MotionLabel.OTHER -> "Other movement"
+        MotionLabel.EMPTY -> "Seat empty now"
+        MotionLabel.STILL_SEATED -> "Sitting still now"
+        MotionLabel.PHONE_HANDLED -> "Phone handled"
+    }
+}
+
+/** The label of a teach answer event; null for any other event and for a label this version does not know. */
+fun EventEntry.seatTeachLabel(): MotionLabel? {
+    val name = kind?.takeIf { it.startsWith(SeatTeach.KIND_PREFIX) }?.removePrefix(SeatTeach.KIND_PREFIX) ?: return null
+    return MotionLabel.entries.firstOrNull { it.name == name }
+}
+
+/**
+ * The Monitor's teach page to its Sensor (ISSUE-DEC1.6-O188): a tapped [label] (its name, so a label a Sensor does not
+ * know is skipped, not the message), or none: the page is open ([teaching]) or closed. [tapMs] and [sentMs] are on the
+ * Monitor's clock; only their difference is used, so the two phones' clocks need not agree.
+ */
+@Serializable
+data class SeatTeachRequest(
+    val placementId: Long,
+    val label: String? = null,
+    val tapMs: Long = 0L,
+    val sentMs: Long = 0L,
+    val teaching: Boolean = true
+) {
+    fun motionLabel(): MotionLabel? = label?.let { name -> SeatTeach.LABELS.firstOrNull { it.name == name } }
+
+    companion object {
+        fun tap(placementId: Long, label: MotionLabel, tapMs: Long, sentMs: Long) =
+            SeatTeachRequest(placementId, label.name, tapMs, sentMs)
+    }
+}
+
+/**
+ * A settled tap: [startMs] to [endMs] is the snapped movement (a quiet label: the calm before the tap), [found] false
+ * when none was near (then both are the tap's time); [decoderLabel] the live decoder's span over it, if any; [rows] the
+ * stretch with the context on each side (around the tap when not found). Times on the sensor clock.
+ */
+data class TaughtExample(
+    val placementId: Long,
+    val label: MotionLabel,
+    val tapMs: Long,
+    val startMs: Long,
+    val endMs: Long,
+    val found: Boolean,
+    val decoderLabel: MotionLabel?,
+    val rows: List<FeatureSample>
+) {
+    /** The seat's state the label implies after it, null when it implies none (a knock, a bag, other). */
+    val occupiedAfter: Boolean? get() = SeatOccupancy.before(label)?.let { SeatOccupancy.after(label, it) }
+}
+
+/**
+ * The Sensor's side of teach mode (ISSUE-DEC1.6-O188): keeps the last [keepMs] of rows and the decoder's recent spans,
+ * settles each tap once the rows after it are in, and holds sit and vibration alerts while a teach page is open.
+ * Times on the rows' clock (elapsed realtime). Thread-safe: requests come from the network, rows from the sensor thread.
+ */
+class SeatTeacher(
+    val keepMs: Long = SeatTeach.KEEP_MS,
+    val periodMs: Long = MotionRowFeatures.PERIOD_MS,
+    val contextMs: Long = MotionRowFeatures.SETTLE_ROWS * periodMs
+) {
+    private class Tap(val placementId: Long, val label: MotionLabel, val atMs: Long)
+    private class Span(val label: MotionLabel, val startMs: Long, val endMs: Long)
+
+    private val rows = ArrayDeque<FeatureSample>()
+    private val taps = ArrayList<Tap>()
+    private val spans = ArrayDeque<Span>()
+    private var holdUntilMs = Long.MIN_VALUE
+
+    /**
+     * A teach page's word at [nowMs]: open holds the alerts [SeatTeach.HOLD_MS], closed only [SeatTeach.CLOSE_TAIL_MS]
+     * more. Returns the tap's label, null when the request has none this version knows.
+     */
+    @Synchronized
+    fun onRequest(request: SeatTeachRequest, nowMs: Long): MotionLabel? {
+        holdUntilMs = if (request.teaching) nowMs + SeatTeach.HOLD_MS else minOf(holdUntilMs, nowMs + SeatTeach.CLOSE_TAIL_MS)
+        val label = request.motionLabel() ?: return null
+        val delay = (request.sentMs - request.tapMs).coerceIn(0L, SeatTeach.MAX_DELAY_MS)
+        taps += Tap(request.placementId, label, nowMs - delay)
+        return label
+    }
+
+    @Synchronized
+    fun isHoldingAlerts(nowMs: Long): Boolean = nowMs < holdUntilMs
+
+    /** Taps not yet settled. */
+    @Synchronized
+    fun pendingTaps(): Int = taps.size
+
+    /** A span the live decoder reported, so a taught example records what the decoder said. */
+    @Synchronized
+    fun onSpan(label: MotionLabel, startMs: Long, endMs: Long) {
+        spans.addLast(Span(label, startMs, endMs))
+    }
+
+    /** Each new row; returns the taps it settles. */
+    @Synchronized
+    fun onRow(row: FeatureSample): List<TaughtExample> {
+        rows.addLast(row)
+        while (rows.first().timeMs <= row.timeMs - keepMs) rows.removeFirst()
+        while (spans.isNotEmpty() && spans.first().endMs <= row.timeMs - keepMs) spans.removeFirst()
+        if (taps.isEmpty()) return emptyList()
+        val settled = ArrayList<TaughtExample>()
+        val iterator = taps.iterator()
+        while (iterator.hasNext()) {
+            val example = settle(iterator.next(), row.timeMs) ?: continue
+            settled += example
+            iterator.remove()
+        }
+        return settled
+    }
+
+    /** The tap's example, or null while the rows after it are still to come. */
+    private fun settle(tap: Tap, newestMs: Long): TaughtExample? {
+        val isQuiet = tap.label in SeatTeach.QUIET
+        if (newestMs < tap.atMs + if (isQuiet) 0L else SeatTeach.SNAP_MS + contextMs) return null
+        val window = rows.toList()
+        val grid = MotionRowFeatures.grid(window, periodMs)
+        val times = rowTimes(grid)
+        val active = MotionSegmenter.split(grid).filter { it.active }.map { seg ->
+            val endMs = if (seg.endRow < times.size) times[seg.endRow] else times.last() + periodMs
+            Triple(times[seg.startRow], endMs, seg.endRow >= grid.size)
+        }
+        return if (isQuiet) settleQuiet(tap, window, active) else settleMovement(tap, newestMs, window, active)
+    }
+
+    private fun settleMovement(tap: Tap, newestMs: Long, window: List<FeatureSample>, active: List<Triple<Long, Long, Boolean>>): TaughtExample? {
+        val near = active
+            .filter { (s, e, _) -> e > tap.atMs - SeatTeach.SNAP_MS && s < tap.atMs + SeatTeach.SNAP_MS }
+            .minByOrNull { (s, e, _) -> if (tap.atMs in s until e) 0L else minOf(abs(tap.atMs - s), abs(tap.atMs - e)) }
+        if (near == null) {
+            val rows = window.filter { it.timeMs >= tap.atMs - SeatTeach.SNAP_MS && it.timeMs < tap.atMs + SeatTeach.SNAP_MS }
+            return TaughtExample(tap.placementId, tap.label, tap.atMs, tap.atMs, tap.atMs, false, null, rows)
+        }
+        val (startMs, endMs, stillGoing) = near
+        if (stillGoing && newestMs < tap.atMs + SeatTeach.MOVE_WAIT_MS) return null
+        val rows = window.filter { it.timeMs >= startMs - contextMs && it.timeMs < endMs + contextMs }
+        return TaughtExample(tap.placementId, tap.label, tap.atMs, startMs, endMs, true, decoderLabel(startMs, endMs), rows)
+    }
+
+    private fun settleQuiet(tap: Tap, window: List<FeatureSample>, active: List<Triple<Long, Long, Boolean>>): TaughtExample {
+        // The calm runs back from the tap to the end of the last movement before it (the tap itself if one goes on).
+        val lastMoveEnd = active.filter { it.first < tap.atMs }.maxOfOrNull { minOf(it.second, tap.atMs) } ?: Long.MIN_VALUE
+        val startMs = maxOf(tap.atMs - SeatTeach.QUIET_MS, lastMoveEnd, window.firstOrNull()?.timeMs ?: tap.atMs)
+        if (tap.atMs - startMs < SeatTeach.MIN_QUIET_MS) {
+            return TaughtExample(tap.placementId, tap.label, tap.atMs, tap.atMs, tap.atMs, false, null, emptyList())
+        }
+        val rows = window.filter { it.timeMs >= startMs && it.timeMs < tap.atMs }
+        return TaughtExample(tap.placementId, tap.label, tap.atMs, startMs, tap.atMs, true, decoderLabel(startMs, tap.atMs), rows)
+    }
+
+    /** The decoder's span overlapping [startMs, endMs) the most. */
+    private fun decoderLabel(startMs: Long, endMs: Long): MotionLabel? = spans
+        .map { it to minOf(it.endMs, endMs) - maxOf(it.startMs, startMs) }
+        .filter { it.second > 0 }
+        .maxByOrNull { it.second }?.first?.label
+
+    /** Each grid row's time: a sample's own, a missing row one period after the row before. */
+    private fun rowTimes(grid: List<FeatureSample?>): LongArray {
+        val times = LongArray(grid.size)
+        grid.forEachIndexed { r, s -> times[r] = s?.timeMs ?: (times[r - 1] + periodMs) }
+        return times
+    }
+}
+
+/** A taught example's answer to the Monitor (ISSUE-DEC1.6-O188), an INFO event. */
+object SeatTeachEvent {
+    const val PREFIX = "Taught: "
+
+    /** [seatSet]: the decoder's state the tap set, null when unchanged. */
+    fun message(example: TaughtExample, seatSet: Boolean?): String {
+        val label = SeatSpanEvent.labelText(example.label)
+        val body = when {
+            example.label in SeatTeach.QUIET && example.found ->
+                String.format(Locale.US, "%.1f s quiet before the tap", (example.endMs - example.startMs) / 1000.0)
+            example.label in SeatTeach.QUIET -> "not quiet before the tap"
+            example.found -> {
+                val offsetS = (example.startMs - example.tapMs) / 1000.0
+                String.format(
+                    Locale.US, "movement %.1f s, starting %.1f s %s the tap",
+                    (example.endMs - example.startMs) / 1000.0, abs(offsetS), if (offsetS < 0) "before" else "after"
+                )
+            }
+            else -> "no movement within ${SeatTeach.SNAP_MS / 1000} s of the tap"
+        }
+        val decoder = when {
+            !example.found -> ""
+            example.decoderLabel == null -> "; decoder: nothing"
+            else -> "; decoder: ${SeatSpanEvent.labelText(example.decoderLabel)}"
+        }
+        val seat = seatSet?.let { "; seat set ${LiveSpan.seatText(it)}" }.orEmpty()
+        return "$PREFIX$label, $body$decoder$seat"
+    }
+}
+
+/**
+ * The taught examples (ISSUE-DEC1.6-O188), one JSON line each under their answer event's id, kept apart from the
+ * recorded takes for the Sensor's own training. Not expired; within [maxBytes] the oldest go first, pruned with a tenth's
+ * slack. Calls run on any one thread at a time (synchronized); they read or write the file, so not on the main thread.
+ */
+class SeatTeachStore(private val file: File, private val maxBytes: Long = MAX_BYTES) {
+    @Serializable
+    private class Line(
+        val id: String, val wallMs: Long, val placementId: Long, val label: String, val tapMs: Long,
+        val startMs: Long, val endMs: Long, val found: Boolean, val decoder: String? = null, val rows: String
+    )
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val lines = JsonLinesFile(file, "SeatTeach")
+
+    /** [eventId] the answer event's, [wallMs] the tap's wall time. */
+    @Synchronized
+    fun add(eventId: String, wallMs: Long, example: TaughtExample) {
+        val line = Line(
+            eventId, wallMs, example.placementId, example.label.name, example.tapMs, example.startMs, example.endMs,
+            example.found, example.decoderLabel?.name, FeatureBuffer.toCsv(example.rows, emptyMap())
+        )
+        lines.append(listOf(json.encodeToString(Line.serializer(), line)))
+        if (file.length() > maxBytes + maxBytes / 10) prune()
+    }
+
+    /** Every kept example with its event id and wall time, oldest first; a line cut short by a crash is skipped. */
+    @Synchronized
+    fun all(): List<Triple<String, Long, TaughtExample>> = readLines().mapNotNull { line ->
+        val label = MotionLabel.entries.firstOrNull { it.name == line.label } ?: return@mapNotNull null
+        val decoder = line.decoder?.let { d -> MotionLabel.entries.firstOrNull { it.name == d } }
+        val samples = runCatching { FeatureCsv.parse(line.id, line.rows).samples }.getOrNull() ?: return@mapNotNull null
+        Triple(line.id, line.wallMs, TaughtExample(line.placementId, label, line.tapMs, line.startMs, line.endMs, line.found, decoder, samples))
+    }
+
+    private fun prune() {
+        val kept = ArrayList<String>()
+        var bytes = 0L
+        for (line in readLines().asReversed()) {
+            val text = json.encodeToString(Line.serializer(), line)
+            bytes += text.length + 1
+            if (bytes > maxBytes) break
+            kept += text
+        }
+        kept.reverse()
+        lines.rewrite(kept)
+    }
+
+    private fun readLines(): List<Line> = lines.readLines().orEmpty().mapNotNull { text ->
+        runCatching { json.decodeFromString(Line.serializer(), text) }.getOrNull()
+    }
+
+    companion object {
+        const val FILE_NAME = "seat_teach.jsonl"
+
+        /** A taught movement with its context is about 10 s of rows, some 15 KB: a few hundred examples. */
+        const val MAX_BYTES = 5L * 1024 * 1024
+    }
+}

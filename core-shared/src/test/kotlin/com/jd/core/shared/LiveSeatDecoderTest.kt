@@ -73,6 +73,35 @@ class LiveSeatDecoderTest {
     }
 
     @Test
+    fun `a taught state is taken only when the decoder disagrees`() {
+        val decoder = LiveSeatDecoder(hardModel, startOccupied = false)
+        assertEquals(true, decoder.teach(SIT, 1_000L))
+        assertEquals(true, decoder.occupied)
+        assertNull("agrees", decoder.teach(SIT, 2_000L))
+        assertNull("a knock implies no state", decoder.teach(MotionLabel.KNOCK, 2_000L))
+        assertEquals(false, decoder.teach(MotionLabel.EMPTY, 3_000L))
+        assertEquals(false, decoder.occupied)
+        assertTrue(decoder.pause())
+        assertNull("paused", decoder.teach(SIT, 4_000L))
+    }
+
+    /** A sit the decoder has not reported yet is taught: decoding restarts after it, so only the stand-up is reported. */
+    @Test
+    fun `after a taught sit nothing before it is reported and the stand-up still is`() {
+        val take = HardDryRunTakes.session1.first()
+        val sit = hardModel.align(take.samples, take.annotation)!!.first { it.label == SIT }
+        val sitEndMs = take.samples[sit.endRow].timeMs
+        val decoder = LiveSeatDecoder(hardModel, startOccupied = false)
+        val (before, after) = take.samples.partition { it.timeMs < sitEndMs }
+        before.forEach(decoder::onRow)
+        assertEquals(true, decoder.teach(SIT, sitEndMs))
+        val reported = decoder.step() + stream(decoder, after)
+        assertTrue(reported.all { it.endMs > sitEndMs })
+        assertEquals(listOf(STAND_UP), RecordingEvaluation.seatChanges(reported.mapNotNull { it.label }))
+        assertEquals(false, decoder.occupied)
+    }
+
+    @Test
     fun `a paused decoder forgets the state and ignores rows`() {
         val take = HardDryRunTakes.session1.first()
         val decoder = LiveSeatDecoder(hardModel, startOccupied = true)

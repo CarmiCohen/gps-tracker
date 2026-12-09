@@ -111,6 +111,9 @@ class SocketioSignalingClient @Inject constructor(
     private val _sitExamplesFlow = MutableStateFlow<Pair<String, com.jd.core.shared.SitExampleReport>?>(null) // ISSUE-NOV26.0-O163
     override val sitExamplesFlow: StateFlow<Pair<String, com.jd.core.shared.SitExampleReport>?> = _sitExamplesFlow.asStateFlow()
 
+    private val _seatTeachFlow = MutableSharedFlow<com.jd.core.shared.SeatTeachRequest>(extraBufferCapacity = 16) // ISSUE-DEC1.6-O188
+    override val seatTeachFlow: SharedFlow<com.jd.core.shared.SeatTeachRequest> = _seatTeachFlow.asSharedFlow()
+
     private val _monitorViewFlow = MutableSharedFlow<MonitorView>(extraBufferCapacity = 16) // SIMP-NOV22.8-S2
     override val monitorViewFlow: SharedFlow<MonitorView> = _monitorViewFlow.asSharedFlow()
 
@@ -265,6 +268,7 @@ class SocketioSignalingClient @Inject constructor(
                     is SettingsMessage.GraphSamples -> _graphSamplesFlow.tryEmit(message.batch)
                     is SettingsMessage.SitLearn -> _sitLearnRequestFlow.tryEmit(message.request)
                     is SettingsMessage.SitExamples -> _sitExamplesFlow.value = message.sensorId to message.report
+                    is SettingsMessage.SeatTeach -> _seatTeachFlow.tryEmit(message.request)
                     is SettingsMessage.View -> _monitorViewFlow.tryEmit(MonitorView(monitorId.orEmpty(), message.isForeground))
                     is SettingsMessage.RelayTraffic -> _relayTrafficFlow.tryEmit(message.report)
                     null -> Unit
@@ -518,6 +522,9 @@ class SocketioSignalingClient @Inject constructor(
 
     override suspend fun sendSitExamples(report: com.jd.core.shared.SitExampleReport): Boolean =
         emitFromSensor { deviceId -> SitExamplesWire.encode(deviceId, report) }
+
+    override suspend fun sendSeatTeach(targetId: String, request: com.jd.core.shared.SeatTeachRequest): Boolean =
+        emitFromMonitor { SeatTeachWire.encode(targetId, request) }
 
     override suspend fun sendMonitorView(targetId: String, isForeground: Boolean): Boolean =
         emitFromMonitor { MonitorViewWire.encode(targetId, isForeground) }

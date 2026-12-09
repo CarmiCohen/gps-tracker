@@ -285,6 +285,18 @@ class MonitorViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Sends the teach page's [request] to the paired Sensor (ISSUE-DEC1.6-O188), a tap stamped with its sending time,
+     * so the Sensor places it by the tap's age; [onResult] tells whether it went out (false unpaired or offline).
+     */
+    fun sendSeatTeach(request: com.jd.core.shared.SeatTeachRequest, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val target = identityManager.targetId.first()
+            val sent = target != null && signalingClient.sendSeatTeach(target, request.copy(sentMs = System.currentTimeMillis()))
+            onResult(sent)
+        }
+    }
+
     fun acknowledgeAlarms() {
         alarmEngine.acknowledge()
     }

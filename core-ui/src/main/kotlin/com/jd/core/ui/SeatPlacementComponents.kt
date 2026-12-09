@@ -17,6 +17,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jd.core.shared.AlertSettings
+import com.jd.core.shared.EventEntry
+import com.jd.core.shared.SeatTeachRequest
 import com.jd.core.shared.SIT_LEARN_OCCUPIED_MS
 import com.jd.core.shared.SIT_LEARN_OCCUPIED_WAIT_MS
 import com.jd.core.shared.SIT_LEARN_STEPS
@@ -54,7 +56,8 @@ fun placementLinkText(settings: AlertSettings): String = "Placement: ${settings.
 /**
  * The Monitor's seat placements (ISSUE-NOV26.0-O163 part 1): tap one to make it active; add, edit or delete. The last
  * placement cannot be deleted. Back closes it (OverlayHeader). Part 2: each placement lists the examples the Sensor
- * learned for it ([sitExamples], asked for on opening), and LEARN guides a learning round ([SitLearnDialog]).
+ * learned for it ([sitExamples], asked for on opening), and LEARN guides a learning round ([SitLearnDialog]). TEACH
+ * opens the teach page ([SeatTeachOverlay], ISSUE-DEC1.6-O188) when [onSeatTeach] is given; [teachEvents] hold its answers.
  */
 @Composable
 fun SeatPlacementOverlay(
@@ -62,15 +65,24 @@ fun SeatPlacementOverlay(
     onUpdateAlertSettings: (AlertSettings) -> Unit,
     onClose: () -> Unit,
     sitExamples: SitExampleReport? = null,
-    onSitLearn: (SitLearnRequest) -> Unit = {}
+    onSitLearn: (SitLearnRequest) -> Unit = {},
+    teachEvents: List<EventEntry> = emptyList(),
+    onSeatTeach: ((SeatTeachRequest, (Boolean) -> Unit) -> Unit)? = null
 ) {
     // The placement being edited: null closed, id 0 a new one.
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingDeleteId by rememberSaveable { mutableStateOf<Long?>(null) }
     var learningId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var teachingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val active = settings.activePlacement()
     // The Sensor answers with its examples (ISSUE-NOV26.0-O163 part 2).
     LaunchedEffect(Unit) { onSitLearn(SitLearnRequest(placementId = active.id)) }
+
+    val teaching = teachingId?.let { id -> settings.seatPlacements.firstOrNull { it.id == id } }
+    if (teaching != null && onSeatTeach != null) {
+        SeatTeachOverlay(placement = teaching, events = teachEvents, onTeach = onSeatTeach, onClose = { teachingId = null })
+        return
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900) {
         Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
@@ -87,6 +99,7 @@ fun SeatPlacementOverlay(
                     overlapWarning = sitOverlapWarning(sitExamples?.book?.of(placement.id)),
                     onChoose = { onUpdateAlertSettings(settings.withActivePlacement(placement.id)) },
                     onLearn = { learningId = placement.id },
+                    onTeach = onSeatTeach?.let { { teachingId = placement.id } },
                     onEdit = { editingId = placement.id },
                     onDelete = { pendingDeleteId = placement.id }
                 )
@@ -164,6 +177,7 @@ private fun PlacementRow(
     overlapWarning: String?,
     onChoose: () -> Unit,
     onLearn: () -> Unit,
+    onTeach: (() -> Unit)?,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -196,6 +210,7 @@ private fun PlacementRow(
         // One action per line: four in a row do not fit the S21FE's large font (ISSUE-NOV25.11-O141).
         Column(horizontalAlignment = Alignment.End) {
             TextButton(onClick = onLearn) { Text("LEARN", color = StatusGreen, fontSize = 12.sp) }
+            onTeach?.let { TextButton(onClick = it) { Text("TEACH", color = StatusGreen, fontSize = 12.sp) } }
             TextButton(onClick = onEdit) { Text("EDIT", color = BrandGold, fontSize = 12.sp) }
             if (canDelete) TextButton(onClick = onDelete) { Text("DELETE", color = StatusRed, fontSize = 12.sp) }
         }
