@@ -2,6 +2,7 @@ package com.jd.core.shared
 
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Retraining on the Sensor from the taught examples (ISSUE-DEC1.6-O188): the recorded takes pushed from the PC plus
@@ -92,20 +93,41 @@ object SeatRetraining {
  * is written whole beside its place and then renamed, so a crash leaves the old or the new one, not half of either.
  */
 class SeatModelHistory(private val current: File, private val previous: File) {
+    /** Both files as they were before the last [install], for [revertInstall]; null after any other change. */
+    private var beforeInstall: Pair<String?, String?>? = null
+
     fun currentText(): String? = current.takeIf { it.isFile }?.readText(Charsets.UTF_8)
+
+    private fun previousText(): String? = previous.takeIf { it.isFile }?.readText(Charsets.UTF_8)
 
     /** [text] becomes the model in use; the one it replaces, if any, becomes the previous one. */
     @Synchronized
     fun install(text: String) {
         current.parentFile?.mkdirs()
-        currentText()?.let { write(previous, it) }
+        val now = currentText()
+        beforeInstall = now to previousText()
+        now?.let { write(previous, it) }
         write(current, text)
+    }
+
+    /**
+     * Puts both files back as they were before the last [install] (a model that failed to load), so the true previous
+     * model stays the one undo goes back to. False when there is nothing to revert.
+     */
+    @Synchronized
+    fun revertInstall(): Boolean {
+        val (now, before) = beforeInstall ?: return false
+        beforeInstall = null
+        if (now != null) write(current, now) else current.delete()
+        if (before != null) write(previous, before) else previous.delete()
+        return true
     }
 
     /** Swaps the model in use with the previous one (undo twice: redo); false when there is no previous one. */
     @Synchronized
     fun undo(): Boolean {
-        val before = previous.takeIf { it.isFile }?.readText(Charsets.UTF_8) ?: return false
+        val before = previousText() ?: return false
+        beforeInstall = null
         val now = currentText()
         write(current, before)
         if (now != null) write(previous, now) else previous.delete()
@@ -119,5 +141,62 @@ class SeatModelHistory(private val current: File, private val previous: File) {
             file.delete()
             check(temp.renameTo(file)) { "cannot write ${file.name}" }
         }
+    }
+}
+
+/**
+ * The Sensor's retrain and undo (ISSUE-DEC1.6-O188): every command gets exactly one answer ([answer]: the event to the
+ * Monitors, whose teach page waits for it), and a model that fails to load leaves the files and the decoder as they
+ * were. [load] loads the model file in use, the seat's state kept, and returns the error (null when loaded); a failed
+ * load leaves the running decoder untouched. [lock] guards the files and the decoder together.
+ */
+class SeatModelCommands(
+    private val history: SeatModelHistory,
+    private val lock: Any,
+    private val load: () -> String?,
+    private val answer: (String) -> Unit
+) {
+    private val retraining = AtomicBoolean(false)
+
+    /** Runs [train] (slow: call it in the background) unless a retrain is running already. Returns the answer. */
+    fun retrain(train: () -> SeatRetraining.Outcome): String {
+        if (!retraining.compareAndSet(false, true)) return answered(BUSY)
+        try {
+            var message = try {
+                val outcome = train()
+                if (outcome.accepted) install(outcome.modelText!!)?.let { "Retrain failed: $it; the model in use is kept" } ?: outcome.message
+                else outcome.message
+            } catch (e: Exception) {
+                "Retrain failed: ${e.message}"
+            }
+            if (message.startsWith("Retrained")) message += "; undo on the teach page"
+            return answered(message)
+        } finally {
+            retraining.set(false)
+        }
+    }
+
+    /** Swaps the model in use with the one before it (a second undo redoes) and loads it. Returns the answer. */
+    fun undo(): String = answered(synchronized(lock) {
+        when {
+            !history.undo() -> NO_PREVIOUS
+            else -> load()?.let { error ->
+                history.undo()
+                "Retrain undo failed: $error; the model in use is kept"
+            } ?: UNDONE
+        }
+    })
+
+    private fun install(text: String): String? = synchronized(lock) {
+        history.install(text)
+        load()?.also { history.revertInstall() }
+    }
+
+    private fun answered(message: String): String = message.also(answer)
+
+    companion object {
+        const val BUSY = "Retrain not started: one is running; its answer comes when it ends"
+        const val NO_PREVIOUS = "Undo refused: no previous model to go back to"
+        const val UNDONE = "Retrain undone: the model before it is in use again"
     }
 }

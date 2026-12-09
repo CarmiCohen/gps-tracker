@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.MotionLabel
 import com.jd.core.shared.SeatPlacement
@@ -19,8 +21,9 @@ import com.jd.core.shared.SeatTeachRequest
 import com.jd.core.shared.SeatFeedback
 import com.jd.core.shared.isSeatRetrainAnswer
 import com.jd.core.shared.removedSeatExampleId
+import com.jd.core.shared.runSeatTeachHeartbeat
 import com.jd.core.shared.seatTeachLabel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,8 +46,8 @@ private data class SentTap(val atMs: Long, val label: MotionLabel, val sent: Boo
 
 /**
  * The teach page of [placement] (ISSUE-DEC1.6-O188): one button per label sends the tap with its time ([onTeach], whose
- * callback tells whether it went out); open, it tells the Sensor every [SeatTeach.HEARTBEAT_MS] so the Sensor holds its
- * sit and vibration alerts, and closed it says so. The Sensor's answers are its `Taught:` events since the page opened;
+ * callback tells whether it went out); open and seen (the Monitor in front, its screen on), it tells the Sensor every
+ * [SeatTeach.HEARTBEAT_MS] so the Sensor holds its sit and vibration alerts; closed or out of sight it says so. The Sensor's answers are its `Taught:` events since the page opened;
  * with [onVerdict] each taught one can be removed (a wrong tap).
  */
 @Composable
@@ -57,14 +60,12 @@ fun SeatTeachOverlay(
 ) {
     val openedAtMs by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
     val taps = remember { mutableStateListOf<SentTap>() }
-    LaunchedEffect(placement.id) {
-        while (true) {
-            onTeach(SeatTeachRequest(placement.id, teaching = true)) {}
-            delay(SeatTeach.HEARTBEAT_MS)
-        }
-    }
-    DisposableEffect(placement.id) {
-        onDispose { onTeach(SeatTeachRequest(placement.id, teaching = false)) {} }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(placement.id, lifecycle) {
+        runSeatTeachHeartbeat(
+            lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) },
+            send = { teaching -> onTeach(SeatTeachRequest(placement.id, teaching = teaching)) {} }
+        )
     }
     val answers = remember(events, openedAtMs) {
         // An answer is dated at its tap, which may be up to the snap before the page's own clock says it opened.

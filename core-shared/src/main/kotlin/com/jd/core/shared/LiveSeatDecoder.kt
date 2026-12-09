@@ -3,14 +3,15 @@ package com.jd.core.shared
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.Locale
+import kotlin.random.Random
 
 /**
  * A seat's trained models as a file (ISSUE-DEC1.6-O188): written on the PC by the evaluation, read by the Sensor's
  * live decoder. A file of another format version is refused rather than misread.
  */
 object SeatModelFile {
-    /** 2: the settled-change feature ([MotionRowFeatures.SETTLE_SHIFT]). */
-    const val VERSION = 2
+    /** 2: the settled-change feature ([MotionRowFeatures.SETTLE_SHIFT]); 3: the tilt step between rows' directions ([MotionRowFeatures.tiltStep]). */
+    const val VERSION = 3
 
     @Serializable private class Gaussian(val mean: List<Double>, val variance: List<Double>)
     @Serializable private class Label(val label: String, val states: List<Gaussian>, val stay: List<Double>)
@@ -68,11 +69,12 @@ object SeatModelFile {
 
 /**
  * A stretch the live decoder settled: a label, or unknown (null), and the seat's state after it (null: not known).
- * [rows]: the span's rows with up to [LiveSeatDecoder.contextMs] on each side, so a correction can teach the seat.
+ * [rows]: the span's rows with up to [LiveSeatDecoder.contextMs] on each side, so a correction can teach the seat;
+ * [decoderRun]: the decoder's [LiveSeatDecoder.run] that reported it.
  */
 data class LiveSpan(
     val label: MotionLabel?, val startMs: Long, val endMs: Long, val meanLogRatio: Double, val occupiedAfter: Boolean?,
-    val rows: List<FeatureSample> = emptyList()
+    val rows: List<FeatureSample> = emptyList(), val decoderRun: Long = 0L
 ) {
     fun describe(nowMs: Long): String = String.format(
         Locale.US, "%s %.1f s, ended %.1f s ago, %+.1f, seat %s",
@@ -110,6 +112,16 @@ class LiveSeatDecoder(
     private var generation = 0
     /** A taught state's time: rows before it are kept as context but not decoded, so the decoder does not argue with it. */
     private var decodeFromMs = Long.MIN_VALUE
+    /** The time of the newest evidence for the present state (a span, a taught label, a correction); a reset's state has none. */
+    private var evidenceMs = Long.MIN_VALUE
+
+    /**
+     * This run's id, carried by its spans: a new one at each reset (a pause, a resume, a state set from the PC) and in
+     * each new decoder (a model loaded, a Sensor restart), so a correction knows whether the state's story since its
+     * span is all this decoder's own.
+     */
+    @Volatile var run: Long = Random.nextLong()
+        private set
 
     /** Not decoding: the seat's examples do not fit the phone's present position. */
     @Volatile var paused = false
@@ -163,6 +175,8 @@ class LiveSeatDecoder(
     fun teach(label: MotionLabel, endMs: Long): Boolean? {
         if (paused) return null
         val after = SeatOccupancy.before(label)?.let { SeatOccupancy.after(label, it) } ?: return null
+        // Agreeing or not, the person said it: a correction of an earlier span no longer overrides it.
+        evidenceMs = maxOf(evidenceMs, endMs)
         if (changes.last().second == after) return null
         // The first entry, from the start, is never later than endMs.
         changes.removeAll { it.first > endMs }
@@ -174,14 +188,17 @@ class LiveSeatDecoder(
     }
 
     /**
-     * A Monitor's correction of an earlier span ([SeatVerdict]) left the seat [state]: it holds from the last settled
-     * span on, the rows kept and decoded again from there. Returns the state set, null when unchanged (the decoder
-     * agrees, knows no state, or is paused).
+     * A Monitor's correction of an earlier span ([SeatVerdict]), reported by run [spanRun] and ending at [spanEndMs], left
+     * the seat [state]: it holds from the last settled span on, the rows kept and decoded again from there. Only when
+     * the present state's story is all after that span's own: the same run (no pause, reset or restart since), and no
+     * newer evidence (a later sit or stand-up, a quiet span that told an unknown state, a taught label). An unknown
+     * state held since before the span is corrected too. Returns the state set, null when unchanged or not allowed.
      */
     @Synchronized
-    fun correct(state: Boolean): Boolean? {
-        val current = changes.last().second
-        if (paused || current == null || current == state) return null
+    fun correct(state: Boolean, spanRun: Long, spanEndMs: Long): Boolean? {
+        if (paused || spanRun != run || evidenceMs > spanEndMs) return null
+        evidenceMs = spanEndMs
+        if (changes.last().second == state) return null
         val fromMs = maxOf(settledUntilMs, changes.last().first)
         changes += fromMs to state
         decodeFromMs = maxOf(decodeFromMs, fromMs)
@@ -198,6 +215,8 @@ class LiveSeatDecoder(
         changes += Long.MIN_VALUE to state
         settledUntilMs = Long.MIN_VALUE
         decodeFromMs = Long.MIN_VALUE
+        evidenceMs = Long.MIN_VALUE
+        run = Random.nextLong()
         generation++
     }
 
@@ -227,7 +246,7 @@ class LiveSeatDecoder(
                 // A span mostly reported by an earlier step, its end only moved a little: not a second event.
                 if (!mostlyNew) continue
                 val rows = window.filter { it.timeMs >= startMs - contextMs && it.timeMs < endMs + contextMs }
-                result += LiveSpan(span.label, startMs, endMs, span.meanLogRatio, apply(span.label, startMs, endMs), rows)
+                result += LiveSpan(span.label, startMs, endMs, span.meanLogRatio, apply(span.label, startMs, endMs), rows, run)
             }
             val windowStart = window.first().timeMs
             while (changes.size > 1 && changes[1].first <= windowStart) changes.removeAt(0)
@@ -248,6 +267,7 @@ class LiveSeatDecoder(
 
     private fun change(atMs: Long, state: Boolean?) {
         changes += maxOf(atMs, changes.last().first) to state
+        evidenceMs = maxOf(evidenceMs, atMs)
     }
 
     private fun stateAt(timeMs: Long): Boolean? = changes.last { it.first <= timeMs }.second

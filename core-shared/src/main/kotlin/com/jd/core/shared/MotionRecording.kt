@@ -70,7 +70,8 @@ object FeatureCsv {
 
 /**
  * Per-row observations for the sequence models (ISSUE-DEC1.6-O188). Only sizes, never signs, so a
- * movement that begins up or down gives the same row; tilt and pressure as their change since the last row.
+ * movement that begins up or down gives the same row; tilt and pressure as their change since the last row (the tilt
+ * as the angle the gravity direction turned, [tiltStep], so it does not depend on where the tilt is measured from).
  * A missing row (null, a pause in sensor delivery) stays null: the models skip it.
  */
 object MotionRowFeatures {
@@ -155,9 +156,19 @@ object MotionRowFeatures {
             abs(s.verticalPeak),
             s.horizontalMean,
             s.horizontalPeak,
-            abs(s.tiltDegrees - prev.tiltDegrees),
+            tiltStep(s, prev),
             if (pressureNow != null && pressureBefore != null) abs(pressureNow - pressureBefore) else 0.0
         )
+    }
+
+    /**
+     * The angle between two rows' gravity directions: the same wobble gives the same step whether the phone lies at the
+     * recording's start (a take's reference) or away from it (the seat's recorded position, live). From the tilt only in
+     * takes without the direction, where it is the change of the angle from the take's start.
+     */
+    internal fun tiltStep(s: FeatureSample, prev: FeatureSample): Double {
+        val a = s.down; val b = prev.down
+        return if (a != null && b != null) a.angleDegrees(b) else abs(s.tiltDegrees - prev.tiltDegrees)
     }
 
     /** The acceleration sizes, rows 0 to [ACCELERATIONS] - 1, move together with a movement's strength. */

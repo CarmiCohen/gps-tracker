@@ -166,7 +166,7 @@ class SeatVerdictHandler(
         val target = SeatVerdict.stateAfter(span, right)
         val seatSet = if (decoder != null && target != null &&
             SeatVerdict.isNewestSeatChange(span, spans.all(), examples.all().map { (_, wallMs, example) -> wallMs to example })
-        ) decoder.correct(target) else null
+        ) decoder.correct(target, span.decoderRun, span.endMs) else null
         val message = SeatVerdict.message(span, right, seatSet, clockText(span.wallStartMs))
         val id = record(message, SeatVerdict.kind(right, span.eventId))
         examples.add(id, span.wallStartMs, SeatVerdict.example(span, right), spanEventId = span.eventId)

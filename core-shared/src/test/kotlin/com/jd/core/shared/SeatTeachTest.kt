@@ -4,6 +4,8 @@ import com.jd.core.shared.MotionLabel.EMPTY
 import com.jd.core.shared.MotionLabel.KNOCK
 import com.jd.core.shared.MotionLabel.SIT
 import com.jd.core.shared.MotionLabel.STILL_SEATED
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -141,6 +143,63 @@ class SeatTeachTest {
         teacher.onRequest(SeatTeachRequest(1L, teaching = false), 100_000L)
         assertTrue(teacher.isHoldingAlerts(100_000L + SeatTeach.CLOSE_TAIL_MS - 1))
         assertFalse(teacher.isHoldingAlerts(100_000L + SeatTeach.CLOSE_TAIL_MS))
+    }
+
+    /** Dec9.6 bug 1: a page that keeps telling holds the alerts at most [SeatTeach.MAX_HOLD_MS], told once; reopening holds again. */
+    @Test
+    fun `a hold ends after its longest time even while the page keeps telling`() {
+        val teacher = SeatTeacher()
+        var now = 0L
+        while (now < SeatTeach.MAX_HOLD_MS) {
+            teacher.onRequest(SeatTeachRequest(1L), now)
+            assertFalse(teacher.takeHoldCapped(now))
+            now += SeatTeach.HEARTBEAT_MS
+        }
+        assertTrue(teacher.isHoldingAlerts(SeatTeach.MAX_HOLD_MS - 1))
+        teacher.onRequest(SeatTeachRequest(1L), now)
+        assertFalse("capped", teacher.isHoldingAlerts(now))
+        assertTrue("told once", teacher.takeHoldCapped(now))
+        assertFalse(teacher.takeHoldCapped(now + SeatTeach.HEARTBEAT_MS))
+        // A tap still counts as a word, not a new hold.
+        teacher.onRequest(SeatTeachRequest.tap(1L, SIT, now, now), now + 1)
+        assertFalse(teacher.isHoldingAlerts(now + 2))
+        teacher.onRequest(SeatTeachRequest(1L, teaching = false), now + 10)
+        teacher.onRequest(SeatTeachRequest(1L), now + 20)
+        assertTrue("reopened", teacher.isHoldingAlerts(now + 21))
+        // Words lost for longer than the hold also start a new one.
+        val later = now + 20 + SeatTeach.HOLD_MS
+        teacher.onRequest(SeatTeachRequest(1L), later)
+        assertTrue(teacher.isHoldingAlerts(later + 1))
+        assertFalse(teacher.takeHoldCapped(later + 1))
+    }
+
+    /** Dec9.6 bug 1: the page tells `open` only while seen, `closed` when it goes out of sight or closes. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `the heartbeat runs only while the page is seen`() = kotlinx.coroutines.test.runTest {
+        val visible = kotlinx.coroutines.flow.MutableStateFlow(true)
+        val sent = ArrayList<Pair<Long, Boolean>>()
+        val job = launch { runSeatTeachHeartbeat(visible, { sent += testScheduler.currentTime to it }, periodMs = 1_000L) }
+        testScheduler.advanceTimeBy(2_500L)
+        assertEquals(listOf(0L to true, 1_000L to true, 2_000L to true), sent)
+        visible.value = false
+        testScheduler.advanceTimeBy(5_000L)
+        assertEquals("closed once, then quiet", 2_500L to false, sent.last())
+        assertEquals(4, sent.size)
+        visible.value = true
+        testScheduler.advanceTimeBy(500L)
+        assertEquals(7_500L to true, sent.last())
+        job.cancel()
+        testScheduler.advanceUntilIdle()
+        assertEquals("closed with the page", 8_000L to false, sent.last())
+        assertEquals(6, sent.size)
+
+        val hidden = ArrayList<Boolean>()
+        val never = launch { runSeatTeachHeartbeat(kotlinx.coroutines.flow.MutableStateFlow(false), { hidden += it }) }
+        testScheduler.advanceTimeBy(1_000L)
+        never.cancel()
+        testScheduler.advanceUntilIdle()
+        assertTrue("never seen: nothing said", hidden.isEmpty())
     }
 
     @Test

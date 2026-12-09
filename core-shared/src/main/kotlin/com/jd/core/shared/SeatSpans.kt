@@ -45,7 +45,8 @@ object SeatSpanEvent {
 
 /**
  * A reported span kept with its rows under its event's id (ISSUE-DEC1.6-O188). [startMs], [endMs] and the rows' times
- * are on the sensor clock, [wallStartMs] is the event's time.
+ * are on the sensor clock, [wallStartMs] is the event's time; [decoderRun] the decoder's run that reported it
+ * ([LiveSeatDecoder.run]; 0 in older lines: no run's).
  */
 data class StoredSeatSpan(
     val eventId: String,
@@ -55,7 +56,8 @@ data class StoredSeatSpan(
     val endMs: Long,
     val meanLogRatio: Double,
     val occupiedAfter: Boolean?,
-    val rows: List<FeatureSample>
+    val rows: List<FeatureSample>,
+    val decoderRun: Long = 0L
 )
 
 /**
@@ -72,7 +74,7 @@ class SeatSpanStore(
     @Serializable
     private class Line(
         val id: String, val wallStartMs: Long, val label: String, val startMs: Long, val endMs: Long,
-        val score: Double, val occupiedAfter: Boolean? = null, val rows: String
+        val score: Double, val occupiedAfter: Boolean? = null, val rows: String, val run: Long = 0L
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -127,13 +129,13 @@ class SeatSpanStore(
     }
 
     private fun StoredSeatSpan.toLine() = Line(
-        eventId, wallStartMs, label.name, startMs, endMs, meanLogRatio, occupiedAfter, FeatureBuffer.toCsv(rows, emptyMap())
+        eventId, wallStartMs, label.name, startMs, endMs, meanLogRatio, occupiedAfter, FeatureBuffer.toCsv(rows, emptyMap()), decoderRun
     )
 
     private fun Line.toSpan(): StoredSeatSpan? {
         val known = MotionLabel.entries.firstOrNull { it.name == label } ?: return null
         val samples = runCatching { FeatureCsv.parse(id, rows).samples }.getOrNull() ?: return null
-        return StoredSeatSpan(id, wallStartMs, known, startMs, endMs, score, occupiedAfter, samples)
+        return StoredSeatSpan(id, wallStartMs, known, startMs, endMs, score, occupiedAfter, samples, run)
     }
 
     companion object {

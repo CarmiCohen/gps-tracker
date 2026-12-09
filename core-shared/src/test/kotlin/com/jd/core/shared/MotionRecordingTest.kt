@@ -11,6 +11,30 @@ import org.junit.Test
 /** ISSUE-DEC1.6-O188: reading recordings back, direction-free and seat-scaled row features, the first split. */
 class MotionRecordingTest {
 
+    /**
+     * Dec9.6 bug 5: a take measures the tilt from its start, the live rows from the seat's recorded position; the same
+     * 1 deg wobble near either reference or 20 deg away from it gives the same step, from the rows' directions.
+     */
+    @Test
+    fun `the tilt step is the turn between rows whatever the tilt's reference`() {
+        fun row(tiltDeg: Double, aroundDeg: Double): FeatureSample {
+            val a = Math.toRadians(tiltDeg); val b = Math.toRadians(aroundDeg)
+            val down = Direction.of(Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a))
+            return FeatureSample(0L, 0.0, 0.0, 0.0, 0.0, 0.0, tiltDeg, null, down)
+        }
+        // A wobble across the reference: the tilt from it barely changes (0.5 to 0.5), the direction turns 1 deg.
+        val nearStep = MotionRowFeatures.tiltStep(row(0.5, 0.0), row(0.5, 180.0))
+        // The same 1 deg turn 20 deg away from the reference, sideways to it: the tilt changes little either.
+        val awayStep = MotionRowFeatures.tiltStep(row(20.0, 0.0), row(20.0, 1.0 / Math.sin(Math.toRadians(20.0))))
+        assertEquals(1.0, nearStep, 0.01)
+        assertEquals(1.0, awayStep, 0.01)
+        // Without directions (a take before Dec8.14) the tilt's change is all there is.
+        val old = MotionRowFeatures.tiltStep(row(3.0, 0.0).copy(down = null), row(1.0, 0.0).copy(down = null))
+        assertEquals(2.0, old, 1e-9)
+        assertEquals("only one row with a direction", 2.0, MotionRowFeatures.tiltStep(row(3.0, 0.0), row(1.0, 0.0).copy(down = null)), 1e-9)
+        assertEquals(nearStep, MotionRowFeatures.base(listOf(row(0.5, 180.0), row(0.5, 0.0)))[1]!![MotionRowFeatures.TILT_STEP], 1e-12)
+    }
+
     @Test
     fun `csv round trip with the annotation line`() {
         val rows = MotionSynth(1).rest(5).move(MotionLabel.SIT).samples.mapIndexed { i, s -> if (i == 2) s.copy(pressureHPa = 1013.25) else s }
@@ -124,7 +148,10 @@ class MotionRecordingTest {
     @Test
     fun `a pause in sensor delivery becomes missing rows, the accelerometer's own timing does not`() {
         val base = MotionSynth(1).rest(1).samples[0]
-        val samples = listOf(0L, 100L, 219L, 320L, 2320L, 2420L).mapIndexed { i, t -> base.copy(timeMs = t, tiltDegrees = i.toDouble()) }
+        val samples = listOf(0L, 100L, 219L, 320L, 2320L, 2420L).mapIndexed { i, t ->
+            val a = Math.toRadians(i.toDouble())
+            base.copy(timeMs = t, tiltDegrees = i.toDouble(), down = Direction(Math.sin(a), 0.0, Math.cos(a)))
+        }
         val grid = MotionRowFeatures.grid(samples)
         assertEquals(listOf<Long?>(0, 100, 219, 320) + List(19) { null } + listOf<Long?>(2320, 2420), grid.map { it?.timeMs })
         assertEquals(19, MotionRowFeatures.missingRows(samples))

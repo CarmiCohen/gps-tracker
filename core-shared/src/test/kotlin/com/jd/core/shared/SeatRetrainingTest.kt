@@ -136,4 +136,69 @@ class SeatRetrainingTest {
         assertNotNull(dir.listFiles()!!.singleOrNull { it.name == "seat_model.json" })
         assertEquals(listOf("seat_model.json"), dir.listFiles()!!.map { it.name })
     }
+
+    /** Dec9.6 bug 3: a model that fails to load must not push the true previous model out of the undo slot. */
+    @Test
+    fun `reverting an install puts both files back as they were`() {
+        val dir = folder.newFolder("models")
+        val previous = dir.resolve(SeatRetraining.PREVIOUS_MODEL_FILE)
+        val history = SeatModelHistory(dir.resolve("seat_model.json"), previous)
+        assertFalse("nothing installed", history.revertInstall())
+        history.install("A")
+        history.install("B")
+        history.install("broken")
+        assertTrue(history.revertInstall())
+        assertEquals("B", history.currentText())
+        assertEquals("A", previous.readText())
+        assertFalse("once only", history.revertInstall())
+        history.install("first".also { dir.listFiles()!!.forEach { it.delete() } })
+        assertTrue(history.revertInstall())
+        assertNull("no model before", history.currentText())
+        assertFalse(previous.exists())
+        history.install("C"); history.install("D"); history.undo()
+        assertFalse("an undo since: nothing to revert", history.revertInstall())
+    }
+
+    private class Commands(dir: java.io.File, loads: MutableList<Boolean>) {
+        val history = SeatModelHistory(dir.resolve("seat_model.json"), dir.resolve(SeatRetraining.PREVIOUS_MODEL_FILE))
+        val answers = ArrayList<String>()
+        val commands = SeatModelCommands(history, Any(), load = { if (loads.removeAt(0)) null else "bad model" }, answer = { answers += it })
+    }
+
+    /** Dec9.6 bug 2: the teach page says the answer comes, so every command gets one. */
+    @Test
+    fun `undo without a previous model and a retrain while one runs are answered`() {
+        val c = Commands(folder.newFolder("models"), mutableListOf())
+        assertEquals(SeatModelCommands.NO_PREVIOUS, c.commands.undo())
+        var inner: String? = null
+        val outer = c.commands.retrain {
+            inner = c.commands.retrain { error("not run") }
+            SeatRetraining.Outcome(false, "Retrain refused: no recorded takes")
+        }
+        assertEquals(SeatModelCommands.BUSY, inner)
+        assertEquals("Retrain refused: no recorded takes", outer)
+        assertEquals(listOf(SeatModelCommands.NO_PREVIOUS, SeatModelCommands.BUSY, outer), c.answers)
+        assertEquals("free again", "Retrain failed: x", c.commands.retrain { throw IllegalStateException("x") })
+    }
+
+    /** Dec9.6 bug 3: an accepted model that fails to load leaves the model in use and the undo slot as they were. */
+    @Test
+    fun `a retrained model that fails to load keeps the history, an undo that fails swaps back`() {
+        val loads = mutableListOf(false)
+        val c = Commands(folder.newFolder("models"), loads)
+        c.history.install("A"); c.history.install("B")
+        val answer = c.commands.retrain { SeatRetraining.Outcome(true, "Retrained with 1 taught example", "broken") }
+        assertEquals("Retrain failed: bad model; the model in use is kept", answer)
+        assertEquals("B", c.history.currentText())
+        loads += true
+        assertEquals(SeatModelCommands.UNDONE, c.commands.undo())
+        assertEquals("the true previous model", "A", c.history.currentText())
+        loads += false
+        assertTrue(c.commands.undo().startsWith("Retrain undo failed: bad model"))
+        assertEquals("A", c.history.currentText())
+        loads += true
+        assertEquals("Retrained with 1 taught example; undo on the teach page", c.commands.retrain { SeatRetraining.Outcome(true, "Retrained with 1 taught example", "C") })
+        assertEquals("C", c.history.currentText())
+        assertTrue(loads.isEmpty())
+    }
 }

@@ -1,5 +1,9 @@
 package com.jd.core.shared
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -39,6 +43,13 @@ object SeatTeach {
     const val HOLD_MS = 90_000L
     /** After the page closes: the sit check of a last tapped sit comes a few seconds after it. */
     const val CLOSE_TAIL_MS = 15_000L
+    /**
+     * The longest the alerts stay held without the page closing in between: a page that keeps telling (a Monitor left
+     * on it) cannot keep an intruder's sit from alarming for long. Two recording sessions fit.
+     */
+    const val MAX_HOLD_MS = 30 * 60_000L
+    const val HOLD_CAPPED_EVENT =
+        "Seat teaching: sit and vibration alerts held for ${MAX_HOLD_MS / 60_000} min, now sent again; close and reopen the teach page to hold them again"
 
     const val KIND_PREFIX = "SEAT_TEACH:"
 
@@ -56,6 +67,31 @@ object SeatTeach {
         MotionLabel.EMPTY -> "Seat empty now"
         MotionLabel.STILL_SEATED -> "Sitting still now"
         MotionLabel.PHONE_HANDLED -> "Phone handled"
+    }
+}
+
+/**
+ * The open teach page's words to the Sensor (ISSUE-DEC1.6-O188): while [visible] (the Monitor in front, its screen on)
+ * `open` every [periodMs]; when it stops being visible, or the page closes (this coroutine is cancelled), `closed`
+ * once. A page left open behind another app or a dark screen then holds no alerts.
+ */
+suspend fun runSeatTeachHeartbeat(visible: Flow<Boolean>, send: (teaching: Boolean) -> Unit, periodMs: Long = SeatTeach.HEARTBEAT_MS) {
+    var open = false
+    try {
+        visible.distinctUntilChanged().collectLatest { shown ->
+            if (shown) {
+                open = true
+                while (true) {
+                    send(true)
+                    delay(periodMs)
+                }
+            } else if (open) {
+                open = false
+                send(false)
+            }
+        }
+    } finally {
+        if (open) send(false)
     }
 }
 
@@ -129,14 +165,29 @@ class SeatTeacher(
     private val taps = ArrayList<Tap>()
     private val spans = ArrayDeque<Span>()
     private var holdUntilMs = Long.MIN_VALUE
+    /** When the present hold began: a closed page or a lapsed hold starts a new one at the next `open`. */
+    private var holdStartMs = Long.MIN_VALUE
+    private var pageClosed = true
+    private var capReported = false
 
     /**
      * A teach page's word at [nowMs]: open holds the alerts [SeatTeach.HOLD_MS], closed only [SeatTeach.CLOSE_TAIL_MS]
-     * more. Returns the tap's label, null when the request has none this version knows.
+     * more; a hold ends anyway [SeatTeach.MAX_HOLD_MS] after it began. Returns the tap's label, null when the request
+     * has none this version knows.
      */
     @Synchronized
     fun onRequest(request: SeatTeachRequest, nowMs: Long): MotionLabel? {
-        holdUntilMs = if (request.teaching) nowMs + SeatTeach.HOLD_MS else minOf(holdUntilMs, nowMs + SeatTeach.CLOSE_TAIL_MS)
+        if (request.teaching) {
+            if (pageClosed || nowMs >= holdUntilMs) {
+                holdStartMs = nowMs
+                capReported = false
+            }
+            pageClosed = false
+            holdUntilMs = nowMs + SeatTeach.HOLD_MS
+        } else {
+            pageClosed = true
+            holdUntilMs = minOf(holdUntilMs, nowMs + SeatTeach.CLOSE_TAIL_MS)
+        }
         val label = request.motionLabel() ?: return null
         val delay = (request.sentMs - request.tapMs).coerceIn(0L, SeatTeach.MAX_DELAY_MS)
         taps += Tap(request.placementId, label, nowMs - delay)
@@ -144,7 +195,17 @@ class SeatTeacher(
     }
 
     @Synchronized
-    fun isHoldingAlerts(nowMs: Long): Boolean = nowMs < holdUntilMs
+    fun isHoldingAlerts(nowMs: Long): Boolean = nowMs < holdUntilMs && nowMs < capMs()
+
+    /** True once per hold, at the first call after it reached [SeatTeach.MAX_HOLD_MS] with the page still open: tell the Monitors. */
+    @Synchronized
+    fun takeHoldCapped(nowMs: Long): Boolean {
+        if (capReported || pageClosed || nowMs < capMs()) return false
+        capReported = true
+        return true
+    }
+
+    private fun capMs(): Long = if (holdStartMs == Long.MIN_VALUE) Long.MIN_VALUE else holdStartMs + SeatTeach.MAX_HOLD_MS
 
     /** Taps not yet settled. */
     @Synchronized

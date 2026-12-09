@@ -136,7 +136,7 @@ class SeatVerdictTest {
     @Test
     fun `the newest correction puts the live seat state right`() {
         val decoder = LiveSeatDecoder(hardModel, startOccupied = true)
-        spans.add(span("S1", SIT, true, wallMs = 90_000L))
+        spans.add(span("S1", SIT, true, wallMs = 90_000L, run = decoder.run))
         val message = handler.handle(SeatVerdictRequest.judge("S1", KNOCK), decoder)
         assertTrue(message, message.endsWith("; seat set empty"))
         assertEquals(false, decoder.occupied)
@@ -145,30 +145,71 @@ class SeatVerdictTest {
     }
 
     @Test
-    fun `an older correction or an unknown state leaves the live state alone`() {
+    fun `an older correction or a span of an earlier decoder run leaves the live state alone`() {
         val decoder = LiveSeatDecoder(hardModel, startOccupied = true)
-        spans.add(span("S1", SIT, true, wallMs = 80_000L))
-        spans.add(span("S2", STAND_UP, false, wallMs = 85_000L))
-        spans.add(span("S3", SIT, true, wallMs = 90_000L))
+        spans.add(span("S1", SIT, true, wallMs = 80_000L, run = decoder.run))
+        spans.add(span("S2", STAND_UP, false, wallMs = 85_000L, run = decoder.run))
+        spans.add(span("S3", SIT, true, wallMs = 90_000L, run = decoder.run))
         assertFalse(handler.handle(SeatVerdictRequest.judge("S1", KNOCK), decoder).contains("seat set"))
         assertEquals(true, decoder.occupied)
+        // A Sensor restart (a new decoder, its state unknown): the span is not this run's, the seat may have changed since.
+        val restarted = LiveSeatDecoder(hardModel, startOccupied = null)
+        assertFalse(handler.handle(SeatVerdictRequest.judge("S3", KNOCK), restarted).contains("seat set"))
+        assertNull(restarted.occupied)
+    }
+
+    /** ISSUE-DEC1.6-O188, Dec9.6 bug 4: the state unknown since before the span, as a fresh decoder's, is corrected. */
+    @Test
+    fun `an unknown state held since before the span is corrected`() {
         val unknown = LiveSeatDecoder(hardModel, startOccupied = null)
-        assertFalse(handler.handle(SeatVerdictRequest.judge("S3", KNOCK), unknown).contains("seat set"))
-        assertNull(unknown.occupied)
+        spans.add(span("S1", KNOCK, null, wallMs = 90_000L, run = unknown.run))
+        assertTrue(handler.handle(SeatVerdictRequest.judge("S1", SIT), unknown).endsWith("; seat set occupied"))
+        assertEquals(true, unknown.occupied)
+    }
+
+    /** ISSUE-DEC1.6-O188, Dec9.6 bug 4: a pause (phone moved and back) or a PC-set state after the span ends its run. */
+    @Test
+    fun `a pause or a state set after the span leaves the live state alone`() {
+        val resumed = LiveSeatDecoder(hardModel, startOccupied = true)
+        val run = resumed.run
+        resumed.pause(); resumed.resume()
+        assertNull(resumed.correct(false, run, 7_000L))
+        val set = LiveSeatDecoder(hardModel, startOccupied = true)
+        val before = set.run
+        set.setOccupied(true)
+        assertNull(set.correct(false, before, 7_000L))
+        assertEquals(true, set.occupied)
+    }
+
+    /** ISSUE-DEC1.6-O188, Dec9.6 bug 4: what the decoder learned after the span (a sit, a stand-up, a quiet span that told it) wins. */
+    @Test
+    fun `a state the decoder learned after the span is not overridden`() {
+        val decoder = LiveSeatDecoder(hardModel, startOccupied = null)
+        val reported = stream(decoder, HardDryRunTakes.session1.first().samples).filter { it.label != null }
+        val first = reported.first()
+        val lastChange = reported.last { it.label == SIT || it.label == STAND_UP }
+        assertTrue("spans after the first", reported.size > 1)
+        val state = decoder.occupied!!
+        assertNull("newer evidence", decoder.correct(!state, first.decoderRun, first.endMs))
+        assertEquals(state, decoder.occupied)
+        assertEquals("the newest seat change itself", !state, decoder.correct(!state, lastChange.decoderRun, lastChange.endMs))
+        // A taught label after it, even one agreeing with the decoder, is newer still.
+        decoder.teach(if (state) STILL_SEATED else EMPTY, lastChange.endMs + 1_000L)
+        assertNull(decoder.correct(state, lastChange.decoderRun, lastChange.endMs))
     }
 
     @Test
     fun `a correction holds in the decoder from the last settled span and decoding goes on from it`() {
         val decoder = LiveSeatDecoder(hardModel, startOccupied = true)
-        assertNull("agrees", decoder.correct(true))
-        assertEquals(false, decoder.correct(false))
+        assertNull("agrees", decoder.correct(true, decoder.run, 0L))
+        assertEquals(false, decoder.correct(false, decoder.run, 0L))
         assertEquals(false, decoder.occupied)
         val reported = stream(decoder, HardDryRunTakes.session1.first().samples)
         assertEquals(listOf(SIT, STAND_UP), RecordingEvaluation.seatChanges(reported.mapNotNull { it.label }))
 
         val paused = LiveSeatDecoder(hardModel, startOccupied = true).apply { pause() }
-        assertNull(paused.correct(false))
-        assertNull(LiveSeatDecoder(hardModel, startOccupied = null).correct(false))
+        assertNull(paused.correct(false, paused.run, 0L))
+        assertNull("another run's span", LiveSeatDecoder(hardModel, startOccupied = null).correct(false, 0L, 0L))
     }
 
     @Test
@@ -205,8 +246,8 @@ class SeatVerdictTest {
         assertEquals(listOf("T1", "T2"), SeatTeachStore(file).all().map { it.first })
     }
 
-    private fun span(id: String, label: MotionLabel, occupiedAfter: Boolean?, wallMs: Long = 90_000L) =
-        StoredSeatSpan(id, wallMs, label, 5_000L, 7_000L, 1.25, occupiedAfter, rows)
+    private fun span(id: String, label: MotionLabel, occupiedAfter: Boolean?, wallMs: Long = 90_000L, run: Long = 0L) =
+        StoredSeatSpan(id, wallMs, label, 5_000L, 7_000L, 1.25, occupiedAfter, rows, run)
 
     private fun taught(label: MotionLabel) = TaughtExample(7L, label, 5_000L, 5_000L, 7_000L, true, null, rows)
 

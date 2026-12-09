@@ -233,7 +233,7 @@ class SensorService : Service(), SensorEventListener {
                 "seat" -> setLiveSeat(seat)
                 "unload" -> unloadSeatModel()
                 SeatRetraining.RETRAIN -> { retrainSeatModel(); "retraining; the answer comes as a Retrain event (logcat -s REV_SeatRetrain)" }
-                SeatRetraining.UNDO -> undoSeatModel()
+                SeatRetraining.UNDO -> seatModelCommands.undo()
                 else -> "error: unknown command"
             }
             SystemLogger.i("DemoRecorder", result)
@@ -260,7 +260,16 @@ class SensorService : Service(), SensorEventListener {
     // Retraining (ISSUE-DEC1.6-O188): the takes pushed from the PC check a model trained with the taught examples.
     private val seatModelHistory by lazy { SeatModelHistory(seatModelFile, File(seatModelFile.parentFile, SeatRetraining.PREVIOUS_MODEL_FILE)) }
     private val seatTakesDir by lazy { File(seatModelFile.parentFile, SeatRetraining.TAKES_DIR) }
-    private val retraining = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val seatModelCommands by lazy {
+        SeatModelCommands(
+            seatModelHistory, liveSeatLock,
+            load = { loadSeatModel(liveSeat?.occupied).takeUnless { it.startsWith("model loaded") } },
+            answer = { message ->
+                SystemLogger.i("SeatRetrain", message)
+                eventLog.record(EventLevel.INFO, message, SeatRetraining.KIND)
+            }
+        )
+    }
     // The reported spans' rows, under their events' ids, for a correction from the Monitor; next to the model, so adb pulls it.
     private val seatSpans by lazy { SeatSpanStore(File(File(getExternalFilesDir(null) ?: filesDir, "models"), SeatSpanStore.FILE_NAME)) }
     // A Monitor's verdict on a span event becomes an example; a removal deletes a taught or judged one.
@@ -324,7 +333,7 @@ class SensorService : Service(), SensorEventListener {
         val label = span.label ?: return
         val wallStartMs = span.startMs + System.currentTimeMillis() - SystemClock.elapsedRealtime()
         val id = eventLog.record(SeatSpanEvent.level(label), SeatSpanEvent.message(span), seatSpanKind(label), atMs = wallStartMs)
-        seatSpans.add(StoredSeatSpan(id, wallStartMs, label, span.startMs, span.endMs, span.meanLogRatio, span.occupiedAfter, span.rows))
+        seatSpans.add(StoredSeatSpan(id, wallStartMs, label, span.startMs, span.endMs, span.meanLogRatio, span.occupiedAfter, span.rows, span.decoderRun))
         seatTeacher.onSpan(label, span.startMs, span.endMs)
         seatGraph.onSpan(label)
     }
@@ -333,10 +342,12 @@ class SensorService : Service(), SensorEventListener {
     private fun setupSeatTeaching() {
         signalingClient.seatTeachFlow
             .onEach { request ->
-                val label = seatTeacher.onRequest(request, SystemClock.elapsedRealtime())
+                val nowMs = SystemClock.elapsedRealtime()
+                val label = seatTeacher.onRequest(request, nowMs)
+                if (seatTeacher.takeHoldCapped(nowMs)) eventLog.record(EventLevel.WARNING, SeatTeach.HOLD_CAPPED_EVENT)
                 when (request.command) {
                     SeatRetraining.RETRAIN -> retrainSeatModel()
-                    SeatRetraining.UNDO -> serviceScope.launch(Dispatchers.IO) { undoSeatModel() }
+                    SeatRetraining.UNDO -> serviceScope.launch(Dispatchers.IO) { seatModelCommands.undo() }
                 }
                 SystemLogger.i("SeatTeach", when {
                     request.command != null -> "command ${request.command}, placement ${request.placementId}"
@@ -402,51 +413,12 @@ class SensorService : Service(), SensorEventListener {
      * (kept for undo) only if it finds the takes' seat changes at least as well. The answer is an event to the Monitors.
      */
     private fun retrainSeatModel() {
-        if (!retraining.compareAndSet(false, true)) {
-            SystemLogger.i("SeatRetrain", "already retraining")
-            return
-        }
         serviceScope.launch(Dispatchers.Default) {
-            try {
-                var message = try {
-                    val examples = seatTeachStore.all().map { (id, _, example) -> id to example }
-                    val outcome = SeatRetraining.retrain(SeatRetraining.loadTakes(seatTakesDir), examples, seatModelHistory.currentText())
-                    if (outcome.accepted) installSeatModel(outcome.modelText!!)?.let { "Retrain failed: $it" } ?: outcome.message
-                    else outcome.message
-                } catch (e: Exception) {
-                    "Retrain failed: ${e.message}"
-                }
-                if (message.startsWith("Retrained")) message += "; undo on the teach page"
-                SystemLogger.i("SeatRetrain", message)
-                eventLog.record(EventLevel.INFO, message, SeatRetraining.KIND)
-            } finally {
-                retraining.set(false)
+            seatModelCommands.retrain {
+                val examples = seatTeachStore.all().map { (id, _, example) -> id to example }
+                SeatRetraining.retrain(SeatRetraining.loadTakes(seatTakesDir), examples, seatModelHistory.currentText())
             }
         }
-    }
-
-    /** Installs [text] and loads it with the seat's state kept; on a load error the old model is put back. Returns the error. */
-    private fun installSeatModel(text: String): String? = synchronized(liveSeatLock) {
-        val state = liveSeat?.occupied
-        seatModelHistory.install(text)
-        val loaded = loadSeatModel(state)
-        if (loaded.startsWith("model loaded")) return null
-        seatModelHistory.undo()
-        if (seatModelFile.isFile) loadSeatModel(state)
-        loaded
-    }
-
-    /** Swaps the model in use with the one before it (a second undo redoes) and loads it, the seat's state kept. */
-    private fun undoSeatModel(): String {
-        val message = synchronized(liveSeatLock) {
-            val state = liveSeat?.occupied
-            if (!seatModelHistory.undo()) return "error: no previous model to go back to"
-            val loaded = loadSeatModel(state)
-            if (loaded.startsWith("model loaded")) "Retrain undone: the model before it is in use again" else "Retrain undo failed: $loaded"
-        }
-        SystemLogger.i("SeatRetrain", message)
-        eventLog.record(EventLevel.INFO, message, SeatRetraining.KIND)
-        return message
     }
 
     /** Stops the decoder and deletes the model, so the next service start does not load it again. */
