@@ -67,7 +67,8 @@ fun SeatPlacementOverlay(
     sitExamples: SitExampleReport? = null,
     onSitLearn: (SitLearnRequest) -> Unit = {},
     teachEvents: List<EventEntry> = emptyList(),
-    onSeatTeach: ((SeatTeachRequest, (Boolean) -> Unit) -> Unit)? = null
+    onSeatTeach: ((SeatTeachRequest, (Boolean) -> Unit) -> Unit)? = null,
+    onSeatVerdict: ((com.jd.core.shared.SeatVerdictRequest, (Boolean) -> Unit) -> Unit)? = null
 ) {
     // The placement being edited: null closed, id 0 a new one.
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -80,7 +81,9 @@ fun SeatPlacementOverlay(
 
     val teaching = teachingId?.let { id -> settings.seatPlacements.firstOrNull { it.id == id } }
     if (teaching != null && onSeatTeach != null) {
-        SeatTeachOverlay(placement = teaching, events = teachEvents, onTeach = onSeatTeach, onClose = { teachingId = null })
+        SeatTeachOverlay(
+            placement = teaching, events = teachEvents, onTeach = onSeatTeach, onClose = { teachingId = null }, onVerdict = onSeatVerdict
+        )
         return
     }
 

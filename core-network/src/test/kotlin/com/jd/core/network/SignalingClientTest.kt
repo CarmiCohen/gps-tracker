@@ -79,6 +79,8 @@ class SignalingClientTest {
             override suspend fun sendSitExamples(report: com.jd.core.shared.SitExampleReport) = true
             override val seatTeachFlow = kotlinx.coroutines.flow.emptyFlow<com.jd.core.shared.SeatTeachRequest>()
             override suspend fun sendSeatTeach(targetId: String, request: com.jd.core.shared.SeatTeachRequest) = true
+            override val seatVerdictFlow = kotlinx.coroutines.flow.emptyFlow<com.jd.core.shared.SeatVerdictRequest>()
+            override suspend fun sendSeatVerdict(targetId: String, request: com.jd.core.shared.SeatVerdictRequest) = true
             override val monitorViewFlow = kotlinx.coroutines.flow.emptyFlow<MonitorView>()
             override suspend fun sendMonitorView(targetId: String, isForeground: Boolean) = true
         }

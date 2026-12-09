@@ -37,6 +37,7 @@ import com.jd.core.shared.EventFilter
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.EventSource
+import com.jd.core.shared.SeatFeedback
 import com.jd.core.shared.eventLogText
 import com.jd.core.shared.shown
 import kotlinx.coroutines.delay
@@ -65,7 +66,9 @@ fun EventLogOverlay(
     detailIds: Set<String> = emptySet(),
     summaries: Map<String, String> = emptyMap(),
     /** The filter the list opens with; the Monitor's state strip opens it on Alarms (ISSUE-DEC1.2-O185). */
-    initialFilter: EventFilter = EventFilter.MAIN
+    initialFilter: EventFilter = EventFilter.MAIN,
+    /** The Monitor's verdicts on the Sensor's seat events and removals of its examples (ISSUE-DEC1.6-O188); null: none. */
+    onSeatVerdict: SeatVerdictSender? = null
 ) {
     val context = LocalContext.current
     var period by rememberSaveable { mutableStateOf(ViewPeriod.DAY) }
@@ -85,6 +88,7 @@ fun EventLogOverlay(
             .map { event -> summaries[event.id]?.takeIf { filter != EventFilter.ALL }?.let { event.copy(message = it) } ?: event }
     }
     val selected = listed.find { it.id == selectedId }
+    val seatFeedback = remember(events) { SeatFeedback(events) }
 
     if (isConfirmingClear) {
         AlertDialog(
@@ -150,7 +154,11 @@ fun EventLogOverlay(
                 }
             }
             val detail = @Composable {
-                selected?.let { EventDetail(it, onClose = { selectedId = null }, onShowGraphs = { onShowGraphs(it.timestampMs) }) }
+                selected?.let { event ->
+                    EventDetail(event, onClose = { selectedId = null }, onShowGraphs = { onShowGraphs(event.timestampMs) }) {
+                        if (onSeatVerdict != null && event.source == EventSource.SENSOR) SeatEventActions(event, seatFeedback, onSeatVerdict)
+                    }
+                }
             }
             if (isLandscape) {
                 Row(modifier = Modifier.fillMaxSize()) {
@@ -280,7 +288,7 @@ private fun EventRow(event: EventEntry, time: String, showSource: Boolean, isSel
 }
 
 @Composable
-private fun EventDetail(event: EventEntry, onClose: () -> Unit, onShowGraphs: () -> Unit) {
+private fun EventDetail(event: EventEntry, onClose: () -> Unit, onShowGraphs: () -> Unit, actions: @Composable () -> Unit = {}) {
     // Composed after the list's header, so Back closes the details first, then the list (ISSUE-NOV25.22-O151).
     BackHandler(onBack = onClose)
     Card(
@@ -300,6 +308,7 @@ private fun EventDetail(event: EventEntry, onClose: () -> Unit, onShowGraphs: ()
                 Spacer(Modifier.width(6.dp))
                 Text("Graphs at this time", color = MonitorBrown, fontSize = 12.sp)
             }
+            actions()
         }
     }
 }

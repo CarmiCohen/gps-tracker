@@ -82,6 +82,20 @@ class SettingsWireTest {
             val command = com.jd.core.shared.SeatTeachRequest.command(7L, name)
             assertEquals(SettingsMessage.SeatTeach(command), SettingsWire.decode(relayed(SeatTeachWire.encode("T", command))))
         }
+        // Dec9.3: a verdict on a span event and a removed example.
+        val verdict = com.jd.core.shared.SeatVerdictRequest.judge("S1", com.jd.core.shared.MotionLabel.KNOCK)
+        assertEquals(SettingsMessage.SeatVerdict(verdict), SettingsWire.decode(relayed(SeatVerdictWire.encode("T", verdict))))
+        val removal = com.jd.core.shared.SeatVerdictRequest.remove("A1")
+        assertEquals(SettingsMessage.SeatVerdict(removal), SettingsWire.decode(relayed(SeatVerdictWire.encode("T", removal))))
+    }
+
+    @Test
+    fun `a verdict names its Monitor and is no teach tap`() {
+        val payload = SettingsWire.fromMonitor(SeatVerdictWire.encode("T", com.jd.core.shared.SeatVerdictRequest.judge("S1", com.jd.core.shared.MotionLabel.SIT)), "M1")
+        val message = SettingsWire.decode(payload)
+        assertEquals("M1", SettingsWire.monitorIdOf(payload, message))
+        // A Sensor before Dec9.3 knows no seat_verdict type, so it ignores the verdict rather than read a tap or hold its alerts.
+        assertNull(SeatTeachWire.decode(payload))
     }
 
     @Test
@@ -113,6 +127,7 @@ class SettingsWireTest {
         assertNull("A malformed learn request", SettingsWire.decode(JSONObject().put("type", SitLearnWire.TYPE).put("req", "{}")))
         assertNull("Examples without the Sensor's ID", SettingsWire.decode(JSONObject().put("type", SitExamplesWire.TYPE).put("report", "{}")))
         assertNull("A malformed teach request", SettingsWire.decode(JSONObject().put("type", SeatTeachWire.TYPE).put("req", "{}")))
+        assertNull("A verdict without its event", SettingsWire.decode(JSONObject().put("type", SeatVerdictWire.TYPE).put("req", "{}")))
     }
 
     @Test
@@ -120,7 +135,7 @@ class SettingsWireTest {
         val types = listOf(
             GeofenceWire.TYPE, SensorBehaviourWire.TYPE, SensorSetupWire.TYPE, SensorEventsWire.TYPE, EventsRequestWire.TYPE,
             SensorInfoWire.TYPE, InfoRequestWire.TYPE, GraphRequestWire.TYPE, GraphSamplesWire.TYPE,
-            SitLearnWire.TYPE, SitExamplesWire.TYPE, SeatTeachWire.TYPE
+            SitLearnWire.TYPE, SitExamplesWire.TYPE, SeatTeachWire.TYPE, SeatVerdictWire.TYPE, MonitorViewWire.TYPE, RelayTrafficWire.TYPE
         )
         assertEquals(types.size, types.toSet().size)
     }

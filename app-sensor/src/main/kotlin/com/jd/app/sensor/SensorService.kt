@@ -262,6 +262,10 @@ class SensorService : Service(), SensorEventListener {
     private val retraining = java.util.concurrent.atomic.AtomicBoolean(false)
     // The reported spans' rows, under their events' ids, for a correction from the Monitor; next to the model, so adb pulls it.
     private val seatSpans by lazy { SeatSpanStore(File(File(getExternalFilesDir(null) ?: filesDir, "models"), SeatSpanStore.FILE_NAME)) }
+    // A Monitor's verdict on a span event becomes an example; a removal deletes a taught or judged one.
+    private val seatVerdicts by lazy {
+        SeatVerdictHandler(seatSpans, seatTeachStore, record = { message, kind -> eventLog.record(EventLevel.INFO, message, kind) })
+    }
 
     private class SeatArgument(val state: Boolean?)
 
@@ -337,6 +341,21 @@ class SensorService : Service(), SensorEventListener {
                     request.label != null -> "tap of an unknown label ${request.label} skipped"
                     else -> if (request.teaching) "teach page open" else "teach page closed"
                 })
+            }
+            .launchIn(serviceScope)
+    }
+
+    /** Each verdict or removal from a Monitor's Events list or teach page, answered as an event. */
+    private fun setupSeatVerdicts() {
+        signalingClient.seatVerdictFlow
+            .onEach { request ->
+                serviceScope.launch(Dispatchers.IO) {
+                    try {
+                        SystemLogger.i("SeatVerdict", seatVerdicts.handle(request, liveSeat))
+                    } catch (e: Exception) {
+                        SystemLogger.e("SeatVerdict", "verdict on ${request.eventId} failed: ${e.message}")
+                    }
+                }
             }
             .launchIn(serviceScope)
     }
@@ -532,6 +551,7 @@ class SensorService : Service(), SensorEventListener {
         setupRelayTraffic()
         setupSitLearning()
         setupSeatTeaching()
+        setupSeatVerdicts()
         setupGraphs()
         setupLiveSeat()
         registerSensors()

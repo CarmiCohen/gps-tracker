@@ -235,6 +235,12 @@ interface SignalingClient {
     /** Monitor: sends its teach page's [request] to the tracker [targetId] (ISSUE-DEC1.6-O188). Returns false when not connected. */
     suspend fun sendSeatTeach(targetId: String, request: com.jd.core.shared.SeatTeachRequest): Boolean
 
+    /** Sensor: each verdict on a seat event, or removed example, a Monitor sends (ISSUE-DEC1.6-O188). */
+    val seatVerdictFlow: Flow<com.jd.core.shared.SeatVerdictRequest>
+
+    /** Monitor: sends a verdict on a seat event, or a removal, to the tracker [targetId] (ISSUE-DEC1.6-O188). Returns false when not connected. */
+    suspend fun sendSeatVerdict(targetId: String, request: com.jd.core.shared.SeatVerdictRequest): Boolean
+
     /** Sensor: each view a Monitor of its room sends (SIMP-NOV22.8-S2). */
     val monitorViewFlow: Flow<MonitorView>
 

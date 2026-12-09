@@ -16,7 +16,9 @@ import com.jd.core.shared.SeatPlacement
 import com.jd.core.shared.SeatTeach
 import com.jd.core.shared.SeatRetraining
 import com.jd.core.shared.SeatTeachRequest
+import com.jd.core.shared.SeatFeedback
 import com.jd.core.shared.isSeatRetrainAnswer
+import com.jd.core.shared.removedSeatExampleId
 import com.jd.core.shared.seatTeachLabel
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -42,14 +44,16 @@ private data class SentTap(val atMs: Long, val label: MotionLabel, val sent: Boo
 /**
  * The teach page of [placement] (ISSUE-DEC1.6-O188): one button per label sends the tap with its time ([onTeach], whose
  * callback tells whether it went out); open, it tells the Sensor every [SeatTeach.HEARTBEAT_MS] so the Sensor holds its
- * sit and vibration alerts, and closed it says so. The Sensor's answers are its `Taught:` events since the page opened.
+ * sit and vibration alerts, and closed it says so. The Sensor's answers are its `Taught:` events since the page opened;
+ * with [onVerdict] each taught one can be removed (a wrong tap).
  */
 @Composable
 fun SeatTeachOverlay(
     placement: SeatPlacement,
     events: List<EventEntry>,
     onTeach: (SeatTeachRequest, (Boolean) -> Unit) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onVerdict: SeatVerdictSender? = null
 ) {
     val openedAtMs by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
     val taps = remember { mutableStateListOf<SentTap>() }
@@ -64,9 +68,12 @@ fun SeatTeachOverlay(
     }
     val answers = remember(events, openedAtMs) {
         // An answer is dated at its tap, which may be up to the snap before the page's own clock says it opened.
-        events.filter { (it.seatTeachLabel() != null || it.isSeatRetrainAnswer()) && it.timestampMs >= openedAtMs - SeatTeach.SNAP_MS }
-            .sortedByDescending { it.timestampMs }
+        events.filter {
+            (it.seatTeachLabel() != null || it.isSeatRetrainAnswer() || it.removedSeatExampleId() != null) &&
+                it.timestampMs >= openedAtMs - SeatTeach.SNAP_MS
+        }.sortedByDescending { it.timestampMs }
     }
+    val feedback = remember(events) { SeatFeedback(events) }
     val tap: (MotionLabel) -> Unit = { label ->
         val atMs = System.currentTimeMillis()
         taps.add(0, SentTap(atMs, label, null))
@@ -105,7 +112,10 @@ fun SeatTeachOverlay(
             Spacer(Modifier.height(12.dp))
             Text("Sensor's answers", color = BrandGold, fontWeight = FontWeight.Bold)
             if (answers.isEmpty()) Text(if (taps.isEmpty()) "None yet." else SEAT_TEACH_NO_ANSWER, color = Slate500, fontSize = 12.sp)
-            answers.forEach { Text("${clock(it.timestampMs)}  ${it.message}", color = StatusGreen, fontSize = 12.sp) }
+            answers.forEach { answer ->
+                Text("${clock(answer.timestampMs)}  ${answer.message}", color = StatusGreen, fontSize = 12.sp)
+                if (onVerdict != null && answer.seatTeachLabel() != null) RemoveExample(answer, feedback, onVerdict)
+            }
             Spacer(Modifier.height(12.dp))
             Text("Taps", color = BrandGold, fontWeight = FontWeight.Bold)
             if (taps.isEmpty()) Text("None yet.", color = Slate500, fontSize = 12.sp)

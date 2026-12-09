@@ -59,7 +59,9 @@ fun AlertManagementOverlay(
     startOnPlacements: Boolean = false,
     /** The teach page's answers and taps (ISSUE-DEC1.6-O188); null hides TEACH. */
     teachEvents: List<com.jd.core.shared.EventEntry> = emptyList(),
-    onSeatTeach: ((com.jd.core.shared.SeatTeachRequest, (Boolean) -> Unit) -> Unit)? = null
+    onSeatTeach: ((com.jd.core.shared.SeatTeachRequest, (Boolean) -> Unit) -> Unit)? = null,
+    /** The teach page's Remove beside each answer (ISSUE-DEC1.6-O188); null hides it. */
+    onSeatVerdict: ((com.jd.core.shared.SeatVerdictRequest, (Boolean) -> Unit) -> Unit)? = null
 ) {
     // The SEAT PLACEMENT screen opens over this page; its Back returns here (ISSUE-NOV26.0-O163).
     var showPlacements by rememberSaveable { mutableStateOf(startOnPlacements) }
@@ -71,7 +73,8 @@ fun AlertManagementOverlay(
             sitExamples = sitExamples,
             onSitLearn = onSitLearn,
             teachEvents = teachEvents,
-            onSeatTeach = onSeatTeach
+            onSeatTeach = onSeatTeach,
+            onSeatVerdict = onSeatVerdict
         )
         return
     }

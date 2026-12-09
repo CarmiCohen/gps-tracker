@@ -1,0 +1,229 @@
+package com.jd.core.shared
+
+import com.jd.core.shared.MotionLabel.EMPTY
+import com.jd.core.shared.MotionLabel.KNOCK
+import com.jd.core.shared.MotionLabel.OBJECT_ON
+import com.jd.core.shared.MotionLabel.SHIFT
+import com.jd.core.shared.MotionLabel.SIT
+import com.jd.core.shared.MotionLabel.STAND_UP
+import com.jd.core.shared.MotionLabel.STILL_SEATED
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+/**
+ * ISSUE-DEC1.6-O188, Dec9.3: a span event corrected or confirmed on the Monitor becomes an example for the next
+ * retrain, the newest correction puts the live seat state right, and a wrong example (taught or judged) is removed.
+ */
+class SeatVerdictTest {
+    private val directory: File = Files.createTempDirectory("seat-verdict").toFile()
+    private val rows = HardDryRunTakes.session1.first().samples.take(50)
+    private val hardModel by lazy { SequenceTrainer.train(HardDryRunTakes.session1 + HardDryRunTakes.session2).model }
+
+    private val spans = SeatSpanStore(File(directory, SeatSpanStore.FILE_NAME), clock = { 100_000L })
+    private val examples = SeatTeachStore(File(directory, SeatTeachStore.FILE_NAME))
+    private val answers = ArrayList<Pair<String, String>>()
+    private val handler = SeatVerdictHandler(spans, examples, record = { message, kind ->
+        answers += message to kind
+        "A${answers.size}"
+    }, clockText = { "t$it" })
+
+    @Test
+    fun `a verdict names its span and label, a removal its example, and both read back`() {
+        assertEquals(SeatVerdictRequest("S1", "KNOCK"), SeatVerdictRequest.judge("S1", KNOCK))
+        assertEquals(SeatVerdictRequest("A1", remove = true), SeatVerdictRequest.remove("A1"))
+        assertNull("a newer Monitor's label", SeatVerdictRequest("S1", "WAVE").motionLabel())
+
+        val used = answer(SeatVerdict.kind(KNOCK, "Sabc-12"))
+        assertEquals(SeatVerdictAnswer("Sabc-12", KNOCK), used.seatVerdictAnswer())
+        assertTrue(used.isSeatExample())
+        val unused = answer(SeatVerdict.kind(null, "Sabc-12"))
+        assertEquals(SeatVerdictAnswer("Sabc-12", null), unused.seatVerdictAnswer())
+        assertFalse(unused.isSeatExample())
+        assertEquals("A7", answer(SeatVerdict.removedKind("A7")).removedSeatExampleId())
+        assertTrue(answer(SeatTeach.kind(SIT)).isSeatExample())
+
+        listOf(null, "SEAT_VERDICT:", "SEAT_VERDICT:KNOCK", "SEAT_VERDICT:KNOCK:", "SEAT_VERDICT::S1", seatSpanKind(SIT)).forEach {
+            assertNull(it, answer(it).seatVerdictAnswer())
+        }
+        assertNull(answer("SEAT_REMOVED:").removedSeatExampleId())
+        assertFalse(answer(seatSpanKind(SIT)).isSeatExample())
+    }
+
+    @Test
+    fun `the right label's state, else the state before the span`() {
+        assertEquals("a sit that was a knock leaves the seat empty", false, SeatVerdict.stateAfter(span("S", SIT, true), KNOCK))
+        assertEquals("a confirmed sit", true, SeatVerdict.stateAfter(span("S", SIT, true), SIT))
+        assertEquals("a knock that was a sit", true, SeatVerdict.stateAfter(span("S", KNOCK, false), SIT))
+        assertEquals("a stand-up that was a shift", true, SeatVerdict.stateAfter(span("S", STAND_UP, false), SHIFT))
+        assertEquals("an empty seat that was someone still", true, SeatVerdict.stateAfter(span("S", EMPTY, false), STILL_SEATED))
+        assertEquals("a knock that was a bag, the seat unknown", null, SeatVerdict.stateAfter(span("S", KNOCK, null), OBJECT_ON))
+    }
+
+    @Test
+    fun `only a later sit, stand-up or taught state makes a correction too old for the live state`() {
+        val judged = span("S2", SIT, true, wallMs = 50_000L)
+        val earlier = span("S1", STAND_UP, false, wallMs = 40_000L)
+        assertTrue(SeatVerdict.isNewestSeatChange(judged, listOf(earlier, judged, span("S3", KNOCK, true, wallMs = 60_000L)), emptyList()))
+        assertFalse(SeatVerdict.isNewestSeatChange(judged, listOf(judged, span("S3", STAND_UP, false, wallMs = 60_000L)), emptyList()))
+        assertTrue(SeatVerdict.isNewestSeatChange(judged, listOf(judged), listOf(60_000L to taught(KNOCK), 40_000L to taught(EMPTY))))
+        assertFalse(SeatVerdict.isNewestSeatChange(judged, listOf(judged), listOf(60_000L to taught(STILL_SEATED))))
+    }
+
+    @Test
+    fun `a corrected span is kept as an example of the right label with its rows`() {
+        spans.add(span("S1", SIT, true, wallMs = 90_000L))
+        val message = handler.handle(SeatVerdictRequest.judge("S1", KNOCK), decoder = null)
+        assertEquals("Corrected: sit at t90000 to knock; an example for the next retrain", message)
+        assertEquals(listOf(message to SeatVerdict.kind(KNOCK, "S1")), answers)
+        val (id, wallMs, example) = examples.all().single()
+        assertEquals("A1", id)
+        assertEquals(90_000L, wallMs)
+        assertEquals(KNOCK, example.label)
+        assertEquals(SIT, example.decoderLabel)
+        assertEquals(SeatVerdict.NO_PLACEMENT, example.placementId)
+        assertEquals(5_000L to 7_000L, example.startMs to example.endMs)
+        assertEquals(rows.map { it.timeMs }, example.rows.map { it.timeMs })
+        assertNotNull("a retrain takes it", SeatRetraining.asTake(id, example))
+    }
+
+    @Test
+    fun `a confirmed span is an example of its own label`() {
+        spans.add(span("S1", STAND_UP, false, wallMs = 90_000L))
+        assertEquals("Confirmed: stand up at t90000; an example for the next retrain", handler.handle(SeatVerdictRequest.judge("S1", STAND_UP), null))
+        assertEquals(STAND_UP, examples.all().single().third.label)
+    }
+
+    @Test
+    fun `a second verdict on the same span replaces the first example`() {
+        spans.add(span("S1", SIT, true))
+        spans.add(span("S2", KNOCK, false))
+        handler.handle(SeatVerdictRequest.judge("S1", KNOCK), null)
+        handler.handle(SeatVerdictRequest.judge("S2", KNOCK), null)
+        handler.handle(SeatVerdictRequest.judge("S1", OBJECT_ON), null)
+        assertEquals(listOf("A2" to KNOCK, "A3" to OBJECT_ON), examples.all().map { it.first to it.third.label })
+        assertEquals(listOf("A2", "A3"), SeatTeachStore(File(directory, SeatTeachStore.FILE_NAME)).all().map { it.first })
+    }
+
+    @Test
+    fun `a span no longer kept or an unknown label is answered as not used and keeps nothing`() {
+        assertEquals(SeatVerdict.NOT_KEPT, handler.handle(SeatVerdictRequest.judge("S9", KNOCK), null))
+        spans.add(span("S1", SIT, true))
+        assertTrue(handler.handle(SeatVerdictRequest("S1", "WAVE"), null).startsWith("Verdict not used"))
+        assertEquals(listOf(SeatVerdict.kind(null, "S9"), SeatVerdict.kind(null, "S1")), answers.map { it.second })
+        assertTrue(examples.all().isEmpty())
+    }
+
+    @Test
+    fun `a taught or judged example is removed once`() {
+        examples.add("T1", 80_000L, taught(SIT))
+        spans.add(span("S1", SIT, true))
+        handler.handle(SeatVerdictRequest.judge("S1", KNOCK), null)
+        assertEquals("Example removed: sit at t80000; the next retrain leaves it out", handler.handle(SeatVerdictRequest.remove("T1"), null))
+        assertEquals(listOf("A1"), examples.all().map { it.first })
+        assertEquals(SeatVerdict.NOTHING_REMOVED, handler.handle(SeatVerdictRequest.remove("T1"), null))
+        handler.handle(SeatVerdictRequest.remove("A1"), null)
+        assertTrue(examples.all().isEmpty())
+        assertEquals(listOf("SEAT_REMOVED:T1", "SEAT_REMOVED:T1", "SEAT_REMOVED:A1"), answers.drop(1).map { it.second })
+    }
+
+    /** A false sit leaves the decoder sure the seat is occupied, so a real sit cannot be found until it is corrected. */
+    @Test
+    fun `the newest correction puts the live seat state right`() {
+        val decoder = LiveSeatDecoder(hardModel, startOccupied = true)
+        spans.add(span("S1", SIT, true, wallMs = 90_000L))
+        val message = handler.handle(SeatVerdictRequest.judge("S1", KNOCK), decoder)
+        assertTrue(message, message.endsWith("; seat set empty"))
+        assertEquals(false, decoder.occupied)
+        // Confirming it again changes nothing more.
+        assertFalse(handler.handle(SeatVerdictRequest.judge("S1", KNOCK), decoder).contains("seat set"))
+    }
+
+    @Test
+    fun `an older correction or an unknown state leaves the live state alone`() {
+        val decoder = LiveSeatDecoder(hardModel, startOccupied = true)
+        spans.add(span("S1", SIT, true, wallMs = 80_000L))
+        spans.add(span("S2", STAND_UP, false, wallMs = 85_000L))
+        spans.add(span("S3", SIT, true, wallMs = 90_000L))
+        assertFalse(handler.handle(SeatVerdictRequest.judge("S1", KNOCK), decoder).contains("seat set"))
+        assertEquals(true, decoder.occupied)
+        val unknown = LiveSeatDecoder(hardModel, startOccupied = null)
+        assertFalse(handler.handle(SeatVerdictRequest.judge("S3", KNOCK), unknown).contains("seat set"))
+        assertNull(unknown.occupied)
+    }
+
+    @Test
+    fun `a correction holds in the decoder from the last settled span and decoding goes on from it`() {
+        val decoder = LiveSeatDecoder(hardModel, startOccupied = true)
+        assertNull("agrees", decoder.correct(true))
+        assertEquals(false, decoder.correct(false))
+        assertEquals(false, decoder.occupied)
+        val reported = stream(decoder, HardDryRunTakes.session1.first().samples)
+        assertEquals(listOf(SIT, STAND_UP), RecordingEvaluation.seatChanges(reported.mapNotNull { it.label }))
+
+        val paused = LiveSeatDecoder(hardModel, startOccupied = true).apply { pause() }
+        assertNull(paused.correct(false))
+        assertNull(LiveSeatDecoder(hardModel, startOccupied = null).correct(false))
+    }
+
+    @Test
+    fun `the Monitor reads each span's newest verdict and which examples are still kept`() {
+        val taughtSit = answer(SeatTeach.kind(SIT), id = "T1", atMs = 1L)
+        val first = answer(SeatVerdict.kind(KNOCK, "S1"), id = "A1", atMs = 2L)
+        val second = answer(SeatVerdict.kind(OBJECT_ON, "S1"), id = "A2", atMs = 3L)
+        val notUsed = answer(SeatVerdict.kind(null, "S1"), id = "A3", atMs = 4L)
+        val other = answer(SeatVerdict.kind(SIT, "S2"), id = "A4", atMs = 5L)
+        val removal = answer(SeatVerdict.removedKind("A4"), id = "A5", atMs = 6L)
+        val feedback = SeatFeedback(listOf(notUsed, second, first, taughtSit, other, removal))
+
+        assertEquals(notUsed, feedback.verdictOn("S1"))
+        assertEquals(other, feedback.verdictOn("S2"))
+        assertNull(feedback.verdictOn("S3"))
+        assertTrue(feedback.isKept(taughtSit))
+        assertFalse("replaced by the later verdict", feedback.isKept(first))
+        assertTrue("a verdict not used replaces nothing", feedback.isKept(second))
+        assertFalse(feedback.isKept(notUsed))
+        assertFalse("removed", feedback.isKept(other))
+        assertTrue(feedback.isRemoved("A4"))
+        assertFalse(feedback.isRemoved("T1"))
+    }
+
+    @Test
+    fun `a teach store line from before Dec9_3 still reads`() {
+        val file = File(directory, "old.jsonl")
+        file.writeText(
+            "{\"id\":\"T1\",\"wallMs\":80000,\"placementId\":7,\"label\":\"SIT\",\"tapMs\":5000,\"startMs\":5000,\"endMs\":7000," +
+                "\"found\":true,\"rows\":${kotlinx.serialization.json.JsonPrimitive(FeatureBuffer.toCsv(rows, emptyMap()))}}\n"
+        )
+        assertEquals(listOf("T1" to SIT), SeatTeachStore(file).all().map { it.first to it.third.label })
+        SeatTeachStore(file).add("T2", 90_000L, taught(KNOCK), spanEventId = "S1")
+        assertEquals(listOf("T1", "T2"), SeatTeachStore(file).all().map { it.first })
+    }
+
+    private fun span(id: String, label: MotionLabel, occupiedAfter: Boolean?, wallMs: Long = 90_000L) =
+        StoredSeatSpan(id, wallMs, label, 5_000L, 7_000L, 1.25, occupiedAfter, rows)
+
+    private fun taught(label: MotionLabel) = TaughtExample(7L, label, 5_000L, 5_000L, 7_000L, true, null, rows)
+
+    private fun answer(kind: String?, id: String = "E", atMs: Long = 1L) =
+        EventEntry(id, atMs, EventSource.SENSOR, EventLevel.INFO, "m", kind = kind)
+
+    /** Rows fed one by one with a step each second, then 10 s of the take's calm so its end settles. */
+    private fun stream(decoder: LiveSeatDecoder, samples: List<FeatureSample>): List<LiveSpan> {
+        val tail = samples.takeLast(20)
+        val padded = samples + (1..5).flatMap { round ->
+            tail.mapIndexed { i, s -> s.copy(timeMs = samples.last().timeMs + (round - 1) * 2_000L + (i + 1) * 100L) }
+        }
+        val reported = ArrayList<LiveSpan>()
+        padded.forEachIndexed { i, s ->
+            decoder.onRow(s)
+            if (i % 10 == 9) reported += decoder.step()
+        }
+        return reported
+    }
+}

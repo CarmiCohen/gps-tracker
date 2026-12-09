@@ -1450,8 +1450,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **285.1 Unit:** `SeatRetrainingTest`, `SettingsWireTest`, `RecordingEvaluationTest`.
 *   **285.2 Phones (Sensor Dec9.2 on the A15 on the chair's frame, Monitor Dec9.2):** after session 1, `push_seat_model.ps1 -Seat empty` (says `N takes pushed`); teach a few sits and knocks (chapter 284), then the teach page's `Retrain from the taught examples`: within a few seconds `Retrained with N taught examples: seat changes right in X/Y takes (Z/Y before)` under the answers (or `Retrain rejected: ...`), `logcat -s REV_SeatRetrain REV_SeatLive` shows it and `model loaded`; note how long the retrain took. `Undo the last retrain`: `Retrain undone`, the model before in use; a second undo redoes. `adb ... --es cmd retrain` answers `retraining` and the same event follows.
 
+## Chapter 286 - Correcting Or Confirming A Span Event (Dec9.3)
+**Status: PENDING** - 286.1 unit passed; 286.2 on the phones (ISSUE-DEC1.6-O188)
+*   **286.1 Unit:** `SeatVerdictTest`, `SettingsWireTest`, `SettingsSenderTest`.
+*   **286.2 Phones (Sensor Dec9.3 on the A15 with a model loaded, Monitor Dec9.3):** knock on the empty seat until a `Seat decoder: sit` event comes (or any span event under All); open its details: `Right` and `Wrong, it was...`. Choose `knock`: `Sensor: Corrected: sit at HH:mm:ss to knock; an example for the next retrain; seat set empty` (seat set only if no sit or stand-up came after it; `logcat -s REV_SeatVerdict REV_SeatLive`), then a real sit is found again. `Right` on another span: `Confirmed: ...`. On the answer's details `Remove this example`, confirm: `Example removed: ...` and the card shows `Example removed`; a second verdict on the same span marks the first answer `Replaced by a later verdict`. On the teach page a `Taught:` answer has `Remove this example` too. `files/models/seat_teach.jsonl` follows (one line per kept example). With a Dec9.2 Sensor nothing answers.
+
 ---
-**Active Testing Chapters: 271 of 285**
+**Active Testing Chapters: 272 of 286**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

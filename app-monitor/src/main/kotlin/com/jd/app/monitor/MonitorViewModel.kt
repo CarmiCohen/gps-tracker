@@ -297,6 +297,14 @@ class MonitorViewModel @Inject constructor(
         }
     }
 
+    /** A verdict on a seat event or a removed example to the followed Sensor (ISSUE-DEC1.6-O188); [onResult] as above. */
+    fun sendSeatVerdict(request: com.jd.core.shared.SeatVerdictRequest, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val target = identityManager.targetId.first()
+            onResult(target != null && signalingClient.sendSeatVerdict(target, request))
+        }
+    }
+
     fun acknowledgeAlarms() {
         alarmEngine.acknowledge()
     }

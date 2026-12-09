@@ -173,6 +173,22 @@ class LiveSeatDecoder(
         return after
     }
 
+    /**
+     * A Monitor's correction of an earlier span ([SeatVerdict]) left the seat [state]: it holds from the last settled
+     * span on, the rows kept and decoded again from there. Returns the state set, null when unchanged (the decoder
+     * agrees, knows no state, or is paused).
+     */
+    @Synchronized
+    fun correct(state: Boolean): Boolean? {
+        val current = changes.last().second
+        if (paused || current == null || current == state) return null
+        val fromMs = maxOf(settledUntilMs, changes.last().first)
+        changes += fromMs to state
+        decodeFromMs = maxOf(decodeFromMs, fromMs)
+        generation++
+        return state
+    }
+
     /** A [PositionWatch]'s change: paused while the phone is away from the recorded position. False when no change. */
     fun follow(change: PositionWatch.Change): Boolean = if (change.moved) pause() else resume()
 

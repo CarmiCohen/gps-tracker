@@ -258,44 +258,70 @@ object SeatTeachEvent {
 
 /**
  * The taught examples (ISSUE-DEC1.6-O188), one JSON line each under their answer event's id, kept apart from the
- * recorded takes for the Sensor's own training. Not expired; within [maxBytes] the oldest go first, pruned with a tenth's
- * slack. Calls run on any one thread at a time (synchronized); they read or write the file, so not on the main thread.
+ * recorded takes for the Sensor's own training; a span judged on the Monitor ([SeatVerdict]) is one too, under its
+ * verdict's answer, and its span's id, so a later verdict replaces it. Not expired; within [maxBytes] the oldest go
+ * first, pruned with a tenth's slack. Calls run on any one thread at a time (synchronized); they read or write the
+ * file, so not on the main thread.
  */
 class SeatTeachStore(private val file: File, private val maxBytes: Long = MAX_BYTES) {
     @Serializable
     private class Line(
         val id: String, val wallMs: Long, val placementId: Long, val label: String, val tapMs: Long,
-        val startMs: Long, val endMs: Long, val found: Boolean, val decoder: String? = null, val rows: String
+        val startMs: Long, val endMs: Long, val found: Boolean, val decoder: String? = null, val rows: String,
+        val span: String? = null
     )
 
     private val json = Json { ignoreUnknownKeys = true }
     private val lines = JsonLinesFile(file, "SeatTeach")
 
-    /** [eventId] the answer event's, [wallMs] the tap's wall time. */
+    /**
+     * [eventId] the answer event's, [wallMs] the tap's (or the span's) wall time; [spanEventId] the judged span's
+     * event, whose earlier example this one replaces.
+     */
     @Synchronized
-    fun add(eventId: String, wallMs: Long, example: TaughtExample) {
+    fun add(eventId: String, wallMs: Long, example: TaughtExample, spanEventId: String? = null) {
         val line = Line(
             eventId, wallMs, example.placementId, example.label.name, example.tapMs, example.startMs, example.endMs,
-            example.found, example.decoderLabel?.name, FeatureBuffer.toCsv(example.rows, emptyMap())
+            example.found, example.decoderLabel?.name, FeatureBuffer.toCsv(example.rows, emptyMap()), spanEventId
         )
-        lines.append(listOf(json.encodeToString(Line.serializer(), line)))
+        val existing = spanEventId?.let { readLines() }
+        if (existing != null && existing.any { it.span == spanEventId }) {
+            lines.rewrite((existing.filter { it.span != spanEventId } + line).map(::encode))
+        } else {
+            lines.append(listOf(encode(line)))
+        }
         if (file.length() > maxBytes + maxBytes / 10) prune()
+    }
+
+    /** Deletes the example kept under [eventId]; returns its wall time and example, null when none was kept. */
+    @Synchronized
+    fun remove(eventId: String): Pair<Long, TaughtExample>? {
+        val read = readLines()
+        val target = read.lastOrNull { it.id == eventId } ?: return null
+        lines.rewrite(read.filter { it.id != eventId }.map(::encode))
+        return target.toExample()?.let { target.wallMs to it }
     }
 
     /** Every kept example with its event id and wall time, oldest first; a line cut short by a crash is skipped. */
     @Synchronized
     fun all(): List<Triple<String, Long, TaughtExample>> = readLines().mapNotNull { line ->
-        val label = MotionLabel.entries.firstOrNull { it.name == line.label } ?: return@mapNotNull null
-        val decoder = line.decoder?.let { d -> MotionLabel.entries.firstOrNull { it.name == d } }
-        val samples = runCatching { FeatureCsv.parse(line.id, line.rows).samples }.getOrNull() ?: return@mapNotNull null
-        Triple(line.id, line.wallMs, TaughtExample(line.placementId, label, line.tapMs, line.startMs, line.endMs, line.found, decoder, samples))
+        line.toExample()?.let { Triple(line.id, line.wallMs, it) }
     }
+
+    private fun Line.toExample(): TaughtExample? {
+        val known = MotionLabel.entries.firstOrNull { it.name == label } ?: return null
+        val decoderLabel = decoder?.let { d -> MotionLabel.entries.firstOrNull { it.name == d } }
+        val samples = runCatching { FeatureCsv.parse(id, rows).samples }.getOrNull() ?: return null
+        return TaughtExample(placementId, known, tapMs, startMs, endMs, found, decoderLabel, samples)
+    }
+
+    private fun encode(line: Line): String = json.encodeToString(Line.serializer(), line)
 
     private fun prune() {
         val kept = ArrayList<String>()
         var bytes = 0L
         for (line in readLines().asReversed()) {
-            val text = json.encodeToString(Line.serializer(), line)
+            val text = encode(line)
             bytes += text.length + 1
             if (bytes > maxBytes) break
             kept += text

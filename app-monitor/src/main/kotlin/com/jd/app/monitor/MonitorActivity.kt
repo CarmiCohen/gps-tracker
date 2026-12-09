@@ -196,6 +196,7 @@ class MonitorActivity : ComponentActivity() {
                         sitExamples = sitExamples,
                         onSitLearn = viewModel::requestSitLearning,
                         onSeatTeach = viewModel::sendSeatTeach,
+                        onSeatVerdict = viewModel::sendSeatVerdict,
                         driveQuestion = driveQuestion,
                         onDriveQuestionAnswered = viewModel::dismissDriveQuestion,
                         events = events,
@@ -441,6 +442,8 @@ fun MonitorScreen(
     onSitLearn: (com.jd.core.shared.SitLearnRequest) -> Unit = {},
     /** The teach page's sending (ISSUE-DEC1.6-O188); null hides TEACH. */
     onSeatTeach: ((com.jd.core.shared.SeatTeachRequest, (Boolean) -> Unit) -> Unit)? = null,
+    /** A verdict on a seat event or a removed example (ISSUE-DEC1.6-O188); null hides the buttons. */
+    onSeatVerdict: ((com.jd.core.shared.SeatVerdictRequest, (Boolean) -> Unit) -> Unit)? = null,
     /** The after-drive question, null when none waits, and its answer (ISSUE-NOV26.0-O163 part 1). */
     driveQuestion: DriveEnd? = null,
     onDriveQuestionAnswered: () -> Unit = {}
@@ -580,6 +583,7 @@ fun MonitorScreen(
                 detailIds = remember(events) { echoedSensorAlarms(events) }, // ISSUE-NOV23.4-O139
                 summaries = remember(events, activeAlarms) { finishedAlarmTexts(events, activeAlarms) }, // SIMP-NOV25.0-S1, O147
                 initialFilter = eventsFilter,
+                onSeatVerdict = onSeatVerdict,
                 onClear = onClearEvents,
                 onClose = closeEvents,
                 onShowGraphs = { timeMs ->
@@ -600,7 +604,8 @@ fun MonitorScreen(
             onSitLearn = onSitLearn,
             startOnPlacements = true,
             teachEvents = events,
-            onSeatTeach = onSeatTeach
+            onSeatTeach = onSeatTeach,
+            onSeatVerdict = onSeatVerdict
         )
         return
     }
@@ -629,7 +634,8 @@ fun MonitorScreen(
             sitExamples = sitExamples,
             onSitLearn = onSitLearn,
             teachEvents = events,
-            onSeatTeach = onSeatTeach
+            onSeatTeach = onSeatTeach,
+            onSeatVerdict = onSeatVerdict
         )
         return
     }
