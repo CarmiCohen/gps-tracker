@@ -106,10 +106,10 @@ object MotionRowFeatures {
     private fun missingBetween(beforeMs: Long, afterMs: Long, periodMs: Long): Int =
         (Math.round((afterMs - beforeMs).toDouble() / periodMs) - 1).toInt().coerceAtLeast(0)
 
-    /** The rows to scale: [base] plus [SETTLE_SHIFT]. */
-    fun raw(samples: List<FeatureSample?>): List<DoubleArray?> {
+    /** The rows to scale: [base] plus [SETTLE_SHIFT]; the movements it is measured around are judged against [calm] ([MotionSegmenter.split]). */
+    fun raw(samples: List<FeatureSample?>, calm: SeatCalm? = null): List<DoubleArray?> {
         val base = base(samples)
-        val shift = settleShift(samples, MotionSegmenter.split(samples, base))
+        val shift = settleShift(samples, MotionSegmenter.split(samples, base, calm))
         return base.mapIndexed { i, r -> r?.let { it + shift[i] } }
     }
 
@@ -238,9 +238,10 @@ class SeatScale(val median: DoubleArray, val spread: DoubleArray) {
 data class MotionSegment(val startRow: Int, val endRow: Int, val active: Boolean)
 
 /**
- * The first split of a recording into active and quiet stretches (ISSUE-DEC1.6-O188), measured against the
- * recording's own calm (robust z of energy and of the tilt change). It only starts the label models' training;
- * forced alignment decides the final boundaries.
+ * The first split of a recording into active and quiet stretches (ISSUE-DEC1.6-O188): robust z of energy and of the
+ * tilt change against a calm. In training the recording's own; live (decoder, teach mode) the seat's tracked calm
+ * ([CalmTracker], ISSUE-DEC9.7-O227), so a minute of fidgeting or of perfect stillness does not move the baseline.
+ * It only starts the label models' training; forced alignment decides the final boundaries.
  */
 object MotionSegmenter {
     const val ENTER = 6.0
@@ -248,12 +249,14 @@ object MotionSegmenter {
     /** A calm shorter than this between two active stretches belongs to one movement (push, pause, sway). */
     const val MERGE_GAP_ROWS = 5
 
-    /** [samples] as [MotionRowFeatures.grid] gives them; a missing row counts as calm. */
-    fun split(samples: List<FeatureSample?>, raw: List<DoubleArray?> = MotionRowFeatures.base(samples)): List<MotionSegment> {
+    /** [samples] as [MotionRowFeatures.grid] gives them; a missing row counts as calm; [calm] null: the samples' own. */
+    fun split(
+        samples: List<FeatureSample?>, raw: List<DoubleArray?> = MotionRowFeatures.base(samples), calm: SeatCalm? = null
+    ): List<MotionSegment> {
         val n = samples.size
         if (n == 0) return emptyList()
-        val energy = robustZ(raw.map { it?.get(MotionRowFeatures.ENERGY) })
-        val tilt = robustZ(raw.map { it?.get(MotionRowFeatures.TILT_STEP) })
+        val energy = z(raw, 0, calm)
+        val tilt = z(raw, 1, calm)
         val active = BooleanArray(n)
         var on = false
         for (i in 0 until n) {
@@ -284,10 +287,17 @@ object MotionSegmenter {
         }
     }
 
-    private fun robustZ(values: List<Double?>): DoubleArray {
-        val known = values.filterNotNull()
-        val median = SeatScale.median(known)
-        val spread = SeatScale.robustSpread(known, median)
-        return DoubleArray(values.size) { i -> values[i]?.let { (it - median) / spread } ?: 0.0 }
+    /** Feature [i] of [SeatCalm.FEATURES] against [calm], or against the rows' own median and spread. */
+    private fun z(raw: List<DoubleArray?>, i: Int, calm: SeatCalm?): DoubleArray {
+        val values = raw.map { it?.get(SeatCalm.FEATURES[i]) }
+        val median: Double; val spread: Double
+        if (calm != null) {
+            median = calm.level[i]; spread = calm.spread[i]
+        } else {
+            val known = values.filterNotNull()
+            median = SeatScale.median(known)
+            spread = SeatScale.robustSpread(known, median)
+        }
+        return DoubleArray(values.size) { r -> values[r]?.let { (it - median) / spread } ?: 0.0 }
     }
 }

@@ -152,11 +152,14 @@ data class TaughtExample(
  * The Sensor's side of teach mode (ISSUE-DEC1.6-O188): keeps the last [keepMs] of rows and the decoder's recent spans,
  * settles each tap once the rows after it are in, and holds sit and vibration alerts while a teach page is open.
  * Times on the rows' clock (elapsed realtime). Thread-safe: requests come from the network, rows from the sensor thread.
+ * Movements are judged against [calm], the live decoder's tracked calm (ISSUE-DEC9.7-O227); null (no model): the
+ * kept rows' own.
  */
 class SeatTeacher(
     val keepMs: Long = SeatTeach.KEEP_MS,
     val periodMs: Long = MotionRowFeatures.PERIOD_MS,
-    val contextMs: Long = MotionRowFeatures.SETTLE_ROWS * periodMs
+    val contextMs: Long = MotionRowFeatures.SETTLE_ROWS * periodMs,
+    private val calm: () -> SeatCalm? = { null }
 ) {
     private class Tap(val placementId: Long, val label: MotionLabel, val atMs: Long)
     private class Span(val label: MotionLabel, val startMs: Long, val endMs: Long)
@@ -241,7 +244,7 @@ class SeatTeacher(
         val window = rows.toList()
         val grid = MotionRowFeatures.grid(window, periodMs)
         val times = rowTimes(grid)
-        val active = MotionSegmenter.split(grid).filter { it.active }.map { seg ->
+        val active = MotionSegmenter.split(grid, calm = calm()).filter { it.active }.map { seg ->
             val endMs = if (seg.endRow < times.size) times[seg.endRow] else times.last() + periodMs
             Triple(times[seg.startRow], endMs, seg.endRow >= grid.size)
         }

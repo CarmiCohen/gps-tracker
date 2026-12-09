@@ -44,9 +44,12 @@ data class LabelSpan(val label: MotionLabel?, val startRow: Int, val endRow: Int
 
 /**
  * A seat's learned label models (ISSUE-DEC1.6-O188). The background model, fitted on all the seat's rows, stands
- * for anything not demonstrated: a stretch no label explains better than it stays unknown.
+ * for anything not demonstrated: a stretch no label explains better than it stays unknown. [calm]: the takes' calm for
+ * the live decoder (ISSUE-DEC9.7-O227), null in a model file before version 4.
  */
-class SeatModel(val scale: SeatScale, val background: RowGaussian, val labels: Map<MotionLabel, LabelModel>) {
+class SeatModel(
+    val scale: SeatScale, val background: RowGaussian, val labels: Map<MotionLabel, LabelModel>, val calm: SeatCalmReference? = null
+) {
 
     /** The labels in this order, each at least once, found in the rows; null when the rows are too short. */
     fun align(samples: List<FeatureSample>, sequence: List<MotionLabel>): List<LabelSpan>? {
@@ -54,18 +57,21 @@ class SeatModel(val scale: SeatScale, val background: RowGaussian, val labels: M
         return alignScaled(obs, sequence)?.let { spans(it.graph, it.path, obs) }
     }
 
-    /** Any trained labels, in any order, with unknown stretches between; [startOccupied] is the seat's state before the rows, null if unknown. */
-    fun decode(samples: List<FeatureSample>, startOccupied: Boolean? = null): List<LabelSpan> {
+    /**
+     * Any trained labels, in any order, with unknown stretches between; [startOccupied] is the seat's state before the
+     * rows, null if unknown; movements judged against [calm] ([MotionSegmenter.split]), null: the rows' own, as in training.
+     */
+    fun decode(samples: List<FeatureSample>, startOccupied: Boolean? = null, calm: SeatCalm? = null): List<LabelSpan> {
         if (samples.isEmpty() || labels.isEmpty()) return emptyList()
-        val obs = observe(samples)
+        val obs = observe(samples, calm)
         val graph = SequenceGraph.free(labels.values.toList(), background, startOccupied)
         val path = SequenceGraph.viterbi(graph, obs) ?: return emptyList()
         return spans(graph, path, obs)
     }
 
     /** Rows in time, null where sensor delivery paused ([MotionRowFeatures.grid]); spans count rows in this grid. */
-    internal fun observe(samples: List<FeatureSample>) =
-        MotionRowFeatures.splitGain(scale.apply(MotionRowFeatures.raw(MotionRowFeatures.grid(samples))))
+    internal fun observe(samples: List<FeatureSample>, calm: SeatCalm? = null) =
+        MotionRowFeatures.splitGain(scale.apply(MotionRowFeatures.raw(MotionRowFeatures.grid(samples), calm)))
 
     internal class Alignment(val graph: SequenceGraph, val path: IntArray)
 
@@ -300,7 +306,7 @@ object SequenceTrainer {
             model = SeatModel(scale, background, reestimate(model.labels, obs, codes))
         }
         val aligned = usable.map { AlignedRecording(it, model.align(it.samples, it.annotation)) }
-        return TrainingResult(model, aligned, iterations)
+        return TrainingResult(SeatModel(scale, background, model.labels, SeatCalmReference.fromGrids(grids)), aligned, iterations)
     }
 
     private infix fun IntArray?.contentEqualsNullable(other: IntArray?) = this?.contentEquals(other) ?: (other == null)

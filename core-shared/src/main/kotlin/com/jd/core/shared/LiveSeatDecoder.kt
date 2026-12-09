@@ -10,16 +10,23 @@ import kotlin.random.Random
  * live decoder. A file of another format version is refused rather than misread.
  */
 object SeatModelFile {
-    /** 2: the settled-change feature ([MotionRowFeatures.SETTLE_SHIFT]); 3: the tilt step between rows' directions ([MotionRowFeatures.tiltStep]). */
-    const val VERSION = 3
+    /**
+     * 2: the settled-change feature ([MotionRowFeatures.SETTLE_SHIFT]); 3: the tilt step between rows' directions
+     * ([MotionRowFeatures.tiltStep]); 4: the takes' calm ([SeatCalmReference]).
+     */
+    const val VERSION = 4
+    /** A version 3 file reads as a model without the takes' calm. */
+    const val OLDEST_VERSION = 3
 
     @Serializable private class Gaussian(val mean: List<Double>, val variance: List<Double>)
     @Serializable private class Label(val label: String, val states: List<Gaussian>, val stay: List<Double>)
     @Serializable private class Position(val gravity: List<Double>, val limitDegrees: Double)
-    /** [position]: absent in a model from takes without their gravity. */
+    /** Per [SeatCalm.FEATURES]. */
+    @Serializable private class Calm(val level: List<Double>, val spread: List<Double>, val floorLevel: List<Double>, val floorSpread: List<Double>)
+    /** [position]: absent in a model from takes without their gravity; [calm]: absent before version 4. */
     @Serializable private class File(
         val version: Int, val periodMs: Long, val median: List<Double>, val spread: List<Double>,
-        val background: Gaussian, val labels: List<Label>, val position: Position? = null
+        val background: Gaussian, val labels: List<Label>, val position: Position? = null, val calm: Calm? = null
     )
 
     private val json = Json { prettyPrint = true }
@@ -29,7 +36,8 @@ object SeatModelFile {
         File(
             VERSION, periodMs, model.scale.median.toList(), model.scale.spread.toList(), model.background.toFile(),
             model.labels.values.map { m -> Label(m.label.name, m.states.map { it.toFile() }, m.stay.toList()) },
-            position?.let { Position(it.gravity.toList(), it.limitDegrees) }
+            position?.let { Position(it.gravity.toList(), it.limitDegrees) },
+            model.calm?.let { Calm(it.calm.level.toList(), it.calm.spread.toList(), it.floor.level.toList(), it.floor.spread.toList()) }
         )
     )
 
@@ -47,7 +55,7 @@ object SeatModelFile {
     fun decode(text: String): SeatModel {
         val f = runCatching { Json.decodeFromString(File.serializer(), text) }
             .getOrElse { throw IllegalArgumentException("not a seat model: ${it.message}") }
-        require(f.version == VERSION) { "seat model version ${f.version}, $VERSION expected" }
+        require(f.version in OLDEST_VERSION..VERSION) { "seat model version ${f.version}, $OLDEST_VERSION to $VERSION expected" }
         require(f.periodMs == MotionRowFeatures.PERIOD_MS) { "seat model rows of ${f.periodMs} ms, ${MotionRowFeatures.PERIOD_MS} expected" }
         val size = MotionRowFeatures.SIZE
         require(f.median.size == size && f.spread.size == size) { "seat model scale of ${f.median.size} features, $size expected" }
@@ -56,7 +64,12 @@ object SeatModelFile {
             require(l.states.isNotEmpty() && l.states.size == l.stay.size) { "${l.label}: ${l.states.size} states, ${l.stay.size} stay chances" }
             label to LabelModel(label, l.states.map { it.toGaussian(size) }, l.stay.toDoubleArray())
         }
-        return SeatModel(SeatScale(f.median.toDoubleArray(), f.spread.toDoubleArray()), f.background.toGaussian(size), labels)
+        val calm = f.calm?.let { c ->
+            runCatching {
+                SeatCalmReference(SeatCalm(c.level.toDoubleArray(), c.spread.toDoubleArray()), SeatCalm(c.floorLevel.toDoubleArray(), c.floorSpread.toDoubleArray()))
+            }.getOrElse { throw IllegalArgumentException("seat calm: ${it.message}") }
+        }
+        return SeatModel(SeatScale(f.median.toDoubleArray(), f.spread.toDoubleArray()), f.background.toGaussian(size), labels, calm)
     }
 
     private fun RowGaussian.toFile() = Gaussian(mean.toList(), variance.toList())
@@ -92,7 +105,8 @@ data class LiveSpan(
  * [lagMs] before the newest row: by then later rows rarely move them. A sit or stand-up changes the carried state;
  * a quiet label tells it too ([SeatOccupancy]), so an unknown start state is learned from the first label that implies it.
  * While [paused] (the phone moved from where the examples were recorded) rows are ignored and the state is unknown.
- * [onRow] runs on the sensor thread, [step] on one worker thread.
+ * Movements are judged against the seat's tracked calm ([calm], ISSUE-DEC9.7-O227), which learns from the spans it
+ * decodes empty or still seated. [onRow] runs on the sensor thread, [step] on one worker thread.
  */
 class LiveSeatDecoder(
     private val model: SeatModel,
@@ -103,6 +117,8 @@ class LiveSeatDecoder(
     /** The settled seat on each side of a movement ([MotionRowFeatures.SETTLE_ROWS]) goes with a span's rows. */
     val contextMs: Long = MotionRowFeatures.SETTLE_ROWS * periodMs
 ) {
+    /** The seat's calm, shared with teach mode; kept across pauses and resets (the seat's calm does not change with them). */
+    val calm = CalmTracker(model.calm)
     private val rows = ArrayDeque<FeatureSample>()
     /** The seat's state from each time on, in time order; the first entry holds from the start. */
     private val changes = ArrayList<Pair<Long, Boolean?>>().apply { add(Long.MIN_VALUE to startOccupied) }
@@ -230,12 +246,13 @@ class LiveSeatDecoder(
             startState = stateAt(window.first().timeMs)
             decodedGeneration = generation
         }
-        val spans = model.decode(window, startState)
+        val spans = model.decode(window, startState, calm.reference())
         val times = rowTimes(window)
         val lastMs = window.last().timeMs
+        val quiet = ArrayList<LabelSpan>()
+        val result = ArrayList<LiveSpan>()
         synchronized(this) {
             if (decodedGeneration != generation) return emptyList()
-            val result = ArrayList<LiveSpan>()
             for (span in spans) {
                 val startMs = times[span.startRow]
                 val endMs = if (span.endRow < times.size) times[span.endRow] else lastMs + periodMs
@@ -247,11 +264,16 @@ class LiveSeatDecoder(
                 if (!mostlyNew) continue
                 val rows = window.filter { it.timeMs >= startMs - contextMs && it.timeMs < endMs + contextMs }
                 result += LiveSpan(span.label, startMs, endMs, span.meanLogRatio, apply(span.label, startMs, endMs), rows, run)
+                if (span.label in SequenceTrainer.QUIET_LABELS) quiet += span
             }
             val windowStart = window.first().timeMs
             while (changes.size > 1 && changes[1].first <= windowStart) changes.removeAt(0)
-            return result
         }
+        if (quiet.isNotEmpty()) {
+            val base = MotionRowFeatures.base(MotionRowFeatures.grid(window, periodMs))
+            quiet.forEach { s -> calm.learn(base.subList(s.startRow, s.endRow).filterNotNull(), (s.endRow - s.startRow) * periodMs) }
+        }
+        return result
     }
 
     /** The state after a span of [label]; the newest evidence wins over the carried state. */

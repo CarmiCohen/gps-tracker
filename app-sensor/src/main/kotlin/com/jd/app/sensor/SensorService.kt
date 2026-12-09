@@ -260,8 +260,9 @@ class SensorService : Service(), SensorEventListener {
 
     private fun seatBackgroundState(): String =
         liveSeat?.let { decoder -> if (decoder.paused) "moved" else LiveSpan.seatText(decoder.occupied) } ?: "none"
-    // Teach mode (ISSUE-DEC1.6-O188): the Monitor's taps snapped to these rows, with or without a model.
-    private val seatTeacher = SeatTeacher()
+    // Teach mode (ISSUE-DEC1.6-O188): the Monitor's taps snapped to these rows, with or without a model; movements
+    // judged against the decoder's tracked calm when a model runs (ISSUE-DEC9.7-O227).
+    private val seatTeacher = SeatTeacher(calm = { liveSeat?.calm?.reference() })
     private val seatTeachStore by lazy { SeatTeachStore(File(File(getExternalFilesDir(null) ?: filesDir, "models"), SeatTeachStore.FILE_NAME)) }
     // Whether the phone still lies where the seat's examples were recorded; the live rows' tilt is measured from there.
     @Volatile private var positionWatch: PositionWatch? = null
