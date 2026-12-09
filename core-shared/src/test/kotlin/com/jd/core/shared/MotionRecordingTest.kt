@@ -26,6 +26,44 @@ class MotionRecordingTest {
         }
         assertEquals(1013.25, rec.samples[2].pressureHPa!!, 1e-3)
         assertNull(rec.samples[3].pressureHPa)
+        rows.zip(rec.samples).forEach { (a, b) -> assertTrue("$a vs $b", a.down!!.angleDegrees(b.down!!) < 1e-3) }
+    }
+
+    @Test
+    fun `a take recorded before the gravity direction per row still reads`() {
+        val text = FeatureBuffer.CSV_COLUMNS_NO_DOWN + "\n100,1.0,2.0,0.5,0.75,2.5,10.0,1013.25\n"
+        val row = FeatureCsv.parse("old", text).samples.single()
+        assertEquals(10.0, row.tiltDegrees, 1e-9)
+        assertEquals(1013.25, row.pressureHPa!!, 1e-9)
+        assertNull(row.down)
+    }
+
+    @Test
+    fun `a bag leaves the seat settled elsewhere, a knock does not`() {
+        val knock = listOf(MotionSynth.Phase(2, -3.0, 1.0, 3.0), MotionSynth.Phase(2, 0.5, 0.3, 0.5))
+        val bag = listOf(MotionSynth.Phase(2, -3.0, 1.0, 3.0, tiltStep = 0.5), MotionSynth.Phase(2, 0.5, 0.3, 0.5))
+        val synth = MotionSynth(21).rest(60).move(MotionLabel.KNOCK, knock).rest(60).move(MotionLabel.OBJECT_ON, bag).rest(60)
+        val shift = MotionRowFeatures.raw(synth.samples).map { it!![MotionRowFeatures.SETTLE_SHIFT] }
+        val (k, b) = synth.placed
+        assertTrue("knock ${shift[k.startRow]}", shift[k.startRow] < 0.1)
+        assertEquals(0.5, shift[b.startRow], 0.1)
+        assertTrue("the movement's rows share it", (b.startRow until b.endRow).all { shift[it] == shift[b.startRow] })
+        assertEquals("quiet rows", 0.0, (0 until k.startRow).maxOf { shift[it] }, 0.0)
+    }
+
+    @Test
+    fun `the settled change is measured in any direction, not as the tilt from a reference`() {
+        // The phone 5 deg from the reference, then 5 deg from it on the other side of the circle around it: the same
+        // tilt, 10 deg apart. A knock between the two rests.
+        val rest = MotionSynth(3).rest(60).samples[0]
+        fun at(t: Int, azimuth: Double, energy: Double = rest.energy): FeatureSample {
+            val tilt = Math.toRadians(5.0)
+            val down = Direction(sin(tilt) * cos(azimuth), sin(tilt) * sin(azimuth), cos(tilt))
+            return rest.copy(timeMs = t * 100L, energy = energy, tiltDegrees = 5.0, down = down)
+        }
+        val rows = (0 until 40).map { at(it, 0.0) } + (40 until 43).map { at(it, Math.PI / 2, energy = 3.0) } + (43 until 83).map { at(it, Math.PI) }
+        val shift = MotionRowFeatures.raw(rows).map { it!![MotionRowFeatures.SETTLE_SHIFT] }
+        assertEquals(10.0, shift[41], 0.01)
     }
 
     @Test
@@ -97,4 +135,6 @@ class MotionRecordingTest {
     }
 
     private fun abs(x: Int) = kotlin.math.abs(x)
+    private fun sin(x: Double) = kotlin.math.sin(x)
+    private fun cos(x: Double) = kotlin.math.cos(x)
 }

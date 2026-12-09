@@ -34,12 +34,19 @@ object HardDryRunTakes {
         val synth = MotionSynth(seed)
         val random = Random(seed * 31 + 7)
 
-        fun vary(phases: List<Phase>, s: Double) = phases.map { p ->
-            val size = s * (0.7 + 0.7 * random.nextDouble())
-            p.copy(
-                rows = max(1, (p.rows * (0.6 + 0.9 * random.nextDouble())).roundToInt()),
-                vertical = p.vertical * size, horizontal = p.horizontal * size, energy = p.energy * size, tiltStep = p.tiltStep * size
-            )
+        /**
+         * Each phase its own length and strength; the tilt where the seat settles follows the load (the sitter's
+         * weight, the bag), not how gently it was put on, so it varies a little per movement only.
+         */
+        fun vary(phases: List<Phase>, s: Double): List<Phase> {
+            val load = 0.8 + 0.45 * random.nextDouble()
+            return phases.map { p ->
+                val size = s * (0.7 + 0.7 * random.nextDouble())
+                p.copy(
+                    rows = max(1, (p.rows * (0.6 + 0.9 * random.nextDouble())).roundToInt()),
+                    vertical = p.vertical * size, horizontal = p.horizontal * size, energy = p.energy * size, tiltStep = p.tiltStep * load
+                )
+            }
         }
 
         fun sign() = if (random.nextBoolean()) 1.0 else -1.0

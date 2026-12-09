@@ -9,7 +9,8 @@ import java.util.Locale
  * live decoder. A file of another format version is refused rather than misread.
  */
 object SeatModelFile {
-    const val VERSION = 1
+    /** 2: the settled-change feature ([MotionRowFeatures.SETTLE_SHIFT]). */
+    const val VERSION = 2
 
     @Serializable private class Gaussian(val mean: List<Double>, val variance: List<Double>)
     @Serializable private class Label(val label: String, val states: List<Gaussian>, val stay: List<Double>)

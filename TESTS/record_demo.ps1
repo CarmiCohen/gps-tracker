@@ -26,7 +26,7 @@ if ($expected -ne '') {
 }
 
 # Preflight: the right phone on adb with a Sensor that records, before anyone demonstrates.
-$minSensorCode = 291  # Dec8.10: takes carry the phone's position (gravity)
+$minSensorCode = 295  # Dec8.14: each row carries gravity's direction (the seat's settled change)
 # adb's own error text must not stop the script before the message below (Windows PowerShell with 'Stop').
 $state = & { $ErrorActionPreference = 'Continue'; (adb -s $Serial get-state 2>$null | Out-String).Trim() }
 if ($state -ne 'device') { throw "Phone $Serial is not on adb ($(if ($state) { $state } else { 'not found' })); connect it and allow USB debugging." }
@@ -34,7 +34,7 @@ $dump = adb -s $Serial shell dumpsys package $pkg 2>&1 | Out-String
 if ($dump -notmatch 'versionCode=(\d+)') { throw "The Sensor ($pkg) is not installed on $Serial." }
 $code = [int]$Matches[1]
 $versionName = if ($dump -match 'versionName=(\S+)') { $Matches[1] } else { '?' }
-if ($code -lt $minSensorCode) { throw "The Sensor on $Serial is $versionName (code $code); install Dec8.3 or later (code $minSensorCode) first." }
+if ($code -lt $minSensorCode) { throw "The Sensor on $Serial is $versionName (code $code); install Dec8.14 or later (code $minSensorCode) first." }
 
 function Send-Demo([string[]]$extra) {
     $out = adb -s $Serial shell am broadcast -a $action -p $pkg @extra 2>&1 | Out-String

@@ -17,7 +17,7 @@ object FeatureCsv {
     fun parse(name: String, text: String): MotionRecording {
         val header = LinkedHashMap<String, String>()
         val samples = ArrayList<FeatureSample>()
-        var columnsSeen = false
+        var columns = 0
         text.lineSequence().forEachIndexed { index, raw ->
             val line = raw.trim()
             when {
@@ -27,14 +27,17 @@ object FeatureCsv {
                     val eq = pair.indexOf('=')
                     if (eq > 0) header[pair.substring(0, eq).trim()] = pair.substring(eq + 1).trim()
                 }
-                !columnsSeen -> {
-                    require(line == FeatureBuffer.CSV_COLUMNS) { "$name: unexpected column line '$line'" }
-                    columnsSeen = true
+                columns == 0 -> {
+                    columns = when (line) {
+                        FeatureBuffer.CSV_COLUMNS -> 11
+                        FeatureBuffer.CSV_COLUMNS_NO_DOWN -> 8
+                        else -> throw IllegalArgumentException("$name: unexpected column line '$line'")
+                    }
                 }
-                else -> samples += parseRow(name, index + 1, line)
+                else -> samples += parseRow(name, index + 1, line, columns)
             }
         }
-        require(columnsSeen) { "$name: no column line" }
+        require(columns > 0) { "$name: no column line" }
         return MotionRecording(name, header, samples, parseAnnotation(header["annotation"].orEmpty()))
     }
 
@@ -45,10 +48,12 @@ object FeatureCsv {
                 ?: throw IllegalArgumentException("unknown label '$token'")
         }
 
-    private fun parseRow(name: String, lineNumber: Int, line: String): FeatureSample {
+    private fun parseRow(name: String, lineNumber: Int, line: String, columns: Int): FeatureSample {
         val cells = line.split(',')
-        require(cells.size == 8) { "$name line $lineNumber: ${cells.size} cells, 8 expected" }
+        require(cells.size == columns) { "$name line $lineNumber: ${cells.size} cells, $columns expected" }
         fun number(i: Int) = cells[i].trim().toDouble()
+        fun optional(i: Int) = cells.getOrNull(i)?.trim()?.takeIf { it.isNotEmpty() }?.toDouble()
+        val dx = optional(8); val dy = optional(9); val dz = optional(10)
         return FeatureSample(
             timeMs = cells[0].trim().toLong(),
             verticalMean = number(1),
@@ -57,7 +62,8 @@ object FeatureCsv {
             horizontalPeak = number(4),
             energy = number(5),
             tiltDegrees = number(6),
-            pressureHPa = cells[7].trim().takeIf { it.isNotEmpty() }?.toDouble()
+            pressureHPa = optional(7),
+            down = if (dx != null && dy != null && dz != null) Direction.of(dx, dy, dz) else null
         )
     }
 }
@@ -70,8 +76,12 @@ object FeatureCsv {
 object MotionRowFeatures {
     const val ENERGY = 0
     const val TILT_STEP = 5
-    const val SIZE = 7
+    /** How far the seat settled from where it was before the movement the row belongs to ([settleShift]). */
+    const val SETTLE_SHIFT = 7
+    const val SIZE = 8
     const val PERIOD_MS = 100L
+    /** The settled seat before and after a movement: up to 3 s of the quiet rows on each side. */
+    const val SETTLE_ROWS = 30
 
     /**
      * One row per [periodMs] in time: a pause in sensor delivery becomes missing (null) rows, so a row's index stays
@@ -93,10 +103,47 @@ object MotionRowFeatures {
     private fun missingBetween(beforeMs: Long, afterMs: Long, periodMs: Long): Int =
         (Math.round((afterMs - beforeMs).toDouble() / periodMs) - 1).toInt().coerceAtLeast(0)
 
-    /** Tilt and pressure steps after a missing stretch are measured from the last row before it. */
+    /** The rows to scale: [base] plus [SETTLE_SHIFT]. */
     fun raw(samples: List<FeatureSample?>): List<DoubleArray?> {
+        val base = base(samples)
+        val shift = settleShift(samples, MotionSegmenter.split(samples, base))
+        return base.mapIndexed { i, r -> r?.let { it + shift[i] } }
+    }
+
+    /** The per-row features alone; tilt and pressure steps after a missing stretch are measured from the last row before it. */
+    internal fun base(samples: List<FeatureSample?>): List<DoubleArray?> {
         var prev: FeatureSample? = null
         return samples.map { s -> s?.let { row(it, prev ?: it).also { _ -> prev = it } } }
+    }
+
+    /**
+     * Per row, in degrees: for each active stretch, how far the seat settled after it from where it rested before it
+     * (the mean gravity direction of up to [SETTLE_ROWS] quiet rows on each side); 0 in quiet rows. A bag put on the
+     * seat leaves it changed, a knock does not, though the two movements may look alike. 0 too when a side has no quiet
+     * row (a movement at the take's start or end).
+     */
+    internal fun settleShift(samples: List<FeatureSample?>, segments: List<MotionSegment>): DoubleArray {
+        val shift = DoubleArray(samples.size)
+        segments.forEachIndexed { k, seg ->
+            if (!seg.active) return@forEachIndexed
+            val beforeStart = segments.getOrNull(k - 1)?.takeIf { !it.active }?.startRow ?: seg.startRow
+            val afterEnd = segments.getOrNull(k + 1)?.takeIf { !it.active }?.endRow ?: seg.endRow
+            val before = samples.subList(maxOf(beforeStart, seg.startRow - SETTLE_ROWS), seg.startRow).filterNotNull()
+            val after = samples.subList(seg.endRow, minOf(afterEnd, seg.endRow + SETTLE_ROWS)).filterNotNull()
+            val value = settledChange(before, after)
+            for (r in seg.startRow until seg.endRow) shift[r] = value
+        }
+        return shift
+    }
+
+    /** The angle between the two sides' mean directions; from the tilt alone in takes without the direction. */
+    private fun settledChange(before: List<FeatureSample>, after: List<FeatureSample>): Double {
+        if (before.isEmpty() || after.isEmpty()) return 0.0
+        if ((before + after).all { it.down != null }) {
+            val a = Direction.mean(before.map { it.down!! }); val b = Direction.mean(after.map { it.down!! })
+            if (a != null && b != null) return a.angleDegrees(b)
+        }
+        return abs(after.map { it.tiltDegrees }.average() - before.map { it.tiltDegrees }.average())
     }
 
     private fun row(s: FeatureSample, prev: FeatureSample): DoubleArray {
@@ -189,10 +236,9 @@ object MotionSegmenter {
     const val MERGE_GAP_ROWS = 5
 
     /** [samples] as [MotionRowFeatures.grid] gives them; a missing row counts as calm. */
-    fun split(samples: List<FeatureSample?>): List<MotionSegment> {
+    fun split(samples: List<FeatureSample?>, raw: List<DoubleArray?> = MotionRowFeatures.base(samples)): List<MotionSegment> {
         val n = samples.size
         if (n == 0) return emptyList()
-        val raw = MotionRowFeatures.raw(samples)
         val energy = robustZ(raw.map { it?.get(MotionRowFeatures.ENERGY) })
         val tilt = robustZ(raw.map { it?.get(MotionRowFeatures.TILT_STEP) })
         val active = BooleanArray(n)

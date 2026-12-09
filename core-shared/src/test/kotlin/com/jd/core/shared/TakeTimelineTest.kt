@@ -14,7 +14,7 @@ class TakeTimelineTest {
         val html = report.html
         DryRunTakes.session1.forEach { assertTrue(it.name, html.contains("<h3>${it.name}: ")) }
         assertEquals(DryRunTakes.session1.size, Regex("<svg ").findAll(html).count())
-        listOf("energy", "vertical", "horizontal", "tilt", ">typed<", ">found<", "<polyline").forEach { assertTrue(it, html.contains(it)) }
+        listOf("energy", "vertical", "horizontal", "tilt", ">settled<", ">typed<", ">found<", "<polyline").forEach { assertTrue(it, html.contains(it)) }
         assertTrue(html.contains("<title>SIT "))
         assertTrue("no wrong take in the dry run", !html.contains("SEAT WRONG"))
     }
@@ -27,7 +27,7 @@ class TakeTimelineTest {
         val take = TakeTimeline.Take(MotionRecording("p", emptyMap(), samples, listOf(MotionLabel.EMPTY)), null, null, "")
         val svg = TakeTimeline.svg(take)
         assertTrue(svg.contains("<title>sensor paused 0.3-0.7 s</title>"))
-        assertEquals(2 * 4, Regex("<polyline").findAll(svg).count())
+        assertEquals(2 * 5, Regex("<polyline").findAll(svg).count())
         assertTrue(svg.contains("too short for these labels"))
         assertTrue(svg.contains("not decoded"))
     }

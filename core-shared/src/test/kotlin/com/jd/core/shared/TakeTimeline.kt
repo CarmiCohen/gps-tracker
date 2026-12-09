@@ -28,18 +28,23 @@ object TakeTimeline {
         MotionLabel.OTHER to "#ff7043"
     )
 
-    /** One trace per feature, each scaled to its own maximum in the take; pressure only where the phone has it. */
-    private class Trace(val name: String, val value: (FeatureSample) -> Double?)
+    /**
+     * One trace per feature, each scaled to its own maximum in the take, a grid row's value from its index and sample;
+     * `settled`: how far the seat settled from where it was before each movement; pressure only where the phone has it.
+     */
+    private class Trace(val name: String, val value: (Int, FeatureSample) -> Double?)
 
-    private fun traces(samples: List<FeatureSample>): List<Trace> {
+    private fun traces(grid: List<FeatureSample?>): List<Trace> {
+        val raw = MotionRowFeatures.raw(grid)
         val base = listOf(
-            Trace("energy") { it.energy },
-            Trace("vertical") { abs(it.verticalPeak) },
-            Trace("horizontal") { it.horizontalPeak },
-            Trace("tilt") { abs(it.tiltDegrees) }
+            Trace("energy") { _, s -> s.energy },
+            Trace("vertical") { _, s -> abs(s.verticalPeak) },
+            Trace("horizontal") { _, s -> s.horizontalPeak },
+            Trace("tilt") { _, s -> abs(s.tiltDegrees) },
+            Trace("settled") { i, _ -> raw[i]?.get(MotionRowFeatures.SETTLE_SHIFT) }
         )
-        val firstPressure = samples.firstNotNullOfOrNull { it.pressureHPa } ?: return base
-        return base + Trace("pressure") { s -> s.pressureHPa?.let { abs(it - firstPressure) } }
+        val firstPressure = grid.firstNotNullOfOrNull { it?.pressureHPa } ?: return base
+        return base + Trace("pressure") { _, s -> s.pressureHPa?.let { abs(it - firstPressure) } }
     }
 
     fun html(takes: List<Take>, periodMs: Long = MotionRowFeatures.PERIOD_MS): String = buildString {
@@ -63,7 +68,7 @@ object TakeTimeline {
         val grid = MotionRowFeatures.grid(take.recording.samples, periodMs)
         val rows = maxOf(grid.size, take.typed?.lastOrNull()?.endRow ?: 0, take.found?.lastOrNull()?.endRow ?: 0, 1)
         fun x(row: Int) = LEFT + row.toDouble() * PLOT_WIDTH / rows
-        val traces = traces(take.recording.samples)
+        val traces = traces(grid)
         val tracesHeight = traces.size * (TRACE_HEIGHT + GAP)
         val height = tracesHeight + 2 * (BAND_HEIGHT + GAP) + AXIS_HEIGHT
         val out = StringBuilder()
@@ -75,7 +80,7 @@ object TakeTimeline {
         }
         traces.forEachIndexed { k, trace ->
             val top = k * (TRACE_HEIGHT + GAP)
-            val values = grid.map { s -> s?.let(trace.value) }
+            val values = grid.mapIndexed { i, s -> s?.let { trace.value(i, it) } }
             val max = values.filterNotNull().maxOrNull()?.takeIf { it > 0.0 } ?: 1.0
             out.append("<rect x=\"$LEFT\" y=\"$top\" width=\"$PLOT_WIDTH\" height=\"$TRACE_HEIGHT\" fill=\"none\" stroke=\"#ccc\"/>")
             out.append("<text x=\"4\" y=\"${top + 14}\">${trace.name}</text>")

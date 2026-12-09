@@ -29,7 +29,7 @@ class LiveSeatDecoderTest {
     @Test
     fun `a model file of another version, label or size is refused`() {
         val text = SeatModelFile.encode(SequenceTrainer.train(DryRunTakes.session1).model)
-        assertThrows(IllegalArgumentException::class.java) { SeatModelFile.decode(text.replace("\"version\": 1", "\"version\": 2")) }
+        assertThrows(IllegalArgumentException::class.java) { SeatModelFile.decode(text.replace("\"version\": ${SeatModelFile.VERSION}", "\"version\": ${SeatModelFile.VERSION - 1}")) }
         assertThrows(IllegalArgumentException::class.java) { SeatModelFile.decode(text.replace("\"SIT\"", "\"SITS\"")) }
         assertThrows(IllegalArgumentException::class.java) { SeatModelFile.decode(text.replaceFirst("\"median\": [", "\"median\": [ 1.0,")) }
         assertThrows(IllegalArgumentException::class.java) { SeatModelFile.decode("{}") }

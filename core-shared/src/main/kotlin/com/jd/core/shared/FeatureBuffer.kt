@@ -12,9 +12,27 @@ import kotlin.math.sqrt
  */
 enum class MotionLabel { SIT, STAND_UP, SHIFT, STILL_SEATED, EMPTY, KNOCK, PHONE_HANDLED, OBJECT_ON, OBJECT_OFF, OTHER }
 
+/** A unit vector in the phone's frame (ISSUE-DEC1.6-O188). */
+data class Direction(val x: Double, val y: Double, val z: Double) {
+    fun angleDegrees(other: Direction): Double =
+        Math.toDegrees(acos((x * other.x + y * other.y + z * other.z).coerceIn(-1.0, 1.0)))
+
+    companion object {
+        /** The mean direction of [directions], null when they cancel out. */
+        fun mean(directions: List<Direction>): Direction? = of(directions.sumOf { it.x }, directions.sumOf { it.y }, directions.sumOf { it.z })
+
+        fun of(x: Double, y: Double, z: Double): Direction? {
+            val n = sqrt(x * x + y * y + z * z)
+            return if (n == 0.0) null else Direction(x / n, y / n, z / n)
+        }
+    }
+}
+
 /**
  * One period's motion features in the gravity frame (ISSUE-DEC1.6-O188).
  * Vertical is the deviation along gravity (signed, up positive), horizontal the size across it, both m/s².
+ * [down]: gravity's direction in the phone's frame, so a settled change of the seat is measured in any direction,
+ * not only as the tilt from a reference; null in takes recorded before Dec8.14.
  */
 data class FeatureSample(
     val timeMs: Long,
@@ -24,7 +42,8 @@ data class FeatureSample(
     val horizontalPeak: Double,
     val energy: Double,
     val tiltDegrees: Double,
-    val pressureHPa: Double?
+    val pressureHPa: Double?,
+    val down: Direction? = null
 )
 
 /**
@@ -110,7 +129,8 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
                 horizontalPeak = peakHorizontal,
                 energy = sqrt(sumSquares / count),
                 tiltDegrees = angleDegrees(reference, mean),
-                pressureHPa = pressure
+                pressureHPa = pressure,
+                down = Direction.of(mean[0], mean[1], mean[2])
             )
             rows.addLast(row)
             onRow?.invoke(row)
@@ -128,7 +148,9 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
     }
 
     companion object {
-        const val CSV_COLUMNS = "time_ms,vertical_mean,vertical_peak,horizontal_mean,horizontal_peak,energy,tilt_deg,pressure_hpa"
+        /** Takes recorded before Dec8.14: no gravity direction per row. */
+        const val CSV_COLUMNS_NO_DOWN = "time_ms,vertical_mean,vertical_peak,horizontal_mean,horizontal_peak,energy,tilt_deg,pressure_hpa"
+        const val CSV_COLUMNS = "$CSV_COLUMNS_NO_DOWN,down_x,down_y,down_z"
 
         /** `#`-prefixed header lines (key=value), then the column line, then one row per sample. */
         fun toCsv(samples: List<FeatureSample>, header: Map<String, String>): String = buildString {
@@ -139,6 +161,9 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
                 listOf(s.verticalMean, s.verticalPeak, s.horizontalMean, s.horizontalPeak, s.energy, s.tiltDegrees)
                     .forEach { append(',').append(String.format(Locale.US, "%.4f", it)) }
                 append(',').append(s.pressureHPa?.let { String.format(Locale.US, "%.3f", it) } ?: "")
+                // 6 decimals: a settled change of a few hundredths of a degree is still seen.
+                val d = s.down
+                listOf(d?.x, d?.y, d?.z).forEach { v -> append(',').append(v?.let { String.format(Locale.US, "%.6f", it) } ?: "") }
                 append('\n')
             }
         }

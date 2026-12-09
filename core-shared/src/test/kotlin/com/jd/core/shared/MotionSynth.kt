@@ -2,6 +2,8 @@ package com.jd.core.shared
 
 import java.util.Random
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Synthetic demonstrations for the O188 tests (ISSUE-DEC1.6-O188): a calm seat with movements of a fixed
@@ -54,7 +56,9 @@ class MotionSynth(seed: Long, private val restLevel: Double = 0.05, private val 
             horizontalPeak = horizontal + calm,
             energy = abs(noisy(p.energy)) + calm,
             tiltDegrees = abs(tilt),
-            pressureHPa = null
+            pressureHPa = null,
+            // The seat tilts about one axis, so the tilt is the angle from the take's start.
+            down = Direction(sin(Math.toRadians(tilt)), 0.0, cos(Math.toRadians(tilt)))
         )
     }
 
@@ -67,7 +71,7 @@ class MotionSynth(seed: Long, private val restLevel: Double = 0.05, private val 
             MotionLabel.STAND_UP -> listOf(Phase(5, 0.5, 2.5, 1.8), Phase(4, 3.0, 0.5, 2.0, tiltStep = -3.0), Phase(4, 0.3, 0.3, 0.3))
             MotionLabel.SHIFT -> listOf(Phase(5, 0.3, 0.8, 0.5))
             MotionLabel.OBJECT_ON -> listOf(Phase(2, -1.5, 0.2, 2.5, tiltStep = 0.5), Phase(3, 0.2, 0.1, 0.2))
-            MotionLabel.OBJECT_OFF -> listOf(Phase(6, 0.6, 2.0, 0.6), Phase(3, 0.2, 0.1, 0.2))
+            MotionLabel.OBJECT_OFF -> listOf(Phase(6, 0.6, 2.0, 0.6, tiltStep = -0.5), Phase(3, 0.2, 0.1, 0.2))
             else -> listOf(Phase(5, 1.0, 1.0, 1.0))
         }
 

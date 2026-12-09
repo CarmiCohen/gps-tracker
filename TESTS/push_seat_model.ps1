@@ -17,14 +17,14 @@ $model = Join-Path $PSScriptRoot '..\RECORDINGS\seat_model.json'
 if (-not (Test-Path -LiteralPath $model)) { throw "No $model; run .\TESTS\evaluate_recordings.ps1 first." }
 
 # Preflight: the right phone on adb with a Sensor that has the live decoder.
-$minSensorCode = 290  # Dec8.9: the live decoder
+$minSensorCode = 295  # Dec8.14: seat model version 2 (the settled-change feature)
 $state = & { $ErrorActionPreference = 'Continue'; (adb -s $Serial get-state 2>$null | Out-String).Trim() }
 if ($state -ne 'device') { throw "Phone $Serial is not on adb ($(if ($state) { $state } else { 'not found' })); connect it and allow USB debugging." }
 $dump = adb -s $Serial shell dumpsys package $pkg 2>&1 | Out-String
 if ($dump -notmatch 'versionCode=(\d+)') { throw "The Sensor ($pkg) is not installed on $Serial." }
 $code = [int]$Matches[1]
 $versionName = if ($dump -match 'versionName=(\S+)') { $Matches[1] } else { '?' }
-if ($code -lt $minSensorCode) { throw "The Sensor on $Serial is $versionName (code $code); install Dec8.9 or later (code $minSensorCode) first." }
+if ($code -lt $minSensorCode) { throw "The Sensor on $Serial is $versionName (code $code); install Dec8.14 or later (code $minSensorCode) first." }
 
 $remoteDir = "/sdcard/Android/data/$pkg/files/models"
 adb -s $Serial shell mkdir -p $remoteDir | Out-Null

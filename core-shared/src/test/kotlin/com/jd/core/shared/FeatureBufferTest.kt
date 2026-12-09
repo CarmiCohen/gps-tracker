@@ -77,7 +77,17 @@ class FeatureBufferTest {
         val lines = csv.trimEnd().lines()
         assertEquals("# phone=A15", lines[0])
         assertEquals(FeatureBuffer.CSV_COLUMNS, lines[1])
-        assertEquals("100,1.0000,2.0000,0.5000,0.7500,2.5000,10.0000,", lines[2])
+        assertEquals("100,1.0000,2.0000,0.5000,0.7500,2.5000,10.0000,,,,", lines[2])
+        val withDown = FeatureBuffer.toCsv(listOf(sample.copy(down = Direction(0.0, 0.6, 0.8))), emptyMap()).trimEnd().lines()
+        assertEquals("100,1.0000,2.0000,0.5000,0.7500,2.5000,10.0000,,0.000000,0.600000,0.800000", withDown[1])
+    }
+
+    @Test
+    fun `each row carries gravity's direction in the phone's frame`() {
+        val buffer = FeatureBuffer(periodMs = 100)
+        feed(buffer, 0, 100, x = 0.0, z = 9.8, gravity = doubleArrayOf(0.0, 3.0, 4.0))
+        feed(buffer, 100, 110)
+        assertEquals(Direction(0.0, 0.6, 0.8), buffer.snapshot().first().down)
     }
 
     @Test
