@@ -250,6 +250,8 @@ class SensorService : Service(), SensorEventListener {
     // Whether the phone still lies where the seat's examples were recorded; the live rows' tilt is measured from there.
     @Volatile private var positionWatch: PositionWatch? = null
     private val seatModelFile by lazy { File(File(getExternalFilesDir(null) ?: filesDir, "models"), SEAT_MODEL_FILE) }
+    // The reported spans' rows, under their events' ids, for a correction from the Monitor; next to the model, so adb pulls it.
+    private val seatSpans by lazy { SeatSpanStore(File(File(getExternalFilesDir(null) ?: filesDir, "models"), SeatSpanStore.FILE_NAME)) }
 
     private class SeatArgument(val state: Boolean?)
 
@@ -280,11 +282,14 @@ class SensorService : Service(), SensorEventListener {
         position?.let { liveSeatFeatures.setReference(it.gravity) }
         positionWatch = PositionWatch(position?.limitDegrees ?: SeatPosition.MIN_LIMIT_DEGREES)
         liveSeat = decoder
-        liveSeatJob = serviceScope.launch {
+        liveSeatJob = serviceScope.launch(Dispatchers.IO) {
             while (isActive) {
                 delay(LIVE_SEAT_STEP_MS)
                 try {
-                    decoder.step().forEach { SystemLogger.i("SeatLive", it.describe(decoder.newestRowMs ?: it.endMs)) }
+                    decoder.step().forEach { span ->
+                        SystemLogger.i("SeatLive", span.describe(decoder.newestRowMs ?: span.endMs))
+                        reportSeatSpan(span)
+                    }
                 } catch (e: Exception) {
                     SystemLogger.e("SeatLive", "decoding failed: ${e.message}")
                 }
@@ -293,6 +298,17 @@ class SensorService : Service(), SensorEventListener {
         val where = position?.let { String.format(Locale.US, "position recorded, limit %.1f deg", it.limitDegrees) }
             ?: "no recorded position, moves from here watched"
         "model loaded: ${model.labels.keys.joinToString(",")}; seat ${LiveSpan.seatText(state)}; $where".also { SystemLogger.i("SeatLive", it) }
+    }
+
+    /**
+     * A labelled span becomes a Sensor event the Monitors receive, dated when it started, and its rows are kept under
+     * the event's id; an unknown span is only logged. Sensor times are on the elapsed-realtime clock.
+     */
+    private fun reportSeatSpan(span: LiveSpan) {
+        val label = span.label ?: return
+        val wallStartMs = span.startMs + System.currentTimeMillis() - SystemClock.elapsedRealtime()
+        val id = eventLog.record(SeatSpanEvent.level(label), SeatSpanEvent.message(span), seatSpanKind(label), atMs = wallStartMs)
+        seatSpans.add(StoredSeatSpan(id, wallStartMs, label, span.startMs, span.endMs, span.meanLogRatio, span.occupiedAfter, span.rows))
     }
 
     /**

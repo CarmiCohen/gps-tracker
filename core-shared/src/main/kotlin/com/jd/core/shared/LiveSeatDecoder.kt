@@ -66,8 +66,14 @@ object SeatModelFile {
     }
 }
 
-/** A stretch the live decoder settled: a label, or unknown (null), and the seat's state after it (null: not known). */
-data class LiveSpan(val label: MotionLabel?, val startMs: Long, val endMs: Long, val meanLogRatio: Double, val occupiedAfter: Boolean?) {
+/**
+ * A stretch the live decoder settled: a label, or unknown (null), and the seat's state after it (null: not known).
+ * [rows]: the span's rows with up to [LiveSeatDecoder.contextMs] on each side, so a correction can teach the seat.
+ */
+data class LiveSpan(
+    val label: MotionLabel?, val startMs: Long, val endMs: Long, val meanLogRatio: Double, val occupiedAfter: Boolean?,
+    val rows: List<FeatureSample> = emptyList()
+) {
     fun describe(nowMs: Long): String = String.format(
         Locale.US, "%s %.1f s, ended %.1f s ago, %+.1f, seat %s",
         label?.name ?: "unknown", (endMs - startMs) / 1000.0, (nowMs - endMs) / 1000.0, meanLogRatio, seatText(occupiedAfter)
@@ -91,7 +97,9 @@ class LiveSeatDecoder(
     startOccupied: Boolean? = null,
     val windowMs: Long = 60_000L,
     val lagMs: Long = 5_000L,
-    val periodMs: Long = MotionRowFeatures.PERIOD_MS
+    val periodMs: Long = MotionRowFeatures.PERIOD_MS,
+    /** The settled seat on each side of a movement ([MotionRowFeatures.SETTLE_ROWS]) goes with a span's rows. */
+    val contextMs: Long = MotionRowFeatures.SETTLE_ROWS * periodMs
 ) {
     private val rows = ArrayDeque<FeatureSample>()
     /** The seat's state from each time on, in time order; the first entry holds from the start. */
@@ -180,7 +188,8 @@ class LiveSeatDecoder(
                 settledUntilMs = endMs
                 // A span mostly reported by an earlier step, its end only moved a little: not a second event.
                 if (!mostlyNew) continue
-                result += LiveSpan(span.label, startMs, endMs, span.meanLogRatio, apply(span.label, startMs, endMs))
+                val rows = window.filter { it.timeMs >= startMs - contextMs && it.timeMs < endMs + contextMs }
+                result += LiveSpan(span.label, startMs, endMs, span.meanLogRatio, apply(span.label, startMs, endMs), rows)
             }
             val windowStart = window.first().timeMs
             while (changes.size > 1 && changes[1].first <= windowStart) changes.removeAt(0)

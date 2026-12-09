@@ -1,0 +1,146 @@
+package com.jd.core.shared
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.util.Locale
+
+/**
+ * The [EventEntry.kind] of a seat decoder's span (ISSUE-DEC1.6-O188): this prefix and the label's name, so a Monitor
+ * reads the label without parsing the wording.
+ */
+const val SEAT_SPAN_KIND_PREFIX = "SEAT_SPAN:"
+
+fun seatSpanKind(label: MotionLabel): String = SEAT_SPAN_KIND_PREFIX + label.name
+
+/** The label of a seat decoder's span event; null for any other event, and for a label this version does not know. */
+fun EventEntry.seatSpanLabel(): MotionLabel? {
+    val name = kind?.takeIf { it.startsWith(SEAT_SPAN_KIND_PREFIX) }?.removePrefix(SEAT_SPAN_KIND_PREFIX) ?: return null
+    return MotionLabel.entries.firstOrNull { it.name == name }
+}
+
+/**
+ * A settled live span as a Sensor event (ISSUE-DEC1.6-O188). The event's id names the span, so a later correction from
+ * the Monitor finds its rows in the [SeatSpanStore].
+ */
+object SeatSpanEvent {
+    const val PREFIX = "Seat decoder: "
+
+    /** What the seat holds changes: in the Monitor's main list; the other labels are details, listed under All. */
+    private val MAIN = setOf(MotionLabel.SIT, MotionLabel.STAND_UP, MotionLabel.OBJECT_ON, MotionLabel.OBJECT_OFF)
+
+    fun level(label: MotionLabel): EventLevel = if (label in MAIN) EventLevel.INFO else EventLevel.DETAIL
+
+    /** A labelled span's text; [LiveSpan.label] must not be null. */
+    fun message(span: LiveSpan): String {
+        val label = requireNotNull(span.label) { "an unknown span is not an event" }
+        return String.format(
+            Locale.US, "%s%s, %.1f s, score %+.1f; seat %s",
+            PREFIX, labelText(label), (span.endMs - span.startMs) / 1000.0, span.meanLogRatio, LiveSpan.seatText(span.occupiedAfter)
+        )
+    }
+
+    fun labelText(label: MotionLabel): String = label.name.lowercase(Locale.US).replace('_', ' ')
+}
+
+/**
+ * A reported span kept with its rows under its event's id (ISSUE-DEC1.6-O188). [startMs], [endMs] and the rows' times
+ * are on the sensor clock, [wallStartMs] is the event's time.
+ */
+data class StoredSeatSpan(
+    val eventId: String,
+    val wallStartMs: Long,
+    val label: MotionLabel,
+    val startMs: Long,
+    val endMs: Long,
+    val meanLogRatio: Double,
+    val occupiedAfter: Boolean?,
+    val rows: List<FeatureSample>
+)
+
+/**
+ * The seat decoder's reported spans with their rows (ISSUE-DEC1.6-O188), one JSON line each, so a span the Monitor
+ * corrects later can become a training example. Kept as long as the events ([EventLog.RETENTION_MS]) and within
+ * [maxBytes]; pruned with some slack (a day, a tenth), so the file is not rewritten at every span. Calls run on any one thread at a
+ * time (synchronized); they read or write the file, so not on the main thread.
+ */
+class SeatSpanStore(
+    private val file: File,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val maxBytes: Long = MAX_BYTES
+) {
+    @Serializable
+    private class Line(
+        val id: String, val wallStartMs: Long, val label: String, val startMs: Long, val endMs: Long,
+        val score: Double, val occupiedAfter: Boolean? = null, val rows: String
+    )
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val lines = JsonLinesFile(file, "SeatSpans")
+    private var oldestWallMs: Long? = null
+    private var loaded = false
+
+    @Synchronized
+    fun add(span: StoredSeatSpan) {
+        if (!loaded) {
+            // A line cut short by a crash is dropped first, or the next span would be appended onto it.
+            val stored = lines.readLines().orEmpty()
+            val read = readLines()
+            if (read.size != stored.size) lines.rewrite(read.map { json.encodeToString(Line.serializer(), it) })
+            oldestWallMs = read.minOfOrNull { it.wallStartMs }
+            loaded = true
+        }
+        lines.append(listOf(json.encodeToString(Line.serializer(), span.toLine())))
+        oldestWallMs = minOf(oldestWallMs ?: span.wallStartMs, span.wallStartMs)
+        val nowMs = clock()
+        val expired = oldestWallMs!! < nowMs - EventLog.RETENTION_MS - PRUNE_SLACK_MS
+        if (expired || file.length() > maxBytes + maxBytes / 10) prune(nowMs)
+    }
+
+    /** The span reported as the event [eventId], null when not kept (expired, pruned, or not a span). */
+    @Synchronized
+    fun find(eventId: String): StoredSeatSpan? = readLines().lastOrNull { it.id == eventId }?.toSpan()
+
+    /** Every kept span, oldest first. */
+    @Synchronized
+    fun all(): List<StoredSeatSpan> = readLines().mapNotNull { it.toSpan() }
+
+    /** Drops the expired spans, then the oldest ones until the rest fit in [maxBytes]. */
+    private fun prune(nowMs: Long) {
+        val kept = ArrayList<String>()
+        var bytes = 0L
+        val fresh = readLines().filter { it.wallStartMs >= nowMs - EventLog.RETENTION_MS }
+        for (line in fresh.asReversed()) {
+            val text = json.encodeToString(Line.serializer(), line)
+            bytes += text.length + 1
+            if (bytes > maxBytes) break
+            kept += text
+        }
+        kept.reverse()
+        lines.rewrite(kept)
+        oldestWallMs = fresh.takeLast(kept.size).minOfOrNull { it.wallStartMs }
+    }
+
+    /** A line cut short by a crash, or not a span, is skipped. */
+    private fun readLines(): List<Line> = lines.readLines().orEmpty().mapNotNull { text ->
+        runCatching { json.decodeFromString(Line.serializer(), text) }.getOrNull()
+    }
+
+    private fun StoredSeatSpan.toLine() = Line(
+        eventId, wallStartMs, label.name, startMs, endMs, meanLogRatio, occupiedAfter, FeatureBuffer.toCsv(rows, emptyMap())
+    )
+
+    private fun Line.toSpan(): StoredSeatSpan? {
+        val known = MotionLabel.entries.firstOrNull { it.name == label } ?: return null
+        val samples = runCatching { FeatureCsv.parse(id, rows).samples }.getOrNull() ?: return null
+        return StoredSeatSpan(id, wallStartMs, known, startMs, endMs, score, occupiedAfter, samples)
+    }
+
+    companion object {
+        const val FILE_NAME = "seat_spans.jsonl"
+
+        /** About a week of a busy seat's movements; a long quiet span is at most the decoder's minute of rows. */
+        const val MAX_BYTES = 20L * 1024 * 1024
+        const val PRUNE_SLACK_MS = 24 * 3_600_000L
+    }
+}

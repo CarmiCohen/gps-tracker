@@ -136,10 +136,11 @@ fun List<EventEntry>.shown(
 
 /**
  * The events the Sensor sends its Monitors (ISSUE-NOV10.8-O84): all but the DETAIL ones, oldest first; the Home Points
- * received are sent though DETAIL (ISSUE-NOV23.4-O139), rare and the Monitor's own change.
+ * received are sent though DETAIL (ISSUE-NOV23.4-O139), rare and the Monitor's own change, and so are the seat decoder's
+ * spans (ISSUE-DEC1.6-O188), which the Monitor lists under All and will correct.
  */
 fun List<EventEntry>.forPeer(): List<EventEntry> =
-    filter { it.level != EventLevel.DETAIL || it.isHomePointsReceived() }
+    filter { it.level != EventLevel.DETAIL || it.isHomePointsReceived() || it.seatSpanLabel() != null }
 
 /**
  * The newest [EventLog.PEER_EVENTS_SENT] peer events, sent each time a Monitor comes online and at each new event while
@@ -236,13 +237,15 @@ class EventLog(
 
     /**
      * Adds an event of this phone, now or at [atMs] if it was found later (ISSUE-NOV29.4-O173), of [kind] if given (see
-     * [EventEntry.kind]), and writes it to the debug log as well.
+     * [EventEntry.kind]), and writes it to the debug log as well. Returns the event's id, so a record kept elsewhere can
+     * name it (the seat decoder's spans).
      */
-    fun record(level: EventLevel, message: String, kind: String? = null, atMs: Long? = null) {
+    fun record(level: EventLevel, message: String, kind: String? = null, atMs: Long? = null): String {
         val now = atMs ?: clock()
         SystemLogger.log(if (level == EventLevel.ALARM || level == EventLevel.WARNING) "W" else "I", "Event", message)
         val entry = EventEntry(newId(now), now, source, level, message, kind = kind)
         scope.launch { add(listOf(entry)) }
+        return entry.id
     }
 
     /**
