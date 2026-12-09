@@ -14,7 +14,9 @@ import com.jd.core.shared.EventEntry
 import com.jd.core.shared.MotionLabel
 import com.jd.core.shared.SeatPlacement
 import com.jd.core.shared.SeatTeach
+import com.jd.core.shared.SeatRetraining
 import com.jd.core.shared.SeatTeachRequest
+import com.jd.core.shared.isSeatRetrainAnswer
 import com.jd.core.shared.seatTeachLabel
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -25,6 +27,11 @@ import java.util.Locale
 val SEAT_TEACH_NOTE =
     "Tap what happens at the seat as it happens. The Sensor takes the movement nearest the tap (within ${SeatTeach.SNAP_MS / 1000} s) " +
         "as an example for this seat. Sit and vibration alarms are held while this page is open."
+
+/** Above the retrain buttons (ISSUE-DEC1.6-O188). */
+const val SEAT_RETRAIN_NOTE =
+    "Retrain teaches the seat's model the examples tapped so far. The Sensor uses the new model only if it finds the " +
+        "recorded sits and stand-ups at least as well as the model in use; undo goes back to the model before."
 
 /** Under the answers when none came: a Sensor before Dec9.1 does not answer. */
 const val SEAT_TEACH_NO_ANSWER = "No answer yet: the Sensor answers about 10 s after a tap; none at all means it is offline or older than Dec9.1."
@@ -57,7 +64,7 @@ fun SeatTeachOverlay(
     }
     val answers = remember(events, openedAtMs) {
         // An answer is dated at its tap, which may be up to the snap before the page's own clock says it opened.
-        events.filter { it.seatTeachLabel() != null && it.timestampMs >= openedAtMs - SeatTeach.SNAP_MS }
+        events.filter { (it.seatTeachLabel() != null || it.isSeatRetrainAnswer()) && it.timestampMs >= openedAtMs - SeatTeach.SNAP_MS }
             .sortedByDescending { it.timestampMs }
     }
     val tap: (MotionLabel) -> Unit = { label ->
@@ -66,6 +73,14 @@ fun SeatTeachOverlay(
         onTeach(SeatTeachRequest.tap(placement.id, label, atMs, atMs)) { ok ->
             val i = taps.indexOfFirst { it.atMs == atMs && it.label == label }
             if (i >= 0) taps[i] = taps[i].copy(sent = ok)
+        }
+    }
+
+    var commandState by remember { mutableStateOf<String?>(null) }
+    val command: (String) -> Unit = { name ->
+        commandState = "${name.replaceFirstChar { it.uppercase() }}: sending"
+        onTeach(SeatTeachRequest.command(placement.id, name)) { ok ->
+            commandState = if (ok) "${name.replaceFirstChar { it.uppercase() }}: sent; the answer comes below" else "not sent: offline"
         }
     }
 
@@ -81,6 +96,12 @@ fun SeatTeachOverlay(
             Spacer(Modifier.height(8.dp))
             Text("The seat now", color = BrandGold, fontWeight = FontWeight.Bold)
             SeatTeach.QUIET.forEach { TeachButton(it, tap) }
+            Spacer(Modifier.height(8.dp))
+            Text("Learning", color = BrandGold, fontWeight = FontWeight.Bold)
+            Text(SEAT_RETRAIN_NOTE, color = Slate500, fontSize = 11.sp)
+            CommandButton("Retrain from the taught examples") { command(SeatRetraining.RETRAIN) }
+            CommandButton("Undo the last retrain") { command(SeatRetraining.UNDO) }
+            commandState?.let { Text(it, color = if (it.startsWith("not sent")) StatusRed else Slate500, fontSize = 12.sp) }
             Spacer(Modifier.height(12.dp))
             Text("Sensor's answers", color = BrandGold, fontWeight = FontWeight.Bold)
             if (answers.isEmpty()) Text(if (taps.isEmpty()) "None yet." else SEAT_TEACH_NO_ANSWER, color = Slate500, fontSize = 12.sp)
@@ -107,6 +128,11 @@ private fun TeachButton(label: MotionLabel, onTap: (MotionLabel) -> Unit) {
         colors = ButtonDefaults.buttonColors(containerColor = MonitorBrown),
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
     ) { Text(SeatTeach.buttonText(label)) }
+}
+
+@Composable
+private fun CommandButton(text: String, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) { Text(text, color = BrandGold) }
 }
 
 private fun clock(ms: Long): String = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(ms))

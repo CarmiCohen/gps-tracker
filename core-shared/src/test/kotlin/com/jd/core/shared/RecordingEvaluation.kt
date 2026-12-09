@@ -15,11 +15,7 @@ object RecordingEvaluation {
     /** [html]: every take's timeline ([TakeTimeline]); [model]: the models trained on all takes ([SeatModelFile]). */
     class Report(val summary: String, val poorFits: String, val text: String, val html: String = "", val model: String = "")
 
-    fun load(dir: File): List<MotionRecording> =
-        (dir.listFiles { f -> f.isFile && f.extension == "csv" } ?: emptyArray())
-            .sortedBy { it.name }
-            .map { FeatureCsv.parse(it.nameWithoutExtension, it.readText(Charsets.UTF_8)) }
-            .filter { it.annotation.isNotEmpty() }
+    fun load(dir: File): List<MotionRecording> = SeatRetraining.loadTakes(dir)
 
     fun evaluate(recordings: List<MotionRecording>, periodMs: Long = 100): Report {
         if (recordings.isEmpty()) return Report("No annotated recording", "", "")
@@ -71,24 +67,9 @@ object RecordingEvaluation {
         return Report(summary, poor.toString(), "$summary\n\n$text", html, SeatModelFile.encode(full.model, periodMs, SeatPosition.fromRecordings(recordings)))
     }
 
-    /**
-     * The decoded labels in order, unknown stretches left out. A quiet state interrupted by an unknown stretch is
-     * still one state, so its repeats merge; two movements stay two (two knocks).
-     */
-    fun foundLabels(spans: List<LabelSpan>): List<MotionLabel> {
-        val result = ArrayList<MotionLabel>()
-        spans.mapNotNull { it.label }.forEach { label ->
-            if (label !in SequenceTrainer.QUIET_LABELS || result.lastOrNull() != label) result += label
-        }
-        return result
-    }
+    fun foundLabels(spans: List<LabelSpan>): List<MotionLabel> = SeatRetraining.foundLabels(spans)
 
-    /**
-     * The sits and stand-ups only, what the alarm depends on: a take is right when they are found exactly, none missed
-     * and none extra, whatever the labels that keep the seat's state (a shift, a knock, a bag).
-     */
-    fun seatChanges(labels: List<MotionLabel>): List<MotionLabel> =
-        labels.filter { it == MotionLabel.SIT || it == MotionLabel.STAND_UP }
+    fun seatChanges(labels: List<MotionLabel>): List<MotionLabel> = SeatRetraining.seatChanges(labels)
 
     /** Longest common subsequence: the labels found in the annotated order. */
     fun commonInOrder(a: List<MotionLabel>, b: List<MotionLabel>): Int {

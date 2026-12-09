@@ -77,7 +77,23 @@ class SettingsWireTest {
         assertEquals(SettingsMessage.SeatTeach(tap), SettingsWire.decode(relayed(SeatTeachWire.encode("T", tap))))
         val closed = com.jd.core.shared.SeatTeachRequest(7L, teaching = false)
         assertEquals(SettingsMessage.SeatTeach(closed), SettingsWire.decode(relayed(SeatTeachWire.encode("T", closed))))
+        // The teach page's retrain and undo.
+        for (name in listOf(com.jd.core.shared.SeatRetraining.RETRAIN, com.jd.core.shared.SeatRetraining.UNDO)) {
+            val command = com.jd.core.shared.SeatTeachRequest.command(7L, name)
+            assertEquals(SettingsMessage.SeatTeach(command), SettingsWire.decode(relayed(SeatTeachWire.encode("T", command))))
+        }
     }
+
+    @Test
+    fun `a retrain read by a Sensor before Dec9_2 is only the open page's word`() {
+        // Dec9.1's request had no command field; its reader skips unknown fields.
+        val text = SeatTeachWire.encode("T", com.jd.core.shared.SeatTeachRequest.command(7L, com.jd.core.shared.SeatRetraining.RETRAIN)).getString("req")
+        val dec91 = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<Dec91TeachRequest>(text)
+        assertEquals(Dec91TeachRequest(7L, null, 0L, 0L, true), dec91)
+    }
+
+    @kotlinx.serialization.Serializable
+    private data class Dec91TeachRequest(val placementId: Long, val label: String? = null, val tapMs: Long = 0L, val sentMs: Long = 0L, val teaching: Boolean = true)
 
     @Test
     fun `a teach tap names its Monitor and a newer Monitor's label still reads`() {

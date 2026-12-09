@@ -68,7 +68,8 @@ fun EventEntry.seatTeachLabel(): MotionLabel? {
 /**
  * The Monitor's teach page to its Sensor (ISSUE-DEC1.6-O188): a tapped [label] (its name, so a label a Sensor does not
  * know is skipped, not the message), or none: the page is open ([teaching]) or closed. [tapMs] and [sentMs] are on the
- * Monitor's clock; only their difference is used, so the two phones' clocks need not agree.
+ * Monitor's clock; only their difference is used, so the two phones' clocks need not agree. [command]: retrain or undo
+ * ([SeatRetraining]); a Sensor before Dec9.2 skips the field and takes the request as the page's heartbeat.
  */
 @Serializable
 data class SeatTeachRequest(
@@ -76,15 +77,21 @@ data class SeatTeachRequest(
     val label: String? = null,
     val tapMs: Long = 0L,
     val sentMs: Long = 0L,
-    val teaching: Boolean = true
+    val teaching: Boolean = true,
+    val command: String? = null
 ) {
     fun motionLabel(): MotionLabel? = label?.let { name -> SeatTeach.LABELS.firstOrNull { it.name == name } }
 
     companion object {
         fun tap(placementId: Long, label: MotionLabel, tapMs: Long, sentMs: Long) =
             SeatTeachRequest(placementId, label.name, tapMs, sentMs)
+
+        fun command(placementId: Long, command: String) = SeatTeachRequest(placementId, command = command)
     }
 }
+
+/** A retrain or undo answer event ([SeatRetraining.KIND]). */
+fun EventEntry.isSeatRetrainAnswer(): Boolean = kind == SeatRetraining.KIND
 
 /**
  * A settled tap: [startMs] to [endMs] is the snapped movement (a quiet label: the calm before the tap), [found] false

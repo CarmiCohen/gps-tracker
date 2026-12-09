@@ -1,10 +1,13 @@
 # Pushes the seat's models (RECORDINGS\seat_model.json, written by evaluate_recordings.ps1) to the Sensor phone and
-# starts its live decoder (ISSUE-DEC1.6-O188).
+# starts its live decoder (ISSUE-DEC1.6-O188). The annotated takes (RECORDINGS\*.csv) go along to models/takes, so the
+# Sensor checks a model retrained from the taught examples against them before using it.
 # Usage: .\TESTS\push_seat_model.ps1 [-Seat empty|occupied|unknown] [-Serial R58X40GV2AR]
 # -Seat: the seat's state now; unknown waits for the first label that tells it.
-# Watch it: adb -s R58X40GV2AR logcat -s REV_SeatLive
+# Watch it: adb -s R58X40GV2AR logcat -s REV_SeatLive REV_SeatRetrain
 # Later, on the same broadcast (adb shell am broadcast -a com.jd.app.sensor.DEMO_RECORD -p com.jd.app.sensor ...):
 #   --es cmd seat --es seat empty     set the seat's state (without --es seat: read it)
+#   --es cmd retrain                  retrain from the taught examples (also on the Monitor's teach page)
+#   --es cmd undo                     back to the model before the last retrain (a second undo redoes)
 #   --es cmd unload                   stop the decoder and delete the model
 param(
     [ValidateSet('empty', 'occupied', 'unknown')][string]$Seat = 'unknown',
@@ -13,8 +16,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $action = 'com.jd.app.sensor.DEMO_RECORD'
 $pkg = 'com.jd.app.sensor'
-$model = Join-Path $PSScriptRoot '..\RECORDINGS\seat_model.json'
+$recordings = Join-Path $PSScriptRoot '..\RECORDINGS'
+$model = Join-Path $recordings 'seat_model.json'
 if (-not (Test-Path -LiteralPath $model)) { throw "No $model; run .\TESTS\evaluate_recordings.ps1 first." }
+$takes = @(Get-ChildItem -LiteralPath $recordings -Filter '*.csv' -File |
+    Where-Object { Select-String -LiteralPath $_.FullName -Pattern '^#\s*annotation=\s*\S' -Quiet })
 
 # Preflight: the right phone on adb with a Sensor that has the live decoder.
 $minSensorCode = 295  # Dec8.14: seat model version 2 (the settled-change feature)
@@ -30,9 +36,19 @@ $remoteDir = "/sdcard/Android/data/$pkg/files/models"
 adb -s $Serial shell mkdir -p $remoteDir | Out-Null
 adb -s $Serial push $model "$remoteDir/seat_model.json" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "adb push of the model failed ($LASTEXITCODE)" }
+# A model from the PC starts afresh: an undo must not bring back an older retrained one.
+adb -s $Serial shell rm -f "$remoteDir/seat_model.previous.json" | Out-Null
+
+# The takes the model was trained on replace the ones before.
+adb -s $Serial shell rm -rf "$remoteDir/takes" | Out-Null
+adb -s $Serial shell mkdir -p "$remoteDir/takes" | Out-Null
+foreach ($take in $takes) {
+    adb -s $Serial push $take.FullName "$remoteDir/takes/$($take.Name)" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "adb push of $($take.Name) failed ($LASTEXITCODE)" }
+}
 
 $out = adb -s $Serial shell am broadcast -a $action -p $pkg --es cmd model --es seat $Seat 2>&1 | Out-String
 if ($out -notmatch 'data="([^"]*)"') { throw "No answer from the Sensor (is its service running?):`n$out" }
 $answer = $Matches[1]
 if ($answer -notmatch '^model loaded') { throw $answer }
-Write-Host "$answer; watch with: adb -s $Serial logcat -s REV_SeatLive"
+Write-Host "$answer; $($takes.Count) takes pushed for retraining checks; watch with: adb -s $Serial logcat -s REV_SeatLive REV_SeatRetrain"

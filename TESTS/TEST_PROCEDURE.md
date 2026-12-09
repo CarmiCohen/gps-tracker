@@ -1445,8 +1445,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **284.1 Unit:** `SeatTeachTest`, `LiveSeatDecoderTest` (a taught state), `SettingsWireTest`, `SettingsSenderTest`.
 *   **284.2 Phones (Sensor Dec9.1 on the A15 on the chair's frame, Monitor Dec9.1):** SEAT PLACEMENT, TEACH on the chair's placement. Sit down and tap `Sit down` meanwhile: about 10 s later `Taught: sit, movement ... s, starting ... the tap` under the answers, and no sit or vibration alarm; stand up with `Stand up`; tap `Knock or bump` with no knock: `no movement within 5 s`; wait still and tap `Sitting still now`: `... s quiet before the tap`. With a model loaded (`push_seat_model.ps1 -Seat empty`): after a taught sit the answer ends `seat set occupied` unless the decoder found it, and `logcat -s REV_SeatTeach` shows each tap. Close the page: a sit after 15 s alarms again. `files/models/seat_teach.jsonl` holds one line per tap.
 
+## Chapter 285 - Retraining On The Sensor (Dec9.2)
+**Status: PENDING** - 285.1 unit passed; 285.2 on the phones (ISSUE-DEC1.6-O188)
+*   **285.1 Unit:** `SeatRetrainingTest`, `SettingsWireTest`, `RecordingEvaluationTest`.
+*   **285.2 Phones (Sensor Dec9.2 on the A15 on the chair's frame, Monitor Dec9.2):** after session 1, `push_seat_model.ps1 -Seat empty` (says `N takes pushed`); teach a few sits and knocks (chapter 284), then the teach page's `Retrain from the taught examples`: within a few seconds `Retrained with N taught examples: seat changes right in X/Y takes (Z/Y before)` under the answers (or `Retrain rejected: ...`), `logcat -s REV_SeatRetrain REV_SeatLive` shows it and `model loaded`; note how long the retrain took. `Undo the last retrain`: `Retrain undone`, the model before in use; a second undo redoes. `adb ... --es cmd retrain` answers `retraining` and the same event follows.
+
 ---
-**Active Testing Chapters: 270 of 284**
+**Active Testing Chapters: 271 of 285**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 
