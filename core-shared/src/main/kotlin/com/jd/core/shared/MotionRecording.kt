@@ -29,7 +29,8 @@ object FeatureCsv {
                 }
                 columns == 0 -> {
                     columns = when (line) {
-                        FeatureBuffer.CSV_COLUMNS -> 11
+                        FeatureBuffer.CSV_COLUMNS -> 12
+                        FeatureBuffer.CSV_COLUMNS_NO_VIBRATION -> 11
                         FeatureBuffer.CSV_COLUMNS_NO_DOWN -> 8
                         else -> throw IllegalArgumentException("$name: unexpected column line '$line'")
                     }
@@ -63,7 +64,8 @@ object FeatureCsv {
             energy = number(5),
             tiltDegrees = number(6),
             pressureHPa = optional(7),
-            down = if (dx != null && dy != null && dz != null) Direction.of(dx, dy, dz) else null
+            down = if (dx != null && dy != null && dz != null) Direction.of(dx, dy, dz) else null,
+            vibration = optional(11)
         )
     }
 }

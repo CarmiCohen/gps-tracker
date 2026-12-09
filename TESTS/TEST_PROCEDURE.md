@@ -1460,8 +1460,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **287.1 Unit:** `GraphsSittingTest`, `GraphHistoryTest`.
 *   **287.2 Phones (Sensor Dec9.4 on the A15 with a model loaded, Monitor Dec9.4):** after some sits and stand-ups, Graphs, 1 h: the Sitting panel shows a second strip under the fixed rules' one, grey where the decoder saw an empty seat, green where occupied, red where the phone was moved (move it off its place over 10 s), yellow and orange marks at the decoder's sits and stand-ups; the summary ends `decoder: occupied N% · M sits`. Without a model (`cmd=unload`) the strip and its legend are gone for the new minutes.
 
+## Chapter 288 - The Seat's Background Log (Dec9.7)
+**Status: PENDING** - 288.1 unit passed; 288.2 on the A15 (ISSUE-DEC9.7-O227)
+*   **288.1 Unit:** `BackgroundLogTest`, `FeatureBufferTest`.
+*   **288.2 A15 (Sensor Dec9.7, with or without a model):** after a few minutes `.\TESTS\pull_background.ps1` pulls `files/models/background.jsonl` (one line per minute, `seat` `none` without a model) and writes `RECORDINGS/background.txt` (per-hour table, strongest vibration minutes); a knock or a tap on the table near the phone shows as a strong vibration minute. A new take (`record_demo.ps1`) has the `vibration` column. Cost: the Sensor's CPU in `adb shell dumpsys cpuinfo` not above Dec9.6's; after a day the file is about 300 KB (about 2 MB at a week, older lines pruned).
+
 ---
-**Active Testing Chapters: 273 of 287**
+**Active Testing Chapters: 274 of 288**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

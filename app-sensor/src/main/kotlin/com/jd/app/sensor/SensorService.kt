@@ -250,7 +250,16 @@ class SensorService : Service(), SensorEventListener {
         positionWatch?.let { watch -> watch.onRow(row)?.let { onPositionChange(it, watch.limitDegrees) } }
         liveSeat?.onRow(row)
         seatTeacher.onRow(row).forEach(::onTaught)
+        backgroundCollector.onRow(row, System.currentTimeMillis(), seatBackgroundState())?.let { minute ->
+            serviceScope.launch(Dispatchers.IO) { backgroundLog.add(minute) }
+        }
     }
+    // The seat's calm per minute, with or without a model (ISSUE-DEC9.7-O227): evidence for a calm reference by hour.
+    private val backgroundCollector = BackgroundCollector()
+    private val backgroundLog by lazy { BackgroundLog(File(File(getExternalFilesDir(null) ?: filesDir, "models"), BackgroundLog.FILE_NAME)) }
+
+    private fun seatBackgroundState(): String =
+        liveSeat?.let { decoder -> if (decoder.paused) "moved" else LiveSpan.seatText(decoder.occupied) } ?: "none"
     // Teach mode (ISSUE-DEC1.6-O188): the Monitor's taps snapped to these rows, with or without a model.
     private val seatTeacher = SeatTeacher()
     private val seatTeachStore by lazy { SeatTeachStore(File(File(getExternalFilesDir(null) ?: filesDir, "models"), SeatTeachStore.FILE_NAME)) }

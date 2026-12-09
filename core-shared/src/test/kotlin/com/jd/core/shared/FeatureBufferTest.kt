@@ -77,9 +77,49 @@ class FeatureBufferTest {
         val lines = csv.trimEnd().lines()
         assertEquals("# phone=A15", lines[0])
         assertEquals(FeatureBuffer.CSV_COLUMNS, lines[1])
-        assertEquals("100,1.0000,2.0000,0.5000,0.7500,2.5000,10.0000,,,,", lines[2])
-        val withDown = FeatureBuffer.toCsv(listOf(sample.copy(down = Direction(0.0, 0.6, 0.8))), emptyMap()).trimEnd().lines()
-        assertEquals("100,1.0000,2.0000,0.5000,0.7500,2.5000,10.0000,,0.000000,0.600000,0.800000", withDown[1])
+        assertEquals("100,1.0000,2.0000,0.5000,0.7500,2.5000,10.0000,,,,,", lines[2])
+        val withDown = FeatureBuffer.toCsv(listOf(sample.copy(down = Direction(0.0, 0.6, 0.8), vibration = 0.25)), emptyMap()).trimEnd().lines()
+        assertEquals("100,1.0000,2.0000,0.5000,0.7500,2.5000,10.0000,,0.000000,0.600000,0.800000,0.2500", withDown[1])
+    }
+
+    // ISSUE-DEC9.7-O227: the row's vibration band, the spread inside the row around its own mean.
+    private fun feedAlternating(buffer: FeatureBuffer, fromMs: Long, toMs: Long, offsetX: Double, swingY: Double) {
+        var t = fromMs; var sign = 1.0
+        while (t < toMs) { buffer.onAccelerometer(offsetX, sign * swingY, 9.8, g, t); t += 10; sign = -sign }
+    }
+
+    @Test
+    fun `a steady push has no vibration, a fast swing is all vibration`() {
+        val steady = FeatureBuffer(periodMs = 100)
+        feed(steady, 0, 100, x = 3.0)
+        feed(steady, 100, 110)
+        assertEquals(0.0, steady.snapshot().single().vibration!!, 1e-9)
+        val swing = FeatureBuffer(periodMs = 100)
+        feedAlternating(swing, 0, 100, offsetX = 0.0, swingY = 2.0)
+        feed(swing, 100, 110)
+        val row = swing.snapshot().single()
+        assertEquals(2.0, row.vibration!!, 1e-9)
+        assertEquals(2.0, row.energy, 1e-9)
+    }
+
+    @Test
+    fun `energy splits into the row's mean and its vibration`() {
+        val buffer = FeatureBuffer(periodMs = 100)
+        feedAlternating(buffer, 0, 100, offsetX = 3.0, swingY = 4.0)
+        feed(buffer, 100, 110)
+        val row = buffer.snapshot().single()
+        assertEquals(4.0, row.vibration!!, 1e-9)
+        assertEquals(5.0, row.energy, 1e-9)
+    }
+
+    @Test
+    fun `vibration is read back from the csv, absent in older takes`() {
+        val sample = FeatureSample(100, 1.0, 2.0, 0.5, 0.75, 2.5, 10.0, null, Direction(0.0, 0.6, 0.8), vibration = 0.25)
+        assertEquals(0.25, FeatureCsv.parse("t", FeatureBuffer.toCsv(listOf(sample), emptyMap())).samples.single().vibration!!, 1e-9)
+        val older = FeatureBuffer.CSV_COLUMNS_NO_VIBRATION + "\n100,1.0,2.0,0.5,0.75,2.5,10.0,,0.0,0.6,0.8\n"
+        val read = FeatureCsv.parse("old", older).samples.single()
+        assertNull(read.vibration)
+        assertEquals(Direction(0.0, 0.6, 0.8), read.down)
     }
 
     @Test

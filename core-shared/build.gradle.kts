@@ -98,7 +98,8 @@ tasks.test {
         rootProject.file("core-ui/build.gradle.kts"),
         rootProject.file("core-shared/build.gradle.kts"),
         rootProject.file("TESTS/record_demo.ps1"),
-        rootProject.file("TESTS/push_seat_model.ps1")
+        rootProject.file("TESTS/push_seat_model.ps1"),
+        rootProject.file("TESTS/pull_background.ps1")
     ).withPropertyName("trackingDocuments").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
@@ -106,5 +107,12 @@ tasks.test {
 tasks.register<JavaExec>("evaluateRecordings") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("com.jd.core.shared.RecordingEvaluationKt")
+    args(rootProject.file("RECORDINGS").absolutePath)
+}
+
+// ISSUE-DEC9.7-O227: the per-hour summary of the Sensor's background log, run by TESTS/pull_background.ps1.
+tasks.register<JavaExec>("summarizeBackground") {
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.jd.core.shared.BackgroundSummary")
     args(rootProject.file("RECORDINGS").absolutePath)
 }

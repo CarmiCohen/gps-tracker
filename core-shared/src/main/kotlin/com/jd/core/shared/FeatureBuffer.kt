@@ -33,6 +33,9 @@ data class Direction(val x: Double, val y: Double, val z: Double) {
  * Vertical is the deviation along gravity (signed, up positive), horizontal the size across it, both m/s².
  * [down]: gravity's direction in the phone's frame, so a settled change of the seat is measured in any direction,
  * not only as the tilt from a reference; null in takes recorded before Dec8.14.
+ * [vibration] (ISSUE-DEC9.7-O227): the spread of the samples around the row's own mean, m/s²: with the accelerometer at
+ * about 50 Hz the band from about 5 to 25 Hz (vibration carried by the building or the ground), while the row's mean is
+ * the band below (body movement); energy² = |mean|² + vibration². Null in takes recorded before Dec9.7.
  */
 data class FeatureSample(
     val timeMs: Long,
@@ -43,7 +46,8 @@ data class FeatureSample(
     val energy: Double,
     val tiltDegrees: Double,
     val pressureHPa: Double?,
-    val down: Direction? = null
+    val down: Direction? = null,
+    val vibration: Double? = null
 )
 
 /**
@@ -60,6 +64,7 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
     private var sumHorizontal = 0.0
     private var peakHorizontal = 0.0
     private var sumSquares = 0.0
+    private var deviationSum = DoubleArray(3)
     private var gravitySum = DoubleArray(3)
     private var referenceGravity: DoubleArray? = null
     private var pressure: Double? = null
@@ -82,6 +87,7 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
         sumHorizontal += horizontal
         if (horizontal > peakHorizontal) peakHorizontal = horizontal
         sumSquares += total2
+        deviationSum[0] += dx; deviationSum[1] += dy; deviationSum[2] += dz
         for (i in 0..2) gravitySum[i] += gravity[i]
     }
 
@@ -130,7 +136,8 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
                 energy = sqrt(sumSquares / count),
                 tiltDegrees = angleDegrees(reference, mean),
                 pressureHPa = pressure,
-                down = Direction.of(mean[0], mean[1], mean[2])
+                down = Direction.of(mean[0], mean[1], mean[2]),
+                vibration = vibration()
             )
             rows.addLast(row)
             onRow?.invoke(row)
@@ -139,18 +146,27 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
         windowStartMs = -1L
     }
 
+    /** The samples' spread around their own mean: the mean square minus the mean's square. */
+    private fun vibration(): Double {
+        val mx = deviationSum[0] / count; val my = deviationSum[1] / count; val mz = deviationSum[2] / count
+        return sqrt((sumSquares / count - (mx * mx + my * my + mz * mz)).coerceAtLeast(0.0))
+    }
+
     private fun resetWindow() {
         count = 0
         sumVertical = 0.0; peakVertical = 0.0
         sumHorizontal = 0.0; peakHorizontal = 0.0
         sumSquares = 0.0
+        deviationSum = DoubleArray(3)
         gravitySum = DoubleArray(3)
     }
 
     companion object {
         /** Takes recorded before Dec8.14: no gravity direction per row. */
         const val CSV_COLUMNS_NO_DOWN = "time_ms,vertical_mean,vertical_peak,horizontal_mean,horizontal_peak,energy,tilt_deg,pressure_hpa"
-        const val CSV_COLUMNS = "$CSV_COLUMNS_NO_DOWN,down_x,down_y,down_z"
+        /** Takes recorded before Dec9.7: no vibration per row. */
+        const val CSV_COLUMNS_NO_VIBRATION = "$CSV_COLUMNS_NO_DOWN,down_x,down_y,down_z"
+        const val CSV_COLUMNS = "$CSV_COLUMNS_NO_VIBRATION,vibration"
 
         /** `#`-prefixed header lines (key=value), then the column line, then one row per sample. */
         fun toCsv(samples: List<FeatureSample>, header: Map<String, String>): String = buildString {
@@ -164,6 +180,7 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
                 // 6 decimals: a settled change of a few hundredths of a degree is still seen.
                 val d = s.down
                 listOf(d?.x, d?.y, d?.z).forEach { v -> append(',').append(v?.let { String.format(Locale.US, "%.6f", it) } ?: "") }
+                append(',').append(s.vibration?.let { String.format(Locale.US, "%.4f", it) } ?: "")
                 append('\n')
             }
         }
