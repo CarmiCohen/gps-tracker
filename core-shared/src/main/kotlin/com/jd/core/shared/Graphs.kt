@@ -102,15 +102,21 @@ data class GraphScreenState(
 
 /**
  * The Sitting panel (ISSUE-NOV30.1-O180): the seat at each point (null where unknown), where sitting periods began and
- * ended, and the breathing band across the gravity against its limit.
+ * ended, and the breathing band across the gravity against its limit. Under the fixed rules' seat (what alarms), the
+ * seat decoder's ([decoder], with its sits and stand-ups, ISSUE-DEC1.6-O188), so the two can be compared.
  */
 data class SittingPanel(
     val states: List<SitGraphState?>,
     val starts: List<Boolean>,
     val ends: List<Boolean>,
     val breath: GraphPanel,
-    val summary: String
-)
+    val summary: String,
+    val decoder: List<SeatGraphState?> = emptyList(),
+    val decoderSits: List<Boolean> = emptyList(),
+    val decoderStandUps: List<Boolean> = emptyList()
+) {
+    val hasDecoder: Boolean get() = decoder.any { it != null }
+}
 
 val sittingBreathSpec = GraphPanelSpec(
     "Sitting",
@@ -133,13 +139,26 @@ fun sittingPanel(samples: List<GraphSample>, startMs: Long, endMs: Long, count: 
     val starts = graphPoints(samples, GraphField.SIT_STARTS, startMs, endMs, count).map { (it ?: 0f) > 0f }
     val ends = graphPoints(samples, GraphField.SIT_ENDS, startMs, endMs, count).map { (it ?: 0f) > 0f }
     val known = states.filterNotNull()
-    val summary = if (known.isEmpty()) {
+    val rules = if (known.isEmpty()) {
         "No data in this period"
     } else {
         val seated = 100 * known.count { it != SitGraphState.EMPTY } / known.size
         "Seated or moving $seated% of the known time · ${starts.count { it }} sits"
     }
-    return SittingPanel(states, starts, ends, graphPanel(sittingBreathSpec, samples, startMs, endMs, count), summary)
+    val decoder = graphPoints(samples, GraphField.SEAT_DECODER_STATE, startMs, endMs, count).map { code ->
+        code?.let { value -> SeatGraphState.entries.firstOrNull { it.code == value.toInt() } }
+    }
+    val decoderSits = graphPoints(samples, GraphField.SEAT_DECODER_SITS, startMs, endMs, count).map { (it ?: 0f) > 0f }
+    val decoderStandUps = graphPoints(samples, GraphField.SEAT_DECODER_STAND_UPS, startMs, endMs, count).map { (it ?: 0f) > 0f }
+    val decoded = decoder.filterNotNull().filter { it == SeatGraphState.EMPTY || it == SeatGraphState.OCCUPIED }
+    val summary = if (decoded.isEmpty()) rules else {
+        val occupied = 100 * decoded.count { it == SeatGraphState.OCCUPIED } / decoded.size
+        "$rules · decoder: occupied $occupied% · ${decoderSits.count { it }} sits"
+    }
+    return SittingPanel(
+        states, starts, ends, graphPanel(sittingBreathSpec, samples, startMs, endMs, count), summary,
+        decoder, decoderSits, decoderStandUps
+    )
 }
 
 /** One point of the [ConnectionStrip]: both links up and no rows missing, or not (ISSUE-NOV25.22-O146). */

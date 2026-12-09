@@ -91,7 +91,13 @@ enum class GraphField(val decimals: Int, val aggregate: GraphAggregate) {
     /** The farthest fix of the minute from the nearest home point, in m; unknown without home points or a fix. */
     HOME_DISTANCE_M(0, GraphAggregate.MAX),
     /** The breach limit at that fix: the radius plus the GPS margin ([SentinelLogic.homeBoundaryMeters]). */
-    HOME_LIMIT_M(0, GraphAggregate.MAX)
+    HOME_LIMIT_M(0, GraphAggregate.MAX),
+    /** The seat decoder's [SeatGraphState.code] of the minute; unknown while no model is loaded (ISSUE-DEC1.6-O188). */
+    SEAT_DECODER_STATE(0, GraphAggregate.MAX),
+    /** The seat decoder's sits in the minute. */
+    SEAT_DECODER_SITS(0, GraphAggregate.MAX),
+    /** The seat decoder's stand-ups in the minute. */
+    SEAT_DECODER_STAND_UPS(0, GraphAggregate.MAX)
 }
 
 /** One minute of a phone's history; [timeMs] is the minute's end on that phone's clock. Unknown values are absent. */

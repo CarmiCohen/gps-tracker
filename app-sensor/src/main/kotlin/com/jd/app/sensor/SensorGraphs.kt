@@ -5,6 +5,7 @@ import com.jd.core.shared.GraphField
 import com.jd.core.shared.GraphSample
 import com.jd.core.shared.HomeDistance
 import com.jd.core.shared.SIT_MOVEMENT_BREATH_ACROSS_MG
+import com.jd.core.shared.SeatMinute
 import com.jd.core.shared.SitMinute
 import com.jd.core.shared.STANDARD_GRAVITY
 import com.jd.core.shared.SensorBehaviour
@@ -38,7 +39,9 @@ fun sensorGraphSample(
     /** The minute's seat; null while sit detection is off (ISSUE-NOV30.1-O180). */
     sit: SitMinute? = null,
     /** The minute's farthest fix from home; null without home points or a fix (ISSUE-NOV30.1-O180). */
-    homeDistance: HomeDistance? = null
+    homeDistance: HomeDistance? = null,
+    /** The seat decoder's minute; null while no model runs (ISSUE-DEC1.6-O188). */
+    seat: SeatMinute? = null
 ): GraphSample = GraphSample.of(
     timeMs,
     mapOf(
@@ -66,7 +69,10 @@ fun sensorGraphSample(
         GraphField.BREATH_ACROSS_MG to sit?.breathAcrossPeakMg,
         GraphField.BREATH_ACROSS_LIMIT_MG to sit?.let { SIT_MOVEMENT_BREATH_ACROSS_MG },
         GraphField.HOME_DISTANCE_M to homeDistance?.distanceM,
-        GraphField.HOME_LIMIT_M to homeDistance?.limitM
+        GraphField.HOME_LIMIT_M to homeDistance?.limitM,
+        GraphField.SEAT_DECODER_STATE to seat?.state?.code,
+        GraphField.SEAT_DECODER_SITS to seat?.sits,
+        GraphField.SEAT_DECODER_STAND_UPS to seat?.standUps
     )
 )
 

@@ -169,6 +169,7 @@ class SensorService : Service(), SensorEventListener {
     private val tiltPeaks = PeakTracker()
     private val sitGraph = SitGraphTracker() // ISSUE-NOV30.1-O180: the Graphs' Sitting panel.
     private val homeDistances = HomeDistanceTracker() // ISSUE-NOV30.1-O180: the Graphs' Distance from home points.
+    private val seatGraph = SeatGraphTracker() // ISSUE-DEC1.6-O188: the seat decoder's strip in the Sitting panel.
 
     private val gnssCallback = object : GnssStatusCompat.Callback() {
         override fun onSatelliteStatusChanged(status: GnssStatusCompat) {
@@ -299,6 +300,7 @@ class SensorService : Service(), SensorEventListener {
         liveSeatJob = serviceScope.launch(Dispatchers.IO) {
             while (isActive) {
                 delay(LIVE_SEAT_STEP_MS)
+                seatGraph.observe(SeatGraphState.of(decoder.paused, decoder.occupied))
                 try {
                     decoder.step().forEach { span ->
                         SystemLogger.i("SeatLive", span.describe(decoder.newestRowMs ?: span.endMs))
@@ -324,6 +326,7 @@ class SensorService : Service(), SensorEventListener {
         val id = eventLog.record(SeatSpanEvent.level(label), SeatSpanEvent.message(span), seatSpanKind(label), atMs = wallStartMs)
         seatSpans.add(StoredSeatSpan(id, wallStartMs, label, span.startMs, span.endMs, span.meanLogRatio, span.occupiedAfter, span.rows))
         seatTeacher.onSpan(label, span.startMs, span.endMs)
+        seatGraph.onSpan(label)
     }
 
     /** Each word of a Monitor's teach page: a tap waits in the teacher for the rows after it; open or closed holds the alerts. */
@@ -1082,7 +1085,8 @@ class SensorService : Service(), SensorEventListener {
                         isCharging = lastIsCharging,
                         temperatureC = lastTempCelsius,
                         sit = sitGraph.take().takeIf { motionSentinel.isSitEnabled },
-                        homeDistance = homeDistances.take()
+                        homeDistance = homeDistances.take(),
+                        seat = seatGraph.take()
                     )
                 )
                 previousLink = link

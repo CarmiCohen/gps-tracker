@@ -17,6 +17,47 @@ class GraphsSittingTest {
     private fun window(breathAcrossMg: Double, over20Mg: Int = 0) =
         StillnessMeter.Window(500, 3.0, 0, over20Mg, 8.0, 0.1, 0.01, 0.5, breathAcrossMg)
 
+    /** ISSUE-DEC1.6-O188: the seat decoder's minute, null when no model ran. */
+    @Test
+    fun `a decoder minute shows its highest state and counts its sits and stand-ups`() {
+        val tracker = SeatGraphTracker()
+        tracker.onSpan(MotionLabel.SIT)
+        assertNull("no model ran", tracker.take())
+        tracker.observe(SeatGraphState.of(paused = false, occupied = null))
+        tracker.observe(SeatGraphState.of(paused = false, occupied = false))
+        tracker.onSpan(MotionLabel.SIT)
+        tracker.onSpan(MotionLabel.KNOCK)
+        tracker.observe(SeatGraphState.of(paused = false, occupied = true))
+        tracker.observe(SeatGraphState.of(paused = false, occupied = false))
+        tracker.onSpan(MotionLabel.STAND_UP)
+        assertEquals(SeatMinute(SeatGraphState.OCCUPIED, 1, 1), tracker.take())
+        tracker.observe(SeatGraphState.of(paused = true, occupied = null))
+        assertEquals(SeatMinute(SeatGraphState.MOVED, 0, 0), tracker.take())
+        assertNull(tracker.take())
+    }
+
+    @Test
+    fun `the Sitting panel carries the decoder's strip and marks beside the fixed rules`() {
+        val start = nowMs - ViewPeriod.HOUR.durationMs
+        val samples = listOf(
+            GraphSample.of(start + 10 * GRAPH_SAMPLE_INTERVAL_MS, mapOf(GraphField.SIT_STATE to SitGraphState.EMPTY.code, GraphField.SEAT_DECODER_STATE to SeatGraphState.EMPTY.code)),
+            GraphSample.of(start + 20 * GRAPH_SAMPLE_INTERVAL_MS, mapOf(
+                GraphField.SIT_STATE to SitGraphState.EMPTY.code, GraphField.SEAT_DECODER_STATE to SeatGraphState.OCCUPIED.code,
+                GraphField.SEAT_DECODER_SITS to 1
+            ))
+        )
+        val panel = sittingPanel(samples, start, nowMs, graphPointCount(ViewPeriod.HOUR))
+        assertTrue(panel.hasDecoder)
+        assertEquals(listOf(SeatGraphState.EMPTY, SeatGraphState.OCCUPIED), panel.decoder.filterNotNull())
+        assertEquals(1, panel.decoderSits.count { it })
+        assertEquals(0, panel.decoderStandUps.count { it })
+        assertTrue(panel.summary, panel.summary.endsWith("· decoder: occupied 50% · 1 sits"))
+
+        val rulesOnly = sittingPanel(samples.map { GraphSample.of(it.timeMs, mapOf(GraphField.SIT_STATE to it[GraphField.SIT_STATE])) }, start, nowMs, graphPointCount(ViewPeriod.HOUR))
+        assertFalse(rulesOnly.hasDecoder)
+        assertFalse(rulesOnly.summary.contains("decoder"))
+    }
+
     @Test
     fun `a minute shows the highest seat state it saw and counts the sits that began and ended`() {
         val tracker = SitGraphTracker()

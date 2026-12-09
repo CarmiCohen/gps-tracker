@@ -1455,8 +1455,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **286.1 Unit:** `SeatVerdictTest`, `SettingsWireTest`, `SettingsSenderTest`.
 *   **286.2 Phones (Sensor Dec9.3 on the A15 with a model loaded, Monitor Dec9.3):** knock on the empty seat until a `Seat decoder: sit` event comes (or any span event under All); open its details: `Right` and `Wrong, it was...`. Choose `knock`: `Sensor: Corrected: sit at HH:mm:ss to knock; an example for the next retrain; seat set empty` (seat set only if no sit or stand-up came after it; `logcat -s REV_SeatVerdict REV_SeatLive`), then a real sit is found again. `Right` on another span: `Confirmed: ...`. On the answer's details `Remove this example`, confirm: `Example removed: ...` and the card shows `Example removed`; a second verdict on the same span marks the first answer `Replaced by a later verdict`. On the teach page a `Taught:` answer has `Remove this example` too. `files/models/seat_teach.jsonl` follows (one line per kept example). With a Dec9.2 Sensor nothing answers.
 
+## Chapter 287 - The Seat Decoder In The Graphs (Dec9.4)
+**Status: PENDING** - 287.1 unit passed; 287.2 on the phones (ISSUE-DEC1.6-O188)
+*   **287.1 Unit:** `GraphsSittingTest`, `GraphHistoryTest`.
+*   **287.2 Phones (Sensor Dec9.4 on the A15 with a model loaded, Monitor Dec9.4):** after some sits and stand-ups, Graphs, 1 h: the Sitting panel shows a second strip under the fixed rules' one, grey where the decoder saw an empty seat, green where occupied, red where the phone was moved (move it off its place over 10 s), yellow and orange marks at the decoder's sits and stand-ups; the summary ends `decoder: occupied N% · M sits`. Without a model (`cmd=unload`) the strip and its legend are gone for the new minutes.
+
 ---
-**Active Testing Chapters: 272 of 286**
+**Active Testing Chapters: 273 of 287**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

@@ -71,6 +71,59 @@ class SitGraphTracker {
     }
 }
 
+/**
+ * The seat decoder's state for the Graphs (ISSUE-DEC1.6-O188), in rising order: a point spanning several minutes shows
+ * the highest, so a known state beats unknown, a used seat beats an empty one, and a moved phone shows.
+ */
+enum class SeatGraphState(val code: Int) {
+    UNKNOWN(0), EMPTY(1), OCCUPIED(2), MOVED(3);
+
+    companion object {
+        fun of(paused: Boolean, occupied: Boolean?): SeatGraphState = when {
+            paused -> MOVED
+            occupied == true -> OCCUPIED
+            occupied == false -> EMPTY
+            else -> UNKNOWN
+        }
+    }
+}
+
+/** One minute of the seat decoder for the Graphs' Sitting panel (ISSUE-DEC1.6-O188). */
+data class SeatMinute(val state: SeatGraphState, val sits: Int, val standUps: Int)
+
+/**
+ * Collects [SeatMinute]s (ISSUE-DEC1.6-O188): the live decoder's loop [observe]s its state each step and each reported
+ * sit or stand-up ([onSpan]); [take] returns the minute, null when no model ran in it.
+ */
+class SeatGraphTracker {
+    private var state: SeatGraphState? = null
+    private var sits = 0
+    private var standUps = 0
+
+    @Synchronized
+    fun observe(seen: SeatGraphState) {
+        if (state.let { it == null || seen.code > it.code }) state = seen
+    }
+
+    @Synchronized
+    fun onSpan(label: MotionLabel) {
+        when (label) {
+            MotionLabel.SIT -> sits++
+            MotionLabel.STAND_UP -> standUps++
+            else -> Unit
+        }
+    }
+
+    @Synchronized
+    fun take(): SeatMinute? {
+        val minute = state?.let { SeatMinute(it, sits, standUps) }
+        state = null
+        sits = 0
+        standUps = 0
+        return minute
+    }
+}
+
 /** A minute's farthest fix from the nearest home point and the breach limit at that fix (ISSUE-NOV30.1-O180). */
 data class HomeDistance(val distanceM: Double, val limitM: Double)
 

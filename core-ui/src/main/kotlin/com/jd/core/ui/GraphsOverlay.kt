@@ -42,6 +42,7 @@ import com.jd.core.shared.ServiceStop
 import com.jd.core.shared.GraphTone
 import com.jd.core.shared.SitGraphState
 import com.jd.core.shared.SittingPanel
+import com.jd.core.shared.SeatGraphState
 import com.jd.core.shared.durationText
 import com.jd.core.shared.graphTicks
 import java.text.SimpleDateFormat
@@ -258,7 +259,21 @@ private fun SittingPanelView(
         focusFraction = focusFraction,
         tickLabels = tickLabels,
         summary = sitting.summary,
-        extraLegend = SitGraphState.entries.map { it.label to sitColor(it) } + listOf("Sit begins" to SIT_START_COLOR, "Sit ends" to SIT_END_COLOR),
+        extraLegend = SitGraphState.entries.map { it.label to sitColor(it) } + listOf("Sit begins" to SIT_START_COLOR, "Sit ends" to SIT_END_COLOR) +
+            if (sitting.hasDecoder) SeatGraphState.entries.map { it.label to seatColor(it) } else emptyList(),
+        // The seat decoder's strip under the fixed rules' (ISSUE-DEC1.6-O188), its sits and stand-ups marked in it.
+        strip2 = if (!sitting.hasDecoder) null else {
+            {
+                drawRect(Color.White.copy(alpha = 0.06f))
+                val step = size.width / sitting.decoder.size
+                sitting.decoder.forEachIndexed { index, state ->
+                    if (state != null) drawRect(seatColor(state), topLeft = Offset(index * step, 0f), size = Size(step + 0.5f, size.height))
+                }
+                drawSpans(stoppedSpans, STOPPED_COLOR)
+                drawMarks(sitting.decoderSits, SIT_START_COLOR)
+                drawMarks(sitting.decoderStandUps, SIT_END_COLOR)
+            }
+        },
         strip = {
             drawRect(Color.White.copy(alpha = 0.06f))
             val step = if (sitting.states.isEmpty()) 0f else size.width / sitting.states.size
@@ -282,6 +297,21 @@ private val SitGraphState.label: String
         SitGraphState.CONFIRMED -> "Seated, confirmed"
         SitGraphState.MOVING -> "Movement"
     }
+
+private val SeatGraphState.label: String
+    get() = when (this) {
+        SeatGraphState.UNKNOWN -> "Decoder: seat unknown"
+        SeatGraphState.EMPTY -> "Decoder: empty"
+        SeatGraphState.OCCUPIED -> "Decoder: occupied"
+        SeatGraphState.MOVED -> "Decoder: phone moved"
+    }
+
+private fun seatColor(state: SeatGraphState): Color = when (state) {
+    SeatGraphState.UNKNOWN -> Color.White.copy(alpha = 0.2f)
+    SeatGraphState.EMPTY -> Slate500.copy(alpha = 0.4f)
+    SeatGraphState.OCCUPIED -> StatusGreen
+    SeatGraphState.MOVED -> Rose500
+}
 
 private fun sitColor(state: SitGraphState): Color = when (state) {
     SitGraphState.EMPTY -> Slate500.copy(alpha = 0.4f)
@@ -313,6 +343,8 @@ private fun GraphPanelView(
     extraLegend: List<Pair<String, Color>> = emptyList(),
     /** Drawn in a thin strip above the graph, when given. */
     strip: (DrawScope.() -> Unit)? = null,
+    /** A second strip under [strip], when given. */
+    strip2: (DrawScope.() -> Unit)? = null,
     /** Drawn over the graph's lines. */
     overlay: DrawScope.() -> Unit = {}
 ) {
@@ -338,6 +370,7 @@ private fun GraphPanelView(
         Row {
             Column {
                 if (strip != null) Spacer(Modifier.height(STRIP_HEIGHT + STRIP_GAP))
+                if (strip2 != null) Spacer(Modifier.height(STRIP_HEIGHT + STRIP_GAP))
                 Column(modifier = Modifier.height(GRAPH_HEIGHT), verticalArrangement = Arrangement.SpaceBetween) {
                     // Three equal labels spaced between: the middle one sits at the middle grid line (ISSUE-NOV25.22-O144).
                     Text(axisText(panel.maxY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
@@ -349,6 +382,10 @@ private fun GraphPanelView(
             Column(modifier = Modifier.weight(1f)) {
                 if (strip != null) {
                     Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT), onDraw = strip)
+                    Spacer(Modifier.height(STRIP_GAP))
+                }
+                if (strip2 != null) {
+                    Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT), onDraw = strip2)
                     Spacer(Modifier.height(STRIP_GAP))
                 }
                 Box(modifier = Modifier.fillMaxWidth().height(GRAPH_HEIGHT)) {
