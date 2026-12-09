@@ -58,6 +58,13 @@ object DryRunTakes {
         return synth.recording(name)
     }
 
+    /** Sit, swivel half round and roll the chair while seated (the same movement as an empty roll: OTHER, the seat stays occupied), stand up. */
+    fun wheelTake(name: String, seed: Long, sit: Double, moves: List<Double>, stand: Double): MotionRecording {
+        val synth = MotionSynth(seed).rest(50, EMPTY).moveAt(SIT, sit).rest(80, STILL_SEATED)
+        moves.forEach { synth.move(OTHER, roll(it)).rest(80, STILL_SEATED) }
+        return synth.moveAt(STAND_UP, stand).rest(50, EMPTY).recording(name)
+    }
+
     fun longSeatedTake(name: String, seed: Long, sit: Double): MotionRecording =
         MotionSynth(seed).rest(60, EMPTY).moveAt(SIT, sit).rest(380, STILL_SEATED).recording(name)
 
@@ -78,6 +85,8 @@ object DryRunTakes {
         bagTake("D02", 404, 0.7, 1.3),
         rollTake("R01", 405, listOf(1.0, 0.8)),
         rollTake("R02", 406, listOf(1.4, 0.6)),
+        wheelTake("W01", 409, 1.0, listOf(1.0, 0.8), 1.0),
+        wheelTake("W02", 410, 1.3, listOf(0.6, 1.3), 0.8),
         longSeatedTake("L01", 407, 1.2),
         longEmptyTake("L02", 408)
     )
