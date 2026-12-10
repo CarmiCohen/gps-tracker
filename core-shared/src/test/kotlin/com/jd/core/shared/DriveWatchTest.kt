@@ -114,5 +114,6 @@ class DriveWatchTest {
         assertEquals(listOf("Driver's seat"), backOnChair.carSeatPlacements().map { it.name })
         val text = driveQuestionText(backOnChair, "14:05")
         assertTrue(text, text.contains("parked since 14:05") && text.contains("In use: Chair"))
+        assertFalse("the LEARN round is retired (ISSUE-DEC1.6-O188)", text.contains("learned"))
     }
 }

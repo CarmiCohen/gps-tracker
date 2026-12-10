@@ -52,9 +52,6 @@ fun AlertManagementOverlay(
     draftAlertSettings: AlertSettings,
     onUpdateAlertSettings: (AlertSettings) -> Unit,
     onClose: () -> Unit,
-    /** The Sensor's learned sit examples and the requests about them (ISSUE-NOV26.0-O163 part 2). */
-    sitExamples: com.jd.core.shared.SitExampleReport? = null,
-    onSitLearn: (com.jd.core.shared.SitLearnRequest) -> Unit = {},
     /** Opened from the after-drive question: the SEAT PLACEMENT screen at once, and its Back closes both (O163 part 1). */
     startOnPlacements: Boolean = false,
     /** The teach page's answers and taps (ISSUE-DEC1.6-O188); null hides TEACH. */
@@ -70,8 +67,6 @@ fun AlertManagementOverlay(
             settings = draftAlertSettings,
             onUpdateAlertSettings = onUpdateAlertSettings,
             onClose = { if (startOnPlacements) onClose() else showPlacements = false },
-            sitExamples = sitExamples,
-            onSitLearn = onSitLearn,
             teachEvents = teachEvents,
             onSeatTeach = onSeatTeach,
             onSeatVerdict = onSeatVerdict

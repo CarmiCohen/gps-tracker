@@ -95,12 +95,9 @@ class SensorService : Service(), SensorEventListener {
     // replaces the gravity sensor that phones like the A15 lack, whose vibration value was always 0 before Nov9.0.
     // Sit checks with a force but no sign go to logcat only, for tuning on the phone (ISSUE-NOV25.22-O150).
     // A sitting period's confirmation and end are INFO events, no alarm (ISSUE-NOV25.23-O155).
-    // A learning round's sit checks become the placement's examples, its seated step's stillness windows the
-    // placement's occupied envelope (ISSUE-NOV26.0-O163 part 2).
     private val motionSentinel = MotionSentinel(
-        onNote = { SystemLogger.i("Motion", it) }, onSitPeriod = ::onSitPeriodEvent, onSitCheck = ::onSitCheck, onWindow = ::onStillnessWindow
+        onNote = { SystemLogger.i("Motion", it) }, onSitPeriod = ::onSitPeriodEvent, onWindow = ::onStillnessWindow
     )
-    private val sitLearner = SitLearner()
     private val seatedRows = SeatedRows() // The sitting period on the rows, its end with its length (ISSUE-NOV29.4-O173).
     // The phone's own ringing shakes it like a knock (ISSUE-NOV9.2-O62): vibration alerts pause while it rings.
     private var ownVibrationWatch: OwnVibrationWatch? = null
@@ -534,7 +531,6 @@ class SensorService : Service(), SensorEventListener {
         setupEventReporting()
         setupInfoAnswering()
         setupRelayTraffic()
-        setupSitLearning()
         setupSeatTeaching()
         setupSeatVerdicts()
         setupGraphs()
@@ -1232,13 +1228,8 @@ class SensorService : Service(), SensorEventListener {
     }
 
     private fun onMotionAlert(alert: MotionSentinel.Alert) {
-        // A learning round's own sits and jolts, made on purpose with the Monitor in hand (ISSUE-NOV26.0-O163 part 2).
+        // A teach page's demonstrations, made on purpose with the Monitor in hand (ISSUE-DEC1.6-O188).
         val isRoundOwn = alert.kind == MotionSentinel.Kind.SIT || alert.kind == MotionSentinel.Kind.VIBRATION
-        if (isRoundOwn && sitLearner.isHoldingAlerts(SystemClock.elapsedRealtime())) {
-            eventLog.record(EventLevel.DETAIL, "Sit learning: ${alert.kind.name.lowercase()} alert not sent: ${alert.detail}")
-            return
-        }
-        // So are a teach page's demonstrations (ISSUE-DEC1.6-O188).
         if (isRoundOwn && seatTeacher.isHoldingAlerts(SystemClock.elapsedRealtime())) {
             eventLog.record(EventLevel.DETAIL, "Seat teaching: ${alert.kind.name.lowercase()} alert not sent: ${alert.detail}")
             return
@@ -1251,65 +1242,11 @@ class SensorService : Service(), SensorEventListener {
         }
     }
 
-    /** A sit check of a learning step becomes its example (ISSUE-NOV26.0-O163 part 2). Motion sensor thread. */
-    private fun onSitCheck(check: SitCheck) {
-        val (placementId, example) = sitLearner.onSitCheck(check, SystemClock.elapsedRealtime(), System.currentTimeMillis()) ?: return
-        serviceScope.launch {
-            val book = sensorDataStore.updateSitExamples { it.withExample(placementId, example, Build.MODEL, hasBarometer) }
-            eventLog.record(EventLevel.INFO, "Sit learning: ${example.label.singular} example recorded (${example.features.describe()})")
-            sendSitExamples(book)
-        }
-    }
-
-    /** The seated step's stillness windows become the placement's occupied envelope (ISSUE-NOV26.0-O163 part 2). Motion sensor thread. */
+    /** Each stillness window feeds the Graphs' Sitting panel. Motion sensor thread. */
     private fun onStillnessWindow(window: StillnessMeter.Window) {
         // ISSUE-NOV26.0-O163: every window, to compare an occupied seat with an empty one without a sit or stand-up.
         SystemLogger.i("Stillness", window.describe())
         sitGraph.onWindow(window)
-        val (placementId, envelope) = sitLearner.onWindow(window, SystemClock.elapsedRealtime(), System.currentTimeMillis()) ?: return
-        serviceScope.launch {
-            val book = sensorDataStore.updateSitExamples { it.withOccupied(placementId, envelope, Build.MODEL, hasBarometer) }
-            eventLog.record(EventLevel.INFO, "Sit learning: ${SIT_LEARN_OCCUPIED_MS / 60_000} min seated recorded (${envelope.describe(sensorBehaviour.placement.type)})")
-            sendSitExamples(book)
-        }
-    }
-
-    /**
-     * Answers the Monitor's SEAT PLACEMENT screen (ISSUE-NOV26.0-O163 part 2): each request drops the examples of
-     * placements the Monitor no longer lists (and the asked one's, to start over), may start a learning step, and is
-     * answered with the examples.
-     */
-    private fun setupSitLearning() {
-        signalingClient.sitLearnRequestFlow
-            .onEach { request ->
-                val book = sensorDataStore.updateSitExamples { stored ->
-                    (if (request.clear) stored.withoutPlacement(request.placementId) else stored).keeping(request.keepIds)
-                }
-                sitLearner.onRequest(request, SystemClock.elapsedRealtime())
-                if (request.clear) eventLog.record(EventLevel.INFO, "Sit learning: a placement's examples deleted, to learn again")
-                val label = request.label
-                when {
-                    label != null -> SystemLogger.i("SitLearning", "Waiting ${SIT_LEARN_STEP_MS / 1000} s for a ${label.singular} on placement ${request.placementId}")
-                    request.occupied -> SystemLogger.i("SitLearning", "Recording ${SIT_LEARN_OCCUPIED_MS / 1000} s seated on placement ${request.placementId}")
-                }
-                sendSitExamples(book)
-            }
-            .launchIn(serviceScope)
-        // Sits are judged by the active placement's examples learned on this phone (ISSUE-NOV26.0-O163 part 3).
-        combine(sensorDataStore.sensorBehaviour.map { it.placement }.distinctUntilChanged(), sensorDataStore.sitExamples.distinctUntilChanged()) { placement, book ->
-            SitJudge.of(book, placement, Build.MODEL)
-        }
-            .onEach { judge ->
-                motionSentinel.sitJudge = judge
-                SystemLogger.i("SitLearning", judge.describe())
-            }
-            .launchIn(serviceScope)
-    }
-
-    private suspend fun sendSitExamples(book: SitExampleBook) {
-        val report = SitExampleReport(Build.MODEL, hasBarometer, book, sitLearner.waitingFor(SystemClock.elapsedRealtime()))
-        val sent = signalingClient.sendSitExamples(report)
-        SystemLogger.i("SitLearning", "Examples of ${book.placements.size} placements sent: $sent")
     }
 
     /**

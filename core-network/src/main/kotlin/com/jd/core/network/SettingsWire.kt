@@ -38,12 +38,6 @@ sealed interface SettingsMessage {
     /** The Sensor's graph samples (ISSUE-NOV10.8-O84 part 3). */
     data class GraphSamples(val batch: SensorGraphBatch) : SettingsMessage
 
-    /** A Monitor asking about a placement's sit examples, or to learn one (ISSUE-NOV26.0-O163 part 2). */
-    data class SitLearn(val request: com.jd.core.shared.SitLearnRequest) : SettingsMessage
-
-    /** The Sensor [sensorId]'s sit examples (ISSUE-NOV26.0-O163 part 2). */
-    data class SitExamples(val sensorId: String, val report: com.jd.core.shared.SitExampleReport) : SettingsMessage
-
     /** A Monitor's teach page: a tapped label, or the page open or closed (ISSUE-DEC1.6-O188). */
     data class SeatTeach(val request: com.jd.core.shared.SeatTeachRequest) : SettingsMessage
 
@@ -97,8 +91,6 @@ object SettingsWire {
         InfoRequestWire.TYPE -> InfoRequestWire.decode(data)?.let(SettingsMessage::InfoRequest)
         GraphRequestWire.TYPE -> GraphRequestWire.decode(data)?.let(SettingsMessage::GraphRequest)
         GraphSamplesWire.TYPE -> GraphSamplesWire.decode(data)?.let(SettingsMessage::GraphSamples)
-        SitLearnWire.TYPE -> SitLearnWire.decode(data)?.let(SettingsMessage::SitLearn)
-        SitExamplesWire.TYPE -> SitExamplesWire.decode(data)?.let { (id, report) -> SettingsMessage.SitExamples(id, report) }
         SeatTeachWire.TYPE -> SeatTeachWire.decode(data)?.let(SettingsMessage::SeatTeach)
         SeatVerdictWire.TYPE -> SeatVerdictWire.decode(data)?.let(SettingsMessage::SeatVerdict)
         MonitorViewWire.TYPE -> MonitorViewWire.decode(data)?.let(SettingsMessage::View)
@@ -119,7 +111,7 @@ object SettingsWire {
     fun monitorIdOf(data: JSONObject, message: SettingsMessage?): String? = when (message) {
         is SettingsMessage.Geofence, is SettingsMessage.Behaviour, is SettingsMessage.EventsRequest,
         is SettingsMessage.InfoRequest, is SettingsMessage.GraphRequest,
-        is SettingsMessage.SitLearn, is SettingsMessage.SeatTeach, is SettingsMessage.SeatVerdict,
+        is SettingsMessage.SeatTeach, is SettingsMessage.SeatVerdict,
         is SettingsMessage.View -> data.optString(FROM).takeIf { it.isNotBlank() }
         else -> null
     }

@@ -105,12 +105,6 @@ class SocketioSignalingClient @Inject constructor(
     private val _graphSamplesFlow = MutableSharedFlow<SensorGraphBatch>(extraBufferCapacity = 32)
     override val graphSamplesFlow: SharedFlow<SensorGraphBatch> = _graphSamplesFlow.asSharedFlow()
 
-    private val _sitLearnRequestFlow = MutableSharedFlow<com.jd.core.shared.SitLearnRequest>(extraBufferCapacity = 4)
-    override val sitLearnRequestFlow: SharedFlow<com.jd.core.shared.SitLearnRequest> = _sitLearnRequestFlow.asSharedFlow()
-
-    private val _sitExamplesFlow = MutableStateFlow<Pair<String, com.jd.core.shared.SitExampleReport>?>(null) // ISSUE-NOV26.0-O163
-    override val sitExamplesFlow: StateFlow<Pair<String, com.jd.core.shared.SitExampleReport>?> = _sitExamplesFlow.asStateFlow()
-
     private val _seatTeachFlow = MutableSharedFlow<com.jd.core.shared.SeatTeachRequest>(extraBufferCapacity = 16) // ISSUE-DEC1.6-O188
     override val seatTeachFlow: SharedFlow<com.jd.core.shared.SeatTeachRequest> = _seatTeachFlow.asSharedFlow()
 
@@ -269,8 +263,6 @@ class SocketioSignalingClient @Inject constructor(
                     is SettingsMessage.InfoRequest -> _infoRequestFlow.tryEmit(message.withSatellites)
                     is SettingsMessage.GraphRequest -> _graphRequestFlow.tryEmit(message.request)
                     is SettingsMessage.GraphSamples -> _graphSamplesFlow.tryEmit(message.batch)
-                    is SettingsMessage.SitLearn -> _sitLearnRequestFlow.tryEmit(message.request)
-                    is SettingsMessage.SitExamples -> _sitExamplesFlow.value = message.sensorId to message.report
                     is SettingsMessage.SeatTeach -> _seatTeachFlow.tryEmit(message.request)
                     is SettingsMessage.SeatVerdict -> _seatVerdictFlow.tryEmit(message.request)
                     is SettingsMessage.View -> _monitorViewFlow.tryEmit(MonitorView(monitorId.orEmpty(), message.isForeground))
@@ -388,7 +380,6 @@ class SocketioSignalingClient @Inject constructor(
         _viewerStatusFlow.value = false
         _linkStats.update { it.afterLink(false, System.currentTimeMillis()) }
         _sensorSetupFlow.value = null // The next session may watch another Sensor.
-        _sitExamplesFlow.value = null
         _sensorInfoFlow.value = null
         currentDeviceId = null
         currentRoom = null
@@ -520,12 +511,6 @@ class SocketioSignalingClient @Inject constructor(
 
     override suspend fun sendGraphSamples(samples: List<GraphSample>, compressed: Boolean, isSeconds: Boolean): Boolean =
         emitFromSensor { deviceId -> GraphSamplesWire.encode(deviceId, samples, compressed, isSeconds) }
-
-    override suspend fun requestSitLearning(targetId: String, request: com.jd.core.shared.SitLearnRequest): Boolean =
-        emitFromMonitor { SitLearnWire.encode(targetId, request) }
-
-    override suspend fun sendSitExamples(report: com.jd.core.shared.SitExampleReport): Boolean =
-        emitFromSensor { deviceId -> SitExamplesWire.encode(deviceId, report) }
 
     override suspend fun sendSeatTeach(targetId: String, request: com.jd.core.shared.SeatTeachRequest): Boolean =
         emitFromMonitor { SeatTeachWire.encode(targetId, request) }

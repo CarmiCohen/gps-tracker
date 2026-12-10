@@ -60,22 +60,16 @@ import kotlin.math.sqrt
  *   or stand-up's own vibration alert is dropped (held while the sit check is open). What no seat explains still alarms:
  *   a tilt over the limit, the phone resting [SIT_PERIOD_NEW_REST_DEG] or more away from where it lay before the sit,
  *   and the barometer's lift.
- * - **Learned placements** (ISSUE-NOV26.0-O163 part 3): with examples learned on this phone for the active placement,
- *   [sitJudge] decides each sit check under the tilt limit (a sit, a stand-up, or neither) from the nearest examples,
- *   the fixed rule only where none is close; the seated step sets the seated vibration limit.
  *
  * Times are monotonic milliseconds (sensor event time). Not thread-safe: one sensor thread owns it; [gravity],
  * [isArmed], and [isVibrationArmed] may be read from any thread. [onNote] gets two lines for each sit check with a
  * jolt, its 0.1 s trace and, unless it alerted, why not, and one line for a lift integration that rose
- * [LIFT_NOTE_HEIGHT_M] without a lift: for tuning on the phone. [onSitCheck] gets the same checks' numbers and the
- * fixed rule's verdict, the examples of a learning round (ISSUE-NOV26.0-O163 part 2). [onWindow] gets every
- * [StillnessMeter] window, the seated step of a learning round (ISSUE-NOV26.0-O163 part 2, Nov26.26).
+ * [LIFT_NOTE_HEIGHT_M] without a lift: for tuning on the phone. [onWindow] gets every [StillnessMeter] window.
  */
 class MotionSentinel(
     private val armAfterStillMs: Long = MOTION_ARM_AFTER_STILL_MS,
     private val onNote: (String) -> Unit = {},
     private val onSitPeriod: (SitPeriodEvent) -> Unit = {},
-    private val onSitCheck: (SitCheck) -> Unit = {},
     private val onWindow: (StillnessMeter.Window) -> Unit = {}
 ) {
 
@@ -88,12 +82,6 @@ class MotionSentinel(
      * is not dropped, as no sit alert covers it (ISSUE-NOV25.23-O155).
      */
     @Volatile var isSitEnabled = true
-
-    /**
-     * Judges each sit check by the active placement's examples learned on this phone, and sets the seated vibration
-     * limit from its seated step (ISSUE-NOV26.0-O163 part 3); without examples the fixed rule alone, as before.
-     */
-    @Volatile var sitJudge: SitJudge = SitJudge(DEFAULT_SEAT_PLACEMENT, null)
 
     @Volatile private var sitPeriod: SitPeriod? = null
 
@@ -363,14 +351,6 @@ class MotionSentinel(
         val isOverTiltLimit = tilt >= tiltThresholdDegrees
         val baroDrop = sitBaroDrop()
         val isBaroDrop = baroDrop != null && baroDrop >= SIT_BARO_MIN_M && baroDrop <= SIT_BARO_MAX_M
-        // The check's numbers for a learning round (ISSUE-NOV26.0-O163 part 2), reported where its trace is noted.
-        val features = SitFeatures(
-            joltG = sitPeakJolt / STANDARD_GRAVITY,
-            firstMoveMs2 = firstMove,
-            tiltDeg = tilt,
-            settleMs = (if (isRested) sitQuietSinceMs ?: nowMs else nowMs) - start,
-            baroDropCm = baroDrop?.let { it * 100 }
-        )
         val detail = listOfNotNull(
             firstMove?.let { "first move ${if (it < 0) "down" else "up"} ${"%.2f".format(java.util.Locale.US, abs(it))} m/s²" },
             "jolt ${"%.2f".format(java.util.Locale.US, sitPeakJolt / STANDARD_GRAVITY)} g",
@@ -393,12 +373,7 @@ class MotionSentinel(
             }
         }
         noteSitTrace(nowMs)
-        onSitCheck(SitCheck(features, rule))
         sitStartMs = null
-        // The placement's learned examples judge the check (ISSUE-NOV26.0-O163 part 3); a tilt over the limit is the tilt alarm's.
-        val judge = sitJudge
-        val judgement = if (isOverTiltLimit) SitJudgement(SitVerdict.NONE, SitMatch.RULE) else judge.judge(features, rule)
-        val judged = judgement.text?.let { "${judge.placement.label}, $it: $detail" } ?: detail
         val ruleWhy = when {
             !hasJolt -> "jolt under ${"%.2f".format(java.util.Locale.US, SIT_JOLT_MS2 / STANDARD_GRAVITY)} g"
             !isRested -> "no rest within ${SIT_WINDOW_MS / 1000} s"
@@ -407,27 +382,26 @@ class MotionSentinel(
             isOverTiltLimit -> "tilted over the limit"
             else -> "no clear first move"
         }
-        if (judgement.verdict == SitVerdict.SIT) {
-            if (!isSitEnabled) return Alert(Kind.SIT, judged) // Not sent; no period (ISSUE-NOV25.23-O155).
-            if (rule != SitVerdict.SIT) onNote("Sit by the learned examples (the fixed rule: $ruleWhy): $judged")
+        if (rule == SitVerdict.SIT) {
+            if (!isSitEnabled) return Alert(Kind.SIT, detail) // Not sent; no period (ISSUE-NOV25.23-O155).
             dropSitVibration("the jolts of a sit")
             if (period == null) {
                 // No disarm (ISSUE-NOV25.23-O155): tilt keeps the resting position from before the sit.
                 sitPeriod = SitPeriod(nowMs)
-                return Alert(Kind.SIT, judged)
+                return Alert(Kind.SIT, detail)
             }
-            onNote("Sit inside the sitting period, no new alert: $judged")
+            onNote("Sit inside the sitting period, no new alert: $detail")
             if (start >= period.startMs + SIT_SETTLE_MS) onSitterMovement(period, nowMs, "a sit")
             return null
         }
-        if (judgement.verdict == SitVerdict.STAND_UP && period != null) {
+        if (rule == SitVerdict.STAND_UP && period != null) {
             dropSitVibration("the jolts of a stand-up")
-            onNote("Stand-up in the sitting period: it ends after ${SIT_STOOD_UP_EMPTY_MS / 60_000} min without movement: $judged")
+            onNote("Stand-up in the sitting period: it ends after ${SIT_STOOD_UP_EMPTY_MS / 60_000} min without movement: $detail")
             period.standUpMs = start
             period.standUpEndMs = nowMs
             return null
         }
-        onNote("Sit not confirmed (${if (judgement.match == SitMatch.CLOSE) "the learned examples" else ruleWhy}): $judged")
+        onNote("Sit not confirmed ($ruleWhy): $detail")
         if (period != null && start >= period.startMs + SIT_SETTLE_MS) onSitterMovement(period, nowMs, "a jolt")
         return null
     }
@@ -446,10 +420,9 @@ class MotionSentinel(
      * phone's own motor runs (ISSUE-NOV9.2-O62).
      */
     private fun checkVibration(vibration: Double, nowMs: Long): Alert? {
-        // Inside a sitting period a sitter's movement is no hit; a blow is (ISSUE-NOV25.23-O155); how hard, the seated
-        // step tells when learned (ISSUE-NOV26.0-O163 part 3).
+        // Inside a sitting period a sitter's movement is no hit; a blow is (ISSUE-NOV25.23-O155).
         val isSeated = sitPeriod != null
-        val limit = if (isSeated) sitJudge.seatedVibrationLimit(vibrationThreshold) else vibrationThreshold
+        val limit = if (isSeated) maxOf(vibrationThreshold, SIT_JOLT_MAX_MS2) else vibrationThreshold
         val isOverLimit = vibration >= limit
         val wasOverLimit = wasOverVibrationLimit
         wasOverVibrationLimit = isOverLimit
@@ -750,6 +723,9 @@ const val SIT_WINDOW_MS = 5_000L
 
 /** A sit check with a jolt this strong (m/s², 0.1 g) logs its trace, for tuning (ISSUE-NOV25.23-O155: gentle sits under [SIT_JOLT_MS2]). */
 const val SIT_NOTE_JOLT_MS2 = 0.1 * STANDARD_GRAVITY
+
+/** What the fixed rule made of a sit check. */
+enum class SitVerdict { SIT, STAND_UP, NONE }
 
 /** The seat has taken the weight once the phone has rested this long. */
 const val SIT_REST_MS = 500L

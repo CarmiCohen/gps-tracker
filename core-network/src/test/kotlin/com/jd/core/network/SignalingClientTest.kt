@@ -73,10 +73,6 @@ class SignalingClientTest {
             override val graphSamplesFlow = kotlinx.coroutines.flow.emptyFlow<com.jd.core.shared.SensorGraphBatch>()
             override suspend fun sendGraphSamples(samples: List<com.jd.core.shared.GraphSample>, compressed: Boolean, isSeconds: Boolean) = true
             override val monitorIdFlow = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
-            override val sitLearnRequestFlow = kotlinx.coroutines.flow.emptyFlow<com.jd.core.shared.SitLearnRequest>()
-            override suspend fun requestSitLearning(targetId: String, request: com.jd.core.shared.SitLearnRequest) = true
-            override val sitExamplesFlow = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, com.jd.core.shared.SitExampleReport>?>(null)
-            override suspend fun sendSitExamples(report: com.jd.core.shared.SitExampleReport) = true
             override val seatTeachFlow = kotlinx.coroutines.flow.emptyFlow<com.jd.core.shared.SeatTeachRequest>()
             override suspend fun sendSeatTeach(targetId: String, request: com.jd.core.shared.SeatTeachRequest) = true
             override val seatVerdictFlow = kotlinx.coroutines.flow.emptyFlow<com.jd.core.shared.SeatVerdictRequest>()

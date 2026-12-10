@@ -146,7 +146,6 @@ class MonitorActivity : ComponentActivity() {
                 val alarmBook by viewModel.alarms.collectAsStateWithLifecycle()
                 val geofence by viewModel.geofence.collectAsStateWithLifecycle()
                 val sensorSetup by viewModel.sensorSetup.collectAsStateWithLifecycle()
-                val sitExamples by viewModel.sitExamples.collectAsStateWithLifecycle()
                 val driveQuestion by viewModel.driveQuestionShown.collectAsStateWithLifecycle()
                 val events by viewModel.events.collectAsStateWithLifecycle()
 
@@ -193,8 +192,6 @@ class MonitorActivity : ComponentActivity() {
                         alertSettings = alertSettings,
                         isSirenPlaying = isSirenPlaying,
                         sensorSetup = sensorSetup,
-                        sitExamples = sitExamples,
-                        onSitLearn = viewModel::requestSitLearning,
                         onSeatTeach = viewModel::sendSeatTeach,
                         onSeatVerdict = viewModel::sendSeatVerdict,
                         driveQuestion = driveQuestion,
@@ -437,9 +434,6 @@ fun MonitorScreen(
     graphsOverlay: @Composable (onClose: () -> Unit) -> Unit = {},
     /** Sets the time the Graphs open around: an event's, or null for now (ISSUE-NOV15.6-O100 part 4). */
     onShowGraphsAt: (timeMs: Long?) -> Unit = {},
-    /** The Sensor's learned sit examples and the SEAT PLACEMENT screen's requests (ISSUE-NOV26.0-O163 part 2). */
-    sitExamples: com.jd.core.shared.SitExampleReport? = null,
-    onSitLearn: (com.jd.core.shared.SitLearnRequest) -> Unit = {},
     /** The teach page's sending (ISSUE-DEC1.6-O188); null hides TEACH. */
     onSeatTeach: ((com.jd.core.shared.SeatTeachRequest, (Boolean) -> Unit) -> Unit)? = null,
     /** A verdict on a seat event or a removed example (ISSUE-DEC1.6-O188); null hides the buttons. */
@@ -600,8 +594,6 @@ fun MonitorScreen(
             draftAlertSettings = alertSettings,
             onUpdateAlertSettings = onUpdateAlertSettings,
             onClose = { showPlacementsOverlay = false },
-            sitExamples = sitExamples,
-            onSitLearn = onSitLearn,
             startOnPlacements = true,
             teachEvents = events,
             onSeatTeach = onSeatTeach,
@@ -631,8 +623,6 @@ fun MonitorScreen(
             draftAlertSettings = alertSettings,
             onUpdateAlertSettings = onUpdateAlertSettings,
             onClose = { showAlertsOverlay = false },
-            sitExamples = sitExamples,
-            onSitLearn = onSitLearn,
             teachEvents = events,
             onSeatTeach = onSeatTeach,
             onSeatVerdict = onSeatVerdict

@@ -17,7 +17,6 @@ import com.jd.core.shared.RelayTrafficReport
 import com.jd.core.shared.TrafficPlan
 import com.jd.core.shared.TrafficStep
 import com.jd.core.shared.SensorBehaviour
-import com.jd.core.shared.SitExampleBook
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -32,7 +31,7 @@ class SensorDataStore(context: Context) {
     } else context
 
     private val dataStore = PreferenceDataStoreFactory.create(
-        migrations = listOf(RemoveSirenTypeMigration, LegacyAlertSettingsMigration),
+        migrations = listOf(RemoveSirenTypeMigration, LegacyAlertSettingsMigration, RemoveSitExamplesMigration),
         // ISSUE-NOV10.8-O80 part 2: in files/datastore so Auto Backup copies it; moved once from no_backup.
         produceFile = {
             BackupStoreFile.moveIfNeeded(
@@ -66,19 +65,6 @@ class SensorDataStore(context: Context) {
             }
         }
         return stored
-    }
-
-    /** The sit examples learned per seat placement (ISSUE-NOV26.0-O163 part 2); this phone's own, not the Monitor's. */
-    val sitExamples: Flow<SitExampleBook> = dataStore.data.map { prefs -> decodeSitExamples(prefs[SIT_EXAMPLES_KEY]) }
-
-    /** Stores [transform] of the stored examples, read and written in one edit; returns the stored book. */
-    suspend fun updateSitExamples(transform: (SitExampleBook) -> SitExampleBook): SitExampleBook {
-        var updated = SitExampleBook()
-        dataStore.edit { prefs ->
-            updated = transform(decodeSitExamples(prefs[SIT_EXAMPLES_KEY]))
-            prefs[SIT_EXAMPLES_KEY] = Json.encodeToString(updated)
-        }
-        return updated
     }
 
     /** The geofence last received from the Monitor, kept across restarts so it is enforced offline (ISSUE-NOV8.13-O51). */
@@ -140,8 +126,7 @@ class SensorDataStore(context: Context) {
         return file.copy(
             relayUrl = prefs[relayUrlKey],
             behaviour = decodeSensorBehaviour(prefs[SENSOR_BEHAVIOUR_KEY]),
-            geofence = decodeGeofence(prefs[geofenceKey]),
-            sitExamples = decodeSitExamples(prefs[SIT_EXAMPLES_KEY])
+            geofence = decodeGeofence(prefs[geofenceKey])
         )
     }
 
@@ -154,8 +139,6 @@ class SensorDataStore(context: Context) {
             val relayUrl = file.relayUrl
             if (relayUrl == null) prefs.remove(relayUrlKey) else prefs[relayUrlKey] = relayUrl
             file.sequenceFloor(nowMs)?.let { floor -> prefs[SEQUENCE_FLOOR_KEY] = maxOf(floor, prefs[SEQUENCE_FLOOR_KEY] ?: 0L) }
-            // A file without examples (before Nov26.25, or none learned) keeps this phone's (ISSUE-NOV26.0-O163 part 2).
-            if (file.sitExamples.placements.isNotEmpty()) prefs[SIT_EXAMPLES_KEY] = Json.encodeToString(file.sitExamples)
         }
         saveSensorBehaviour(file.behaviour)
         saveGeofence(file.geofence)
@@ -174,11 +157,18 @@ internal val HOME_BREACHED_KEY = booleanPreferencesKey("home_breached")
 /** Where [SensorDataStore.sensorBehaviour] is stored. */
 internal val SENSOR_BEHAVIOUR_KEY = stringPreferencesKey("sensor_behaviour_json")
 
-/** Where [SensorDataStore.sitExamples] is stored (ISSUE-NOV26.0-O163 part 2). */
-internal val SIT_EXAMPLES_KEY = stringPreferencesKey("sit_examples_json")
+/** Where the retired LEARN round kept its sit examples, removed by [RemoveSitExamplesMigration]. */
+internal val LEGACY_SIT_EXAMPLES_KEY = stringPreferencesKey("sit_examples_json")
 
-internal fun decodeSitExamples(json: String?): SitExampleBook =
-    json?.let { runCatching { Json.decodeFromString<SitExampleBook>(it) }.getOrNull() } ?: SitExampleBook()
+/** Removes [LEGACY_SIT_EXAMPLES_KEY] once, on the first read: TEACH is the one learning system (ISSUE-DEC1.6-O188). */
+internal object RemoveSitExamplesMigration : DataMigration<Preferences> {
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean = LEGACY_SIT_EXAMPLES_KEY in currentData
+
+    override suspend fun migrate(currentData: Preferences): Preferences =
+        currentData.toMutablePreferences().apply { remove(LEGACY_SIT_EXAMPLES_KEY) }.toPreferences()
+
+    override suspend fun cleanUp() = Unit
+}
 
 internal fun decodeSensorBehaviour(json: String?): SensorBehaviour =
     json?.let { runCatching { Json.decodeFromString<SensorBehaviour>(it) }.getOrNull() } ?: SensorBehaviour()

@@ -11,14 +11,6 @@ import com.jd.core.shared.SensorEventBatch
 import com.jd.core.shared.SensorGraphBatch
 import com.jd.core.shared.SensorInfo
 import com.jd.core.shared.SensorSetupReport
-import com.jd.core.shared.PlacementExamples
-import com.jd.core.shared.SitExample
-import com.jd.core.shared.SitExampleBook
-import com.jd.core.shared.SitExampleReport
-import com.jd.core.shared.SitFeatures
-import com.jd.core.shared.SitLabel
-import com.jd.core.shared.SitLearnRequest
-import com.jd.core.shared.SitVerdict
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -64,13 +56,6 @@ class SettingsWireTest {
             SettingsMessage.GraphSamples(SensorGraphBatch("T", emptyList())),
             SettingsWire.decode(relayed(GraphSamplesWire.encode("T", emptyList())))
         )
-
-        // ISSUE-NOV26.0-O163 part 2.
-        val learn = SitLearnRequest(placementId = 7L, label = SitLabel.STAND_UP, keepIds = listOf(1L, 7L))
-        assertEquals(SettingsMessage.SitLearn(learn), SettingsWire.decode(relayed(SitLearnWire.encode("T", learn))))
-        val example = SitExample(SitLabel.SIT, 1_000L, SitFeatures(joltG = 0.45, firstMoveMs2 = -0.15, tiltDeg = 0.8, settleMs = 600L), SitVerdict.SIT)
-        val examples = SitExampleReport("SM-A155F", hasBarometer = false, book = SitExampleBook(listOf(PlacementExamples(7L, "SM-A155F", false, listOf(example)))))
-        assertEquals(SettingsMessage.SitExamples("T", examples), SettingsWire.decode(relayed(SitExamplesWire.encode("T", examples))))
 
         // ISSUE-DEC1.6-O188: the teach page's tap and its open and closed words.
         val tap = com.jd.core.shared.SeatTeachRequest.tap(7L, com.jd.core.shared.MotionLabel.SIT, tapMs = 1_000L, sentMs = 1_400L)
@@ -124,10 +109,17 @@ class SettingsWireTest {
         assertNull(SettingsWire.decode(JSONObject().put("id", "T")))
         assertNull("A malformed geofence", SettingsWire.decode(JSONObject().put("type", GeofenceWire.TYPE).put("rev", 1L)))
         assertNull("A malformed Info", SettingsWire.decode(JSONObject().put("type", SensorInfoWire.TYPE).put("info", "not json")))
-        assertNull("A malformed learn request", SettingsWire.decode(JSONObject().put("type", SitLearnWire.TYPE).put("req", "{}")))
-        assertNull("Examples without the Sensor's ID", SettingsWire.decode(JSONObject().put("type", SitExamplesWire.TYPE).put("report", "{}")))
         assertNull("A malformed teach request", SettingsWire.decode(JSONObject().put("type", SeatTeachWire.TYPE).put("req", "{}")))
         assertNull("A verdict without its event", SettingsWire.decode(JSONObject().put("type", SeatVerdictWire.TYPE).put("req", "{}")))
+    }
+
+    /** ISSUE-DEC1.6-O188: the LEARN round is retired; an older Monitor's request or Sensor's examples are ignored. */
+    @Test
+    fun `the retired LEARN round's messages read as nothing`() {
+        val learn = JSONObject().put("type", "sit_learn").put("id", "T").put("req", """{"placementId":7,"label":"SIT"}""")
+        assertNull(SettingsWire.decode(relayed(learn)))
+        val examples = JSONObject().put("type", "sit_examples").put("id", "T").put("report", """{"phoneModel":"SM-A155F","hasBarometer":false}""")
+        assertNull(SettingsWire.decode(relayed(examples)))
     }
 
     @Test
@@ -135,7 +127,7 @@ class SettingsWireTest {
         val types = listOf(
             GeofenceWire.TYPE, SensorBehaviourWire.TYPE, SensorSetupWire.TYPE, SensorEventsWire.TYPE, EventsRequestWire.TYPE,
             SensorInfoWire.TYPE, InfoRequestWire.TYPE, GraphRequestWire.TYPE, GraphSamplesWire.TYPE,
-            SitLearnWire.TYPE, SitExamplesWire.TYPE, SeatTeachWire.TYPE, SeatVerdictWire.TYPE, MonitorViewWire.TYPE, RelayTrafficWire.TYPE
+            SeatTeachWire.TYPE, SeatVerdictWire.TYPE, MonitorViewWire.TYPE, RelayTrafficWire.TYPE
         )
         assertEquals(types.size, types.toSet().size)
     }

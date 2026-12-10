@@ -45,7 +45,7 @@ fun AlertSettings.withActivePlacement(id: Long): AlertSettings =
 
 /**
  * A new placement, made active (the user adds one when hiding the phone there); unchanged when the name is refused.
- * Its id is the add time [nowMs], so a deleted placement's id is never reused (O163 part 2 keys learned examples by id).
+ * Its id is the add time [nowMs], so a deleted placement's id is never reused (the teach page's requests name it by id).
  */
 fun AlertSettings.withPlacementAdded(name: String, type: SeatType, nowMs: Long): AlertSettings {
     if (seatPlacementNameError(name, seatPlacements) != null) return this

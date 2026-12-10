@@ -18,7 +18,6 @@ import kotlin.math.sqrt
  */
 class StillnessMeter(private val windowMs: Long = STILLNESS_WINDOW_MS) {
 
-    /** Serializable: a learning round's seated step keeps its windows as the placement's occupied envelope (ISSUE-NOV26.0-O163). */
     @Serializable
     data class Window(
         val samples: Int,

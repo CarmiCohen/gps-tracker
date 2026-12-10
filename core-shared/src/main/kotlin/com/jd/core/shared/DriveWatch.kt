@@ -78,7 +78,7 @@ fun driveQuestionText(settings: AlertSettings, parkedSinceText: String): String 
     val carSeats = settings.carSeatPlacements()
     return "It was driven and has been parked since $parkedSinceText. In use: ${settings.activePlacement().label}. " +
         if (carSeats.isEmpty()) "There is no car seat placement yet: add one on the SEAT PLACEMENT screen."
-        else "Sit checks use the chosen placement's learned examples."
+        else "The chosen placement tells the Sensor which seat it is in."
 }
 
 /** The car seat placements a drive question offers. */
