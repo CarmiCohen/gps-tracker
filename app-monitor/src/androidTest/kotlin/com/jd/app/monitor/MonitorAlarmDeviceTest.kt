@@ -5,9 +5,11 @@ import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioManager
 import android.media.AudioTrack
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jd.core.ui.RevolutionTheme
@@ -135,5 +137,18 @@ class MonitorAlarmDeviceTest {
         assertEquals(1, silenced)
         assertEquals(0, acknowledged)
         composeRule.onNodeWithText(pending[0].description("T")).assertExists()
+    }
+
+    /** ISSUE-DEC1.6-O188: in landscape three alarms squeezed ACKNOWLEDGE into a blank bar; the screen now scrolls. */
+    @Test
+    fun acknowledgeStaysReachableBehindManyAlarms() {
+        var acknowledged = 0
+        val pending = AlarmType.entries.take(12).map { Alarm(it, raisedAtMs = 0L, isActive = true, isAcknowledged = false) }
+        composeRule.setContent {
+            RevolutionTheme { AlarmAlertScreen(pending, trackerId = "T", onAcknowledge = { acknowledged++ }) }
+        }
+
+        composeRule.onNodeWithText("ACKNOWLEDGE ALARM").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, acknowledged)
     }
 }

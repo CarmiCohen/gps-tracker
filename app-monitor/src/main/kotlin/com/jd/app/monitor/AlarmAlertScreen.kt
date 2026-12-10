@@ -1,6 +1,6 @@
 package com.jd.app.monitor
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +12,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,15 +38,16 @@ fun Alarm.description(trackerId: String?): String {
 
 /**
  * The full-screen alarm. It stays until [onAcknowledge]; [onSilence] only stops the siren, so the alarms can be
- * read first.
+ * read first. It scrolls, so the buttons stay reachable with many alarms or in landscape (ISSUE-DEC1.6-O188).
  */
 @Composable
 fun AlarmAlertScreen(pending: List<Alarm>, trackerId: String?, onAcknowledge: () -> Unit, onSilence: () -> Unit = {}) {
     Surface(modifier = Modifier.fillMaxSize(), color = StatusRed) {
+        // Centred while it fits, scrolled when it does not.
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("ALARM", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = Color.White)
             Spacer(Modifier.height(24.dp))
@@ -74,6 +77,7 @@ fun AlarmAlertScreen(pending: List<Alarm>, trackerId: String?, onAcknowledge: ()
             ) {
                 Text("ACKNOWLEDGE ALARM", fontWeight = FontWeight.Bold)
             }
+        }
         }
     }
 }

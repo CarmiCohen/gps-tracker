@@ -1230,7 +1230,9 @@ class SensorService : Service(), SensorEventListener {
     private fun onMotionAlert(alert: MotionSentinel.Alert) {
         // A teach page's demonstrations, made on purpose with the Monitor in hand (ISSUE-DEC1.6-O188).
         val isRoundOwn = alert.kind == MotionSentinel.Kind.SIT || alert.kind == MotionSentinel.Kind.VIBRATION
-        if (isRoundOwn && seatTeacher.isHoldingAlerts(SystemClock.elapsedRealtime())) {
+        val isHeld = isRoundOwn && seatTeacher.isHoldingAlerts(SystemClock.elapsedRealtime())
+        if (alert.kind == MotionSentinel.Kind.SIT) seatedRows.onSitAlert(isHeld) // A held sit's period stays off the rows.
+        if (isHeld) {
             eventLog.record(EventLevel.DETAIL, "Seat teaching: ${alert.kind.name.lowercase()} alert not sent: ${alert.detail}")
             return
         }
