@@ -39,18 +39,17 @@ fun cameraLightVerdict(cameraLux: Double, heldLux: Double): CameraLightVerdict =
     if (cameraLux < CAMERA_DARK_FRACTION * heldLux) CameraLightVerdict.DARK else CameraLightVerdict.LIGHT
 
 /**
- * When to ask the camera: at once when the light sensor stops measuring, then every [intervalMs] while it stays so, since
- * a 0 that stays sends no new reading. Not thread-safe: one sensor thread owns it.
+ * When to ask the camera: when the light sensor stops measuring, then every [intervalMs] while it stays so, since a 0
+ * that stays sends no new reading; never more often, also when the sensor measures in between, as one flickering between
+ * 0 and a few lux in a dim room would run the camera every few seconds (ISSUE-DEC1.3-O187). Not thread-safe: one sensor
+ * thread owns it.
  */
 class CameraCheckSchedule(private val intervalMs: Long = CAMERA_LIGHT_CHECK_MS) {
     private var lastMs: Long? = null
 
     /** True when a check is due at [nowMs]; counts it as made. */
     fun isDue(unmeasured: Boolean, nowMs: Long): Boolean {
-        if (!unmeasured) {
-            lastMs = null
-            return false
-        }
+        if (!unmeasured) return false
         val last = lastMs
         if (last != null && nowMs - last < intervalMs) return false
         lastMs = nowMs

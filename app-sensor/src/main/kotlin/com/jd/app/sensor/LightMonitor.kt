@@ -141,7 +141,7 @@ class LightMonitor(
                 val verdict = cameraLightVerdict(estimate, heldLux)
                 handler.post {
                     if (run !== this) return@post
-                    val taken = saturation.onCameraVerdict(verdict, askedAt)
+                    val taken = saturation.onCameraVerdict(verdict, askedAt, estimate)
                     SystemLogger.i(
                         "Light",
                         String.format(
@@ -150,7 +150,7 @@ class LightMonitor(
                             when {
                                 !taken -> "ignored, the sensor measured meanwhile"
                                 verdict == CameraLightVerdict.DARK -> "darkness, the 0 lx is measured"
-                                else -> "light, the held light stays"
+                                else -> String.format(Locale.US, "light, %.0f lx held", saturation.heldLightLux)
                             }
                         )
                     )

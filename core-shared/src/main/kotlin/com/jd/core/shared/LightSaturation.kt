@@ -25,6 +25,8 @@ package com.jd.core.shared
  * until either measures again. Darkness still gives the second reading a few lux, but a light switched off may not.
  * The camera decides such a 0 ([onCameraVerdict], ISSUE-DEC1.3-O187): darkness makes it a measured 0 (fed and shown as
  * 0, so the background learns the dark), a light keeps the last light held; without a verdict the light stays held.
+ * A light seen after the camera saw darkness, still without a measurement, is a light switched on while the sensor
+ * stays at 0: the camera's own estimate is held too, as the light before the darkness may have been a dim one.
  * Not thread-safe: one sensor thread owns it.
  */
 class LightSaturation(
@@ -40,6 +42,8 @@ class LightSaturation(
     private var secondLux = 0.0
     private var secondMs: Long? = null
     private var cameraDark = false // The camera's verdict on the current unclear 0 (ISSUE-DEC1.3-O187).
+    private var cameraSawDark = false // The camera saw darkness since the last measurement.
+    private var lightAfterDarkLux: Double? = null // The camera's estimate of a light seen after that darkness.
 
     /** Counts the sensor's measurements; a camera verdict asked before the newest one is stale. */
     var measuredCount: Long = 0L
@@ -74,17 +78,21 @@ class LightSaturation(
     fun isUnmeasured(held: Double, nowMs: Long): Boolean = isUnclear(held, nowMs) && !cameraDark
 
     /**
-     * Takes the camera's [verdict] on an unclear 0, asked when [measuredCount] was [askedAtCount]; a verdict asked before
-     * a later measurement is ignored. Returns true when it was taken.
+     * Takes the camera's [verdict] on an unclear 0, with its estimate [cameraLux], asked when [measuredCount] was
+     * [askedAtCount]; a verdict asked before a later measurement is ignored. Returns true when it was taken.
      */
-    fun onCameraVerdict(verdict: CameraLightVerdict, askedAtCount: Long): Boolean {
+    fun onCameraVerdict(verdict: CameraLightVerdict, askedAtCount: Long, cameraLux: Double): Boolean {
         if (askedAtCount != measuredCount) return false
         cameraDark = verdict == CameraLightVerdict.DARK
+        if (cameraDark) cameraSawDark = true else if (cameraSawDark) lightAfterDarkLux = cameraLux
         return true
     }
 
-    /** The light held while [isUnmeasured]: the last reading above 0. */
-    val heldLightLux: Double get() = lastLightLux ?: 0.0
+    /**
+     * The light held while [isUnmeasured]: the last reading above 0, or the camera's estimate of a light it saw after
+     * darkness when that is brighter (ISSUE-DEC1.3-O187).
+     */
+    val heldLightLux: Double get() = maxOf(lastLightLux ?: 0.0, lightAfterDarkLux ?: 0.0)
 
     /** True when the [held] reading's light at [nowMs] is a guessed saturation, more than [brightLux]. */
     fun isGuessedSaturation(held: Double, nowMs: Long): Boolean =
@@ -148,6 +156,8 @@ class LightSaturation(
     private fun onMeasured() {
         measuredCount++
         cameraDark = false
+        cameraSawDark = false
+        lightAfterDarkLux = null
     }
 
     /** The second reading's newest lux above 0 from the last [LIGHT_SECOND_FRESH_MS], or null. */

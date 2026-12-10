@@ -57,10 +57,21 @@ class CameraLightTest {
     }
 
     @Test
-    fun scheduleStartsAfreshAfterTheSensorMeasuresAgain() {
+    fun scheduleWaitsTheIntervalAfterAFlicker() {
+        // ISSUE-DEC1.3-O187: the A15 in a dim room, 2026-12-10 13:35 to 13:36: 0 lx, 1 lx, 0 lx again within 20 s.
         val schedule = CameraCheckSchedule(intervalMs = 60_000)
         assertTrue(schedule.isDue(unmeasured = true, nowMs = 0))
         assertFalse(schedule.isDue(unmeasured = false, nowMs = 5_000))
-        assertTrue(schedule.isDue(unmeasured = true, nowMs = 10_000))
+        assertFalse(schedule.isDue(unmeasured = true, nowMs = 10_000))
+        assertFalse(schedule.isDue(unmeasured = true, nowMs = 59_999))
+        assertTrue(schedule.isDue(unmeasured = true, nowMs = 60_000))
+    }
+
+    @Test
+    fun scheduleAsksAtOnceWhenTheSensorStopsAgainAfterTheInterval() {
+        val schedule = CameraCheckSchedule(intervalMs = 60_000)
+        assertTrue(schedule.isDue(unmeasured = true, nowMs = 0))
+        assertFalse(schedule.isDue(unmeasured = false, nowMs = 5_000))
+        assertTrue(schedule.isDue(unmeasured = true, nowMs = 300_000))
     }
 }

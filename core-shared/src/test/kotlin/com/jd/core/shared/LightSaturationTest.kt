@@ -224,7 +224,8 @@ class LightSaturationTest {
         path.reading(0.0, 20_000)
         path.ticks(20_000 + LIGHT_TICK_MS, 25_000, second = 0.0)
         assertTrue(path.saturation.isUnclear(0.0, 25_000))
-        assertTrue(path.saturation.onCameraVerdict(verdict, path.saturation.measuredCount))
+        val estimate = if (verdict == CameraLightVerdict.DARK) 0.0 else 223.0
+        assertTrue(path.saturation.onCameraVerdict(verdict, path.saturation.measuredCount, estimate))
         return path
     }
 
@@ -245,7 +246,8 @@ class LightSaturationTest {
         val darkUntil = 25_000L + 10 * 60_000
         path.ticks(25_000, darkUntil, second = 0.0)
         // The light comes back so strong that the sensor stays at 0 with blank frames: only the camera sees it.
-        assertTrue(path.saturation.onCameraVerdict(CameraLightVerdict.LIGHT, path.saturation.measuredCount))
+        // The camera's estimate below the light held before the darkness: the held light stays.
+        assertTrue(path.saturation.onCameraVerdict(CameraLightVerdict.LIGHT, path.saturation.measuredCount, 150.0))
         path.ticks(darkUntil, darkUntil + 20_000, second = 0.0)
         assertEquals(223.0, path.shown, 0.0)
         assertEquals("The light alerts once", 1, path.alerts.size)
@@ -267,9 +269,57 @@ class LightSaturationTest {
         val askedAt = path.saturation.measuredCount
         path.reading(210.0, 21_000) // The sensor measures before the camera answers.
         path.reading(0.0, 22_000)
-        assertFalse(path.saturation.onCameraVerdict(CameraLightVerdict.DARK, askedAt))
+        assertFalse(path.saturation.onCameraVerdict(CameraLightVerdict.DARK, askedAt, 0.0))
         path.ticks(22_000 + LIGHT_TICK_MS, 40_000, second = 0.0)
         assertEquals(210.0, path.shown, 0.0)
+    }
+
+    /**
+     * A dim room going dark, as on the A15 2026-12-10 13:35: 1 lx, then 0 lx with blank frames; the camera saw 0.0 lx
+     * (luma 3 of 255) under a cover, 4 lx in the dim room.
+     */
+    private fun dimRoomDarkThenCameraSeesLight(cameraLux: Double): LightPath {
+        val path = room(1.0, hasSecond = true)
+        path.ticks(20_000 - 2_000, 20_000, second = 1.0)
+        path.reading(0.0, 20_000)
+        path.ticks(20_000 + LIGHT_TICK_MS, 25_000, second = 0.0)
+        assertTrue(path.saturation.onCameraVerdict(CameraLightVerdict.DARK, path.saturation.measuredCount, 0.0))
+        val darkUntil = 25_000L + 10 * 60_000
+        path.ticks(25_000, darkUntil, second = 0.0)
+        assertTrue(path.saturation.onCameraVerdict(CameraLightVerdict.LIGHT, path.saturation.measuredCount, cameraLux))
+        path.ticks(darkUntil, darkUntil + 20_000, second = 0.0)
+        return path
+    }
+
+    @Test
+    fun aLightSwitchedOnAfterADimRoomWentDarkAlertsByTheCameraEstimate() {
+        // ISSUE-DEC1.3-O187: the light held before the darkness was 1 lx, too little to alert; the camera's 300 lx alerts.
+        val path = dimRoomDarkThenCameraSeesLight(300.0)
+        assertEquals(300.0, path.shown, 0.0)
+        assertEquals("The light alerts once", 1, path.alerts.size)
+    }
+
+    @Test
+    fun aDimLightSeenByTheCameraAfterDarknessRaisesNothing() {
+        val path = dimRoomDarkThenCameraSeesLight(4.0) // The dim room's own light, as the camera estimates it.
+        assertEquals(4.0, path.shown, 0.0)
+        assertTrue(path.alerts.isEmpty())
+    }
+
+    @Test
+    fun aMeasurementEndsTheCameraEstimate() {
+        val path = dimRoomDarkThenCameraSeesLight(300.0)
+        path.reading(150.0, 700_000)
+        path.reading(0.0, 701_000) // A new unclear 0: the last measured light is held, not the old estimate.
+        path.ticks(701_000 + LIGHT_TICK_MS, 705_000, second = 0.0)
+        assertEquals(150.0, path.saturation.heldLightLux, 0.0)
+    }
+
+    @Test
+    fun aCameraEstimateWithoutDarknessBeforeItChangesNoHeldLight() {
+        val path = lightOffAndCameraSays(CameraLightVerdict.LIGHT)
+        assertTrue(path.saturation.onCameraVerdict(CameraLightVerdict.LIGHT, path.saturation.measuredCount, 900.0))
+        assertEquals(223.0, path.saturation.heldLightLux, 0.0)
     }
 
     @Test
