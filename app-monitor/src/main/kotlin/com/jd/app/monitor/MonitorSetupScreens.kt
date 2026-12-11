@@ -34,18 +34,6 @@ enum class MonitorSetupScreen(val action: String, val target: SetupTarget) {
     }
 }
 
-/** What the Location item's button does (ISSUE-NOV29.36-O176). */
-enum class LocationSetupAction { ASK_ALL_THE_TIME, APP_INFO }
-
-/**
- * Asks for `Allow all the time`, which opens this app's Location permission page, when the app already has a location
- * grant but not that one; Android ignores the request without a first grant, and opens nothing once it is given, so
- * then the button opens App info.
- */
-fun locationSetupAction(sdkInt: Int, hasLocation: Boolean, hasBackgroundLocation: Boolean): LocationSetupAction =
-    if (sdkInt >= android.os.Build.VERSION_CODES.Q && hasLocation && !hasBackgroundLocation) LocationSetupAction.ASK_ALL_THE_TIME
-    else LocationSetupAction.APP_INFO
-
 /** Opens [screen]; a phone without that page gets this app's App info, where every item can still be reached. */
 fun Context.openSetupScreen(screen: MonitorSetupScreen) {
     try {

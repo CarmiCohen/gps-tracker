@@ -648,14 +648,14 @@ fun MonitorScreen(
             onOpenLocationSettings = {
                 fun granted(permission: String) =
                     androidx.core.content.ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                val action = locationSetupAction(
+                val action = com.jd.core.ui.locationSetupAction(
                     android.os.Build.VERSION.SDK_INT,
                     hasLocation = MonitorLocationSource.LOCATION_PERMISSIONS.any(::granted),
                     hasBackgroundLocation = granted(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
                 )
                 when (action) {
-                    LocationSetupAction.ASK_ALL_THE_TIME -> backgroundLocationLauncher.launch(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-                    LocationSetupAction.APP_INFO -> context.openSetupScreen(MonitorSetupScreen.APP_INFO)
+                    com.jd.core.ui.LocationSetupAction.ASK_ALL_THE_TIME -> backgroundLocationLauncher.launch(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                    com.jd.core.ui.LocationSetupAction.APP_INFO -> context.openSetupScreen(MonitorSetupScreen.APP_INFO)
                 }
             },
             onOpenBatterySettings = { context.openSetupScreen(MonitorSetupScreen.BATTERY_UNRESTRICTED) },

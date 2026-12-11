@@ -1,6 +1,12 @@
 package com.jd.core.ui
 
+import android.Manifest
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,7 +17,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -160,6 +165,53 @@ fun monitorSetupItems(
     }
 }
 
+/** What this phone grants the Monitor now (ISSUE-DEC7.5-O210); Home Points are done with at least one point. */
+data class MonitorSetupStatus(
+    val location: Boolean,
+    val batteryUnrestricted: Boolean,
+    val keptWhenUnused: Boolean,
+    val notifications: Boolean,
+    val dndAccess: Boolean,
+    val fullScreenIntent: Boolean,
+    val overlay: Boolean
+) {
+    /** True or false, or null where Android does not let an app read the setting (Samsung's sleeping-apps lists). */
+    fun isGranted(item: MonitorSetupItem, homePointsCount: Int): Boolean? = when (item) {
+        MonitorSetupItem.LOCATION -> location
+        MonitorSetupItem.BATTERY_UNRESTRICTED -> batteryUnrestricted
+        MonitorSetupItem.KEEP_WHEN_UNUSED -> keptWhenUnused
+        MonitorSetupItem.SAMSUNG_NEVER_SLEEPING -> null
+        MonitorSetupItem.NOTIFICATIONS -> notifications
+        MonitorSetupItem.DND_ACCESS -> dndAccess
+        MonitorSetupItem.FULL_SCREEN_INTENT -> fullScreenIntent
+        MonitorSetupItem.OVERLAY -> overlay
+        MonitorSetupItem.HOME_POINTS -> homePointsCount > 0
+    }
+}
+
+/** Location is done with precise location and, from Android 10, `Allow all the time`: what the item asks for. */
+fun monitorLocationDone(sdkInt: Int, precise: Boolean, background: Boolean): Boolean =
+    precise && (sdkInt < Build.VERSION_CODES.Q || background)
+
+fun readMonitorSetupStatus(context: Context): MonitorSetupStatus {
+    fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+    val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    val notifications = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    return MonitorSetupStatus(
+        location = monitorLocationDone(
+            Build.VERSION.SDK_INT,
+            precise = granted(Manifest.permission.ACCESS_FINE_LOCATION),
+            background = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        ),
+        batteryUnrestricted = power.isIgnoringBatteryOptimizations(context.packageName),
+        keptWhenUnused = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || context.packageManager.isAutoRevokeWhitelisted,
+        notifications = readNotificationsFullyOn(context),
+        dndAccess = notifications.isNotificationPolicyAccessGranted,
+        fullScreenIntent = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || notifications.canUseFullScreenIntent(),
+        overlay = Settings.canDrawOverlays(context)
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PhoneSetupOverlay(
@@ -184,6 +236,7 @@ fun PhoneSetupOverlay(
         hasMap = onOpenMap != null,
         hasOverlay = onOpenOverlaySettings != null
     )
+    val status by rememberLiveSetupStatus(::readMonitorSetupStatus)
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -209,8 +262,10 @@ fun PhoneSetupOverlay(
             items.forEachIndexed { index, item ->
                 if (index > 0) Spacer(Modifier.height(12.dp))
                 val n = index + 1
+                val granted = status.isGranted(item, homePointsCount)
                 when (item) {
-                    MonitorSetupItem.LOCATION -> SetupGuideSection(
+                    MonitorSetupItem.LOCATION -> SetupStatusItem(
+                        granted = granted,
                         title = "$n. Location",
                         // All the time: the session started after a reboot records the own trail with the app closed (ISSUE-NOV29.36-O176).
                         description = "For this phone's own trail, also after a reboot while the Monitor stays closed.\n" +
@@ -219,32 +274,32 @@ fun PhoneSetupOverlay(
                             "3. Turn on 'Use precise location'.\n" +
                             "4. Press Back until you return here.",
                         buttonText = "Allow All the Time",
-                        onClick = onOpenLocationSettings,
-                        icon = Icons.Default.Info
+                        onClick = onOpenLocationSettings
                     )
-                    MonitorSetupItem.BATTERY_UNRESTRICTED -> SetupGuideSection(
+                    MonitorSetupItem.BATTERY_UNRESTRICTED -> SetupStatusItem(
+                        granted = granted,
                         title = "$n. Battery Unrestricted",
                         description = "Keeps Android from putting the Monitor to sleep in the background.\n" +
-                            "1. Tap the button. If a dialog opens, tap 'Allow'. No dialog means it is already allowed.\n" +
-                            "2. To check, open Settings, 'Apps', 'GPS Monitor', tap 'Battery' and look for 'Unrestricted'.",
+                            "1. Tap the button; a question 'Let app always run in background?' opens.\n" +
+                            "2. Tap 'Allow'.",
                         buttonText = "Allow Unrestricted",
-                        onClick = onOpenBatterySettings,
-                        icon = Icons.Default.Settings
+                        onClick = onOpenBatterySettings
                     )
                     // O177: a Monitor left unopened for months would otherwise lose its permissions or be put to sleep.
-                    MonitorSetupItem.KEEP_WHEN_UNUSED -> SetupGuideSection(
+                    MonitorSetupItem.KEEP_WHEN_UNUSED -> SetupStatusItem(
+                        granted = granted,
                         title = "$n. Keep the Monitor When Unused",
                         description = "If the Monitor is not opened for a few months, Android would remove its permissions. On the App info page:\n" +
                             "1. Find the row 'Pause app activity if unused'. On Samsung it is the row whose second line reads 'Remove permissions if app is unused', in the first group of rows.\n" +
                             "2. Turn its switch off.\n" +
                             "3. Press Back to return here.",
                         buttonText = "Open App Info",
-                        onClick = { onOpenAppInfo?.invoke() },
-                        icon = Icons.Default.Refresh
+                        onClick = { onOpenAppInfo?.invoke() }
                     )
-                    MonitorSetupItem.SAMSUNG_NEVER_SLEEPING -> SetupGuideSection(
+                    MonitorSetupItem.SAMSUNG_NEVER_SLEEPING -> SetupStatusItem(
+                        granted = granted,
                         title = "$n. Samsung 'Never sleeping apps'",
-                        description = "Samsung puts apps to sleep on its own. The Samsung Battery page opens:\n" +
+                        description = "Samsung puts apps to sleep on its own. Android does not let the app read these lists, so this item always shows 'Check yourself'. The Samsung Battery page opens:\n" +
                             "1. Scroll down and tap 'Background usage limits'.\n" +
                             "2. Tap 'Never sleeping apps', then the '+' at the top of the screen.\n" +
                             // ISSUE-NOV29.36-O178: One UI leaves an Unrestricted app out of this list.
@@ -252,51 +307,51 @@ fun PhoneSetupOverlay(
                             "4. Press Back, open 'Sleeping apps' and then 'Deep sleeping apps'. If 'GPS Monitor' is listed, tap the three dots at the top, tap 'Remove' and select it.\n" +
                             "5. Press Back until you return here.",
                         buttonText = "Open Samsung Battery",
-                        onClick = { onOpenSamsungBattery?.invoke() },
-                        icon = Icons.Default.Settings
+                        onClick = { onOpenSamsungBattery?.invoke() }
                     )
-                    MonitorSetupItem.NOTIFICATIONS -> SetupGuideSection(
+                    MonitorSetupItem.NOTIFICATIONS -> SetupStatusItem(
+                        granted = granted,
                         title = "$n. Notifications",
                         description = "Shows the running session and the alarms. The 'GPS Monitor' notification page opens:\n" +
                             "1. Turn on the top switch 'Allow notifications'.\n" +
                             "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed.\n" +
                             "3. Press Back until you return here.",
                         buttonText = "Open Notification Settings",
-                        onClick = onOpenNotificationSettings,
-                        icon = Icons.Default.Notifications
+                        onClick = onOpenNotificationSettings
                     )
-                    MonitorSetupItem.DND_ACCESS -> SetupGuideSection(
+                    MonitorSetupItem.DND_ACCESS -> SetupStatusItem(
+                        granted = granted,
                         title = "$n. Do Not Disturb Access",
                         description = "Lets the siren sound in Do not disturb mode. The 'Do not disturb access' list opens:\n" +
                             "1. Scroll to 'GPS Monitor'.\n" +
                             "2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears.\n" +
                             "3. Press Back to return here.",
                         buttonText = "Open Do Not Disturb Access",
-                        onClick = onOpenDndSettings,
-                        icon = Icons.Default.Star
+                        onClick = onOpenDndSettings
                     )
-                    MonitorSetupItem.FULL_SCREEN_INTENT -> SetupGuideSection(
+                    MonitorSetupItem.FULL_SCREEN_INTENT -> SetupStatusItem(
+                        granted = granted,
                         title = "$n. Full-Screen Alarms",
                         description = "Lets an alarm open its screen over the lock screen. The 'Full screen notifications' page opens:\n" +
                             "1. Turn on the switch 'Allow permission' under the GPS Monitor name.\n" +
                             "2. Press Back to return here.",
                         buttonText = "Open Full-Screen Setting",
-                        onClick = onOpenFullScreenIntentSettings,
-                        icon = Icons.Default.Lock
+                        onClick = onOpenFullScreenIntentSettings
                     )
                     // O191: on a phone in use, Android opens the alarm screen only for an app allowed to appear on top.
-                    MonitorSetupItem.OVERLAY -> SetupGuideSection(
+                    MonitorSetupItem.OVERLAY -> SetupStatusItem(
+                        granted = granted,
                         title = "$n. Appear on Top",
                         description = "Lets an alarm open its screen while you use another app. The 'Appear on top' page opens (on some phones 'Display over other apps'):\n" +
                             "1. Turn on the switch for GPS Monitor.\n" +
                             "2. Press Back to return here.",
                         buttonText = "Open Appear on Top",
-                        onClick = { onOpenOverlaySettings?.invoke() },
-                        icon = Icons.Default.Warning
+                        onClick = { onOpenOverlaySettings?.invoke() }
                     )
-                    MonitorSetupItem.HOME_POINTS -> SetupGuideSection(
+                    MonitorSetupItem.HOME_POINTS -> SetupStatusItem(
+                        granted = granted,
                         title = "$n. Home Points & Geofence Definition",
-                        description = "Define secure zones on the map. Current defined home points: $homePointsCount.\n" +
+                        description = "Define secure zones on the map; done with at least one point. Current defined home points: $homePointsCount.\n" +
                             "1. Tap the button; the map opens in home-point editing.\n" +
                             "2. Tap the map to add a point, or tap a point to remove it.\n" +
                             "3. Tap DONE when finished.",
@@ -305,7 +360,7 @@ fun PhoneSetupOverlay(
                             onClose()
                             onOpenMap?.invoke()
                         },
-                        icon = Icons.Default.LocationOn
+                        alwaysShowButton = true
                     )
                 }
             }
@@ -341,41 +396,5 @@ fun SetupGroupHeader(title: String, color: Color) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text(title, color = color, fontSize = 14.sp)
         HorizontalDivider(color = color.copy(alpha = 0.3f), thickness = 1.dp)
-    }
-}
-
-@Composable
-fun SetupGuideSection(
-    title: String,
-    description: String,
-    buttonText: String,
-    onClick: () -> Unit,
-    icon: androidx.compose.ui.graphics.vector.ImageVector
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = BrandGold, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        }
-        Text(
-            text = description,
-            color = Slate500,
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
-            modifier = Modifier.padding(start = 28.dp, top = 2.dp)
-        )
-        Spacer(Modifier.height(6.dp))
-        Button(
-            onClick = onClick,
-            modifier = Modifier.padding(start = 28.dp).heightIn(min = 32.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-        ) {
-            Text(buttonText, fontSize = 11.sp)
-        }
     }
 }

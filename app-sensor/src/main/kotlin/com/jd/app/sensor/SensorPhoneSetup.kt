@@ -14,29 +14,28 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import com.jd.core.shared.SensorFault
 import com.jd.core.shared.SensorSetupItem
 import com.jd.core.shared.SensorSetupReport
 import com.jd.core.ui.BrandGold
+import com.jd.core.ui.LocationSetupAction
 import com.jd.core.ui.OverlayHeader
-import com.jd.core.ui.Slate500
+import com.jd.core.ui.SetupStatusItem
 import com.jd.core.ui.Slate900
-import com.jd.core.ui.StatusGreen
+import com.jd.core.ui.findActivity
+import com.jd.core.ui.locationSetupAction
+import com.jd.core.ui.permissionNeedsAppInfo
+import com.jd.core.ui.readNotificationsFullyOn
+import com.jd.core.ui.rememberLiveSetupStatus
 
 /**
  * The Sensor's one-time Phone Setup (ISSUE-NOV10.8-O81, user decision 2026-11-12): only what the Sensor needs
@@ -142,7 +141,7 @@ internal fun readSensorSetupStatus(context: Context): SensorSetupStatus {
         preciseLocation = granted(Manifest.permission.ACCESS_FINE_LOCATION),
         backgroundLocation = hasBackgroundLocation(context),
         microphone = granted(OPTIONAL_MICROPHONE_PERMISSION),
-        notifications = NotificationManagerCompat.from(context).areNotificationsEnabled(),
+        notifications = readNotificationsFullyOn(context),
         batteryUnrestricted = powerManager.isIgnoringBatteryOptimizations(context.packageName),
         keptWhenUnused = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || context.packageManager.isAutoRevokeWhitelisted,
         notificationAccess = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context),
@@ -152,19 +151,7 @@ internal fun readSensorSetupStatus(context: Context): SensorSetupStatus {
 
 /** The live status, read again each time the user comes back from a system settings page or permission dialog. */
 @Composable
-internal fun rememberSensorSetupStatus(): State<SensorSetupStatus> {
-    val context = LocalContext.current
-    val status = remember { mutableStateOf(readSensorSetupStatus(context)) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) status.value = readSensorSetupStatus(context)
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    return status
-}
+internal fun rememberSensorSetupStatus(): State<SensorSetupStatus> = rememberLiveSetupStatus(::readSensorSetupStatus)
 
 @Composable
 internal fun SensorPhoneSetupOverlay(
@@ -174,16 +161,23 @@ internal fun SensorPhoneSetupOverlay(
     val context = LocalContext.current
     val status by rememberSensorSetupStatus()
     val items = remember { sensorSetupItems(usesCameraCheck = phoneUsesCameraLightCheck(context)) }
-    val microphoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted && isServiceRunning) startSensorService(context) // The service takes the microphone on its next start command.
-    }
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted && isServiceRunning) startSensorService(context) // The same for the camera.
-    }
-    val backgroundLocationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     fun open(intent: Intent) = context.startActivity(intent)
     fun appInfo() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+    // Once Android no longer asks (refused twice), only App info can grant the permission.
+    fun afterRequest(permission: String, granted: Boolean) {
+        val activity = context.findActivity() ?: return
+        if (permissionNeedsAppInfo(granted, ActivityCompat.shouldShowRequestPermissionRationale(activity, permission))) open(appInfo())
+        else if (granted && isServiceRunning) startSensorService(context) // The service takes it on its next start command.
+    }
+
+    val microphoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        afterRequest(OPTIONAL_MICROPHONE_PERMISSION, granted)
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        afterRequest(OPTIONAL_CAMERA_PERMISSION, granted)
+    }
+    val backgroundLocationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900) {
         Column(
@@ -207,23 +201,37 @@ internal fun SensorPhoneSetupOverlay(
                         "$number. ${item.label}", granted,
                         "Tracking needs precise location. On the App info page:\n" +
                             "1. Tap 'Permissions', then 'Location'.\n" +
-                            "2. Turn on the switch 'Use precise location'.\n" +
-                            "3. Press Back until you return here.",
+                            "2. Choose 'Allow all the time' (with 'Don't allow' the switch below is grey).\n" +
+                            "3. Turn on the switch 'Use precise location'.\n" +
+                            "4. Press Back until you return here.",
                         "Open App Info"
                     ) { open(appInfo()) }
                     SensorSetupItem.BACKGROUND_LOCATION -> SetupStatusItem(
                         "$number. ${item.label}", granted,
                         "Lets a Sensor restarted after a reboot track at once, without a tap on its notification.\n" +
-                            "1. Tap the button; the 'Location permission' page opens.\n" +
+                            "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap 'Permissions', then 'Location'.\n" +
                             "2. Choose 'Allow all the time'.\n" +
-                            "3. Press Back to return here.",
+                            "3. Press Back until you return here.",
                         "Allow All the Time"
-                    ) { backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
+                    ) {
+                        // Android ignores the request without a first location grant: then App info.
+                        val action = locationSetupAction(
+                            Build.VERSION.SDK_INT,
+                            hasLocation = status.preciseLocation ||
+                                context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED,
+                            hasBackgroundLocation = status.backgroundLocation
+                        )
+                        when (action) {
+                            LocationSetupAction.ASK_ALL_THE_TIME -> backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                            LocationSetupAction.APP_INFO -> open(appInfo())
+                        }
+                    }
                     SensorSetupItem.MICROPHONE -> SetupStatusItem(
                         "$number. ${item.label}", granted,
                         "Used to detect noise. Without it the Sensor runs without noise detection.\n" +
                             "1. Tap the button; a question opens.\n" +
-                            "2. Tap 'While using the app'.",
+                            "2. Tap 'While using the app'.\n" +
+                            "If Android no longer asks (refused twice), App info opens: tap 'Permissions', 'Microphone', then 'Allow only while using the app'.",
                         "Grant Microphone"
                     ) { microphoneLauncher.launch(OPTIONAL_MICROPHONE_PERMISSION) }
                     SensorSetupItem.NOTIFICATIONS -> SetupStatusItem(
@@ -282,7 +290,8 @@ internal fun SensorPhoneSetupOverlay(
                         "$number. ${item.label}", granted,
                         "This phone's light sensor reads 0 lx both in darkness and under a light too strong for it. When it does, the front camera takes one short look to tell which; no picture is kept. Without it the last light is kept, so a room going dark is not learned. Android shows a green dot while the camera looks.\n" +
                             "1. Tap the button; a question opens.\n" +
-                            "2. Tap 'While using the app'.",
+                            "2. Tap 'While using the app'.\n" +
+                            "If Android no longer asks (refused twice), App info opens: tap 'Permissions', 'Camera', then 'Allow only while using the app'.",
                         "Grant Camera"
                     ) { cameraLauncher.launch(OPTIONAL_CAMERA_PERMISSION) }
                 }
@@ -291,47 +300,6 @@ internal fun SensorPhoneSetupOverlay(
 
             // No Close button: Back closes the screen (ISSUE-NOV25.22-O151).
             Spacer(Modifier.height(48.dp))
-        }
-    }
-}
-
-/** One item: its status, and its button only while the item is missing or cannot be read. */
-@Composable
-private fun SetupStatusItem(
-    title: String,
-    granted: Boolean?,
-    description: String,
-    buttonText: String,
-    onClick: () -> Unit
-) {
-    val (statusText, statusColor, icon) = when (granted) {
-        true -> Triple("Done", StatusGreen, Icons.Default.CheckCircle)
-        false -> Triple("Missing", BrandGold, Icons.Default.Warning)
-        null -> Triple("Check yourself", Slate500, Icons.Default.Info)
-    }
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            Text(statusText, color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        }
-        Text(
-            text = description,
-            color = Slate500,
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
-            modifier = Modifier.padding(start = 28.dp, top = 2.dp)
-        )
-        if (granted != true) {
-            Spacer(Modifier.height(6.dp))
-            Button(
-                onClick = onClick,
-                modifier = Modifier.padding(start = 28.dp).heightIn(min = 32.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-            ) {
-                Text(buttonText, fontSize = 11.sp)
-            }
         }
     }
 }

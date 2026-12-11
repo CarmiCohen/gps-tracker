@@ -1459,8 +1459,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **290.1 Unit:** `SeatedRestTest`, `MotionSentinelTest`, `SeatTeachTest`, `SeatTeachLatestAnswerTest`, `SeatRetrainingTest`, `SeatVerdictTest`, `SeatPositionTest`, `EventLogTest`, `SensorEventsWireTest`.
 *   **290.2 Phones (Sensor and Monitor Dec10.3, the A15 on the chair's frame):** (1) teach page: a tap's answer shows as `Latest answer: ...` under the buttons; two quick `Stand up` taps on one stand-up give one `Taught:` answer. (2) After a taught sit that leans the frame (`logcat -s REV_SeatTeach`: `seated tilt: N deg, learned from M taught examples`), sitting again raises no `new resting position` tilt alarm; the phone moved by hand further than the learned limit while seated still does. (3) `Clear all taught examples`, confirm: `Examples cleared: N deleted; ...`, the earlier answers show `Example cleared with all the others`, `seated tilt: 5.0 deg, fixed`; `cmd=unload` then Undo on the teach page: `Undo refused: no previous model`. (4) With a model whose position the phone has left (`phone moved` once), Retrain: no second `phone moved` event. (5) Monitor offline (airplane mode, Wi-Fi off) for a few minutes while a seat span or a taught answer is recorded on the Sensor, then online: the event appears in the Monitor's list (`REV_MonitorService` `Sensor events missed: asked for those after ...`).
 
+## Chapter 291 - Phone Setup Live Status On Both Pages (Dec11.0)
+**Status: PENDING** - 291.1 unit passed; 291.2 on the phones (ISSUE-DEC7.5-O210)
+*   **291.1 Unit:** `SetupStatusTest`, `MonitorSetupItemsTest`, `MonitorSetupScreenTest`, `SensorPhoneSetupTest`, `SensorSetupReportTest`.
+*   **291.2 Phones (Monitor Dec11.0 on the S21FE, Sensor Dec11.0 on the A15):** (1) Monitor page: each item shows Done, Missing or Check yourself (Samsung lists), matching Android's own setting; a Done item has no button except Home Points; turn one notification category off: Notifications shows Missing, back on: Done after Back. (2) Sensor page: the same; with location set to `Don't allow`, `Allow All the Time` opens App info; the microphone refused twice in its question: the next tap opens App info. (3) Each item's steps match the page its button opens; texts corrected where they do not.
+
 ---
-**Active Testing Chapters: 273 of 290**
+**Active Testing Chapters: 274 of 291**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160, 260, 261, 262 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 
