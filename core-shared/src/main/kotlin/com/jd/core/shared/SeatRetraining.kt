@@ -63,6 +63,25 @@ object SeatRetraining {
         seatChanges(foundLabels(spans)) == seatChanges(take.annotation)
     }
 
+    /**
+     * Whether [model] decodes a taught example ([asTake]) as taught (ISSUE-DEC9.6-O226), from the seat state its label
+     * implies: a movement found as that one movement and no other, a quiet state found with no movement in it.
+     */
+    fun decodesAsTaught(model: SeatModel, example: MotionRecording): Boolean {
+        val label = example.annotation.single()
+        val found = foundLabels(model.decode(example.samples, SeatOccupancy.before(label)))
+        val movements = found.filter { it !in SequenceTrainer.QUIET_LABELS }
+        return if (label in SequenceTrainer.QUIET_LABELS) movements.isEmpty() && label in found else movements == listOf(label)
+    }
+
+    /** `taught examples decoded as taught N/M`, and the labels of those that were not. */
+    fun taughtAgreement(model: SeatModel, taught: List<MotionRecording>): String {
+        val missed = taught.filterNot { decodesAsTaught(model, it) }
+        val text = "taught examples decoded as taught ${taught.size - missed.size}/${taught.size}"
+        return if (missed.isEmpty()) text
+        else "$text (not: ${missed.joinToString(", ") { it.annotation.single().name.lowercase(Locale.US).replace('_', ' ') }})"
+    }
+
     /** [modelText]: the new model's file when [accepted]; [message]: the answer event's text. */
     class Outcome(val accepted: Boolean, val message: String, val modelText: String? = null)
 
@@ -82,11 +101,12 @@ object SeatRetraining {
         val currentRight = current?.let { seatChangesRight(it, takes) }
         val counts = String.format(Locale.US, "seat changes right in %d/%d takes", newRight, takes.size)
         val before = currentRight?.let { "${it}/${takes.size} before" } ?: "no model before"
+        val agreement = taughtAgreement(model, taught)
         if (currentRight != null && newRight < currentRight) {
-            return Outcome(false, "Retrain rejected: $counts, $currentRight/${takes.size} with the current model, which is kept")
+            return Outcome(false, "Retrain rejected: $counts, $currentRight/${takes.size} with the current model, which is kept; new model: $agreement")
         }
         val text = SeatModelFile.encode(model, position = position)
-        return Outcome(true, "Retrained with ${taught.size} taught ${if (taught.size == 1) "example" else "examples"}: $counts ($before)", text)
+        return Outcome(true, "Retrained with ${taught.size} taught ${if (taught.size == 1) "example" else "examples"}: $counts ($before); $agreement", text)
     }
 }
 

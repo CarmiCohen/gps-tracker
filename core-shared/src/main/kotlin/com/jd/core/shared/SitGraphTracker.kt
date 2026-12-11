@@ -92,35 +92,52 @@ enum class SeatGraphState(val code: Int) {
 data class SeatMinute(val state: SeatGraphState, val sits: Int, val standUps: Int)
 
 /**
- * Collects [SeatMinute]s (ISSUE-DEC1.6-O188): the live decoder's loop [observe]s its state each step and each reported
- * sit or stand-up ([onSpan]); [take] returns the minute, null when no model ran in it.
+ * A graph sample carries the seat decoder's minute before its own (ISSUE-DEC9.6-O224): the decoder reports a span
+ * [LiveSeatDecoder.lagMs] and its length after it began, so the minute it began in is complete only a while later.
  */
-class SeatGraphTracker {
-    private var state: SeatGraphState? = null
-    private var sits = 0
-    private var standUps = 0
+const val SEAT_GRAPH_DELAY_MS = GRAPH_SAMPLE_INTERVAL_MS
 
-    @Synchronized
-    fun observe(seen: SeatGraphState) {
-        if (state.let { it == null || seen.code > it.code }) state = seen
+/**
+ * Collects [SeatMinute]s (ISSUE-DEC1.6-O188): the live decoder's loop [observe]s its state each step, dated when the
+ * decoder had settled, and each reported sit or stand-up ([onSpan]), dated when it began; each goes to the minute of
+ * its time ((T - 1 min, T]). [take] at a sample time T returns the minute [SEAT_GRAPH_DELAY_MS] before it, null when no
+ * model ran in it; a span reported after its minute was taken goes to the oldest minute still open.
+ */
+class SeatGraphTracker(private val intervalMs: Long = GRAPH_SAMPLE_INTERVAL_MS) {
+    private class Bucket(var state: SeatGraphState? = null, var sits: Int = 0, var standUps: Int = 0)
+
+    private val buckets = sortedMapOf<Long, Bucket>()
+    private var takenUntilMs = Long.MIN_VALUE
+
+    private fun bucket(atMs: Long): Bucket {
+        val end = Math.floorDiv(atMs - 1, intervalMs) * intervalMs + intervalMs
+        val open = if (takenUntilMs == Long.MIN_VALUE) end else maxOf(end, takenUntilMs + intervalMs)
+        return buckets.getOrPut(open) { Bucket() }
     }
 
     @Synchronized
-    fun onSpan(label: MotionLabel) {
+    fun observe(seen: SeatGraphState, atMs: Long) {
+        val b = bucket(atMs)
+        if (b.state.let { it == null || seen.code > it.code }) b.state = seen
+    }
+
+    @Synchronized
+    fun onSpan(label: MotionLabel, startMs: Long) {
         when (label) {
-            MotionLabel.SIT -> sits++
-            MotionLabel.STAND_UP -> standUps++
+            MotionLabel.SIT -> bucket(startMs).sits++
+            MotionLabel.STAND_UP -> bucket(startMs).standUps++
             else -> Unit
         }
     }
 
+    /** The minute ending [SEAT_GRAPH_DELAY_MS] before the sample time [sampleMs]; older minutes are dropped. */
     @Synchronized
-    fun take(): SeatMinute? {
-        val minute = state?.let { SeatMinute(it, sits, standUps) }
-        state = null
-        sits = 0
-        standUps = 0
-        return minute
+    fun take(sampleMs: Long): SeatMinute? {
+        val end = sampleMs - SEAT_GRAPH_DELAY_MS
+        val b = buckets[end]
+        buckets.headMap(end + 1).clear()
+        takenUntilMs = maxOf(takenUntilMs, end)
+        return b?.state?.let { SeatMinute(it, b.sits, b.standUps) }
     }
 }
 

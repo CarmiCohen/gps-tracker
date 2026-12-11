@@ -314,12 +314,29 @@ class EventLog(
         /** Bounds the file and the list should a phone log far more than expected. */
         const val MAX_EVENTS = 5_000
 
+        /**
+         * The seat decoder's span events have their own cap (ISSUE-DEC9.6-O218): at up to about 1000 a day they would
+         * otherwise push the other events out before their 7 days.
+         */
+        const val MAX_SEAT_SPAN_EVENTS = 5_000
+
         const val FILE_NAME = "event_log.jsonl"
 
         /** About 6 KB a message: sent when a Monitor comes online and at each new event while one is. */
         const val PEER_EVENTS_SENT = 50
 
-        fun retained(sortedEvents: List<EventEntry>, nowMs: Long): List<EventEntry> =
-            sortedEvents.filter { it.timestampMs >= nowMs - RETENTION_MS }.takeLast(MAX_EVENTS)
+        private fun isSeatSpan(entry: EventEntry) = entry.kind?.startsWith(SEAT_SPAN_KIND_PREFIX) == true
+
+        /** The events of the last 7 days, the newest [MAX_EVENTS] others and newest [MAX_SEAT_SPAN_EVENTS] spans, in order. */
+        fun retained(sortedEvents: List<EventEntry>, nowMs: Long): List<EventEntry> {
+            val recent = sortedEvents.filter { it.timestampMs >= nowMs - RETENTION_MS }
+            val spans = recent.count(::isSeatSpan)
+            var spansToDrop = spans - MAX_SEAT_SPAN_EVENTS
+            var othersToDrop = recent.size - spans - MAX_EVENTS
+            if (spansToDrop <= 0 && othersToDrop <= 0) return recent
+            return recent.filter { entry ->
+                if (isSeatSpan(entry)) spansToDrop-- <= 0 else othersToDrop-- <= 0
+            }
+        }
     }
 }

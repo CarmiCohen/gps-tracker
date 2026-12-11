@@ -20,20 +20,40 @@ class GraphsSittingTest {
     /** ISSUE-DEC1.6-O188: the seat decoder's minute, null when no model ran. */
     @Test
     fun `a decoder minute shows its highest state and counts its sits and stand-ups`() {
+        val m = GRAPH_SAMPLE_INTERVAL_MS
+        val t0 = nowMs - nowMs % m // A whole minute: the sample time ending minute 0.
         val tracker = SeatGraphTracker()
-        tracker.onSpan(MotionLabel.SIT)
-        assertNull("no model ran", tracker.take())
-        tracker.observe(SeatGraphState.of(paused = false, occupied = null))
-        tracker.observe(SeatGraphState.of(paused = false, occupied = false))
-        tracker.onSpan(MotionLabel.SIT)
-        tracker.onSpan(MotionLabel.KNOCK)
-        tracker.observe(SeatGraphState.of(paused = false, occupied = true))
-        tracker.observe(SeatGraphState.of(paused = false, occupied = false))
-        tracker.onSpan(MotionLabel.STAND_UP)
-        assertEquals(SeatMinute(SeatGraphState.OCCUPIED, 1, 1), tracker.take())
-        tracker.observe(SeatGraphState.of(paused = true, occupied = null))
-        assertEquals(SeatMinute(SeatGraphState.MOVED, 0, 0), tracker.take())
-        assertNull(tracker.take())
+        tracker.onSpan(MotionLabel.SIT, t0 + 10_000L)
+        assertNull("no model ran", tracker.take(t0 + 2 * m))
+        tracker.observe(SeatGraphState.of(paused = false, occupied = null), t0 + m + 1_000L)
+        tracker.observe(SeatGraphState.of(paused = false, occupied = false), t0 + m + 2_000L)
+        tracker.onSpan(MotionLabel.SIT, t0 + m + 3_000L)
+        tracker.onSpan(MotionLabel.KNOCK, t0 + m + 4_000L)
+        tracker.observe(SeatGraphState.of(paused = false, occupied = true), t0 + m + 20_000L)
+        tracker.observe(SeatGraphState.of(paused = false, occupied = false), t0 + m + 50_000L)
+        tracker.onSpan(MotionLabel.STAND_UP, t0 + m + 40_000L)
+        assertEquals(SeatMinute(SeatGraphState.OCCUPIED, 1, 1), tracker.take(t0 + 3 * m))
+        tracker.observe(SeatGraphState.of(paused = true, occupied = null), t0 + 3 * m)
+        assertEquals("A minute's end belongs to that minute", SeatMinute(SeatGraphState.MOVED, 0, 0), tracker.take(t0 + 4 * m))
+        assertNull(tracker.take(t0 + 5 * m))
+    }
+
+    /** ISSUE-DEC9.6-O224: a sit reported in the next minute is counted in the minute it began. */
+    @Test
+    fun `a sit near a minute's end counts in its own minute, a very late one in the oldest open minute`() {
+        val m = GRAPH_SAMPLE_INTERVAL_MS
+        val t0 = nowMs - nowMs % m
+        val tracker = SeatGraphTracker()
+        tracker.observe(SeatGraphState.of(paused = false, occupied = false), t0 + 50_000L)
+        assertNull("The sample at the minute's end does not take it yet", tracker.take(t0 + m))
+        // Reported 8 s later, in the next minute, the sit began 2 s before the first minute's end.
+        tracker.observe(SeatGraphState.of(paused = false, occupied = true), t0 + m + 3_000L)
+        tracker.onSpan(MotionLabel.SIT, t0 + m - 2_000L)
+        assertEquals(SeatMinute(SeatGraphState.EMPTY, 1, 0), tracker.take(t0 + 2 * m))
+        // A stand-up whose minute was already taken goes to the oldest minute still open.
+        tracker.onSpan(MotionLabel.STAND_UP, t0 + m - 1_000L)
+        assertEquals(SeatMinute(SeatGraphState.OCCUPIED, 0, 1), tracker.take(t0 + 3 * m))
+        assertNull(tracker.take(t0 + 4 * m))
     }
 
     @Test
@@ -49,7 +69,10 @@ class GraphsSittingTest {
         val panel = sittingPanel(samples, start, nowMs, graphPointCount(ViewPeriod.HOUR))
         assertTrue(panel.hasDecoder)
         assertEquals(listOf(SeatGraphState.EMPTY, SeatGraphState.OCCUPIED), panel.decoder.filterNotNull())
+        assertEquals("The decoder's minute is drawn one before its sample's (O224)", listOf(8, 18), panel.decoder.indices.filter { panel.decoder[it] != null })
+        assertEquals(listOf(19), panel.states.indices.filter { panel.states[it] != null }.drop(1))
         assertEquals(1, panel.decoderSits.count { it })
+        assertEquals(listOf(18), panel.decoderSits.indices.filter { panel.decoderSits[it] })
         assertEquals(0, panel.decoderStandUps.count { it })
         assertTrue(panel.summary, panel.summary.endsWith("· decoder: occupied 50% · 1 sits"))
 

@@ -133,6 +133,23 @@ class EventLogTest {
         assertEquals("e1", log.events.value.first().id)
     }
 
+    /** ISSUE-DEC9.6-O218: a busy seat's span events do not push the other events out. */
+    @Test
+    fun `seat span events have their own cap and leave the other events kept`() = runTest {
+        val log = log()
+        val others = (0 until 10).map { event("o$it", ageMs = 100_000L - it) }
+        val spans = (0..EventLog.MAX_SEAT_SPAN_EVENTS).map {
+            event("s$it", ageMs = (EventLog.MAX_SEAT_SPAN_EVENTS - it).toLong()).copy(kind = seatSpanKind(MotionLabel.KNOCK))
+        }
+        log.merge(others + spans)
+        runCurrent()
+        val kept = log.events.value
+        assertEquals("Every other event kept, older than all the spans", others.map { it.id }, kept.take(10).map { it.id })
+        assertEquals(EventLog.MAX_SEAT_SPAN_EVENTS, kept.size - 10)
+        assertEquals("The oldest span dropped", "s1", kept[10].id)
+        assertEquals("Oldest first", kept.sortedBy { it.timestampMs }, kept)
+    }
+
     @Test
     fun `clear deletes every event and the file`() = runTest {
         val log = log()

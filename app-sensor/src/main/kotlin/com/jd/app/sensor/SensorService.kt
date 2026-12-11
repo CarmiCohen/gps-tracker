@@ -325,7 +325,7 @@ class SensorService : Service(), SensorEventListener {
         liveSeatJob = serviceScope.launch(Dispatchers.IO) {
             while (isActive) {
                 delay(LIVE_SEAT_STEP_MS)
-                seatGraph.observe(SeatGraphState.of(decoder.paused, decoder.occupied))
+                seatGraph.observe(SeatGraphState.of(decoder.paused, decoder.occupied), System.currentTimeMillis() - decoder.lagMs)
                 try {
                     decoder.step().forEach { span ->
                         SystemLogger.i("SeatLive", span.describe(decoder.newestRowMs ?: span.endMs))
@@ -351,7 +351,7 @@ class SensorService : Service(), SensorEventListener {
         val id = eventLog.record(SeatSpanEvent.level(label), SeatSpanEvent.message(span), seatSpanKind(label), atMs = wallStartMs)
         seatSpans.add(StoredSeatSpan(id, wallStartMs, label, span.startMs, span.endMs, span.meanLogRatio, span.occupiedAfter, span.rows, span.decoderRun))
         seatTeacher.onSpan(label, span.startMs, span.endMs)
-        seatGraph.onSpan(label)
+        seatGraph.onSpan(label, wallStartMs)
     }
 
     /** Each word of a Monitor's teach page: a tap waits in the teacher for the rows after it; open or closed holds the alerts. */
@@ -1106,7 +1106,7 @@ class SensorService : Service(), SensorEventListener {
                         temperatureC = lastTempCelsius,
                         sit = sitGraph.take().takeIf { motionSentinel.isSitEnabled },
                         homeDistance = homeDistances.take(),
-                        seat = seatGraph.take()
+                        seat = seatGraph.take(timeMs)
                     )
                 )
                 previousLink = link

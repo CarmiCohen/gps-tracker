@@ -92,7 +92,10 @@ enum class GraphField(val decimals: Int, val aggregate: GraphAggregate) {
     HOME_DISTANCE_M(0, GraphAggregate.MAX),
     /** The breach limit at that fix: the radius plus the GPS margin ([SentinelLogic.homeBoundaryMeters]). */
     HOME_LIMIT_M(0, GraphAggregate.MAX),
-    /** The seat decoder's [SeatGraphState.code] of the minute; unknown while no model is loaded (ISSUE-DEC1.6-O188). */
+    /**
+     * The seat decoder's [SeatGraphState.code] of the minute [SEAT_GRAPH_DELAY_MS] before the sample's (as are its sits
+     * and stand-ups); unknown while no model is loaded (ISSUE-DEC1.6-O188).
+     */
     SEAT_DECODER_STATE(0, GraphAggregate.MAX),
     /** The seat decoder's sits in the minute. */
     SEAT_DECODER_SITS(0, GraphAggregate.MAX),

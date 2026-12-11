@@ -39,6 +39,7 @@ class SeatRetrainingTest {
         val outcome = SeatRetraining.retrain(takes, examples, currentText)
         assertTrue(outcome.message, outcome.accepted)
         assertTrue(outcome.message, outcome.message.startsWith("Retrained with 3 taught examples: seat changes right in 5/5 takes (5/5 before)"))
+        assertTrue("O226: the taught examples' agreement", outcome.message.endsWith("; taught examples decoded as taught 3/3"))
         val text = outcome.modelText!!
         assertEquals(SeatModelFile.decode(currentText).labels.keys, SeatModelFile.decode(text).labels.keys)
         assertEquals(4.0, SeatModelFile.decodePosition(text)!!.limitDegrees, 1e-9)
@@ -53,7 +54,11 @@ class SeatRetrainingTest {
         val outcome = SeatRetraining.retrain(hard, wrong, hardText)
         assertFalse(outcome.message, outcome.accepted)
         assertNull(outcome.modelText)
-        assertTrue(outcome.message, Regex("Retrain rejected: seat changes right in \\d+/13 takes, 13/13 with the current model, which is kept").matches(outcome.message))
+        assertTrue(
+            outcome.message,
+            Regex("Retrain rejected: seat changes right in \\d+/13 takes, 13/13 with the current model, which is kept; new model: taught examples decoded as taught \\d+/\\d+.*")
+                .matches(outcome.message)
+        )
     }
 
     @Test
@@ -64,13 +69,25 @@ class SeatRetrainingTest {
         assertTrue(outcome.message, outcome.message.startsWith("Retrained with 12 taught examples: seat changes right in 5/5 takes (5/5 before)"))
     }
 
+    /** ISSUE-DEC9.6-O226: the answer tells how many taught examples the model decodes as taught, and which not. */
+    @Test
+    fun `a taught example the model disagrees with is named`() {
+        val model = SeatModelFile.decode(currentText)
+        val knock = taught(DryRunTakes.knockTake("T01", 501, listOf(1.0)), KNOCK).single().second
+        val asKnock = SeatRetraining.asTake("k", knock)!!
+        val asSit = SeatRetraining.asTake("s", knock.copy(label = SIT))!!
+        assertTrue(SeatRetraining.decodesAsTaught(model, asKnock))
+        assertFalse("A knock taught as a sit stays a knock to a model trained without it", SeatRetraining.decodesAsTaught(model, asSit))
+        assertEquals("taught examples decoded as taught 1/2 (not: sit)", SeatRetraining.taughtAgreement(model, listOf(asKnock, asSit)))
+    }
+
     @Test
     fun `without a usable current model the new one is used`() {
         val examples = taught(DryRunTakes.knockTake("T01", 501, listOf(1.0)), KNOCK)
         for (current in listOf(null, "{}")) {
             val outcome = SeatRetraining.retrain(takes, examples, current)
             assertTrue(outcome.message, outcome.accepted)
-            assertTrue(outcome.message, outcome.message.endsWith("(no model before)"))
+            assertTrue(outcome.message, outcome.message.contains("(no model before); taught examples decoded as taught"))
         }
     }
 

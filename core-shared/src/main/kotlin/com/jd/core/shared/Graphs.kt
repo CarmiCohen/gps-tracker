@@ -145,11 +145,12 @@ fun sittingPanel(samples: List<GraphSample>, startMs: Long, endMs: Long, count: 
         val seated = 100 * known.count { it != SitGraphState.EMPTY } / known.size
         "Seated or moving $seated% of the known time · ${starts.count { it }} sits"
     }
-    val decoder = graphPoints(samples, GraphField.SEAT_DECODER_STATE, startMs, endMs, count).map { code ->
+    fun seatPoints(field: GraphField) = graphPoints(samples, field, startMs, endMs, count, delayMs = SEAT_GRAPH_DELAY_MS)
+    val decoder = seatPoints(GraphField.SEAT_DECODER_STATE).map { code ->
         code?.let { value -> SeatGraphState.entries.firstOrNull { it.code == value.toInt() } }
     }
-    val decoderSits = graphPoints(samples, GraphField.SEAT_DECODER_SITS, startMs, endMs, count).map { (it ?: 0f) > 0f }
-    val decoderStandUps = graphPoints(samples, GraphField.SEAT_DECODER_STAND_UPS, startMs, endMs, count).map { (it ?: 0f) > 0f }
+    val decoderSits = seatPoints(GraphField.SEAT_DECODER_SITS).map { (it ?: 0f) > 0f }
+    val decoderStandUps = seatPoints(GraphField.SEAT_DECODER_STAND_UPS).map { (it ?: 0f) > 0f }
     val decoded = decoder.filterNotNull().filter { it == SeatGraphState.EMPTY || it == SeatGraphState.OCCUPIED }
     val summary = if (decoded.isEmpty()) rules else {
         val occupied = 100 * decoded.count { it == SeatGraphState.OCCUPIED } / decoded.size
@@ -291,7 +292,8 @@ fun graphSecondCount(period: ViewPeriod): Int = (period.durationMs / GRAPH_SECON
 /**
  * [field]'s value at each of [count] equal points from [startMs] to [endMs], combined by the field's [GraphAggregate];
  * null where no sample fell. A sample covers the [intervalMs] before its time; one up to [intervalMs] after [endMs]
- * still counts, since a Monitor's clock may lag the Sensor's.
+ * still counts, since a Monitor's clock may lag the Sensor's. [delayMs]: the field describes that long before its
+ * sample's time ([SEAT_GRAPH_DELAY_MS]).
  */
 fun graphPoints(
     samples: List<GraphSample>,
@@ -299,7 +301,8 @@ fun graphPoints(
     startMs: Long,
     endMs: Long,
     count: Int,
-    intervalMs: Long = GRAPH_SAMPLE_INTERVAL_MS
+    intervalMs: Long = GRAPH_SAMPLE_INTERVAL_MS,
+    delayMs: Long = 0L
 ): List<Float?> {
     if (count <= 0 || endMs <= startMs) return emptyList()
     val width = (endMs - startMs).toDouble() / count
@@ -307,9 +310,10 @@ fun graphPoints(
     val counts = IntArray(count)
     val peaks = DoubleArray(count) { Double.NEGATIVE_INFINITY }
     for (sample in samples) {
-        if (sample.timeMs <= startMs || sample.timeMs > endMs + intervalMs) continue
+        val timeMs = sample.timeMs - delayMs
+        if (timeMs <= startMs || timeMs > endMs + intervalMs) continue
         val value = sample[field]?.toDouble() ?: continue
-        val index = ((sample.timeMs - startMs - 1) / width).toInt().coerceIn(0, count - 1)
+        val index = ((timeMs - startMs - 1) / width).toInt().coerceIn(0, count - 1)
         sums[index] += value
         counts[index]++
         if (value > peaks[index]) peaks[index] = value
