@@ -921,6 +921,24 @@ class MotionSentinelTest {
         assertTrue(tilt.detail, tilt.detail.startsWith("new resting position, 7.0 deg"))
     }
 
+    /** ISSUE-DEC10.2-O228: a seat whose taught sit leaned it 5.4 degrees may lean so again without an alarm. */
+    @Test
+    fun insideThePeriodTheSeatsLearnedLeanDoesNotAlarm() {
+        val seat = SeatedPhone()
+        val r = Math.toRadians(5.4)
+        val rows = (0 until 30L).map { i ->
+            val a = if (i < 10) 0.0 else r
+            FeatureSample(i * 100L, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, Direction(sin(a), 0.0, cos(a)))
+        }
+        seat.phone.sentinel.seatedRest = SeatedRest.of(null, listOf(TaughtExample(1L, MotionLabel.SIT, 1_000L, 1_000L, 1_000L, true, null, rows)))
+        seat.phone.cushion(0.0, 5.4)
+        seat.phone.rest(MOTION_ARM_AFTER_STILL_MS, angleDeg = 5.4)
+        assertEquals(listOf(MotionSentinel.Kind.SIT), seat.phone.tiltOrLift.map { it.kind })
+        seat.phone.tiltSlowly(12.0)
+        seat.phone.rest(MOTION_ARM_AFTER_STILL_MS, angleDeg = 12.0)
+        assertTrue("${seat.phone.alerts}", seat.phone.alerts.any { it.kind == MotionSentinel.Kind.TILT })
+    }
+
     /** Chapter 191 (ISSUE-NOV10.8-O84 part 2): the values the Info screens show. */
     @Test
     fun infoValuesFollowTheMotion() {

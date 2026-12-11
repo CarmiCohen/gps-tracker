@@ -112,6 +112,25 @@ class SeatTeachTest {
     }
 
     @Test
+    fun `two quick taps of one label on one movement give one example (O229)`() {
+        val samples = rows(40_000L, 20_000L until 22_000L)
+        val settled = stream(SeatTeacher(), samples, mapOf(21_000L to tap(SIT), 21_900L to tap(SIT))).map { it.second }
+        val example = settled.single()
+        near(20_000L, example.startMs)
+        near(22_000L, example.endMs)
+    }
+
+    @Test
+    fun `one label on two movements, or two labels on one, stay separate examples (O229)`() {
+        val samples = rows(40_000L, 20_000L until 20_500L, 23_000L until 23_500L)
+        val knocks = stream(SeatTeacher(), samples, mapOf(20_200L to tap(KNOCK), 23_200L to tap(KNOCK))).map { it.second }
+        assertEquals(2, knocks.size)
+        assertTrue(knocks.all { it.found })
+        val relabelled = stream(SeatTeacher(), samples, mapOf(20_200L to tap(KNOCK), 20_600L to tap(SIT))).map { it.second.label }
+        assertEquals(setOf(KNOCK, SIT), relabelled.toSet())
+    }
+
+    @Test
     fun `the tap's age places it back, within the limit`() {
         val samples = rows(80_000L)
         val old = stream(SeatTeacher(), samples, mapOf(70_000L to tap(SIT, ageMs = 200_000L))).single().second
@@ -256,5 +275,18 @@ class SeatTeachTest {
         val kept = small.all().map { it.first }
         assertTrue(kept.isNotEmpty() && kept.size < 10)
         assertEquals("the newest kept", "e10", kept.last())
+    }
+
+    @Test
+    fun `clearing deletes every example and counts them (O221)`() {
+        val store = SeatTeachStore(folder.root.resolve("clear.jsonl"))
+        assertEquals("nothing kept yet", 0, store.clear())
+        val example = TaughtExample(3L, SIT, 21_000L, 20_000L, 21_500L, true, null, rows(2_000L, 500L until 1_000L))
+        store.add("e1", 1L, example)
+        store.add("e2", 2L, example)
+        assertEquals(2, store.clear())
+        assertTrue(store.all().isEmpty())
+        store.add("e3", 3L, example)
+        assertEquals(listOf("e3"), store.all().map { it.first })
     }
 }

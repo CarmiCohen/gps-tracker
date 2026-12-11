@@ -290,6 +290,44 @@ class EventLogTest {
         assertEquals("An answer cut short: asked again after the retry time", 230L, catchUp.received(batch(300L, 320L)))
     }
 
+    /** ISSUE-DEC9.6-O219: an event dated back keeps when it was recorded, across a restart too. */
+    @Test
+    fun `an event dated back keeps when it was recorded`() = runTest {
+        val log = log(EventSource.SENSOR)
+        log.record(EventLevel.INFO, "Relay connected")
+        log.record(EventLevel.INFO, "Seat decoder: sit", kind = "SEAT_SPAN:SIT", atMs = nowMs - 30_000)
+        log.recordFrom { PastEvent(EventLevel.WARNING, "$SERVICE_STOPPED: app crashed", nowMs - 60_000) }
+        runCurrent()
+        val byMessage = log(EventSource.SENSOR).also { runCurrent() }.events.value.associateBy { it.message }
+        assertEquals(null, byMessage.getValue("Relay connected").recordedMs)
+        assertEquals(nowMs, byMessage.getValue("Seat decoder: sit").recordedMs)
+        assertEquals(nowMs - 30_000, byMessage.getValue("Seat decoder: sit").timestampMs)
+        assertEquals(nowMs, byMessage.getValue("$SERVICE_STOPPED: app crashed").recordedAtMs)
+    }
+
+    /**
+     * ISSUE-DEC9.6-O219: a seat event recorded while the Monitor was away but dated before the newest event it has is
+     * still sent: the catch-up follows the order recorded, not the dates.
+     */
+    @Test
+    fun `a Monitor's catch-up gets an event dated before its newest but recorded after it`() {
+        fun sensor(id: String, atMs: Long, recordedMs: Long? = null) =
+            EventEntry(id, atMs, EventSource.SENSOR, EventLevel.INFO, "event $id", recordedMs = recordedMs)
+        val kept = listOf(sensor("a", 1_000L), sensor("b", 2_000L)).map { it.copy(trackerId = "T") }
+        val sensorLog = listOf(sensor("a", 1_000L), sensor("span", 1_500L, recordedMs = 2_500L), sensor("b", 2_000L), sensor("c", 3_000L))
+
+        val syncedMs = PeerEventCatchUp.syncedFrom(kept, "T")
+        assertEquals(2_000L, syncedMs)
+        assertEquals(listOf("span", "c"), sensorLog.peerEventsAfter(syncedMs).single().events.map { it.id })
+        assertEquals("sent in the order recorded", listOf("a", "b", "span", "c"), sensorLog.newestForPeer().events.map { it.id })
+
+        val catchUp = PeerEventCatchUp(syncedMs, clock = { 0L })
+        val answer = sensorLog.peerEventsAfter(syncedMs).single()
+        assertEquals(null, catchUp.received(SensorEventBatch("T", answer.events, answer.afterMs)))
+        assertEquals("a later batch after the span fits", null, catchUp.received(SensorEventBatch("T", listOf(sensor("d", 4_000L)), 3_000L)))
+        assertEquals(3_000L, PeerEventCatchUp.syncedFrom((kept + answer.events.map { it.copy(trackerId = "T") }), "T"))
+    }
+
     @Test
     fun `a Monitor starts from the newest event it keeps of its Sensor`() {
         val events = listOf(

@@ -80,6 +80,15 @@ class SensorEventsWireTest {
         assertEquals(listOf("TILT_ALERT", null), SensorEventsWire.decode(wire)!!.events.map { it.kind })
     }
 
+    /** ISSUE-DEC9.6-O219: the catch-up counts events in the order recorded. */
+    @Test
+    fun `a back-dated event's recording time travels as r, others send none`() {
+        val backDated = events + EventEntry("S3", 1_800_000_000_500L, EventSource.SENSOR, EventLevel.INFO, "Seat decoder: sit", recordedMs = 1_800_000_030_000L)
+        val wire = JSONObject(SensorEventsWire.encode("T", backDated).toString())
+        assertFalse(wire.getJSONArray("events").getJSONObject(0).has("r"))
+        assertEquals(listOf(null, null, 1_800_000_030_000L), SensorEventsWire.decode(wire)!!.events.map { it.recordedMs })
+    }
+
     @Test
     fun `a level from a newer Sensor is shown as INFO and a malformed payload is ignored`() {
         val newer = JSONObject(SensorEventsWire.encode("T", events.take(1)).toString())

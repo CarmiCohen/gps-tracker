@@ -3,6 +3,8 @@ package com.jd.core.shared
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -99,6 +101,23 @@ class SeatPositionTest {
         val changes = feed(watch, 0, 12) { 40.0 }
         assertEquals(1, changes.size)
         assertTrue(changes[0].moved)
+    }
+
+    @Test
+    fun `a model at the same position keeps the running watch, so a moved phone is told once (O223)`() {
+        val here = SeatPosition(doubleArrayOf(0.0, 0.0, 9.81), 3.0)
+        val running = PositionWatch(limitDegrees = 3.0)
+        assertEquals(1, feed(running, 0, 12) { 40.0 }.size)
+        val kept = PositionWatch.forModel(SeatPosition(doubleArrayOf(0.0, 0.0, 9.81), 3.0), here, running)
+        assertSame(running, kept)
+        assertTrue(kept.moved)
+        assertTrue("no second report", feed(kept, 12_000, 12) { 40.0 }.isEmpty())
+
+        val elsewhere = PositionWatch.forModel(SeatPosition(doubleArrayOf(0.0, 9.81, 0.0), 3.0), here, running)
+        assertNotSame(running, elsewhere)
+        assertFalse(elsewhere.moved)
+        assertNotSame("no recorded position: tilt measured afresh", running, PositionWatch.forModel(null, null, running))
+        assertNotSame("the first model", running, PositionWatch.forModel(here, null, running))
     }
 
     @Test

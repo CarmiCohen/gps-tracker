@@ -235,6 +235,22 @@ class SeatVerdictTest {
     }
 
     @Test
+    fun `a clearing ends every example answered before it, not those after (O221)`() {
+        val before = answer(SeatTeach.kind(SIT), id = "T1", atMs = 1L)
+        val verdict = answer(SeatVerdict.kind(KNOCK, "S1"), id = "A1", atMs = 2L)
+        val cleared = answer(SeatVerdict.CLEARED_KIND, id = "C1", atMs = 3L)
+        val after = answer(SeatTeach.kind(SIT), id = "T2", atMs = 4L)
+        val feedback = SeatFeedback(listOf(after, cleared, verdict, before))
+        assertTrue(cleared.isSeatExamplesCleared())
+        assertTrue(feedback.isCleared(before))
+        assertFalse(feedback.isKept(before))
+        assertFalse(feedback.isKept(verdict))
+        assertFalse(feedback.isCleared(after))
+        assertTrue(feedback.isKept(after))
+        assertFalse("the clearing itself keeps no example", feedback.isCleared(cleared))
+    }
+
+    @Test
     fun `a teach store line from before Dec9_3 still reads`() {
         val file = File(directory, "old.jsonl")
         file.writeText(

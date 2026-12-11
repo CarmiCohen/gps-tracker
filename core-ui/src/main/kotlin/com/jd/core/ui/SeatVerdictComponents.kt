@@ -69,6 +69,7 @@ fun RemoveExample(answer: EventEntry, feedback: SeatFeedback, onVerdict: SeatVer
     var confirming by remember(answer.id) { mutableStateOf(false) }
     when {
         feedback.isRemoved(answer.id) -> Text("Example removed", color = Slate500, fontSize = 12.sp)
+        feedback.isCleared(answer) -> Text("Example cleared with all the others", color = Slate500, fontSize = 12.sp)
         !feedback.isKept(answer) -> Text("Replaced by a later verdict on the same movement", color = Slate500, fontSize = 12.sp)
         else -> Column {
             TextButton(onClick = { confirming = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {

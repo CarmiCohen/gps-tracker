@@ -100,4 +100,16 @@ class PositionWatch(val limitDegrees: Double, val settleMs: Long = 10_000L, val 
         moved = nowMoved
         return Change(nowMoved, level, sample.timeMs)
     }
+
+    companion object {
+        /**
+         * The watch for a newly loaded model at [position] (ISSUE-DEC9.6-O223): the [running] one, kept with what it
+         * knows, when the model before was recorded at the same position (a retrain or an undo keeps it), so a phone
+         * already moved stays moved without a second report; else a new one. Without a recorded position the tilt is
+         * measured afresh from the next row, so the watch is new too.
+         */
+        fun forModel(position: SeatPosition?, previousPosition: SeatPosition?, running: PositionWatch?): PositionWatch =
+            if (running != null && position != null && position == previousPosition) running
+            else PositionWatch(position?.limitDegrees ?: SeatPosition.MIN_LIMIT_DEGREES)
+    }
 }

@@ -31,6 +31,8 @@ object SeatVerdict {
     const val KIND_PREFIX = "SEAT_VERDICT:"
     /** `SEAT_REMOVED:<example's event id>`. */
     const val REMOVED_PREFIX = "SEAT_REMOVED:"
+    /** The answer to clearing every example ([SeatRetraining.CLEAR], ISSUE-DEC9.6-O221). */
+    const val CLEARED_KIND = "SEAT_CLEARED"
     private const val NOT_USED = "-"
 
     /** A verdict comes from the Events list, which knows no placement; one model per phone, so none is needed. */
@@ -76,6 +78,8 @@ object SeatVerdict {
         return "$what; an example for the next retrain$seat"
     }
 
+    fun clearedMessage(count: Int): String = "Examples cleared: $count deleted; the next retrain uses the recorded takes only"
+
     fun removedMessage(label: MotionLabel, timeText: String): String =
         "Example removed: ${SeatSpanEvent.labelText(label)} at $timeText; the next retrain leaves it out"
 
@@ -98,6 +102,9 @@ fun EventEntry.seatVerdictAnswer(): SeatVerdictAnswer? {
 fun EventEntry.removedSeatExampleId(): String? =
     kind?.takeIf { it.startsWith(SeatVerdict.REMOVED_PREFIX) }?.removePrefix(SeatVerdict.REMOVED_PREFIX)?.takeIf { it.isNotEmpty() }
 
+/** The answer to clearing every example. */
+fun EventEntry.isSeatExamplesCleared(): Boolean = kind == SeatVerdict.CLEARED_KIND
+
 /** An answer under whose id the Sensor keeps an example: a taught tap, or a verdict it used. */
 fun EventEntry.isSeatExample(): Boolean = seatTeachLabel() != null || seatVerdictAnswer()?.label != null
 
@@ -109,6 +116,8 @@ class SeatFeedback(events: List<EventEntry>) {
     private val newest = HashMap<String, EventEntry>()
     private val newestUsed = HashMap<String, EventEntry>()
     private val removed = HashSet<String>()
+    /** The newest clearing of every example; the answers dated before it no longer keep one. */
+    private var clearedAtMs = Long.MIN_VALUE
 
     init {
         events.sortedBy { it.timestampMs }.forEach { event ->
@@ -117,6 +126,7 @@ class SeatFeedback(events: List<EventEntry>) {
                 if (answer.label != null) newestUsed[answer.spanEventId] = event
             }
             event.removedSeatExampleId()?.let { removed += it }
+            if (event.isSeatExamplesCleared()) clearedAtMs = event.timestampMs
         }
     }
 
@@ -125,13 +135,19 @@ class SeatFeedback(events: List<EventEntry>) {
 
     /** Whether the example kept under [answer] is still used: not removed, and not replaced by a later verdict on its span. */
     fun isKept(answer: EventEntry): Boolean {
-        if (!answer.isSeatExample() || answer.id in removed) return false
+        if (!answer.isSeatExample() || answer.id in removed || isCleared(answer)) return false
         val verdict = answer.seatVerdictAnswer() ?: return true
         return newestUsed[verdict.spanEventId]?.id == answer.id
     }
 
     /** Whether a removal of the example under [answerId] was answered. */
     fun isRemoved(answerId: String): Boolean = answerId in removed
+
+    /**
+     * Whether [answer]'s example went with a clearing of every example: dated before it (a tap's answer is dated at the
+     * tap, so one tapped seconds before the clearing and kept after it shows as cleared).
+     */
+    fun isCleared(answer: EventEntry): Boolean = answer.isSeatExample() && answer.timestampMs < clearedAtMs
 }
 
 /**

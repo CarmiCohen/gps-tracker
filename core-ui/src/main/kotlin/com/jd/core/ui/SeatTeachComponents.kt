@@ -19,6 +19,7 @@ import com.jd.core.shared.SeatTeach
 import com.jd.core.shared.SeatRetraining
 import com.jd.core.shared.SeatTeachRequest
 import com.jd.core.shared.SeatFeedback
+import com.jd.core.shared.isSeatExamplesCleared
 import com.jd.core.shared.isSeatRetrainAnswer
 import com.jd.core.shared.removedSeatExampleId
 import com.jd.core.shared.runSeatTeachHeartbeat
@@ -37,6 +38,11 @@ val SEAT_TEACH_NOTE =
 const val SEAT_RETRAIN_NOTE =
     "Retrain teaches the seat's model the examples tapped so far. The Sensor uses the new model only if it finds the " +
         "recorded sits and stand-ups at least as well as the model in use; undo goes back to the model before."
+
+/** The clear confirmation's text (ISSUE-DEC9.6-O221). */
+const val SEAT_CLEAR_NOTE =
+    "The Sensor deletes every example taught or judged for this seat, as after re-recording it. The model in use stays; " +
+        "the next retrain uses the recorded takes only. This cannot be undone."
 
 /** Under the answers when none came: a Sensor before Dec9.1 does not answer. */
 const val SEAT_TEACH_NO_ANSWER = "No answer yet: the Sensor answers about 10 s after a tap; none at all means it is offline or older than Dec9.1."
@@ -70,7 +76,7 @@ fun SeatTeachOverlay(
     val answers = remember(events, openedAtMs) {
         // An answer is dated at its tap, which may be up to the snap before the page's own clock says it opened.
         events.filter {
-            (it.seatTeachLabel() != null || it.isSeatRetrainAnswer() || it.removedSeatExampleId() != null) &&
+            (it.seatTeachLabel() != null || it.isSeatRetrainAnswer() || it.removedSeatExampleId() != null || it.isSeatExamplesCleared()) &&
                 it.timestampMs >= openedAtMs - SeatTeach.SNAP_MS
         }.sortedByDescending { it.timestampMs }
     }
@@ -92,6 +98,23 @@ fun SeatTeachOverlay(
         }
     }
 
+    // ISSUE-DEC9.6-O221: after re-recording the seat its old examples no longer fit.
+    var confirmingClear by remember { mutableStateOf(false) }
+    if (confirmingClear) {
+        AlertDialog(
+            onDismissRequest = { confirmingClear = false },
+            title = { Text("Clear all taught examples?") },
+            text = { Text(SEAT_CLEAR_NOTE) },
+            confirmButton = {
+                Button(
+                    onClick = { confirmingClear = false; command(SeatRetraining.CLEAR) },
+                    colors = ButtonDefaults.buttonColors(containerColor = StatusRed)
+                ) { Text("Clear") }
+            },
+            dismissButton = { TextButton(onClick = { confirmingClear = false }) { Text("Cancel") } }
+        )
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900) {
         Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
             OverlayHeader(title = "TEACH: ${placement.name}", color = MonitorBrown, onClose = onClose)
@@ -104,11 +127,15 @@ fun SeatTeachOverlay(
             Spacer(Modifier.height(8.dp))
             Text("The seat now", color = BrandGold, fontWeight = FontWeight.Bold)
             SeatTeach.QUIET.forEach { TeachButton(it, tap) }
+            // ISSUE-DEC10.2-O230: the answer to a tap in sight of the buttons; the full list stays below.
+            val latest = seatTeachLatestAnswer(answers, tapped = taps.isNotEmpty())
+            Text(latest, color = if (answers.isEmpty()) Slate500 else StatusGreen, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
             Text("Learning", color = BrandGold, fontWeight = FontWeight.Bold)
             Text(SEAT_RETRAIN_NOTE, color = Slate500, fontSize = 11.sp)
             CommandButton("Retrain from the taught examples") { command(SeatRetraining.RETRAIN) }
             CommandButton("Undo the last retrain") { command(SeatRetraining.UNDO) }
+            CommandButton("Clear all taught examples") { confirmingClear = true }
             commandState?.let { Text(it, color = if (it.startsWith("not sent")) StatusRed else Slate500, fontSize = 12.sp) }
             Spacer(Modifier.height(12.dp))
             Text("Sensor's answers", color = BrandGold, fontWeight = FontWeight.Bold)
@@ -145,5 +172,10 @@ private fun TeachButton(label: MotionLabel, onTap: (MotionLabel) -> Unit) {
 private fun CommandButton(text: String, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) { Text(text, color = BrandGold) }
 }
+
+/** The line under the teach buttons: the newest of [answers] (newest first), else what to expect. */
+internal fun seatTeachLatestAnswer(answers: List<EventEntry>, tapped: Boolean): String =
+    answers.firstOrNull()?.let { "Latest answer: ${clock(it.timestampMs)}  ${it.message}" }
+        ?: if (tapped) SEAT_TEACH_NO_ANSWER else "Latest answer: none yet."
 
 private fun clock(ms: Long): String = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(ms))

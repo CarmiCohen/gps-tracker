@@ -167,6 +167,8 @@ class SeatTeacher(
     private val rows = ArrayDeque<FeatureSample>()
     private val taps = ArrayList<Tap>()
     private val spans = ArrayDeque<Span>()
+    /** Found examples settled within [keepMs]: a repeated tap on the same movement is not a second example. */
+    private val recent = ArrayDeque<TaughtExample>()
     private var holdUntilMs = Long.MIN_VALUE
     /** When the present hold began: a closed page or a lapsed hold starts a new one at the next `open`. */
     private var holdStartMs = Long.MIN_VALUE
@@ -226,16 +228,23 @@ class SeatTeacher(
         rows.addLast(row)
         while (rows.first().timeMs <= row.timeMs - keepMs) rows.removeFirst()
         while (spans.isNotEmpty() && spans.first().endMs <= row.timeMs - keepMs) spans.removeFirst()
+        while (recent.isNotEmpty() && recent.first().endMs <= row.timeMs - keepMs) recent.removeFirst()
         if (taps.isEmpty()) return emptyList()
         val settled = ArrayList<TaughtExample>()
         val iterator = taps.iterator()
         while (iterator.hasNext()) {
             val example = settle(iterator.next(), row.timeMs) ?: continue
-            settled += example
             iterator.remove()
+            if (example.found && recent.any { it.isSameMovement(example) }) continue
+            if (example.found) recent.addLast(example)
+            settled += example
         }
         return settled
     }
+
+    /** ISSUE-DEC10.2-O229: the same label on overlapping stretches is one movement tapped twice. */
+    private fun TaughtExample.isSameMovement(other: TaughtExample): Boolean =
+        placementId == other.placementId && label == other.label && startMs < other.endMs && other.startMs < endMs
 
     /** The tap's example, or null while the rows after it are still to come. */
     private fun settle(tap: Tap, newestMs: Long): TaughtExample? {
@@ -364,6 +373,14 @@ class SeatTeachStore(private val file: File, private val maxBytes: Long = MAX_BY
         val target = read.lastOrNull { it.id == eventId } ?: return null
         lines.rewrite(read.filter { it.id != eventId }.map(::encode))
         return target.toExample()?.let { target.wallMs to it }
+    }
+
+    /** Deletes every kept example (ISSUE-DEC9.6-O221); returns how many there were. */
+    @Synchronized
+    fun clear(): Int {
+        val count = readLines().size
+        lines.rewrite(emptyList())
+        return count
     }
 
     /** Every kept example with its event id and wall time, oldest first; a line cut short by a crash is skipped. */

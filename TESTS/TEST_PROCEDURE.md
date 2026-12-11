@@ -1454,8 +1454,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **289.1 Unit:** `MotionSentinelTest`, `SettingsWireTest`, `SettingsSenderTest`, `SensorSettingsFileTest`, `SensorBehaviourStoreTest`, `DriveWatchTest`.
 *   **289.2 Phones (Sensor and Monitor Dec10.0):** SEAT PLACEMENT lists each placement with TEACH, EDIT, DELETE and no LEARN or examples line; a sit on the chair still alerts by the fixed rule (`Sit alert (checking): first move down ...`); the teach page still holds sit and vibration alerts while open. The after-drive question ends `The chosen placement tells the Sensor which seat it is in.`
 
+## Chapter 290 - Teach Fixes, The Seat's Lean, Back-Dated Events (Dec10.3)
+**Status: PENDING** - 290.1 unit passed; 290.2 on the phones (ISSUE-DEC10.2-O228, O229, O230, ISSUE-DEC9.6-O219, O221, O223)
+*   **290.1 Unit:** `SeatedRestTest`, `MotionSentinelTest`, `SeatTeachTest`, `SeatTeachLatestAnswerTest`, `SeatRetrainingTest`, `SeatVerdictTest`, `SeatPositionTest`, `EventLogTest`, `SensorEventsWireTest`.
+*   **290.2 Phones (Sensor and Monitor Dec10.3, the A15 on the chair's frame):** (1) teach page: a tap's answer shows as `Latest answer: ...` under the buttons; two quick `Stand up` taps on one stand-up give one `Taught:` answer. (2) After a taught sit that leans the frame (`logcat -s REV_SeatTeach`: `seated tilt: N deg, learned from M taught examples`), sitting again raises no `new resting position` tilt alarm; the phone moved by hand further than the learned limit while seated still does. (3) `Clear all taught examples`, confirm: `Examples cleared: N deleted; ...`, the earlier answers show `Example cleared with all the others`, `seated tilt: 5.0 deg, fixed`; `cmd=unload` then Undo on the teach page: `Undo refused: no previous model`. (4) With a model whose position the phone has left (`phone moved` once), Retrain: no second `phone moved` event. (5) Monitor offline (airplane mode, Wi-Fi off) for a few minutes while a seat span or a taught answer is recorded on the Sensor, then online: the event appears in the Monitor's list (`REV_MonitorService` `Sensor events missed: asked for those after ...`).
+
 ---
-**Active Testing Chapters: 272 of 289**
+**Active Testing Chapters: 273 of 290**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160, 260, 261, 262 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

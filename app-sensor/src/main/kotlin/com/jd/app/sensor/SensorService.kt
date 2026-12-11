@@ -231,6 +231,7 @@ class SensorService : Service(), SensorEventListener {
                 "unload" -> unloadSeatModel()
                 SeatRetraining.RETRAIN -> { retrainSeatModel(); "retraining; the answer comes as a Retrain event (logcat -s REV_SeatRetrain)" }
                 SeatRetraining.UNDO -> seatModelCommands.undo()
+                SeatRetraining.CLEAR -> clearSeatExamples()
                 else -> "error: unknown command"
             }
             SystemLogger.i("DemoRecorder", result)
@@ -261,6 +262,9 @@ class SensorService : Service(), SensorEventListener {
     // judged against the decoder's tracked calm when a model runs (ISSUE-DEC9.7-O227).
     private val seatTeacher = SeatTeacher(calm = { liveSeat?.calm?.reference() })
     private val seatTeachStore by lazy { SeatTeachStore(File(File(getExternalFilesDir(null) ?: filesDir, "models"), SeatTeachStore.FILE_NAME)) }
+    // The loaded model's recorded position, for the seated tilt (ISSUE-DEC10.2-O228).
+    @Volatile private var seatPosition: SeatPosition? = null
+    private val seatedRestLock = Any()
     // Whether the phone still lies where the seat's examples were recorded; the live rows' tilt is measured from there.
     @Volatile private var positionWatch: PositionWatch? = null
     private val seatModelFile by lazy { File(File(getExternalFilesDir(null) ?: filesDir, "models"), SEAT_MODEL_FILE) }
@@ -311,8 +315,13 @@ class SensorService : Service(), SensorEventListener {
         // Without a recorded position the tilt is measured from the next row: a move from where the phone lies now.
         liveSeatFeatures.clear()
         position?.let { liveSeatFeatures.setReference(it.gravity) }
-        positionWatch = PositionWatch(position?.limitDegrees ?: SeatPosition.MIN_LIMIT_DEGREES)
+        val watch = PositionWatch.forModel(position, seatPosition, positionWatch)
+        // A phone already moved stays paused under the new model, without a second report (ISSUE-DEC9.6-O223).
+        if (watch.moved) decoder.pause()
+        positionWatch = watch
         liveSeat = decoder
+        seatPosition = position
+        serviceScope.launch(Dispatchers.IO) { refreshSeatedRest() }
         liveSeatJob = serviceScope.launch(Dispatchers.IO) {
             while (isActive) {
                 delay(LIVE_SEAT_STEP_MS)
@@ -355,6 +364,7 @@ class SensorService : Service(), SensorEventListener {
                 when (request.command) {
                     SeatRetraining.RETRAIN -> retrainSeatModel()
                     SeatRetraining.UNDO -> serviceScope.launch(Dispatchers.IO) { seatModelCommands.undo() }
+                    SeatRetraining.CLEAR -> serviceScope.launch(Dispatchers.IO) { clearSeatExamples() }
                 }
                 SystemLogger.i("SeatTeach", when {
                     request.command != null -> "command ${request.command}, placement ${request.placementId}"
@@ -373,6 +383,7 @@ class SensorService : Service(), SensorEventListener {
                 serviceScope.launch(Dispatchers.IO) {
                     try {
                         SystemLogger.i("SeatVerdict", seatVerdicts.handle(request, liveSeat))
+                        refreshSeatedRest()
                     } catch (e: Exception) {
                         SystemLogger.e("SeatVerdict", "verdict on ${request.eventId} failed: ${e.message}")
                     }
@@ -393,6 +404,7 @@ class SensorService : Service(), SensorEventListener {
             SystemLogger.i("SeatTeach", message)
             val id = eventLog.record(EventLevel.INFO, message, SeatTeach.kind(example.label), atMs = wallMs)
             seatTeachStore.add(id, wallMs, example)
+            refreshSeatedRest()
         }
     }
 
@@ -428,21 +440,51 @@ class SensorService : Service(), SensorEventListener {
         }
     }
 
-    /** Stops the decoder and deletes the model, so the next service start does not load it again. */
+    /** Stops the decoder and deletes the model and the one before it, so neither a restart nor an undo brings one back. */
     private fun unloadSeatModel(): String = synchronized(liveSeatLock) {
         liveSeatJob?.cancel()
         liveSeatJob = null
         liveSeat = null
         positionWatch = null
-        seatModelFile.delete()
+        seatPosition = null
+        seatModelHistory.deleteAll()
+        serviceScope.launch(Dispatchers.IO) { refreshSeatedRest() }
         "model unloaded".also { SystemLogger.i("SeatLive", it) }
+    }
+
+    /**
+     * Deletes every taught and judged example (ISSUE-DEC9.6-O221), answered as an event the Monitors read as the end of
+     * each earlier example. Reads and writes files: not on the main thread.
+     */
+    private fun clearSeatExamples(): String {
+        val message = SeatVerdict.clearedMessage(seatTeachStore.clear())
+        eventLog.record(EventLevel.INFO, message, SeatVerdict.CLEARED_KIND)
+        SystemLogger.i("SeatTeach", message)
+        refreshSeatedRest()
+        return message
     }
 
     /** A model left on the phone runs again after a restart, the seat's state unknown until a label tells it. */
     private fun setupLiveSeat() {
         serviceScope.launch(Dispatchers.IO) {
-            if (seatModelFile.isFile) loadSeatModel(null)
+            if (seatModelFile.isFile) loadSeatModel(null) else refreshSeatedRest()
         }
+    }
+
+    /**
+     * The seated tilt judged by the seat (ISSUE-DEC10.2-O228): its model's position and its taught or judged examples.
+     * Reads the examples' file: not on the main thread. Each change of either calls it again.
+     */
+    private fun refreshSeatedRest() = synchronized(seatedRestLock) {
+        val examples = try {
+            seatTeachStore.all().map { it.third }
+        } catch (e: Exception) {
+            SystemLogger.e("SeatTeach", "seated tilt: examples not read: ${e.message}")
+            emptyList()
+        }
+        val rest = SeatedRest.of(seatPosition, examples)
+        motionSentinel.seatedRest = rest
+        SystemLogger.i("SeatTeach", "seated tilt: ${rest.describe()}")
     }
 
     private fun sayStopWord(cause: SilenceCause) {

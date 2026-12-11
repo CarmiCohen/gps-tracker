@@ -58,7 +58,7 @@ import kotlin.math.sqrt
  *   occupied movement stays within a fixed envelope: vibration counts only hits over [SIT_JOLT_MAX_MS2], the
  *   accelerometer lift (weak evidence under a cushion: 146 and 48 cm of false lift, Nov26.1) is only noted, and a sit's
  *   or stand-up's own vibration alert is dropped (held while the sit check is open). What no seat explains still alarms:
- *   a tilt over the limit, the phone resting [SIT_PERIOD_NEW_REST_DEG] or more away from where it lay before the sit,
+ *   a tilt over the limit, the phone resting further than the seat leans ([seatedRest]) from where it lay before the sit,
  *   and the barometer's lift.
  *
  * Times are monotonic milliseconds (sensor event time). Not thread-safe: one sensor thread owns it; [gravity],
@@ -98,6 +98,9 @@ class MotionSentinel(
         var standUpMs: Long? = null // The stand-up that may end the period, while no movement follows.
         var standUpEndMs = 0L
     }
+
+    /** How far the phone may rest from where it lay before the sit while seated, judged by the seat (ISSUE-DEC10.2-O228). */
+    @Volatile var seatedRest: SeatedRest = SeatedRest.FIXED
 
     /** The tilt that alerts, from the Monitor's `Tilt Sensitivity Threshold` slider (ISSUE-NOV10.8-O83). */
     @Volatile var tiltThresholdDegrees: Double = tiltThresholdForSensitivity(DEFAULT_TILT_SENSITIVITY)
@@ -466,9 +469,9 @@ class MotionSentinel(
 
         val angle = angleDegrees(gx, gy, gz, refX, refY, refZ)
         tiltDegrees = angle
-        if (sitPeriod != null && hasRested && angle >= SIT_PERIOD_NEW_REST_DEG) {
-            // Sitting moves the phone a few degrees at most; resting further away it was found and moved (ISSUE-NOV25.23-O155).
-            return disarm(nowMs, Alert(Kind.TILT, "new resting position, ${"%.1f".format(java.util.Locale.US, angle)} deg from before the sit (limit ${SIT_PERIOD_NEW_REST_DEG.toInt()} deg while seated)"))
+        if (sitPeriod != null && hasRested) {
+            // A sitter leans the seat; resting further than the seat leans, the phone was found and moved (ISSUE-NOV25.23-O155, ISSUE-DEC10.2-O228).
+            seatedRest.judge(gx, gy, gz, refX, refY, refZ)?.let { return disarm(nowMs, Alert(Kind.TILT, it)) }
         }
         if (angle >= tiltThresholdDegrees) {
             val since = tiltSinceMs ?: nowMs.also { tiltSinceMs = it }
@@ -774,8 +777,8 @@ const val SIT_STOOD_UP_EMPTY_MS = 2 * 60_000L
 const val SIT_QUIET_END_MS = 15 * 60_000L
 
 /**
- * Inside a sitting period the phone resting this far (degrees) from where it lay before the sit alarms as a tilt
- * (ISSUE-NOV25.23-O155): sits and stand-ups tipped the A15 under a cushion 0.1 to 2.8 degrees (Nov25.23, Nov26.3).
+ * Inside a sitting period, with no seat evidence ([SeatedRest]), the phone resting this far (degrees) from where it lay
+ * before the sit alarms as a tilt (ISSUE-NOV25.23-O155); also the least a seat's learned limit may be.
  */
 const val SIT_PERIOD_NEW_REST_DEG = 5.0
 

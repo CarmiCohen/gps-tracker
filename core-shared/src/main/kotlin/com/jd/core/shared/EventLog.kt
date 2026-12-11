@@ -34,7 +34,8 @@ enum class EventLevel { ALARM, WARNING, INFO, DETAIL }
  * a re-paired Monitor can tell the Sensors apart; null for a phone's own events and for Sensor events received before.
  * [kind] is the violation type of a Sensor alarm (ISSUE-NOV23.4-O139), so a Monitor can tell which of its own alarms
  * answered it, or one of the event kinds below (SIMP-NOV23.4-S1, Nov23.9); null for any other event and for a Sensor
- * before Nov23.4.
+ * before Nov23.4. [recordedMs] is when an event dated back ([timestampMs] earlier: a seat span at its start, a taught
+ * tap, a past event) was recorded on its phone, null when recorded at its date (ISSUE-DEC9.6-O219).
  */
 @Serializable
 data class EventEntry(
@@ -44,8 +45,12 @@ data class EventEntry(
     val level: EventLevel,
     val message: String,
     val trackerId: String? = null,
-    val kind: String? = null
-)
+    val kind: String? = null,
+    val recordedMs: Long? = null
+) {
+    /** The order a phone recorded its events in, which the Monitor's catch-up follows ([PeerEventCatchUp]). */
+    val recordedAtMs: Long get() = recordedMs ?: timestampMs
+}
 
 /**
  * The start of the Sensor's service start and stop events (ISSUE-NOV15.4-O98); the Graphs read them to explain a gap in
@@ -148,26 +153,28 @@ fun List<EventEntry>.forPeer(): List<EventEntry> =
  * them (ISSUE-NOV15.4-O98 part 4); 0 when none is left out.
  */
 fun List<EventEntry>.newestForPeer(): PeerEvents {
-    val peer = forPeer()
+    val peer = forPeer().sortedBy { it.recordedAtMs }
     val sent = peer.takeLast(EventLog.PEER_EVENTS_SENT)
-    return PeerEvents(peer.getOrNull(peer.size - sent.size - 1)?.timestampMs ?: 0L, sent)
+    return PeerEvents(peer.getOrNull(peer.size - sent.size - 1)?.recordedAtMs ?: 0L, sent)
 }
 
 /**
- * The answer to a Monitor's request for the peer events newer than [afterMs] (ISSUE-NOV15.4-O98 part 4): oldest first,
- * [EventLog.PEER_EVENTS_SENT] a message, each chunk complete after the previous one's newest, so an answer cut short
- * still leaves the Monitor without holes.
+ * The answer to a Monitor's request for the peer events recorded after [afterMs] (ISSUE-NOV15.4-O98 part 4): in the
+ * order recorded, [EventLog.PEER_EVENTS_SENT] a message, each chunk complete after the previous one's newest, so an
+ * answer cut short still leaves the Monitor without holes. Recorded, not dated: an event dated back is still sent
+ * (ISSUE-DEC9.6-O219).
  */
 fun List<EventEntry>.peerEventsAfter(afterMs: Long): List<PeerEvents> {
     var after = afterMs
-    return forPeer().filter { it.timestampMs > afterMs }.chunked(EventLog.PEER_EVENTS_SENT).map { chunk ->
-        PeerEvents(after, chunk).also { after = chunk.last().timestampMs }
+    return forPeer().filter { it.recordedAtMs > afterMs }.sortedBy { it.recordedAtMs }.chunked(EventLog.PEER_EVENTS_SENT).map { chunk ->
+        PeerEvents(after, chunk).also { after = chunk.last().recordedAtMs }
     }
 }
 
 /**
  * The Monitor's side of the Sensor events' catch-up (ISSUE-NOV15.4-O98 part 4). It holds [syncedMs], the time up to
- * which it has every peer event of the Sensor, on the Sensor's clock: at start, the newest Sensor event it keeps. A
+ * which it has every peer event of the Sensor, on the Sensor's clock and in the order the Sensor recorded them
+ * ([EventEntry.recordedAtMs], ISSUE-DEC9.6-O219): at start, the last recorded Sensor event it keeps. A
  * batch complete after a time not later than that moves it on; one complete only after a later time shows a hole, and
  * [received] returns the time to ask the Sensor for the events after, at most once per [RETRY_MS], so the live batches
  * that arrive while an answer comes in do not ask again.
@@ -179,7 +186,7 @@ class PeerEventCatchUp(private var syncedMs: Long, private val clock: () -> Long
         val completeAfterMs = batch.completeAfterMs ?: return null
         if (batch.events.isEmpty()) return null
         if (completeAfterMs <= syncedMs) {
-            syncedMs = maxOf(syncedMs, batch.events.maxOf { it.timestampMs })
+            syncedMs = maxOf(syncedMs, batch.events.maxOf { it.recordedAtMs })
             return null
         }
         val nowMs = clock()
@@ -191,9 +198,9 @@ class PeerEventCatchUp(private var syncedMs: Long, private val clock: () -> Long
     companion object {
         const val RETRY_MS = 30_000L
 
-        /** Where a Monitor keeping [events] starts for the Sensor [trackerId]: its newest event, or 0 for all. */
+        /** Where a Monitor keeping [events] starts for the Sensor [trackerId]: its last recorded event, or 0 for all. */
         fun syncedFrom(events: List<EventEntry>, trackerId: String): Long =
-            events.lastOrNull { it.source == EventSource.SENSOR && it.trackerId == trackerId }?.timestampMs ?: 0L
+            events.filter { it.source == EventSource.SENSOR && it.trackerId == trackerId }.maxOfOrNull { it.recordedAtMs } ?: 0L
     }
 }
 
@@ -241,9 +248,10 @@ class EventLog(
      * name it (the seat decoder's spans).
      */
     fun record(level: EventLevel, message: String, kind: String? = null, atMs: Long? = null): String {
-        val now = atMs ?: clock()
+        val recorded = clock()
+        val now = atMs ?: recorded
         SystemLogger.log(if (level == EventLevel.ALARM || level == EventLevel.WARNING) "W" else "I", "Event", message)
-        val entry = EventEntry(newId(now), now, source, level, message, kind = kind)
+        val entry = EventEntry(newId(now), now, source, level, message, kind = kind, recordedMs = recorded.takeIf { it != now })
         scope.launch { add(listOf(entry)) }
         return entry.id
     }
@@ -258,7 +266,8 @@ class EventLog(
                 .onFailure { SystemLogger.w("Event", "Past event not decided: ${it.message}") }
                 .getOrNull() ?: return@launch
             SystemLogger.log(if (event.level == EventLevel.ALARM || event.level == EventLevel.WARNING) "W" else "I", "Event", event.message)
-            add(listOf(EventEntry(newId(event.timestampMs), event.timestampMs, source, event.level, event.message, kind = event.kind)))
+            val recorded = clock()
+            add(listOf(EventEntry(newId(event.timestampMs), event.timestampMs, source, event.level, event.message, kind = event.kind, recordedMs = recorded.takeIf { it != event.timestampMs })))
         }
     }
 

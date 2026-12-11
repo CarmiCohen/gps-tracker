@@ -1,16 +1,19 @@
 # Pushes the seat's models (RECORDINGS\seat_model.json, written by evaluate_recordings.ps1) to the Sensor phone and
 # starts its live decoder (ISSUE-DEC1.6-O188). The annotated takes (RECORDINGS\*.csv) go along to models/takes, so the
 # Sensor checks a model retrained from the taught examples against them before using it.
-# Usage: .\TESTS\push_seat_model.ps1 [-Seat empty|occupied|unknown] [-Serial R58X40GV2AR]
+# Usage: .\TESTS\push_seat_model.ps1 [-Seat empty|occupied|unknown] [-ClearExamples] [-Serial R58X40GV2AR]
 # -Seat: the seat's state now; unknown waits for the first label that tells it.
+# -ClearExamples: the seat was re-recorded, so the examples taught or judged before no longer fit: delete them all.
 # Watch it: adb -s R58X40GV2AR logcat -s REV_SeatLive REV_SeatRetrain
 # Later, on the same broadcast (adb shell am broadcast -a com.jd.app.sensor.DEMO_RECORD -p com.jd.app.sensor ...):
 #   --es cmd seat --es seat empty     set the seat's state (without --es seat: read it)
 #   --es cmd retrain                  retrain from the taught examples (also on the Monitor's teach page)
 #   --es cmd undo                     back to the model before the last retrain (a second undo redoes)
-#   --es cmd unload                   stop the decoder and delete the model
+#   --es cmd clear                    delete every taught and judged example (also on the Monitor's teach page)
+#   --es cmd unload                   stop the decoder and delete the model and the one before it
 param(
     [ValidateSet('empty', 'occupied', 'unknown')][string]$Seat = 'unknown',
+    [switch]$ClearExamples,
     [string]$Serial = 'R58X40GV2AR'
 )
 $ErrorActionPreference = 'Stop'
@@ -31,6 +34,7 @@ if ($dump -notmatch 'versionCode=(\d+)') { throw "The Sensor ($pkg) is not insta
 $code = [int]$Matches[1]
 $versionName = if ($dump -match 'versionName=(\S+)') { $Matches[1] } else { '?' }
 if ($code -lt $minSensorCode) { throw "The Sensor on $Serial is $versionName (code $code); install Dec9.8 or later (code $minSensorCode) first." }
+if ($ClearExamples -and $code -lt 308) { throw "-ClearExamples needs Sensor Dec10.3 or later (code 308); $Serial has $versionName (code $code)." }
 
 $remoteDir = "/sdcard/Android/data/$pkg/files/models"
 adb -s $Serial shell mkdir -p $remoteDir | Out-Null
@@ -51,4 +55,9 @@ $out = adb -s $Serial shell am broadcast -a $action -p $pkg --es cmd model --es 
 if ($out -notmatch 'data="([^"]*)"') { throw "No answer from the Sensor (is its service running?):`n$out" }
 $answer = $Matches[1]
 if ($answer -notmatch '^model loaded') { throw $answer }
+if ($ClearExamples) {
+    $out = adb -s $Serial shell am broadcast -a $action -p $pkg --es cmd clear 2>&1 | Out-String
+    if ($out -notmatch 'data="([^"]*)"') { throw "No answer to clear from the Sensor:`n$out" }
+    Write-Host $Matches[1]
+}
 Write-Host "$answer; $($takes.Count) takes pushed for retraining checks; watch with: adb -s $Serial logcat -s REV_SeatLive REV_SeatRetrain"

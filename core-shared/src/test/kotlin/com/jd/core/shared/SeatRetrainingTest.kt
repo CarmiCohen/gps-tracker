@@ -137,6 +137,20 @@ class SeatRetrainingTest {
         assertEquals(listOf("seat_model.json"), dir.listFiles()!!.map { it.name })
     }
 
+    /** ISSUE-DEC9.6-O221: an unload deletes both models, so a later undo brings none back. */
+    @Test
+    fun `deleting all leaves nothing to undo or revert`() {
+        val dir = folder.newFolder("models")
+        val history = SeatModelHistory(dir.resolve("seat_model.json"), dir.resolve(SeatRetraining.PREVIOUS_MODEL_FILE))
+        history.install("A")
+        history.install("B")
+        history.deleteAll()
+        assertNull(history.currentText())
+        assertFalse(history.undo())
+        assertFalse(history.revertInstall())
+        assertTrue(dir.listFiles()!!.isEmpty())
+    }
+
     /** Dec9.6 bug 3: a model that fails to load must not push the true previous model out of the undo slot. */
     @Test
     fun `reverting an install puts both files back as they were`() {

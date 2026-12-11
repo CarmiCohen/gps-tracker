@@ -20,6 +20,8 @@ object SeatRetraining {
     /** The Monitor's teach-page commands ([SeatTeachRequest.command]). */
     const val RETRAIN = "retrain"
     const val UNDO = "undo"
+    /** Deletes every taught and judged example (ISSUE-DEC9.6-O221): a re-recorded seat starts afresh. */
+    const val CLEAR = "clear"
 
     /** The annotated takes in [dir] (`*.csv`, by name); a malformed one throws [IllegalArgumentException]. */
     fun loadTakes(dir: File): List<MotionRecording> =
@@ -132,6 +134,14 @@ class SeatModelHistory(private val current: File, private val previous: File) {
         write(current, before)
         if (now != null) write(previous, now) else previous.delete()
         return true
+    }
+
+    /** Deletes the model in use and the previous one (ISSUE-DEC9.6-O221): after an unload no undo brings one back. */
+    @Synchronized
+    fun deleteAll() {
+        beforeInstall = null
+        current.delete()
+        previous.delete()
     }
 
     private fun write(file: File, text: String) {
