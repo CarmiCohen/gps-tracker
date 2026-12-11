@@ -1,0 +1,23 @@
+33 minutes, 2026-12-10 13:28 to 2026-12-10 14:00
+Seat states: none 33
+
+hour  minutes  energy p10/p50/p90 (m/s2)   vibration p10/p50/p90 (m/s2)  tilt p50/p90 (deg)
+13         32  0.0492/0.0641/0.0811        0.0430/0.0579/0.0745        0.029/0.054
+14          1  0.0499/0.0645/0.0823        0.0437/0.0584/0.0759        0.029/0.052
+
+Strongest vibration minutes (p90), with the minute's energy and tilt p90 and the seat state:
+2026-12-10 13:53  vibration 0.8294  energy 1.7931  tilt 2.417  none
+2026-12-10 13:34  vibration 0.6881  energy 0.8847  tilt 0.332  none
+2026-12-10 13:49  vibration 0.5190  energy 0.6898  tilt 0.197  none
+2026-12-10 13:54  vibration 0.3466  energy 0.5014  tilt 0.499  none
+2026-12-10 13:31  vibration 0.1054  energy 0.1120  tilt 0.060  none
+2026-12-10 13:35  vibration 0.0839  energy 0.0895  tilt 0.052  none
+2026-12-10 13:37  vibration 0.0834  energy 0.0888  tilt 0.052  none
+2026-12-10 13:38  vibration 0.0833  energy 0.0875  tilt 0.053  none
+2026-12-10 13:43  vibration 0.0819  energy 0.0870  tilt 0.063  none
+2026-12-10 13:39  vibration 0.0818  energy 0.0873  tilt 0.055  none
+2026-12-10 13:30  vibration 0.0789  energy 0.0853  tilt 0.052  none
+2026-12-10 13:36  vibration 0.0768  energy 0.0820  tilt 0.053  none
+2026-12-10 13:28  vibration 0.0763  energy 0.0831  tilt 0.055  none
+2026-12-10 13:50  vibration 0.0760  energy 0.0833  tilt 0.053  none
+2026-12-10 13:58  vibration 0.0760  energy 0.0820  tilt 0.053  none
