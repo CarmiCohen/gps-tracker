@@ -4,7 +4,7 @@
 
 ## Standing Decisions
 - **User decisions**: sit detection by a developed recognition algorithm (O188's profiles), no more `SIT_*` tuning (2026-12-01); O181 tuning stops, the NoiseLab tool replaces it (2026-12-01); Rule 17; `//` = continue; O112 waits for the user's false-alarm notes; O122 last; vibration 4 hits in 10 s; noise 2 s within 3 s; MOVING by GPS only; device tests one step at a time, answered by `//`.
-- **Wire**: install both apps at Nov23.4 or later together; newer fields (`placeId`, the rows' `seated`, `sitFor`, `sitAgo`) are ignored by older apps; since Dec10.0 the LEARN round's `sit_learn` and `sit_examples` are ignored by newer ones; since Dec10.3 the events' `r` (recorded time) drives the Monitor's catch-up: Sensor and Monitor Dec10.3 together.
+- **Wire**: install both apps at Nov23.4 or later together; newer fields (`placeId`, the rows' `seated`, `sitFor`, `sitAgo`) are ignored by older apps; since Dec10.3 the events' `r` (recorded time) drives the Monitor's catch-up: Sensor and Monitor Dec10.3 together.
 
 ## Work Queue
 

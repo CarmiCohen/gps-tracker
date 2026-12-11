@@ -113,15 +113,6 @@ class SettingsWireTest {
         assertNull("A verdict without its event", SettingsWire.decode(JSONObject().put("type", SeatVerdictWire.TYPE).put("req", "{}")))
     }
 
-    /** ISSUE-DEC1.6-O188: the LEARN round is retired; an older Monitor's request or Sensor's examples are ignored. */
-    @Test
-    fun `the retired LEARN round's messages read as nothing`() {
-        val learn = JSONObject().put("type", "sit_learn").put("id", "T").put("req", """{"placementId":7,"label":"SIT"}""")
-        assertNull(SettingsWire.decode(relayed(learn)))
-        val examples = JSONObject().put("type", "sit_examples").put("id", "T").put("report", """{"phoneModel":"SM-A155F","hasBarometer":false}""")
-        assertNull(SettingsWire.decode(relayed(examples)))
-    }
-
     @Test
     fun `the type names are distinct`() {
         val types = listOf(

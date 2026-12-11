@@ -31,7 +31,7 @@ class SensorDataStore(context: Context) {
     } else context
 
     private val dataStore = PreferenceDataStoreFactory.create(
-        migrations = listOf(RemoveSirenTypeMigration, LegacyAlertSettingsMigration, RemoveSitExamplesMigration),
+        migrations = listOf(RemoveSirenTypeMigration, LegacyAlertSettingsMigration),
         // ISSUE-NOV10.8-O80 part 2: in files/datastore so Auto Backup copies it; moved once from no_backup.
         produceFile = {
             BackupStoreFile.moveIfNeeded(
@@ -157,18 +157,6 @@ internal val HOME_BREACHED_KEY = booleanPreferencesKey("home_breached")
 /** Where [SensorDataStore.sensorBehaviour] is stored. */
 internal val SENSOR_BEHAVIOUR_KEY = stringPreferencesKey("sensor_behaviour_json")
 
-/** Where the retired LEARN round kept its sit examples, removed by [RemoveSitExamplesMigration]. */
-internal val LEGACY_SIT_EXAMPLES_KEY = stringPreferencesKey("sit_examples_json")
-
-/** Removes [LEGACY_SIT_EXAMPLES_KEY] once, on the first read: TEACH is the one learning system (ISSUE-DEC1.6-O188). */
-internal object RemoveSitExamplesMigration : DataMigration<Preferences> {
-    override suspend fun shouldMigrate(currentData: Preferences): Boolean = LEGACY_SIT_EXAMPLES_KEY in currentData
-
-    override suspend fun migrate(currentData: Preferences): Preferences =
-        currentData.toMutablePreferences().apply { remove(LEGACY_SIT_EXAMPLES_KEY) }.toPreferences()
-
-    override suspend fun cleanUp() = Unit
-}
 
 internal fun decodeSensorBehaviour(json: String?): SensorBehaviour =
     json?.let { runCatching { Json.decodeFromString<SensorBehaviour>(it) }.getOrNull() } ?: SensorBehaviour()

@@ -33,15 +33,6 @@ class SensorSettingsFileTest {
         assertEquals(file, readSensorSettings(ByteArrayInputStream(bytes)))
     }
 
-    /** ISSUE-DEC1.6-O188: a file from before Dec10.0 still holds the retired LEARN round's examples; it reads without them. */
-    @Test
-    fun aFileWithTheRetiredSitExamplesStillReads() {
-        val bytes = ByteArrayOutputStream().also { writeSensorSettings(file, it) }.toByteArray()
-        val old = String(bytes).trimEnd().removeSuffix("}") +
-            ""","sitExamples":{"placements":[{"placementId":7,"phoneModel":"SM-A155F","hasBarometer":false,"examples":[]}]}}"""
-        assertEquals(file, readSensorSettings(ByteArrayInputStream(old.toByteArray())))
-    }
-
     @Test
     fun importedAtOnceTheNumberingContinuesAboveTheExportedNumber() {
         assertEquals(500_000L + SEQUENCE_FLOOR_MARGIN, file.sequenceFloor(nowMs = file.exportedAtMs))

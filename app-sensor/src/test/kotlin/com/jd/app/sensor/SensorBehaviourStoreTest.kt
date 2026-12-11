@@ -84,17 +84,6 @@ class SensorBehaviourStoreTest {
         assertEquals("A placement survives the store", car, decodeSensorBehaviour(Json.encodeToString(car)))
     }
 
-    /** ISSUE-DEC1.6-O188: TEACH is the one learning system; the retired LEARN round's examples are removed once. */
-    @Test
-    fun theRetiredSitExamplesAreRemovedAndTheRestKept() = runBlocking {
-        val stored = preferencesOf(LEGACY_SIT_EXAMPLES_KEY to """{"placements":[]}""", relayUrlKey to "wss://relay.example")
-        assertTrue(RemoveSitExamplesMigration.shouldMigrate(stored))
-        val migrated = RemoveSitExamplesMigration.migrate(stored)
-        assertFalse(LEGACY_SIT_EXAMPLES_KEY in migrated)
-        assertEquals("wss://relay.example", migrated[relayUrlKey])
-        assertFalse("Nothing left to remove", RemoveSitExamplesMigration.shouldMigrate(migrated))
-    }
-
     @Test
     fun noiseSwitchedOffOnTheMonitorIsNoFaultToWarnAbout() {
         assertFalse(MicrophoneState.TURNED_OFF.isNoiseDetectionOff)

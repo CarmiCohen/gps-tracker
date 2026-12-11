@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
  * Where the Sensor phone is hidden for sit detection (ISSUE-NOV26.0-O163 part 1): the key is where the phone is placed,
  * not where it is, so a car parked at home still uses its car seat placement (user 2026-11-26). The Monitor keeps the
  * list and the active one ([AlertSettings.seatPlacements], [AlertSettings.activePlacementId]); the Sensor receives
- * the active one in [SensorBehaviour.placement]. Learned examples per placement come with O163 part 2.
+ * the active one in [SensorBehaviour.placement].
  */
 @Serializable
 data class SeatPlacement(val id: Long, val name: String, val type: SeatType) {
