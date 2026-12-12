@@ -60,6 +60,9 @@ import kotlin.math.sqrt
  *   or stand-up's own vibration alert is dropped (held while the sit check is open). What no seat explains still alarms:
  *   a tilt over the limit, the phone resting further than the seat leans ([seatedRest]) from where it lay before the sit,
  *   and the barometer's lift.
+ * - **Seat decoder in charge** ([isSitDecided], ISSUE-DEC1.6-O188): a sit is handed over ([Alert.forDecoder]) instead
+ *   of opening the period, and a stand-up ends none; the decoder opens and ends the period ([openSitPeriod],
+ *   [endSitPeriod]). The quiet end ([SIT_QUIET_END_MS]) still holds, a guard against a stand-up the decoder missed.
  *
  * Times are monotonic milliseconds (sensor event time). Not thread-safe: one sensor thread owns it; [gravity],
  * [isArmed], and [isVibrationArmed] may be read from any thread. [onNote] gets two lines for each sit check with a
@@ -75,7 +78,53 @@ class MotionSentinel(
 
     enum class Kind { TILT, LIFT, VIBRATION, SIT }
 
-    data class Alert(val kind: Kind, val detail: String)
+    /**
+     * [forDecoder]: a sit seen while the seat decoder is in charge ([isSitDecided]): not an alert yet and no period
+     * opened; the decoder decides it ([SeatAlarmJudge]).
+     */
+    data class Alert(val kind: Kind, val detail: String, val forDecoder: SitCheck? = null)
+
+    /** A sit check's first motion and its verdict, this sentinel's times. */
+    data class SitCheck(val startMs: Long, val endMs: Long)
+
+    /**
+     * Whether the seat decoder is in charge of the sit (ISSUE-DEC1.6-O188): then a sit opens no period by itself and a
+     * stand-up does not end one; the decoder does both through [openSitPeriod] and [endSitPeriod]. Read on the motion
+     * thread at a sit check's verdict and while a stand-up waits.
+     */
+    @Volatile var isSitDecided: () -> Boolean = { false }
+
+    private sealed interface PeriodRequest {
+        data class Open(val atMs: Long) : PeriodRequest
+        data class End(val standUpMs: Long) : PeriodRequest
+    }
+
+    private val periodRequests = java.util.concurrent.ConcurrentLinkedQueue<PeriodRequest>()
+
+    /** The decoder's sit (ISSUE-DEC1.6-O188): a period opens at [atMs] on the next sample, unless one is open. Any thread. */
+    fun openSitPeriod(atMs: Long) {
+        periodRequests += PeriodRequest.Open(atMs)
+    }
+
+    /** The decoder's stand-up at [standUpMs]: the open period ends on the next sample, dated to it. Any thread. */
+    fun endSitPeriod(standUpMs: Long) {
+        periodRequests += PeriodRequest.End(standUpMs)
+    }
+
+    private fun applyPeriodRequests(nowMs: Long) {
+        while (true) {
+            when (val request = periodRequests.poll() ?: return) {
+                is PeriodRequest.Open -> if (isSitEnabled && sitPeriod == null) {
+                    sitPeriod = SitPeriod(minOf(request.atMs, nowMs))
+                    onNote("Sitting period opened by the seat decoder")
+                }
+                is PeriodRequest.End -> sitPeriod?.let { period ->
+                    onSitPeriod(SitPeriodEvent(SitPeriodEvent.Kind.ENDED_STOOD_UP, period.startMs, maxOf(request.standUpMs, period.startMs)))
+                    sitPeriod = null
+                }
+            }
+        }
+    }
 
     /**
      * False while the Monitor has `Sit / Seat Occupied Sensor` switched off: no sitting period, and a sit's vibration
@@ -187,6 +236,7 @@ class MotionSentinel(
      * or lift can end on the same sample, so both are returned.
      */
     fun onAccelerometer(x: Double, y: Double, z: Double, nowMs: Long): List<Alert> {
+        applyPeriodRequests(nowMs)
         if (lastSampleMs < 0) {
             gx = x; gy = y; gz = z
             lastSampleMs = nowMs
@@ -272,6 +322,8 @@ class MotionSentinel(
             period.isResolved = true
             onSitPeriod(SitPeriodEvent(SitPeriodEvent.Kind.UNCONFIRMED, period.startMs, nowMs))
         }
+        // The decoder ends a period it is in charge of; the fixed stand-up only while it is not (ISSUE-DEC1.6-O188).
+        if (period.standUpMs != null && isSitDecided()) period.standUpMs = null
         val standUpMs = period.standUpMs
         val end = when {
             standUpMs != null -> if (nowMs - period.standUpEndMs >= SIT_STOOD_UP_EMPTY_MS) SitPeriodEvent(SitPeriodEvent.Kind.ENDED_STOOD_UP, period.startMs, standUpMs) else null
@@ -389,6 +441,8 @@ class MotionSentinel(
             if (!isSitEnabled) return Alert(Kind.SIT, detail) // Not sent; no period (ISSUE-NOV25.23-O155).
             dropSitVibration("the jolts of a sit")
             if (period == null) {
+                // The decoder in charge decides it and opens the period (ISSUE-DEC1.6-O188).
+                if (isSitDecided()) return Alert(Kind.SIT, detail, SitCheck(start, nowMs))
                 // No disarm (ISSUE-NOV25.23-O155): tilt keeps the resting position from before the sit.
                 sitPeriod = SitPeriod(nowMs)
                 return Alert(Kind.SIT, detail)
@@ -399,6 +453,10 @@ class MotionSentinel(
         }
         if (rule == SitVerdict.STAND_UP && period != null) {
             dropSitVibration("the jolts of a stand-up")
+            if (isSitDecided()) {
+                onNote("Stand-up in the sitting period: the seat decoder decides its end: $detail")
+                return null
+            }
             onNote("Stand-up in the sitting period: it ends after ${SIT_STOOD_UP_EMPTY_MS / 60_000} min without movement: $detail")
             period.standUpMs = start
             period.standUpEndMs = nowMs

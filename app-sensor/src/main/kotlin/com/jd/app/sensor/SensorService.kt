@@ -97,7 +97,9 @@ class SensorService : Service(), SensorEventListener {
     // A sitting period's confirmation and end are INFO events, no alarm (ISSUE-NOV25.23-O155).
     private val motionSentinel = MotionSentinel(
         onNote = { SystemLogger.i("Motion", it) }, onSitPeriod = ::onSitPeriodEvent, onWindow = ::onStillnessWindow
-    )
+    ).apply { isSitDecided = ::isSeatDecoderInCharge }
+    // The sit alarm: the seat decoder's while it knows the seat, the fixed rules' otherwise (ISSUE-DEC1.6-O188).
+    private val seatAlarm = SeatAlarmJudge()
     private val seatedRows = SeatedRows() // The sitting period on the rows, its end with its length (ISSUE-NOV29.4-O173).
     // The phone's own ringing shakes it like a knock (ISSUE-NOV9.2-O62): vibration alerts pause while it rings.
     private var ownVibrationWatch: OwnVibrationWatch? = null
@@ -327,10 +329,14 @@ class SensorService : Service(), SensorEventListener {
                 delay(LIVE_SEAT_STEP_MS)
                 seatGraph.observe(SeatGraphState.of(decoder.paused, decoder.occupied), System.currentTimeMillis() - decoder.lagMs)
                 try {
-                    decoder.step().forEach { span ->
+                    val spans = decoder.step()
+                    spans.forEach { span ->
                         SystemLogger.i("SeatLive", span.describe(decoder.newestRowMs ?: span.endMs))
                         reportSeatSpan(span)
                     }
+                    val nowMs = decoder.newestRowMs ?: SystemClock.elapsedRealtime()
+                    val inCharge = !decoder.paused && decoder.occupied != null
+                    applySeatAlarm(seatAlarm.onStep(spans, decoder.provisional, nowMs, inCharge, motionSentinel.isSeated))
                 } catch (e: Exception) {
                     SystemLogger.e("SeatLive", "decoding failed: ${e.message}")
                 }
@@ -445,6 +451,7 @@ class SensorService : Service(), SensorEventListener {
         liveSeatJob?.cancel()
         liveSeatJob = null
         liveSeat = null
+        applySeatAlarm(seatAlarm.release())
         positionWatch = null
         seatPosition = null
         seatModelHistory.deleteAll()
@@ -1270,6 +1277,11 @@ class SensorService : Service(), SensorEventListener {
     }
 
     private fun onMotionAlert(alert: MotionSentinel.Alert) {
+        // A sit the decoder in charge decides (ISSUE-DEC1.6-O188): not an alert yet.
+        alert.forDecoder?.let { check ->
+            applySeatAlarm(seatAlarm.onFixedSit(check.startMs, check.endMs, alert.detail))
+            return
+        }
         // A teach page's demonstrations, made on purpose with the Monitor in hand (ISSUE-DEC1.6-O188).
         val isRoundOwn = alert.kind == MotionSentinel.Kind.SIT || alert.kind == MotionSentinel.Kind.VIBRATION
         val isHeld = isRoundOwn && seatTeacher.isHoldingAlerts(SystemClock.elapsedRealtime())
@@ -1286,6 +1298,34 @@ class SensorService : Service(), SensorEventListener {
         }
     }
 
+    /** The seat decoder knows the seat's state, so it decides the sit (ISSUE-DEC1.6-O188). */
+    private fun isSeatDecoderInCharge(): Boolean = liveSeat?.let { !it.paused && it.occupied != null } == true
+
+    /**
+     * What [seatAlarm] decided: a sit alert goes out as the fixed rules' does (held by an open teach page, its period
+     * then off the rows), its period opened at the sit; a stand-up ends the period. Any thread.
+     */
+    private fun applySeatAlarm(actions: List<SeatAlarmJudge.Action>) {
+        for (action in actions) when (action) {
+            is SeatAlarmJudge.Action.Alarm -> {
+                val isHeld = seatTeacher.isHoldingAlerts(SystemClock.elapsedRealtime())
+                seatedRows.onSitAlert(isHeld)
+                motionSentinel.openSitPeriod(action.atMs)
+                SystemLogger.i("SeatAlarm", "sit alert${if (isHeld) " held (teaching)" else ""}: ${action.detail}")
+                if (isHeld) eventLog.record(EventLevel.DETAIL, "Seat teaching: sit alert not sent: ${action.detail}")
+                else queueAlert(SIT_ALERT_STATUS, "Sit alert (checking): ${action.detail}")
+            }
+            is SeatAlarmJudge.Action.EndPeriod -> {
+                SystemLogger.i("SeatAlarm", "stand-up: the sitting period ends")
+                motionSentinel.endSitPeriod(action.standUpMs)
+            }
+            is SeatAlarmJudge.Action.Note -> {
+                SystemLogger.i("SeatAlarm", action.text)
+                if (action.isEvent) eventLog.record(EventLevel.DETAIL, action.text)
+            }
+        }
+    }
+
     /** Each stillness window feeds the Graphs' Sitting panel. Motion sensor thread. */
     private fun onStillnessWindow(window: StillnessMeter.Window) {
         // ISSUE-NOV26.0-O163: every window, to compare an occupied seat with an empty one without a sit or stand-up.
@@ -1299,6 +1339,8 @@ class SensorService : Service(), SensorEventListener {
      */
     private fun onSitPeriodEvent(event: SitPeriodEvent) {
         seatedRows.onSitPeriod(event)
+        // The quiet end guards against a stand-up the decoder missed: its state is unknown until a label tells it.
+        if (event.kind == SitPeriodEvent.Kind.ENDED_QUIET) liveSeat?.let { if (!it.paused && it.occupied == true) it.setOccupied(null) }
         if (event.kind == SitPeriodEvent.Kind.CONFIRMED) sitGraph.onConfirmed()
         if (event.isEnd) orchestrator.preemptLoop("sensing_loop")
         val wallOffsetMs = System.currentTimeMillis() - SystemClock.elapsedRealtime()

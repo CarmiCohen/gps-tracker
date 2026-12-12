@@ -83,11 +83,12 @@ object SeatModelFile {
 /**
  * A stretch the live decoder settled: a label, or unknown (null), and the seat's state after it (null: not known).
  * [rows]: the span's rows with up to [LiveSeatDecoder.contextMs] on each side, so a correction can teach the seat;
- * [decoderRun]: the decoder's [LiveSeatDecoder.run] that reported it.
+ * [decoderRun]: the decoder's [LiveSeatDecoder.run] that reported it; [carriedBefore]: the state the decoder held when
+ * the span began (null: unknown), which tells whether the decoder was in charge of the seat ([SeatAlarmJudge]).
  */
 data class LiveSpan(
     val label: MotionLabel?, val startMs: Long, val endMs: Long, val meanLogRatio: Double, val occupiedAfter: Boolean?,
-    val rows: List<FeatureSample> = emptyList(), val decoderRun: Long = 0L
+    val rows: List<FeatureSample> = emptyList(), val decoderRun: Long = 0L, val carriedBefore: Boolean? = null
 ) {
     fun describe(nowMs: Long): String = String.format(
         Locale.US, "%s %.1f s, ended %.1f s ago, %+.1f, seat %s",
@@ -98,6 +99,9 @@ data class LiveSpan(
         fun seatText(occupied: Boolean?) = when (occupied) { true -> "occupied"; false -> "empty"; null -> "unknown" }
     }
 }
+
+/** A span the live decoder has not settled yet ([LiveSeatDecoder.provisional]); times on the rows' clock. */
+data class ProvisionalSpan(val label: MotionLabel?, val startMs: Long, val endMs: Long)
 
 /**
  * The seat's label models run on the live rows (ISSUE-DEC1.6-O188). Each [step] decodes the last [windowMs] with the
@@ -141,6 +145,13 @@ class LiveSeatDecoder(
 
     /** Not decoding: the seat's examples do not fit the phone's present position. */
     @Volatile var paused = false
+        private set
+
+    /**
+     * The spans of the newest [step] not settled yet, the last one usually still going: they may still change, so they
+     * only confirm what the fixed rules saw ([SeatAlarmJudge]). Empty after a reset.
+     */
+    @Volatile var provisional: List<ProvisionalSpan> = emptyList()
         private set
 
     val occupied: Boolean? @Synchronized get() = if (paused) null else changes.last().second
@@ -233,6 +244,7 @@ class LiveSeatDecoder(
         decodeFromMs = Long.MIN_VALUE
         evidenceMs = Long.MIN_VALUE
         run = Random.nextLong()
+        provisional = emptyList()
         generation++
     }
 
@@ -251,21 +263,27 @@ class LiveSeatDecoder(
         val lastMs = window.last().timeMs
         val quiet = ArrayList<LabelSpan>()
         val result = ArrayList<LiveSpan>()
+        val open = ArrayList<ProvisionalSpan>()
         synchronized(this) {
             if (decodedGeneration != generation) return emptyList()
             for (span in spans) {
                 val startMs = times[span.startRow]
                 val endMs = if (span.endRow < times.size) times[span.endRow] else lastMs + periodMs
-                if (endMs > lastMs + periodMs - lagMs) break
+                if (endMs > lastMs + periodMs - lagMs) {
+                    open += ProvisionalSpan(span.label, startMs, endMs)
+                    continue
+                }
                 if (endMs <= settledUntilMs) continue
                 val mostlyNew = startMs / 2 + endMs / 2 >= settledUntilMs
                 settledUntilMs = endMs
                 // A span mostly reported by an earlier step, its end only moved a little: not a second event.
                 if (!mostlyNew) continue
                 val rows = window.filter { it.timeMs >= startMs - contextMs && it.timeMs < endMs + contextMs }
-                result += LiveSpan(span.label, startMs, endMs, span.meanLogRatio, apply(span.label, startMs, endMs), rows, run)
+                val carried = changes.last().second
+                result += LiveSpan(span.label, startMs, endMs, span.meanLogRatio, apply(span.label, startMs, endMs), rows, run, carried)
                 if (span.label in SequenceTrainer.QUIET_LABELS) quiet += span
             }
+            provisional = open
             val windowStart = window.first().timeMs
             while (changes.size > 1 && changes[1].first <= windowStart) changes.removeAt(0)
         }

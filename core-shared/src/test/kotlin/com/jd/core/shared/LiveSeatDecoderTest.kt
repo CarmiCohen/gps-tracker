@@ -193,8 +193,30 @@ class LiveSeatDecoderTest {
         assertFalse(got.any { abs(it.energy) > 1e-9 })
     }
 
+    /** ISSUE-DEC1.6-O188: the sit alarm's early confirmation and its judge read these. */
+    @Test
+    fun `the unsettled spans show a sit before it settles, and each span carries the state before it`() {
+        val decoder = LiveSeatDecoder(hardModel, startOccupied = false)
+        var firstSeenMs: Long? = null
+        var settledAtMs: Long? = null
+        val reported = stream(decoder, HardDryRunTakes.session1.first().samples) { nowMs, spans ->
+            if (firstSeenMs == null && decoder.provisional.any { it.label == SIT }) firstSeenMs = nowMs
+            if (settledAtMs == null && spans.any { it.label == SIT }) settledAtMs = nowMs
+        }
+        val seen = firstSeenMs
+        val settled = settledAtMs
+        assertTrue("seen $seen, settled $settled", seen != null && settled != null && seen < settled)
+        assertEquals(false, reported.first { it.label == SIT }.carriedBefore)
+        assertEquals(true, reported.first { it.label == STAND_UP }.carriedBefore)
+        assertTrue(decoder.provisional.isNotEmpty())
+        decoder.pause()
+        assertEquals(emptyList<ProvisionalSpan>(), decoder.provisional)
+    }
+
     /** Rows fed one by one with a step each second, then 10 s of the last take's calm so its end settles. */
-    private fun stream(decoder: LiveSeatDecoder, samples: List<FeatureSample>): List<LiveSpan> {
+    private fun stream(
+        decoder: LiveSeatDecoder, samples: List<FeatureSample>, onStep: (Long, List<LiveSpan>) -> Unit = { _, _ -> }
+    ): List<LiveSpan> {
         val tail = samples.takeLast(20)
         val padded = samples + (1..5).flatMap { round ->
             tail.mapIndexed { i, s -> s.copy(timeMs = samples.last().timeMs + (round - 1) * 2_000L + (i + 1) * 100L) }
@@ -202,7 +224,7 @@ class LiveSeatDecoderTest {
         val reported = ArrayList<LiveSpan>()
         padded.forEachIndexed { i, s ->
             decoder.onRow(s)
-            if (i % 10 == 9) reported += decoder.step()
+            if (i % 10 == 9) decoder.step().also { reported += it; onStep(s.timeMs, it) }
         }
         return reported
     }

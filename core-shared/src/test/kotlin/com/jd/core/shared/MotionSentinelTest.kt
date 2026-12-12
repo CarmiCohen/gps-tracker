@@ -899,6 +899,66 @@ class MotionSentinelTest {
         assertTrue("${seat.phone.alerts}", seat.phone.alerts.any { it.kind == MotionSentinel.Kind.VIBRATION })
     }
 
+    // The seat decoder in charge (ISSUE-DEC1.6-O188): it decides the sit and opens and ends the period.
+
+    @Test
+    fun withTheDecoderInChargeASitIsHandedOverAndOpensNoPeriod() {
+        val seat = SeatedPhone()
+        seat.phone.sentinel.isSitDecided = { true }
+        val startMs = seat.phone.nowMs
+        seat.phone.cushion(0.0, 2.0)
+        val check = seat.phone.sits.single().forDecoder
+        assertNotNull("Handed to the decoder", check)
+        check!!
+        assertTrue("$check", check.startMs in startMs..startMs + 100 && check.endMs in check.startMs + SIT_REST_MS..seat.phone.nowMs)
+        assertTrue(seat.phone.sits.single().detail, seat.phone.sits.single().detail.startsWith("first move down"))
+        assertFalse("No period until the decoder opens one", seat.phone.sentinel.isSeated)
+    }
+
+    @Test
+    fun theDecoderOpensAndEndsThePeriodAndAFixedStandUpEndsNone() {
+        val seat = SeatedPhone()
+        seat.phone.sentinel.isSitDecided = { true }
+        seat.phone.cushion(0.0, 2.0)
+        val sitMs = seat.phone.sits.single().forDecoder!!.endMs
+        seat.phone.sentinel.openSitPeriod(sitMs)
+        seat.phone.sentinel.openSitPeriod(sitMs + 5_000) // A second open while one is open changes nothing.
+        seat.phone.rest(100, angleDeg = 2.0)
+        assertTrue(seat.phone.sentinel.isSeated)
+        seat.phone.rest(MOTION_ARM_AFTER_STILL_MS + 1_000, angleDeg = 2.0)
+        seat.phone.cushion(2.0, 0.0, isDownFirst = false)
+        seat.phone.rest(SIT_STOOD_UP_EMPTY_MS + 5_000)
+        assertTrue("${seat.notes}", seat.notes.any { it.startsWith("Stand-up in the sitting period: the seat decoder decides its end") })
+        assertTrue("The fixed stand-up ends no period", seat.phone.sentinel.isSeated)
+        val standUpMs = seat.phone.nowMs - 3_000
+        seat.phone.sentinel.endSitPeriod(standUpMs)
+        seat.phone.rest(100)
+        assertFalse(seat.phone.sentinel.isSeated)
+        val end = seat.events.last()
+        assertEquals(SitPeriodEvent.Kind.ENDED_STOOD_UP, end.kind)
+        assertEquals("From the decoder's sit", sitMs, end.startMs)
+        assertEquals("Dated to the decoder's stand-up", standUpMs, end.atMs)
+    }
+
+    @Test
+    fun theQuietEndStillGuardsAPeriodTheDecoderOpened() {
+        val seat = SeatedPhone()
+        seat.phone.sentinel.isSitDecided = { true }
+        seat.phone.sentinel.openSitPeriod(seat.phone.nowMs)
+        seat.phone.rest(SIT_QUIET_END_MS + 11_000)
+        assertEquals(SitPeriodEvent.Kind.ENDED_QUIET, seat.events.last().kind)
+        assertFalse(seat.phone.sentinel.isSeated)
+    }
+
+    @Test
+    fun withSitSwitchedOffTheDecoderOpensNoPeriod() {
+        val seat = SeatedPhone()
+        seat.phone.sentinel.isSitEnabled = false
+        seat.phone.sentinel.openSitPeriod(seat.phone.nowMs)
+        seat.phone.rest(100)
+        assertFalse(seat.phone.sentinel.isSeated)
+    }
+
     @Test
     fun insideThePeriodTheAccelerometerLiftIsOnlyNoted() {
         val seat = SeatedPhone()

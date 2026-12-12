@@ -1464,8 +1464,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **291.1 Unit:** `SetupStatusTest`, `MonitorSetupItemsTest`, `MonitorSetupScreenTest`, `SensorPhoneSetupTest`, `SensorSetupReportTest`.
 *   **291.2 Phones (Monitor Dec11.0 on the S21FE, Sensor Dec11.0 on the A15):** (1) Monitor page: each item shows Done, Missing or Check yourself (Samsung lists), matching Android's own setting; a Done item has no button except Home Points; turn one notification category off: Notifications shows Missing, back on: Done after Back. (2) Sensor page: the same; with location set to `Don't allow`, `Allow All the Time` opens App info; the microphone refused twice in its question: the next tap opens App info. (3) Each item's steps match the page its button opens; texts corrected where they do not.
 
+## Chapter 292 - The Seat Decoder Drives The Sit Alarm (Dec11.3)
+**Status: PENDING** - 292.1 unit passed; 292.2 after session 1, with its model pushed (ISSUE-DEC1.6-O188, ISSUE-DEC11.3-O231)
+*   **292.1 Unit:** `SeatAlarmJudgeTest`, `MotionSentinelTest`, `LiveSeatDecoderTest`.
+*   **292.2 Phones (Sensor Dec11.3 on the A15 on the chair's frame with session 1's model, `-Seat empty`; the Monitor paired):** `adb logcat -s REV_SeatAlarm REV_SeatLive`. (1) A normal sit: `Sit alert waits for the seat decoder`, then the Monitor's sit alarm about 1 to 2 s after (`...; the seat decoder agrees`) or about 6 s after (`...; the seat decoder: sit`). (2) Three knocks on the empty chair: no sit alarm; a fixed sit among them shows `Sit not alarmed: the seat decoder found knock` in the Events. (3) The stand-up ends the sitting period (`Sit ended: seated ...` dated to it) with no 2 min wait. (4) A very gentle sit the fixed rule misses: `Sit alert (checking): seat decoder: sit ...`. (5) The phone moved off its place: a sit alarms by the fixed rule at once again.
+
 ---
-**Active Testing Chapters: 274 of 291**
+**Active Testing Chapters: 275 of 292**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160, 260, 261, 262 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 
