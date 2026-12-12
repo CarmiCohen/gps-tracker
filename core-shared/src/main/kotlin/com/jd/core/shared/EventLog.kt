@@ -215,6 +215,12 @@ fun eventLogText(events: List<EventEntry>): String {
     }
 }
 
+/** Where this phone's events go (ISSUE-DEC9.6-O225: the seat's wiring records through it, so its tests can read them). */
+interface EventRecorder {
+    /** Adds an event, dated [atMs] if given, else now; returns its id. */
+    fun record(level: EventLevel, message: String, kind: String? = null, atMs: Long? = null): String
+}
+
 /**
  * The phone's event log (ISSUE-NOV10.8-O84): what happened, kept for [RETENTION_MS] and across restarts, in a file of
  * one JSON line per event. Writes run in order on one background thread, so callers on any thread never wait for
@@ -228,7 +234,7 @@ class EventLog(
     private val clock: () -> Long = System::currentTimeMillis,
     writer: CoroutineDispatcher = Executors.newSingleThreadExecutor { Thread(it, "EventLog").apply { isDaemon = true } }
         .asCoroutineDispatcher()
-) {
+) : EventRecorder {
     private val scope = CoroutineScope(SupervisorJob() + writer)
     private val json = Json { ignoreUnknownKeys = true }
     private val lines = JsonLinesFile(file, "EventLog")
@@ -247,7 +253,7 @@ class EventLog(
      * [EventEntry.kind]), and writes it to the debug log as well. Returns the event's id, so a record kept elsewhere can
      * name it (the seat decoder's spans).
      */
-    fun record(level: EventLevel, message: String, kind: String? = null, atMs: Long? = null): String {
+    override fun record(level: EventLevel, message: String, kind: String?, atMs: Long?): String {
         val recorded = clock()
         val now = atMs ?: recorded
         SystemLogger.log(if (level == EventLevel.ALARM || level == EventLevel.WARNING) "W" else "I", "Event", message)

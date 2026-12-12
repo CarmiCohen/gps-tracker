@@ -35,7 +35,6 @@ import com.jd.core.network.SignalingClient
 import com.jd.core.network.peerDeliveries
 import com.jd.core.network.relayDeliveries
 import com.jd.core.shared.*
-import java.util.Locale
 import com.jd.core.ui.FIX_CURRENT_MS
 import com.jd.core.ui.getAppVersionName
 import com.jd.core.ui.readPhoneState
@@ -98,8 +97,6 @@ class SensorService : Service(), SensorEventListener {
     private val motionSentinel = MotionSentinel(
         onNote = { SystemLogger.i("Motion", it) }, onSitPeriod = ::onSitPeriodEvent, onWindow = ::onStillnessWindow
     ).apply { isSitDecided = ::isSeatDecoderInCharge }
-    // The sit alarm: the seat decoder's while it knows the seat, the fixed rules' otherwise (ISSUE-DEC1.6-O188).
-    private val seatAlarm = SeatAlarmJudge()
     private val seatedRows = SeatedRows() // The sitting period on the rows, its end with its length (ISSUE-NOV29.4-O173).
     // The phone's own ringing shakes it like a knock (ISSUE-NOV9.2-O62): vibration alerts pause while it rings.
     private var ownVibrationWatch: OwnVibrationWatch? = null
@@ -168,7 +165,6 @@ class SensorService : Service(), SensorEventListener {
     private val tiltPeaks = PeakTracker()
     private val sitGraph = SitGraphTracker() // ISSUE-NOV30.1-O180: the Graphs' Sitting panel.
     private val homeDistances = HomeDistanceTracker() // ISSUE-NOV30.1-O180: the Graphs' Distance from home points.
-    private val seatGraph = SeatGraphTracker() // ISSUE-DEC1.6-O188: the seat decoder's strip in the Sitting panel.
 
     private val gnssCallback = object : GnssStatusCompat.Callback() {
         override fun onSatelliteStatusChanged(status: GnssStatusCompat) {
@@ -223,275 +219,25 @@ class SensorService : Service(), SensorEventListener {
     private val demoReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val now = System.currentTimeMillis()
-            val seat = intent.getStringExtra(DEMO_EXTRA_SEAT)
-            val result = when (intent.getStringExtra(DEMO_EXTRA_COMMAND)) {
+            val result = when (val command = intent.getStringExtra(DEMO_EXTRA_COMMAND)) {
                 "start" -> { demoRecorder.start(now); "started" }
                 "save" -> demoRecorder.save(intent.getStringExtra(DEMO_EXTRA_NAME).orEmpty(), now)
                     ?.let { "saved ${it.absolutePath}" } ?: "error: invalid name or nothing recorded"
-                "model" -> parseSeat(seat)?.let { loadSeatModel(it.state) } ?: "error: seat must be empty, occupied or unknown"
-                "seat" -> setLiveSeat(seat)
-                "unload" -> unloadSeatModel()
-                SeatRetraining.RETRAIN -> { retrainSeatModel(); "retraining; the answer comes as a Retrain event (logcat -s REV_SeatRetrain)" }
-                SeatRetraining.UNDO -> seatModelCommands.undo()
-                SeatRetraining.CLEAR -> clearSeatExamples()
-                else -> "error: unknown command"
+                else -> sensorSeat.command(command, intent.getStringExtra(DEMO_EXTRA_SEAT)) ?: "error: unknown command"
             }
             SystemLogger.i("DemoRecorder", result)
             resultData = result
         }
     }
 
-    // The seat's live decoder (ISSUE-DEC1.6-O188): runs while a model pushed from the PC is loaded. Its own feature
-    // rows, so a demonstration's start (which empties the recording buffer) does not disturb it.
-    @Volatile private var liveSeat: LiveSeatDecoder? = null
-    private var liveSeatJob: Job? = null // Under liveSeatLock.
-    private val liveSeatLock = Any()
-    private val liveSeatFeatures = FeatureBuffer(capacity = 1) { row ->
-        positionWatch?.let { watch -> watch.onRow(row)?.let { onPositionChange(it, watch.limitDegrees) } }
-        liveSeat?.onRow(row)
-        seatTeacher.onRow(row).forEach(::onTaught)
-        backgroundCollector.onRow(row, System.currentTimeMillis(), seatBackgroundState())?.let { minute ->
-            serviceScope.launch(Dispatchers.IO) { backgroundLog.add(minute) }
-        }
-    }
-    // The seat's calm per minute, with or without a model (ISSUE-DEC9.7-O227): evidence for a calm reference by hour.
-    private val backgroundCollector = BackgroundCollector()
-    private val backgroundLog by lazy { BackgroundLog(File(File(getExternalFilesDir(null) ?: filesDir, "models"), BackgroundLog.FILE_NAME)) }
+    // The seat (ISSUE-DEC1.6-O188): its live decoder, teach mode, retraining, verdicts and decoder-driven sit alarm,
+    // in its own class so the wiring is tested (ISSUE-DEC9.6-O225). Created in onCreate, once the event log is injected.
+    private lateinit var sensorSeat: SensorSeat
 
-    private fun seatBackgroundState(): String =
-        liveSeat?.let { decoder -> if (decoder.paused) "moved" else LiveSpan.seatText(decoder.occupied) } ?: "none"
-    // Teach mode (ISSUE-DEC1.6-O188): the Monitor's taps snapped to these rows, with or without a model; movements
-    // judged against the decoder's tracked calm when a model runs (ISSUE-DEC9.7-O227).
-    private val seatTeacher = SeatTeacher(calm = { liveSeat?.calm?.reference() })
-    private val seatTeachStore by lazy { SeatTeachStore(File(File(getExternalFilesDir(null) ?: filesDir, "models"), SeatTeachStore.FILE_NAME)) }
-    // The loaded model's recorded position, for the seated tilt (ISSUE-DEC10.2-O228).
-    @Volatile private var seatPosition: SeatPosition? = null
-    private val seatedRestLock = Any()
-    // Whether the phone still lies where the seat's examples were recorded; the live rows' tilt is measured from there.
-    @Volatile private var positionWatch: PositionWatch? = null
-    private val seatModelFile by lazy { File(File(getExternalFilesDir(null) ?: filesDir, "models"), SEAT_MODEL_FILE) }
-    // Retraining (ISSUE-DEC1.6-O188): the takes pushed from the PC check a model trained with the taught examples.
-    private val seatModelHistory by lazy { SeatModelHistory(seatModelFile, File(seatModelFile.parentFile, SeatRetraining.PREVIOUS_MODEL_FILE)) }
-    private val seatTakesDir by lazy { File(seatModelFile.parentFile, SeatRetraining.TAKES_DIR) }
-    private val seatModelCommands by lazy {
-        SeatModelCommands(
-            seatModelHistory, liveSeatLock,
-            load = { loadSeatModel(liveSeat?.occupied).takeUnless { it.startsWith("model loaded") } },
-            answer = { message ->
-                SystemLogger.i("SeatRetrain", message)
-                eventLog.record(EventLevel.INFO, message, SeatRetraining.KIND)
-            }
-        )
-    }
-    // The reported spans' rows, under their events' ids, for a correction from the Monitor; next to the model, so adb pulls it.
-    private val seatSpans by lazy { SeatSpanStore(File(File(getExternalFilesDir(null) ?: filesDir, "models"), SeatSpanStore.FILE_NAME)) }
-    // A Monitor's verdict on a span event becomes an example; a removal deletes a taught or judged one.
-    private val seatVerdicts by lazy {
-        SeatVerdictHandler(seatSpans, seatTeachStore, record = { message, kind -> eventLog.record(EventLevel.INFO, message, kind) })
-    }
-
-    private class SeatArgument(val state: Boolean?)
-
-    /** null for a wrong word; an absent extra is an unknown state. */
-    private fun parseSeat(text: String?): SeatArgument? = when (text?.lowercase()) {
-        null, "", "unknown" -> SeatArgument(null)
-        "empty" -> SeatArgument(false)
-        "occupied" -> SeatArgument(true)
-        else -> null
-    }
-
-    private fun loadSeatModel(state: Boolean?): String = synchronized(liveSeatLock) {
-        val file = seatModelFile
-        val model: SeatModel
-        val position: SeatPosition?
-        try {
-            if (!file.isFile) return "error: no model at ${file.absolutePath}"
-            val text = file.readText(Charsets.UTF_8)
-            model = SeatModelFile.decode(text)
-            position = SeatModelFile.decodePosition(text)
-        } catch (e: Exception) {
-            return "error: ${e.message}"
-        }
-        val decoder = LiveSeatDecoder(model, state)
-        liveSeatJob?.cancel()
-        // Without a recorded position the tilt is measured from the next row: a move from where the phone lies now.
-        liveSeatFeatures.clear()
-        position?.let { liveSeatFeatures.setReference(it.gravity) }
-        val watch = PositionWatch.forModel(position, seatPosition, positionWatch)
-        // A phone already moved stays paused under the new model, without a second report (ISSUE-DEC9.6-O223).
-        if (watch.moved) decoder.pause()
-        positionWatch = watch
-        liveSeat = decoder
-        seatPosition = position
-        serviceScope.launch(Dispatchers.IO) { refreshSeatedRest() }
-        liveSeatJob = serviceScope.launch(Dispatchers.IO) {
-            while (isActive) {
-                delay(LIVE_SEAT_STEP_MS)
-                seatGraph.observe(SeatGraphState.of(decoder.paused, decoder.occupied), System.currentTimeMillis() - decoder.lagMs)
-                try {
-                    val spans = decoder.step()
-                    spans.forEach { span ->
-                        SystemLogger.i("SeatLive", span.describe(decoder.newestRowMs ?: span.endMs))
-                        reportSeatSpan(span)
-                    }
-                    val nowMs = decoder.newestRowMs ?: SystemClock.elapsedRealtime()
-                    val inCharge = !decoder.paused && decoder.occupied != null
-                    applySeatAlarm(seatAlarm.onStep(spans, decoder.provisional, nowMs, inCharge, motionSentinel.isSeated))
-                } catch (e: Exception) {
-                    SystemLogger.e("SeatLive", "decoding failed: ${e.message}")
-                }
-            }
-        }
-        val where = position?.let { String.format(Locale.US, "position recorded, limit %.1f deg", it.limitDegrees) }
-            ?: "no recorded position, moves from here watched"
-        "model loaded: ${model.labels.keys.joinToString(",")}; seat ${LiveSpan.seatText(state)}; $where".also { SystemLogger.i("SeatLive", it) }
-    }
-
-    /**
-     * A labelled span becomes a Sensor event the Monitors receive, dated when it started, and its rows are kept under
-     * the event's id; an unknown span is only logged. Sensor times are on the elapsed-realtime clock.
-     */
-    private fun reportSeatSpan(span: LiveSpan) {
-        val label = span.label ?: return
-        val wallStartMs = span.startMs + System.currentTimeMillis() - SystemClock.elapsedRealtime()
-        val id = eventLog.record(SeatSpanEvent.level(label), SeatSpanEvent.message(span), seatSpanKind(label), atMs = wallStartMs)
-        seatSpans.add(StoredSeatSpan(id, wallStartMs, label, span.startMs, span.endMs, span.meanLogRatio, span.occupiedAfter, span.rows, span.decoderRun))
-        seatTeacher.onSpan(label, span.startMs, span.endMs)
-        seatGraph.onSpan(label, wallStartMs)
-    }
-
-    /** Each word of a Monitor's teach page: a tap waits in the teacher for the rows after it; open or closed holds the alerts. */
-    private fun setupSeatTeaching() {
-        signalingClient.seatTeachFlow
-            .onEach { request ->
-                val nowMs = SystemClock.elapsedRealtime()
-                val label = seatTeacher.onRequest(request, nowMs)
-                if (seatTeacher.takeHoldCapped(nowMs)) eventLog.record(EventLevel.WARNING, SeatTeach.HOLD_CAPPED_EVENT)
-                when (request.command) {
-                    SeatRetraining.RETRAIN -> retrainSeatModel()
-                    SeatRetraining.UNDO -> serviceScope.launch(Dispatchers.IO) { seatModelCommands.undo() }
-                    SeatRetraining.CLEAR -> serviceScope.launch(Dispatchers.IO) { clearSeatExamples() }
-                }
-                SystemLogger.i("SeatTeach", when {
-                    request.command != null -> "command ${request.command}, placement ${request.placementId}"
-                    label != null -> "tap ${label.name} ${request.sentMs - request.tapMs} ms before sending, placement ${request.placementId}"
-                    request.label != null -> "tap of an unknown label ${request.label} skipped"
-                    else -> if (request.teaching) "teach page open" else "teach page closed"
-                })
-            }
-            .launchIn(serviceScope)
-    }
-
-    /** Each verdict or removal from a Monitor's Events list or teach page, answered as an event. */
-    private fun setupSeatVerdicts() {
-        signalingClient.seatVerdictFlow
-            .onEach { request ->
-                serviceScope.launch(Dispatchers.IO) {
-                    try {
-                        SystemLogger.i("SeatVerdict", seatVerdicts.handle(request, liveSeat))
-                        refreshSeatedRest()
-                    } catch (e: Exception) {
-                        SystemLogger.e("SeatVerdict", "verdict on ${request.eventId} failed: ${e.message}")
-                    }
-                }
-            }
-            .launchIn(serviceScope)
-    }
-
-    /**
-     * A settled tap (sensor thread): the decoder takes the state it implies, the answer goes to the Monitors as an
-     * event dated at the tap, and the example is kept under the event's id.
-     */
-    private fun onTaught(example: TaughtExample) {
-        serviceScope.launch(Dispatchers.IO) {
-            val seatSet = liveSeat?.teach(example.label, example.endMs)
-            val wallMs = example.tapMs + System.currentTimeMillis() - SystemClock.elapsedRealtime()
-            val message = SeatTeachEvent.message(example, seatSet)
-            SystemLogger.i("SeatTeach", message)
-            val id = eventLog.record(EventLevel.INFO, message, SeatTeach.kind(example.label), atMs = wallMs)
-            seatTeachStore.add(id, wallMs, example)
-            refreshSeatedRest()
-        }
-    }
-
-    /**
-     * The seat's examples fit only the position they were recorded in: a phone moved away pauses the decoder (its
-     * state unknown) and tells the Monitors through the event log; back in place, it decodes again.
-     */
-    private fun onPositionChange(change: PositionWatch.Change, limitDegrees: Double) {
-        SystemLogger.w("SeatLive", change.describe(limitDegrees))
-        if (liveSeat?.follow(change) != true) return
-        if (change.moved) eventLog.record(EventLevel.WARNING, "$PHONE_MOVED_EVENT; put it back or record the seat again")
-        else eventLog.record(EventLevel.INFO, PHONE_BACK_EVENT)
-    }
-
-    private fun setLiveSeat(text: String?): String {
-        val decoder = liveSeat ?: return "error: no model loaded"
-        if (text == null) return "seat ${LiveSpan.seatText(decoder.occupied)}${if (decoder.paused) "; phone moved, decoding paused: put it back or re-record the seat" else ""}"
-        val seat = parseSeat(text) ?: return "error: seat must be empty, occupied or unknown"
-        decoder.setOccupied(seat.state)
-        return "seat ${LiveSpan.seatText(seat.state)}".also { SystemLogger.i("SeatLive", "set by the PC: $it") }
-    }
-
-    /**
-     * Trains on the pushed takes plus the taught examples in the background; the new model replaces the one in use
-     * (kept for undo) only if it finds the takes' seat changes at least as well. The answer is an event to the Monitors.
-     */
-    private fun retrainSeatModel() {
-        serviceScope.launch(Dispatchers.Default) {
-            seatModelCommands.retrain {
-                val examples = seatTeachStore.all().map { (id, _, example) -> id to example }
-                SeatRetraining.retrain(SeatRetraining.loadTakes(seatTakesDir), examples, seatModelHistory.currentText())
-            }
-        }
-    }
-
-    /** Stops the decoder and deletes the model and the one before it, so neither a restart nor an undo brings one back. */
-    private fun unloadSeatModel(): String = synchronized(liveSeatLock) {
-        liveSeatJob?.cancel()
-        liveSeatJob = null
-        liveSeat = null
-        applySeatAlarm(seatAlarm.release())
-        positionWatch = null
-        seatPosition = null
-        seatModelHistory.deleteAll()
-        serviceScope.launch(Dispatchers.IO) { refreshSeatedRest() }
-        "model unloaded".also { SystemLogger.i("SeatLive", it) }
-    }
-
-    /**
-     * Deletes every taught and judged example (ISSUE-DEC9.6-O221), answered as an event the Monitors read as the end of
-     * each earlier example. Reads and writes files: not on the main thread.
-     */
-    private fun clearSeatExamples(): String {
-        val message = SeatVerdict.clearedMessage(seatTeachStore.clear())
-        eventLog.record(EventLevel.INFO, message, SeatVerdict.CLEARED_KIND)
-        SystemLogger.i("SeatTeach", message)
-        refreshSeatedRest()
-        return message
-    }
-
-    /** A model left on the phone runs again after a restart, the seat's state unknown until a label tells it. */
-    private fun setupLiveSeat() {
-        serviceScope.launch(Dispatchers.IO) {
-            if (seatModelFile.isFile) loadSeatModel(null) else refreshSeatedRest()
-        }
-    }
-
-    /**
-     * The seated tilt judged by the seat (ISSUE-DEC10.2-O228): its model's position and its taught or judged examples.
-     * Reads the examples' file: not on the main thread. Each change of either calls it again.
-     */
-    private fun refreshSeatedRest() = synchronized(seatedRestLock) {
-        val examples = try {
-            seatTeachStore.all().map { it.third }
-        } catch (e: Exception) {
-            SystemLogger.e("SeatTeach", "seated tilt: examples not read: ${e.message}")
-            emptyList()
-        }
-        val rest = SeatedRest.of(seatPosition, examples)
-        motionSentinel.seatedRest = rest
-        SystemLogger.i("SeatTeach", "seated tilt: ${rest.describe()}")
+    /** A Monitor's teach page and its verdicts on the seat's events go to the seat. */
+    private fun setupSeatMessages() {
+        signalingClient.seatTeachFlow.onEach(sensorSeat::onTeachRequest).launchIn(serviceScope)
+        signalingClient.seatVerdictFlow.onEach(sensorSeat::onVerdictRequest).launchIn(serviceScope)
     }
 
     private fun sayStopWord(cause: SilenceCause) {
@@ -534,6 +280,15 @@ class SensorService : Service(), SensorEventListener {
     override fun onCreate() {
         super.onCreate()
         SystemLogger.i("SensorService", "onCreate called. Version: ${getAppVersionName(this)}")
+        sensorSeat = SensorSeat(
+            modelsDir = { File(getExternalFilesDir(null) ?: filesDir, "models") },
+            events = eventLog,
+            motion = motionSentinel,
+            seatedRows = seatedRows,
+            scope = serviceScope,
+            sendSitAlert = { queueAlert(SIT_ALERT_STATUS, it) },
+            elapsedMs = SystemClock::elapsedRealtime
+        )
         
         val protectedContext = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             createDeviceProtectedStorageContext()
@@ -580,10 +335,9 @@ class SensorService : Service(), SensorEventListener {
         setupEventReporting()
         setupInfoAnswering()
         setupRelayTraffic()
-        setupSeatTeaching()
-        setupSeatVerdicts()
+        setupSeatMessages()
         setupGraphs()
-        setupLiveSeat()
+        sensorSeat.start()
         registerSensors()
         startLocationUpdates()
         cellSignalWatch.start()
@@ -1113,7 +867,7 @@ class SensorService : Service(), SensorEventListener {
                         temperatureC = lastTempCelsius,
                         sit = sitGraph.take().takeIf { motionSentinel.isSitEnabled },
                         homeDistance = homeDistances.take(),
-                        seat = seatGraph.take(timeMs)
+                        seat = sensorSeat.graphMinute(timeMs)
                     )
                 )
                 previousLink = link
@@ -1242,7 +996,7 @@ class SensorService : Service(), SensorEventListener {
                 lastAccel[2] = event.values[2].toDouble()
                 motionSentinel.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], eventMs).forEach(::onMotionAlert)
                 featureBuffer.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], motionSentinel.gravity(), eventMs)
-                liveSeatFeatures.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], motionSentinel.gravity(), eventMs)
+                sensorSeat.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], motionSentinel.gravity(), eventMs)
                 sitGraph.onSeated(motionSentinel.isSeated)
                 vibrationPeaks.offer(motionSentinel.vibration)
                 motionSentinel.tiltDegrees?.let(tiltPeaks::offer)
@@ -1264,7 +1018,7 @@ class SensorService : Service(), SensorEventListener {
             }
             Sensor.TYPE_PRESSURE -> {
                 featureBuffer.onPressure(event.values[0].toDouble())
-                liveSeatFeatures.onPressure(event.values[0].toDouble())
+                sensorSeat.onPressure(event.values[0].toDouble())
                 motionSentinel.onPressure(event.values[0].toDouble(), eventMs)?.let(::onMotionAlert)
             }
         }
@@ -1279,12 +1033,12 @@ class SensorService : Service(), SensorEventListener {
     private fun onMotionAlert(alert: MotionSentinel.Alert) {
         // A sit the decoder in charge decides (ISSUE-DEC1.6-O188): not an alert yet.
         alert.forDecoder?.let { check ->
-            applySeatAlarm(seatAlarm.onFixedSit(check.startMs, check.endMs, alert.detail))
+            sensorSeat.onFixedSit(check.startMs, check.endMs, alert.detail)
             return
         }
         // A teach page's demonstrations, made on purpose with the Monitor in hand (ISSUE-DEC1.6-O188).
         val isRoundOwn = alert.kind == MotionSentinel.Kind.SIT || alert.kind == MotionSentinel.Kind.VIBRATION
-        val isHeld = isRoundOwn && seatTeacher.isHoldingAlerts(SystemClock.elapsedRealtime())
+        val isHeld = isRoundOwn && sensorSeat.isHoldingAlerts()
         if (alert.kind == MotionSentinel.Kind.SIT) seatedRows.onSitAlert(isHeld) // A held sit's period stays off the rows.
         if (isHeld) {
             eventLog.record(EventLevel.DETAIL, "Seat teaching: ${alert.kind.name.lowercase()} alert not sent: ${alert.detail}")
@@ -1299,32 +1053,7 @@ class SensorService : Service(), SensorEventListener {
     }
 
     /** The seat decoder knows the seat's state, so it decides the sit (ISSUE-DEC1.6-O188). */
-    private fun isSeatDecoderInCharge(): Boolean = liveSeat?.let { !it.paused && it.occupied != null } == true
-
-    /**
-     * What [seatAlarm] decided: a sit alert goes out as the fixed rules' does (held by an open teach page, its period
-     * then off the rows), its period opened at the sit; a stand-up ends the period. Any thread.
-     */
-    private fun applySeatAlarm(actions: List<SeatAlarmJudge.Action>) {
-        for (action in actions) when (action) {
-            is SeatAlarmJudge.Action.Alarm -> {
-                val isHeld = seatTeacher.isHoldingAlerts(SystemClock.elapsedRealtime())
-                seatedRows.onSitAlert(isHeld)
-                motionSentinel.openSitPeriod(action.atMs)
-                SystemLogger.i("SeatAlarm", "sit alert${if (isHeld) " held (teaching)" else ""}: ${action.detail}")
-                if (isHeld) eventLog.record(EventLevel.DETAIL, "Seat teaching: sit alert not sent: ${action.detail}")
-                else queueAlert(SIT_ALERT_STATUS, "Sit alert (checking): ${action.detail}")
-            }
-            is SeatAlarmJudge.Action.EndPeriod -> {
-                SystemLogger.i("SeatAlarm", "stand-up: the sitting period ends")
-                motionSentinel.endSitPeriod(action.standUpMs)
-            }
-            is SeatAlarmJudge.Action.Note -> {
-                SystemLogger.i("SeatAlarm", action.text)
-                if (action.isEvent) eventLog.record(EventLevel.DETAIL, action.text)
-            }
-        }
-    }
+    private fun isSeatDecoderInCharge(): Boolean = ::sensorSeat.isInitialized && sensorSeat.isDecoderInCharge
 
     /** Each stillness window feeds the Graphs' Sitting panel. Motion sensor thread. */
     private fun onStillnessWindow(window: StillnessMeter.Window) {
@@ -1340,7 +1069,7 @@ class SensorService : Service(), SensorEventListener {
     private fun onSitPeriodEvent(event: SitPeriodEvent) {
         seatedRows.onSitPeriod(event)
         // The quiet end guards against a stand-up the decoder missed: its state is unknown until a label tells it.
-        if (event.kind == SitPeriodEvent.Kind.ENDED_QUIET) liveSeat?.let { if (!it.paused && it.occupied == true) it.setOccupied(null) }
+        if (event.kind == SitPeriodEvent.Kind.ENDED_QUIET) sensorSeat.onQuietEnd()
         if (event.kind == SitPeriodEvent.Kind.CONFIRMED) sitGraph.onConfirmed()
         if (event.isEnd) orchestrator.preemptLoop("sensing_loop")
         val wallOffsetMs = System.currentTimeMillis() - SystemClock.elapsedRealtime()
@@ -1611,12 +1340,6 @@ class SensorService : Service(), SensorEventListener {
         const val DEMO_EXTRA_COMMAND = "cmd"
         const val DEMO_EXTRA_NAME = "name"
         const val DEMO_EXTRA_SEAT = "seat"
-        /** Pushed by TESTS/push_seat_model.ps1 into the app's external files, `models/`. */
-        const val SEAT_MODEL_FILE = "seat_model.json"
-        private const val LIVE_SEAT_STEP_MS = 1_000L
-        /** Events on the Monitors' list when the phone leaves, or returns to, the position the seat was recorded in. */
-        const val PHONE_MOVED_EVENT = "Sit learning: phone moved from where the seat was recorded, seat decoding paused"
-        const val PHONE_BACK_EVENT = "Sit learning: phone back where the seat was recorded, seat decoding resumed"
         private const val RESTART_NOTIFICATION_ID = 2 // The foreground service notification is 1.
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
         private const val SETUP_STATUS_CHECK_MS = 30_000L

@@ -9,6 +9,8 @@ android {
 
     defaultConfig {
         minSdk = 26
+        // ISSUE-DEC9.6-O225: the shared screens' Compose tests run in this library's own test app.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures {
@@ -37,4 +39,10 @@ dependencies {
     implementation("androidx.compose.animation:animation")
 
     testImplementation("junit:junit:4.13.2")
+
+    androidTestImplementation("androidx.test.ext:junit:1.1.5")
+    androidTestImplementation("androidx.test:runner:1.5.2")
+    androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
