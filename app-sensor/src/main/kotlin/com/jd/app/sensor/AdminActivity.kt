@@ -3,8 +3,13 @@ package com.jd.app.sensor
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import androidx.core.app.ActivityCompat
+import com.jd.core.ui.findActivity
+import com.jd.core.ui.permissionNeedsAppInfo
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -336,20 +341,35 @@ internal fun checkSensorPermissions(
 internal fun hasRequiredSensorPermissions(context: android.content.Context): Boolean =
     checkSensorPermissions(context, getRequiredSensorPermissions())
 
+/**
+ * After the guard's request: a required permission still refused with no rationale to show means Android no longer asks
+ * for it, so the request showed nothing and only App info can grant it (ISSUE-DEC13.4-O236).
+ */
+internal fun guardNeedsAppInfo(stillRefused: List<String>, showRationale: (String) -> Boolean): Boolean =
+    stillRefused.any { permissionNeedsAppInfo(granted = false, showRationale = showRationale(it)) }
+
+/** The guard's names for the required permissions still missing (ISSUE-DEC13.4-O236). */
+internal fun guardMissingLabels(missing: List<String>): List<String> = missing.map {
+    when (it) {
+        Manifest.permission.ACCESS_FINE_LOCATION -> "Precise location"
+        Manifest.permission.POST_NOTIFICATIONS -> "Notifications"
+        else -> it.substringAfterLast('.')
+    }
+}
+
 @Composable
 fun PermissionGuard(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val requiredPermissions = remember { getRequiredSensorPermissions() }
+    fun refused() = requiredPermissions.filter { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
 
-    var allGranted by remember {
-        mutableStateOf(checkSensorPermissions(context, requiredPermissions))
-    }
+    var stillRefused by remember { mutableStateOf(refused()) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                allGranted = checkSensorPermissions(context, requiredPermissions)
+                stillRefused = refused()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -361,16 +381,31 @@ fun PermissionGuard(content: @Composable () -> Unit) {
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        allGranted = checkSensorPermissions(context, requiredPermissions)
+        stillRefused = refused()
+        // A request Android no longer shows returns at once refused: then App info (ISSUE-DEC13.4-O236).
+        val activity = context.findActivity()
+        if (activity != null && guardNeedsAppInfo(stillRefused) { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }) {
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+        }
     }
 
-    if (!allGranted) {
+    if (stillRefused.isNotEmpty()) {
+        val missing = guardMissingLabels(stillRefused)
         Column(
             modifier = Modifier.fillMaxSize().padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Text("Permissions Required", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(12.dp))
+            Text("Missing: ${missing.joinToString()}")
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Tap the button and allow each question. If Android no longer asks, App info opens: tap 'Permissions'; " +
+                    "under 'Location' choose 'Allow all the time' and turn on 'Use precise location'; allow 'Notifications'; " +
+                    "then press Back until you return here."
+            )
+            Spacer(Modifier.height(16.dp))
             Button(onClick = { launcher.launch((requiredPermissions + OPTIONAL_MICROPHONE_PERMISSION).toTypedArray()) }) {
                 Text("Grant Permissions")
             }

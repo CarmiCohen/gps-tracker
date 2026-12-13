@@ -65,4 +65,40 @@ class PermissionGuardTest {
 
         assertFalse(result)
     }
+
+    /** ISSUE-DEC13.4-O236: location refused for good: the request shows nothing, so the guard must open App info. */
+    @Test
+    fun guardOpensAppInfoWhenAndroidNoLongerAsks() {
+        assertTrue(guardNeedsAppInfo(listOf(Manifest.permission.ACCESS_FINE_LOCATION)) { false })
+    }
+
+    @Test
+    fun guardStaysWhenAndroidStillAsks() {
+        assertFalse(guardNeedsAppInfo(listOf(Manifest.permission.ACCESS_FINE_LOCATION)) { true })
+    }
+
+    @Test
+    fun guardStaysWhenAllGranted() {
+        assertFalse(guardNeedsAppInfo(emptyList()) { false })
+    }
+
+    @Test
+    fun guardOpensAppInfoWhenAnyOneIsRefusedForGood() {
+        val refused = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
+        assertTrue(guardNeedsAppInfo(refused) { it == Manifest.permission.ACCESS_FINE_LOCATION })
+    }
+
+    @Test
+    fun guardNamesTheMissingPermissions() {
+        assertEquals(
+            listOf("Precise location", "Notifications", "FOREGROUND_SERVICE_LOCATION"),
+            guardMissingLabels(
+                listOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                    Manifest.permission.FOREGROUND_SERVICE_LOCATION
+                )
+            )
+        )
+    }
 }
