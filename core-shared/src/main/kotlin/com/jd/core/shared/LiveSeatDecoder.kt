@@ -12,18 +12,18 @@ import kotlin.random.Random
 object SeatModelFile {
     /**
      * 2: the settled-change feature ([MotionRowFeatures.SETTLE_SHIFT]); 3: the tilt step between rows' directions
-     * ([MotionRowFeatures.tiltStep]); 4: the takes' calm ([SeatCalmReference]).
+     * ([MotionRowFeatures.tiltStep]); 4: the takes' calm ([SeatCalmReference]); 5: the settled pressure change
+     * ([MotionRowFeatures.SETTLE_PRESSURE]) in place of the pressure step between rows, so an older file is misread.
      */
-    const val VERSION = 4
-    /** A version 3 file reads as a model without the takes' calm. */
-    const val OLDEST_VERSION = 3
+    const val VERSION = 5
+    const val OLDEST_VERSION = 5
 
     @Serializable private class Gaussian(val mean: List<Double>, val variance: List<Double>)
     @Serializable private class Label(val label: String, val states: List<Gaussian>, val stay: List<Double>)
     @Serializable private class Position(val gravity: List<Double>, val limitDegrees: Double)
     /** Per [SeatCalm.FEATURES]. */
     @Serializable private class Calm(val level: List<Double>, val spread: List<Double>, val floorLevel: List<Double>, val floorSpread: List<Double>)
-    /** [position]: absent in a model from takes without their gravity; [calm]: absent before version 4. */
+    /** [position]: absent in a model from takes without their gravity; [calm]: absent when the model has none. */
     @Serializable private class File(
         val version: Int, val periodMs: Long, val median: List<Double>, val spread: List<Double>,
         val background: Gaussian, val labels: List<Label>, val position: Position? = null, val calm: Calm? = null

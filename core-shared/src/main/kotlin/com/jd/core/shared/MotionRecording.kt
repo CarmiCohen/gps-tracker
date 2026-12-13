@@ -3,6 +3,7 @@ package com.jd.core.shared
 import kotlin.math.abs
 import kotlin.math.asinh
 import kotlin.math.max
+import kotlin.math.sqrt
 
 /** A pulled demonstration (ISSUE-DEC1.6-O188): its header, its rows and the user's ordered labels. */
 data class MotionRecording(
@@ -72,13 +73,15 @@ object FeatureCsv {
 
 /**
  * Per-row observations for the sequence models (ISSUE-DEC1.6-O188). Only sizes, never signs, so a
- * movement that begins up or down gives the same row; tilt and pressure as their change since the last row (the tilt
- * as the angle the gravity direction turned, [tiltStep], so it does not depend on where the tilt is measured from).
- * A missing row (null, a pause in sensor delivery) stays null: the models skip it.
+ * movement that begins up or down gives the same row; the tilt as its change since the last row (the angle the
+ * gravity direction turned, [tiltStep], so it does not depend on where the tilt is measured from). A missing row
+ * (null, a pause in sensor delivery) stays null: the models skip it.
  */
 object MotionRowFeatures {
     const val ENERGY = 0
     const val TILT_STEP = 5
+    /** How far the seat's air pressure settled from its level before the movement the row belongs to ([settlePressure]). */
+    const val SETTLE_PRESSURE = 6
     /** How far the seat settled from where it was before the movement the row belongs to ([settleShift]). */
     const val SETTLE_SHIFT = 7
     const val SIZE = 8
@@ -106,14 +109,19 @@ object MotionRowFeatures {
     private fun missingBetween(beforeMs: Long, afterMs: Long, periodMs: Long): Int =
         (Math.round((afterMs - beforeMs).toDouble() / periodMs) - 1).toInt().coerceAtLeast(0)
 
-    /** The rows to scale: [base] plus [SETTLE_SHIFT]; the movements it is measured around are judged against [calm] ([MotionSegmenter.split]). */
+    /**
+     * The rows to scale: [base] plus [SETTLE_PRESSURE] and [SETTLE_SHIFT]; the movements they are measured around are
+     * judged against [calm] ([MotionSegmenter.split]).
+     */
     fun raw(samples: List<FeatureSample?>, calm: SeatCalm? = null): List<DoubleArray?> {
         val base = base(samples)
-        val shift = settleShift(samples, MotionSegmenter.split(samples, base, calm))
-        return base.mapIndexed { i, r -> r?.let { it + shift[i] } }
+        val segments = MotionSegmenter.split(samples, base, calm)
+        val pressure = settlePressure(samples, segments)
+        val shift = settleShift(samples, segments)
+        return base.mapIndexed { i, r -> r?.let { it + doubleArrayOf(pressure[i], shift[i]) } }
     }
 
-    /** The per-row features alone; tilt and pressure steps after a missing stretch are measured from the last row before it. */
+    /** The per-row features alone, columns 0 to [TILT_STEP]; a tilt step after a missing stretch is measured from the last row before it. */
     internal fun base(samples: List<FeatureSample?>): List<DoubleArray?> {
         var prev: FeatureSample? = null
         return samples.map { s -> s?.let { row(it, prev ?: it).also { _ -> prev = it } } }
@@ -125,18 +133,65 @@ object MotionRowFeatures {
      * seat leaves it changed, a knock does not, though the two movements may look alike. 0 too when a side has no quiet
      * row (a movement at the take's start or end).
      */
-    internal fun settleShift(samples: List<FeatureSample?>, segments: List<MotionSegment>): DoubleArray {
-        val shift = DoubleArray(samples.size)
+    internal fun settleShift(samples: List<FeatureSample?>, segments: List<MotionSegment>): DoubleArray =
+        perMovement(samples, segments, ::settledChange)
+
+    /** A side needs this many barometer readings for its settled level. */
+    const val MIN_PRESSURE_READINGS = 3
+    /** A median's standard error over a mean's, for normal noise: sqrt(pi / 2). */
+    private const val MEDIAN_EFFICIENCY = 1.2533
+
+    /**
+     * Per row (ISSUE-DEC1.6-O188 part 4, the barometer): for each active stretch, the median air pressure of up to
+     * [SETTLE_ROWS] quiet rows after it minus that before it, in units of that difference's own noise ([pressureNoise]);
+     * 0 in quiet rows, without a barometer, or when a side has fewer than [MIN_PRESSURE_READINGS] readings. A sit lowers
+     * the seat a few cm, about 0.003 to 0.005 hPa, near a phone barometer's noise per reading: the medians of the settled
+     * seat on each side show it where a step between rows cannot, a door's pressure wave during a side barely moves them,
+     * and in noise units a knock's value stays as small as the noise says on any phone. Signed: the seat goes down under
+     * a load whichever way the movement began.
+     */
+    internal fun settlePressure(samples: List<FeatureSample?>, segments: List<MotionSegment>): DoubleArray {
+        val noise = pressureNoise(samples) ?: return DoubleArray(samples.size)
+        return perMovement(samples, segments) { before, after ->
+            val a = readings(after); val b = readings(before)
+            if (a.size < MIN_PRESSURE_READINGS || b.size < MIN_PRESSURE_READINGS) 0.0
+            else (SeatScale.median(a) - SeatScale.median(b)) / (MEDIAN_EFFICIENCY * noise * sqrt(1.0 / a.size + 1.0 / b.size))
+        }
+    }
+
+    /**
+     * One barometer reading's noise in hPa, from the differences between consecutive readings (a robust spread, so the
+     * weather's drift and a few movements' steps do not count); null without two different readings.
+     */
+    internal fun pressureNoise(samples: List<FeatureSample?>): Double? {
+        val r = readings(samples.filterNotNull())
+        if (r.size < 2) return null
+        val steps = (1 until r.size).map { abs(r[it] - r[it - 1]) }
+        return 1.4826 * SeatScale.median(steps) / sqrt(2.0)
+    }
+
+    /** The rows' readings, a row that carries the one before it (a barometer slower than the rows) left out. */
+    private fun readings(rows: List<FeatureSample>): List<Double> {
+        val result = ArrayList<Double>()
+        rows.forEach { s -> s.pressureHPa?.let { if (result.isEmpty() || it != result.last()) result += it } }
+        return result
+    }
+
+    /** Each active stretch's rows get [change] of the quiet rows on each side of it (up to [SETTLE_ROWS] each), quiet rows 0. */
+    private fun perMovement(
+        samples: List<FeatureSample?>, segments: List<MotionSegment>, change: (List<FeatureSample>, List<FeatureSample>) -> Double
+    ): DoubleArray {
+        val values = DoubleArray(samples.size)
         segments.forEachIndexed { k, seg ->
             if (!seg.active) return@forEachIndexed
             val beforeStart = segments.getOrNull(k - 1)?.takeIf { !it.active }?.startRow ?: seg.startRow
             val afterEnd = segments.getOrNull(k + 1)?.takeIf { !it.active }?.endRow ?: seg.endRow
             val before = samples.subList(maxOf(beforeStart, seg.startRow - SETTLE_ROWS), seg.startRow).filterNotNull()
             val after = samples.subList(seg.endRow, minOf(afterEnd, seg.endRow + SETTLE_ROWS)).filterNotNull()
-            val value = settledChange(before, after)
-            for (r in seg.startRow until seg.endRow) shift[r] = value
+            val value = change(before, after)
+            for (r in seg.startRow until seg.endRow) values[r] = value
         }
-        return shift
+        return values
     }
 
     /** The angle between the two sides' mean directions; from the tilt alone in takes without the direction. */
@@ -149,19 +204,14 @@ object MotionRowFeatures {
         return abs(after.map { it.tiltDegrees }.average() - before.map { it.tiltDegrees }.average())
     }
 
-    private fun row(s: FeatureSample, prev: FeatureSample): DoubleArray {
-        val pressureNow = s.pressureHPa
-        val pressureBefore = prev.pressureHPa
-        return doubleArrayOf(
-            s.energy,
-            abs(s.verticalMean),
-            abs(s.verticalPeak),
-            s.horizontalMean,
-            s.horizontalPeak,
-            tiltStep(s, prev),
-            if (pressureNow != null && pressureBefore != null) abs(pressureNow - pressureBefore) else 0.0
-        )
-    }
+    private fun row(s: FeatureSample, prev: FeatureSample) = doubleArrayOf(
+        s.energy,
+        abs(s.verticalMean),
+        abs(s.verticalPeak),
+        s.horizontalMean,
+        s.horizontalPeak,
+        tiltStep(s, prev)
+    )
 
     /**
      * The angle between two rows' gravity directions: the same wobble gives the same step whether the phone lies at the
@@ -197,11 +247,18 @@ object MotionRowFeatures {
  * (ISSUE-DEC1.6-O188). Scaling every raw value by a factor leaves the scaled rows unchanged.
  */
 class SeatScale(val median: DoubleArray, val spread: DoubleArray) {
-    /** asinh keeps small differences linear and compresses the large ones of a sharp movement. */
-    fun apply(raw: List<DoubleArray?>): List<DoubleArray?> =
-        raw.map { r -> r?.let { DoubleArray(it.size) { d -> asinh((it[d] - median[d]) / spread[d]) } } }
+    /**
+     * asinh keeps small differences linear and compresses the large ones of a sharp movement; a column already in
+     * units of its own noise ([NOISE_UNITS]) stays linear, so its noise keeps its size.
+     */
+    fun apply(raw: List<DoubleArray?>): List<DoubleArray?> = raw.map { r ->
+        r?.let { DoubleArray(it.size) { d -> ((it[d] - median[d]) / spread[d]).let { z -> if (d in NOISE_UNITS) z else asinh(z) } } }
+    }
 
     companion object {
+        /** Columns measured in units of their own noise: not rescaled by the seat (median 0, spread 1). */
+        val NOISE_UNITS = setOf(MotionRowFeatures.SETTLE_PRESSURE)
+
         /** Missing rows are left out. */
         fun fit(rows: List<DoubleArray?>): SeatScale {
             val raw = rows.filterNotNull()
@@ -209,6 +266,7 @@ class SeatScale(val median: DoubleArray, val spread: DoubleArray) {
             val median = DoubleArray(size)
             val spread = DoubleArray(size)
             for (d in 0 until size) {
+                if (d in NOISE_UNITS) { median[d] = 0.0; spread[d] = 1.0; continue }
                 val values = raw.map { it[d] }
                 median[d] = median(values)
                 spread[d] = robustSpread(values, median[d])

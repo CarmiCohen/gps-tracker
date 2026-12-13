@@ -30,7 +30,8 @@ object TakeTimeline {
 
     /**
      * One trace per feature, each scaled to its own maximum in the take, a grid row's value from its index and sample;
-     * `settled`: how far the seat settled from where it was before each movement; pressure only where the phone has it.
+     * `settled`: how far the seat settled from where it was before each movement; pressure only where the phone has it,
+     * with `pressure settled`: the size of each movement's settled pressure change in units of the barometer's noise.
      */
     private class Trace(val name: String, val value: (Int, FeatureSample) -> Double?)
 
@@ -44,7 +45,8 @@ object TakeTimeline {
             Trace("settled") { i, _ -> raw[i]?.get(MotionRowFeatures.SETTLE_SHIFT) }
         )
         val firstPressure = grid.firstNotNullOfOrNull { it?.pressureHPa } ?: return base
-        return base + Trace("pressure") { _, s -> s.pressureHPa?.let { abs(it - firstPressure) } }
+        return base + Trace("pressure") { _, s -> s.pressureHPa?.let { abs(it - firstPressure) } } +
+            Trace("pressure settled") { i, _ -> raw[i]?.get(MotionRowFeatures.SETTLE_PRESSURE)?.let { abs(it) } }
     }
 
     fun html(takes: List<Take>, periodMs: Long = MotionRowFeatures.PERIOD_MS): String = buildString {

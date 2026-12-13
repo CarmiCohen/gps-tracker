@@ -26,14 +26,14 @@ $takes = @(Get-ChildItem -LiteralPath $recordings -Filter '*.csv' -File |
     Where-Object { Select-String -LiteralPath $_.FullName -Pattern '^#\s*annotation=\s*\S' -Quiet })
 
 # Preflight: the right phone on adb with a Sensor that has the live decoder.
-$minSensorCode = 304  # Dec9.8: seat model version 4 (the takes' calm, O227)
+$minSensorCode = 321  # Dec13.7: seat model version 5 (the settled pressure change, O188)
 $state = & { $ErrorActionPreference = 'Continue'; (adb -s $Serial get-state 2>$null | Out-String).Trim() }
 if ($state -ne 'device') { throw "Phone $Serial is not on adb ($(if ($state) { $state } else { 'not found' })); connect it and allow USB debugging." }
 $dump = adb -s $Serial shell dumpsys package $pkg 2>&1 | Out-String
 if ($dump -notmatch 'versionCode=(\d+)') { throw "The Sensor ($pkg) is not installed on $Serial." }
 $code = [int]$Matches[1]
 $versionName = if ($dump -match 'versionName=(\S+)') { $Matches[1] } else { '?' }
-if ($code -lt $minSensorCode) { throw "The Sensor on $Serial is $versionName (code $code); install Dec9.8 or later (code $minSensorCode) first." }
+if ($code -lt $minSensorCode) { throw "The Sensor on $Serial is $versionName (code $code); install Dec13.7 or later (code $minSensorCode) first." }
 if ($ClearExamples -and $code -lt 308) { throw "-ClearExamples needs Sensor Dec10.3 or later (code 308); $Serial has $versionName (code $code)." }
 
 $remoteDir = "/sdcard/Android/data/$pkg/files/models"

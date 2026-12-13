@@ -30,8 +30,14 @@ object HardDryRunTakes {
     /** A seated person's small movement: about a tenth of a sit. */
     val fidget = listOf(Phase(2, 0.4, 0.5, 0.4))
 
-    private class Take(seed: Long) {
-        val synth = MotionSynth(seed)
+    /**
+     * Where the phone is: [barometer] a phone with one ([MotionSynth.Barometer]); [tilts] false a seat part that does
+     * not tilt under a load, so the settled tilt tells nothing and only the pressure shows the load.
+     */
+    data class Seat(val barometer: Boolean = false, val tilts: Boolean = true)
+
+    private class Take(seed: Long, val seat: Seat) {
+        val synth = MotionSynth(seed, barometer = if (seat.barometer) MotionSynth.Barometer(seed) else null)
         val random = Random(seed * 31 + 7)
 
         /**
@@ -44,7 +50,8 @@ object HardDryRunTakes {
                 val size = s * (0.7 + 0.7 * random.nextDouble())
                 p.copy(
                     rows = max(1, (p.rows * (0.6 + 0.9 * random.nextDouble())).roundToInt()),
-                    vertical = p.vertical * size, horizontal = p.horizontal * size, energy = p.energy * size, tiltStep = p.tiltStep * load
+                    vertical = p.vertical * size, horizontal = p.horizontal * size, energy = p.energy * size,
+                    tiltStep = if (seat.tilts) p.tiltStep * load else 0.0, pressureStep = p.pressureStep * load
                 )
             }
         }
@@ -67,12 +74,12 @@ object HardDryRunTakes {
         fun recording(name: String) = synth.recording(name)
     }
 
-    private fun sitTake(name: String, seed: Long, sit: Double, stand: Double, fidgets: Int) =
-        Take(seed).rest(60, EMPTY).move(SIT, sit).seated(120, fidgets).move(STAND_UP, stand).rest(60, EMPTY).recording(name)
+    private fun sitTake(seat: Seat, name: String, seed: Long, sit: Double, stand: Double, fidgets: Int) =
+        Take(seed, seat).rest(60, EMPTY).move(SIT, sit).seated(120, fidgets).move(STAND_UP, stand).rest(60, EMPTY).recording(name)
 
     /** Knocks of [strengths]; a negative strength is a thump of that size. */
-    private fun knockTake(name: String, seed: Long, strengths: List<Double>): MotionRecording {
-        val take = Take(seed).rest(60, EMPTY)
+    private fun knockTake(seat: Seat, name: String, seed: Long, strengths: List<Double>): MotionRecording {
+        val take = Take(seed, seat).rest(60, EMPTY)
         strengths.forEach { s ->
             if (s < 0) take.move(KNOCK, -s, thump) else take.move(KNOCK, s, DryRunTakes.knock(1.0))
             take.rest(80, EMPTY)
@@ -81,38 +88,41 @@ object HardDryRunTakes {
     }
 
     /** Sit, a small shift and a re-seat in [reSeatFirst] order, stand up. */
-    private fun shiftTake(name: String, seed: Long, sit: Double, reSeatFirst: Boolean, stand: Double): MotionRecording {
-        val take = Take(seed).rest(50, EMPTY).move(SIT, sit).seated(80, 1)
+    private fun shiftTake(seat: Seat, name: String, seed: Long, sit: Double, reSeatFirst: Boolean, stand: Double): MotionRecording {
+        val take = Take(seed, seat).rest(50, EMPTY).move(SIT, sit).seated(80, 1)
         val shifts = listOf<Take.() -> Unit>({ move(SHIFT, 1.0) }, { move(SHIFT, 1.0, reSeat) })
         (if (reSeatFirst) shifts.reversed() else shifts).forEach { it(take); take.seated(80, 1) }
         return take.move(STAND_UP, stand).rest(50, EMPTY).recording(name)
     }
 
-    private fun bagTake(name: String, seed: Long, on: Double, off: Double) =
-        Take(seed).rest(60, EMPTY).move(OBJECT_ON, on).rest(100, EMPTY).move(OBJECT_OFF, off).rest(60, EMPTY).recording(name)
+    private fun bagTake(seat: Seat, name: String, seed: Long, on: Double, off: Double) =
+        Take(seed, seat).rest(60, EMPTY).move(OBJECT_ON, on).rest(100, EMPTY).move(OBJECT_OFF, off).rest(60, EMPTY).recording(name)
 
-    private fun rollTake(name: String, seed: Long, strengths: List<Double>): MotionRecording {
-        val take = Take(seed).rest(60, EMPTY)
+    private fun rollTake(seat: Seat, name: String, seed: Long, strengths: List<Double>): MotionRecording {
+        val take = Take(seed, seat).rest(60, EMPTY)
         strengths.forEach { take.move(OTHER, it, DryRunTakes.roll(1.0)).rest(90, EMPTY) }
         return take.recording(name)
     }
 
-    val session1: List<MotionRecording> get() = listOf(
-        sitTake("HA01", 501, 1.0, 1.0, 2),
-        sitTake("HA02", 502, 0.35, 0.4, 1),
-        sitTake("HA03", 503, 1.8, 1.5, 2),
-        knockTake("HC01", 504, listOf(0.3, 1.5, -0.6)),
-        knockTake("HC02", 505, listOf(1.0, -0.4, 2.0))
+    val session1: List<MotionRecording> get() = session1(Seat())
+    val session2: List<MotionRecording> get() = session2(Seat())
+
+    fun session1(seat: Seat): List<MotionRecording> = listOf(
+        sitTake(seat, "HA01", 501, 1.0, 1.0, 2),
+        sitTake(seat, "HA02", 502, 0.35, 0.4, 1),
+        sitTake(seat, "HA03", 503, 1.8, 1.5, 2),
+        knockTake(seat, "HC01", 504, listOf(0.3, 1.5, -0.6)),
+        knockTake(seat, "HC02", 505, listOf(1.0, -0.4, 2.0))
     )
 
-    val session2: List<MotionRecording> get() = listOf(
-        shiftTake("HB01", 601, 1.0, false, 1.0),
-        shiftTake("HB02", 602, 0.6, true, 0.8),
-        bagTake("HD01", 603, 1.0, 1.0),
-        bagTake("HD02", 604, 0.7, 1.3),
-        rollTake("HR01", 605, listOf(1.0, 0.8)),
-        rollTake("HR02", 606, listOf(1.4, 0.6)),
-        Take(607).rest(60, EMPTY).move(SIT, 1.2).seated(380, 5).recording("HL01"),
-        Take(608).rest(450, EMPTY).recording("HL02")
+    fun session2(seat: Seat): List<MotionRecording> = listOf(
+        shiftTake(seat, "HB01", 601, 1.0, false, 1.0),
+        shiftTake(seat, "HB02", 602, 0.6, true, 0.8),
+        bagTake(seat, "HD01", 603, 1.0, 1.0),
+        bagTake(seat, "HD02", 604, 0.7, 1.3),
+        rollTake(seat, "HR01", 605, listOf(1.0, 0.8)),
+        rollTake(seat, "HR02", 606, listOf(1.4, 0.6)),
+        Take(607, seat).rest(60, EMPTY).move(SIT, 1.2).seated(380, 5).recording("HL01"),
+        Take(608, seat).rest(450, EMPTY).recording("HL02")
     )
 }

@@ -38,18 +38,17 @@ class LiveSeatDecoderTest {
         assertThrows(IllegalArgumentException::class.java) { SeatModelFile.decode("{}") }
     }
 
-    /** ISSUE-DEC9.7-O227: version 4 carries the takes' calm; a version 3 file (none) still loads and decodes live. */
+    /** ISSUE-DEC9.7-O227: the file carries the takes' calm; a model without one still loads and decodes live. */
     @Test
-    fun `the takes' calm travels in the file and a version 3 file still loads`() {
+    fun `the takes' calm travels in the file and a model without one still loads`() {
         val model = SequenceTrainer.train(DryRunTakes.session1).model
         val calm = model.calm!!
         val back = SeatModelFile.decode(SeatModelFile.encode(model)).calm!!
         assertEquals(calm.calm.level.toList(), back.calm.level.toList())
         assertEquals(calm.floor.spread.toList(), back.floor.spread.toList())
-        val v3 = SeatModelFile.encode(SeatModel(model.scale, model.background, model.labels))
-            .replace("\"version\": ${SeatModelFile.VERSION}", "\"version\": 3")
-        assertFalse(v3.contains("calm"))
-        val old = SeatModelFile.decode(v3)
+        val noCalm = SeatModelFile.encode(SeatModel(model.scale, model.background, model.labels))
+        assertFalse(noCalm.contains("calm"))
+        val old = SeatModelFile.decode(noCalm)
         assertNull(old.calm)
         val decoder = LiveSeatDecoder(old, startOccupied = null)
         assertNull("the window's own calm until a quiet span", decoder.calm.reference())

@@ -38,7 +38,9 @@ class TakeTimelineTest {
             TakeTimeline.Take(MotionRecording("p", emptyMap(), listOf(sample(0, pressure), sample(100, pressure)), listOf(MotionLabel.EMPTY)), null, null, "")
         )
         assertTrue(svg(1013.0).contains(">pressure<"))
+        assertTrue(svg(1013.0).contains(">pressure settled<"))
         assertTrue(!svg(null).contains(">pressure<"))
+        assertTrue(!svg(null).contains(">pressure settled<"))
     }
 
     @Test

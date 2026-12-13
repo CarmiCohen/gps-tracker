@@ -21,12 +21,18 @@ class RowGaussian(val mean: DoubleArray, val variance: DoubleArray) {
         /** Keeps a state seen in a few nearly equal rows from matching only those exact values. */
         const val VARIANCE_FLOOR = 0.01
 
+        /**
+         * A column in units of its own noise ([SeatScale.NOISE_UNITS]) varies at least by that noise: a few examples
+         * that happen to agree must not make a state reject the next one for its noise alone.
+         */
+        fun floor(d: Int) = if (d in SeatScale.NOISE_UNITS) 1.0 else VARIANCE_FLOOR
+
         fun fit(rows: List<DoubleArray>): RowGaussian? {
             if (rows.isEmpty()) return null
             val size = rows[0].size
             val mean = DoubleArray(size) { d -> rows.sumOf { it[d] } / rows.size }
             val variance = DoubleArray(size) { d ->
-                (rows.sumOf { (it[d] - mean[d]) * (it[d] - mean[d]) } / rows.size).coerceAtLeast(VARIANCE_FLOOR)
+                (rows.sumOf { (it[d] - mean[d]) * (it[d] - mean[d]) } / rows.size).coerceAtLeast(floor(d))
             }
             return RowGaussian(mean, variance)
         }

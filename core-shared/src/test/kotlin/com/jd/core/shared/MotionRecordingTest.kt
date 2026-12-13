@@ -90,6 +90,59 @@ class MotionRecordingTest {
         assertEquals(10.0, shift[41], 0.01)
     }
 
+    /**
+     * O188 part 4: a sit's 0.004 hPa, under a phone barometer's 0.005 hPa noise per reading, shows in the settled
+     * pressure as about 2.5 of its noise units, a stand-up as about -2.5, a knock as noise alone (about 0 with a spread
+     * of about 1); quiet rows stay 0.
+     */
+    @Test
+    fun `the settled pressure shows a sit through the barometer's noise, in units of that noise`() {
+        val knock = listOf(MotionSynth.Phase(2, -3.0, 1.0, 3.0), MotionSynth.Phase(2, 0.5, 0.3, 0.5))
+        val sits = ArrayList<Double>(); val knocks = ArrayList<Double>(); val stands = ArrayList<Double>()
+        for (seed in 1L..60L) {
+            // No weather drift here: it would add its own change between the two sides.
+            val synth = MotionSynth(seed, barometer = MotionSynth.Barometer(seed, driftHPaPerMinute = 0.0)).rest(60).move(MotionLabel.SIT).rest(60)
+                .move(MotionLabel.KNOCK, knock).rest(60).move(MotionLabel.STAND_UP).rest(60)
+            val p = MotionRowFeatures.raw(synth.samples).map { it!![MotionRowFeatures.SETTLE_PRESSURE] }
+            val (s, k, u) = synth.placed.map { p[(it.startRow + it.endRow) / 2] }
+            sits += s; knocks += k; stands += u
+            assertEquals("quiet rows", 0.0, (0 until synth.placed[0].startRow).maxOf { kotlin.math.abs(p[it]) }, 0.0)
+        }
+        val expected = MotionSynth.SIT_PRESSURE_HPA / (1.2533 * 0.005 * Math.sqrt(2.0 / 30))
+        assertEquals(expected, sits.average(), 0.4)
+        assertEquals(-expected, stands.average(), 0.4)
+        assertEquals(0.0, knocks.average(), 0.4)
+        val knockSpread = Math.sqrt(knocks.sumOf { it * it } / knocks.size)
+        assertTrue("knock spread $knockSpread", knockSpread in 0.6..1.5)
+    }
+
+    @Test
+    fun `without a barometer the settled pressure is 0`() {
+        val synth = MotionSynth(4).rest(60).move(MotionLabel.SIT).rest(60)
+        assertTrue(MotionRowFeatures.raw(synth.samples).all { it!![MotionRowFeatures.SETTLE_PRESSURE] == 0.0 })
+    }
+
+    /** A door's pressure wave (+0.3 hPa for 0.6 s) in the seat's quiet before a knock: the medians barely move. */
+    @Test
+    fun `a door's pressure wave beside a movement barely moves its settled pressure`() {
+        val knock = listOf(MotionSynth.Phase(2, -3.0, 1.0, 3.0), MotionSynth.Phase(2, 0.5, 0.3, 0.5))
+        val synth = MotionSynth(9, barometer = MotionSynth.Barometer(9)).rest(60).move(MotionLabel.KNOCK, knock).rest(60)
+        val start = synth.placed[0].startRow
+        val rows = synth.samples.mapIndexed { i, s -> if (i in start - 20 until start - 14) s.copy(pressureHPa = s.pressureHPa!! + 0.3) else s }
+        val p = MotionRowFeatures.raw(rows)[start + 1]!![MotionRowFeatures.SETTLE_PRESSURE]
+        assertTrue("door $p", kotlin.math.abs(p) < 2.0)
+    }
+
+    /** A barometer slower than the rows: each reading carried over three rows counts once in the noise. */
+    @Test
+    fun `the barometer's noise is measured per reading, not per row`() {
+        val synth = MotionSynth(5, barometer = MotionSynth.Barometer(5)).rest(600)
+        val slow = synth.samples.mapIndexed { i, s -> s.copy(pressureHPa = synth.samples[i - i % 3].pressureHPa) }
+        assertEquals(0.005, MotionRowFeatures.pressureNoise(synth.samples)!!, 0.0008)
+        assertEquals(0.005, MotionRowFeatures.pressureNoise(slow)!!, 0.0008)
+        assertEquals(null, MotionRowFeatures.pressureNoise(MotionSynth(5).rest(10).samples))
+    }
+
     @Test
     fun `an unknown label is an error, not skipped`() {
         assertThrows(IllegalArgumentException::class.java) { FeatureCsv.parseAnnotation("SIT,JUMP") }
