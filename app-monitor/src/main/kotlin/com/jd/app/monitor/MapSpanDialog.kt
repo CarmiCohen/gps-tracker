@@ -47,7 +47,7 @@ fun MapSpanDialog(choice: MapSpanChoice, onChoice: (MapSpanChoice) -> Unit, onDi
     fun apply(newCount: String, newDays: Boolean) {
         count = newCount
         days = newDays
-        spanHoursOf(newCount, newDays)?.let { onChoice(choice.copy(spanHours = it)) }
+        choice.withEntry(newCount, newDays)?.let(onChoice)
     }
 
     AlertDialog(

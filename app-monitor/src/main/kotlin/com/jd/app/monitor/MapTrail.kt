@@ -85,6 +85,13 @@ data class MapSpanChoice(val spanHours: Int? = null, val showSensor: Boolean = t
 fun spanHoursOf(count: String, days: Boolean): Int? =
     count.trim().toIntOrNull()?.takeIf { it in 1..MAP_SPAN_MAX_COUNT }?.let { if (days) it * 24 else it }
 
+/**
+ * The choice a SPAN dialog entry gives, or null when it is not a whole 1 to 999. An empty field is All, as the All chip
+ * leaves it, so its `All` placeholder is what is drawn (ISSUE-DEC13.6-O238).
+ */
+fun MapSpanChoice.withEntry(count: String, days: Boolean): MapSpanChoice? =
+    if (count.isBlank()) copy(spanHours = null) else spanHoursOf(count, days)?.let { copy(spanHours = it) }
+
 /** The rows from [sinceMs] on, so the drawn line and its breach and jump markers follow the span; all rows when null. */
 fun List<TrailEntity>.drawnSince(sinceMs: Long?): List<TrailEntity> =
     if (sinceMs == null) this else filter { it.timestamp >= sinceMs }

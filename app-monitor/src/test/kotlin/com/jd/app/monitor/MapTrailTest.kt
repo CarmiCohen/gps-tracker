@@ -153,6 +153,17 @@ class MapTrailTest {
         listOf("", "0", "1000", "-2", "2.5", "x").forEach { assertEquals(it, null, spanHoursOf(it, days = false)) }
     }
 
+    /** ISSUE-DEC13.6-O238: an emptied field draws All, as its placeholder says; an invalid entry keeps the span. */
+    @Test
+    fun anEmptiedSpanFieldDrawsAll() {
+        val typed = MapSpanChoice(1, showOwn = false)
+        assertEquals(MapSpanChoice(null, showOwn = false), typed.withEntry("", days = false))
+        assertEquals(MapSpanChoice(null, showOwn = false), typed.withEntry(" ", days = true))
+        assertEquals(MapSpanChoice(103, showOwn = false), typed.withEntry("103", days = false))
+        assertEquals(MapSpanChoice(96, showOwn = false), typed.withEntry("4", days = true))
+        listOf("0", "1000", "x").forEach { assertEquals(it, null, typed.withEntry(it, days = false)) }
+    }
+
     /** ISSUE-DEC6.0-O202: the choice survives a restart, with no trail too; the names stored before still load. */
     @Test
     fun theSpanChoiceIsStoredAndOldNamesStillLoad() {
