@@ -25,6 +25,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.jd.core.shared.SAMSUNG_NEVER_SLEEPING_LIST
+import com.jd.core.shared.SAMSUNG_UNUSED_APP_ROW
 
 /** Shared pieces of both apps' Phone Setup pages (ISSUE-DEC7.5-O210): each item's live status and its button. */
 
@@ -49,6 +51,20 @@ fun permissionNeedsAppInfo(granted: Boolean, showRationale: Boolean): Boolean = 
 /** Notifications are on only with the app's switch on and none of its categories turned off (ISSUE-DEC7.5-O210). */
 fun notificationsFullyOn(appEnabled: Boolean, categoryImportances: List<Int>): Boolean =
     appEnabled && categoryImportances.none { it == NotificationManager.IMPORTANCE_NONE }
+
+/** Step 1 of both apps' Keep When Unused item: the App info row as Android and Samsung name it (ISSUE-DEC13.5-O237). */
+const val KEEP_WHEN_UNUSED_ROW_STEP =
+    "1. Find the row 'Pause app activity if unused' (on Samsung '$SAMSUNG_UNUSED_APP_ROW', in the first group of rows).\n"
+
+/** Both apps' steps for Samsung's sleeping-apps lists, from the Samsung Battery page, for the app named [appName]. */
+fun samsungNeverSleepingSteps(appName: String): String =
+    "Samsung puts apps to sleep on its own. Android does not let the app read these lists, so this item always shows 'Check yourself'. The Samsung Battery page opens:\n" +
+        "1. Scroll down and tap 'Background usage limits'.\n" +
+        "2. Tap '$SAMSUNG_NEVER_SLEEPING_LIST', then the '+' at the top of the screen.\n" +
+        // ISSUE-NOV29.36-O178: One UI leaves an Unrestricted app out of this list.
+        "3. Tick '$appName' in the list and tap 'Add'. If it is not listed, it is already Unrestricted (the battery item), which keeps it awake too.\n" +
+        "4. Press Back, open 'Sleeping apps' and then 'Deep sleeping apps'. If '$appName' is listed, tap the three dots at the top, tap 'Remove' and select it.\n" +
+        "5. Press Back until you return here."
 
 fun readNotificationsFullyOn(context: Context): Boolean {
     val manager = NotificationManagerCompat.from(context)

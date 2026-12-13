@@ -1,6 +1,7 @@
 package com.jd.core.ui
 
 import android.Manifest
+import com.jd.core.shared.SAMSUNG_NEVER_SLEEPING_LIST
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -292,7 +293,7 @@ fun PhoneSetupOverlay(
                         granted = granted,
                         title = "$n. Keep the Monitor When Unused",
                         description = "If the Monitor is not opened for a few months, Android would remove its permissions. On the App info page:\n" +
-                            "1. Find the row 'Pause app activity if unused'. On Samsung it is the row whose second line reads 'Remove permissions if app is unused', in the first group of rows.\n" +
+                            KEEP_WHEN_UNUSED_ROW_STEP +
                             "2. Turn its switch off.\n" +
                             "3. Press Back to return here.",
                         buttonText = "Open App Info",
@@ -300,14 +301,8 @@ fun PhoneSetupOverlay(
                     )
                     MonitorSetupItem.SAMSUNG_NEVER_SLEEPING -> SetupStatusItem(
                         granted = granted,
-                        title = "$n. Samsung 'Never sleeping apps'",
-                        description = "Samsung puts apps to sleep on its own. Android does not let the app read these lists, so this item always shows 'Check yourself'. The Samsung Battery page opens:\n" +
-                            "1. Scroll down and tap 'Background usage limits'.\n" +
-                            "2. Tap 'Never sleeping apps', then the '+' at the top of the screen.\n" +
-                            // ISSUE-NOV29.36-O178: One UI leaves an Unrestricted app out of this list.
-                            "3. Tick 'GPS Monitor' in the list and tap 'Add'. If it is not listed, it is already Unrestricted (the battery item), which keeps it awake too.\n" +
-                            "4. Press Back, open 'Sleeping apps' and then 'Deep sleeping apps'. If 'GPS Monitor' is listed, tap the three dots at the top, tap 'Remove' and select it.\n" +
-                            "5. Press Back until you return here.",
+                        title = "$n. Samsung '$SAMSUNG_NEVER_SLEEPING_LIST'",
+                        description = samsungNeverSleepingSteps("GPS Monitor"),
                         buttonText = "Open Samsung Battery",
                         onClick = { onOpenSamsungBattery?.invoke() }
                     )

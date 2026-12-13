@@ -27,6 +27,7 @@ import com.jd.core.shared.SensorFault
 import com.jd.core.shared.SensorSetupItem
 import com.jd.core.shared.SensorSetupReport
 import com.jd.core.ui.BrandGold
+import com.jd.core.ui.KEEP_WHEN_UNUSED_ROW_STEP
 import com.jd.core.ui.LocationSetupAction
 import com.jd.core.ui.OverlayHeader
 import com.jd.core.ui.SetupStatusItem
@@ -36,6 +37,7 @@ import com.jd.core.ui.locationSetupAction
 import com.jd.core.ui.permissionNeedsAppInfo
 import com.jd.core.ui.readNotificationsFullyOn
 import com.jd.core.ui.rememberLiveSetupStatus
+import com.jd.core.ui.samsungNeverSleepingSteps
 
 /**
  * The Sensor's one-time Phone Setup (ISSUE-NOV10.8-O81, user decision 2026-11-12): only what the Sensor needs
@@ -256,20 +258,14 @@ internal fun SensorPhoneSetupOverlay(
                     SensorSetupItem.KEEP_WHEN_UNUSED -> SetupStatusItem(
                         "$number. ${item.label}", granted,
                         "The Sensor is rarely opened; Android would stop it after a few months. On the App info page:\n" +
-                            "1. Find the row 'Pause app activity if unused'. On Samsung it is the row whose second line reads 'Remove permissions if app is unused', in the first group of rows.\n" +
+                            KEEP_WHEN_UNUSED_ROW_STEP +
                             "2. Turn its switch off.\n" +
                             "3. Press Back to return here.",
                         "Open App Info"
                     ) { open(appInfo()) }
                     SensorSetupItem.SAMSUNG_NEVER_SLEEPING -> SetupStatusItem(
                         "$number. ${item.label}", granted,
-                        "Samsung puts apps to sleep on its own. Android does not let the app read these lists, so this item always shows 'Check yourself'. The Samsung Battery page opens:\n" +
-                            "1. Scroll down and tap 'Background usage limits'.\n" +
-                            "2. Tap 'Never sleeping apps', then the '+' at the top of the screen.\n" +
-                            // ISSUE-NOV29.36-O178: One UI leaves an Unrestricted app out of this list.
-                            "3. Tick 'GPS Sensor' in the list and tap 'Add'. If it is not listed, it is already Unrestricted (the battery item), which keeps it awake too.\n" +
-                            "4. Press Back, open 'Sleeping apps' and then 'Deep sleeping apps'. If 'GPS Sensor' is listed, tap the three dots at the top, tap 'Remove' and select it.\n" +
-                            "5. Press Back until you return here.",
+                        samsungNeverSleepingSteps("GPS Sensor"),
                         "Open Samsung Battery"
                     ) {
                         try {

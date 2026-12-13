@@ -1,5 +1,9 @@
 package com.jd.core.shared
 
+/** Samsung's own English names (One UI's Battery and Settings apps) that both Phone Setup pages quote (ISSUE-DEC13.5-O237). */
+const val SAMSUNG_NEVER_SLEEPING_LIST = "Never auto sleeping apps"
+const val SAMSUNG_UNUSED_APP_ROW = "Manage app if unused"
+
 /**
  * The Sensor's one-time Phone Setup items (ISSUE-NOV10.8-O81): only what the Sensor needs. Shared with the Monitor,
  * which names the missing ones (ISSUE-NOV10.8-O83 part 2); [label] is the item's name on both phones.
@@ -11,7 +15,7 @@ enum class SensorSetupItem(val label: String, val optional: Boolean = false) {
     NOTIFICATIONS("Notifications"),
     BATTERY_UNRESTRICTED("Battery 'Unrestricted'"),
     KEEP_WHEN_UNUSED("Keep the Sensor When Unused"),
-    SAMSUNG_NEVER_SLEEPING("Samsung 'Never sleeping apps'"),
+    SAMSUNG_NEVER_SLEEPING("Samsung '$SAMSUNG_NEVER_SLEEPING_LIST'"),
     NOTIFICATION_ACCESS("Notification Access (optional)", optional = true),
     /** The front camera as a second light meter (ISSUE-DEC1.3-O187); last, as optional items are never sent. */
     CAMERA("Camera for the Light Check (optional)", optional = true)

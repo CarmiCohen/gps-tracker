@@ -9,7 +9,7 @@ Accessible via configuration settings in both applications, `CleanSetupOverlay` 
 - **Trigger Full System Re-Initialization**: Resets internal database repositories and restarts foreground engine workers.
 
 ## 2. Phone Setup Guide
-**Sensor** (`SensorPhoneSetupOverlay`, Nov12.5, ISSUE-NOV10.8-O81): its own page, opened from Settings or the console's `PHONE SETUP: N MISSING` line. Items, each with live status (Done, Missing, Check yourself) and a button only while missing: precise location; location 'Allow all the time' (Android 10+); microphone; notifications; battery 'Unrestricted' (one-tap system dialog); 'Pause app activity if unused' off (Android 11+); Samsung 'Never sleeping apps' (Samsung only, not readable by apps); notification access (optional).
+**Sensor** (`SensorPhoneSetupOverlay`, Nov12.5, ISSUE-NOV10.8-O81): its own page, opened from Settings or the console's `PHONE SETUP: N MISSING` line. Items, each with live status (Done, Missing, Check yourself) and a button only while missing: precise location; location 'Allow all the time' (Android 10+); microphone; notifications; battery 'Unrestricted' (one-tap system dialog); 'Pause app activity if unused' off (Android 11+); Samsung 'Never auto sleeping apps' (Samsung only, not readable by apps); notification access (optional).
 
 **Monitor** (`PhoneSetupOverlay`) guides users through essential device-specific permissions, hardware hardening, and background execution requirements:
 - **Device Identification**: Automatically detects and displays device manufacturer and model (e.g., Samsung A15 budget tier vs Samsung S21FE flagship).

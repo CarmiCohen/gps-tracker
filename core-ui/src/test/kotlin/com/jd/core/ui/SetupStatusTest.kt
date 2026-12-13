@@ -74,6 +74,18 @@ class SetupStatusTest {
         assertFalse(permissionNeedsAppInfo(granted = true, showRationale = false))
     }
 
+    /** ISSUE-DEC13.5-O237: the Samsung steps quote One UI's own English names, the same on both apps' pages. */
+    @Test
+    fun samsungStepsQuoteOneUiNames() {
+        val steps = samsungNeverSleepingSteps("GPS Sensor")
+        assertTrue(steps.contains("2. Tap 'Never auto sleeping apps', then the '+' at the top of the screen."))
+        assertTrue(steps.contains("3. Tick 'GPS Sensor' in the list"))
+        assertTrue(steps.contains("If 'GPS Sensor' is listed"))
+        assertTrue(KEEP_WHEN_UNUSED_ROW_STEP.contains("on Samsung 'Manage app if unused'"))
+        assertFalse(KEEP_WHEN_UNUSED_ROW_STEP.contains("Remove permissions if app is unused"))
+        assertEquals("Samsung 'Never auto sleeping apps'", com.jd.core.shared.SensorSetupItem.SAMSUNG_NEVER_SLEEPING.label)
+    }
+
     /** ISSUE-NOV29.36-O176: the Location button asks for `Allow all the time` only where the request opens a page. */
     @Test
     fun locationAsksForAllTheTimeAfterAFirstGrant() {
