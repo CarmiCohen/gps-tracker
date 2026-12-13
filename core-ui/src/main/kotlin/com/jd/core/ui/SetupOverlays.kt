@@ -226,7 +226,9 @@ fun PhoneSetupOverlay(
     onOpenMap: (() -> Unit)? = null,
     onOpenAppInfo: (() -> Unit)? = null,
     onOpenSamsungBattery: (() -> Unit)? = null,
-    onOpenOverlaySettings: (() -> Unit)? = null
+    onOpenOverlaySettings: (() -> Unit)? = null,
+    // The live status by default; a test passes a fixed one, so it does not depend on the phone's permissions (ISSUE-DEC13.1-O234).
+    readStatus: (Context) -> MonitorSetupStatus = ::readMonitorSetupStatus
 ) {
     val manufacturer = remember { Build.MANUFACTURER.uppercase() }
     val model = remember { Build.MODEL.uppercase() }
@@ -236,7 +238,7 @@ fun PhoneSetupOverlay(
         hasMap = onOpenMap != null,
         hasOverlay = onOpenOverlaySettings != null
     )
-    val status by rememberLiveSetupStatus(::readMonitorSetupStatus)
+    val status by rememberLiveSetupStatus(readStatus)
 
     Surface(
         modifier = Modifier.fillMaxSize(),

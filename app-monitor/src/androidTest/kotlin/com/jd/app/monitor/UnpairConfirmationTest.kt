@@ -1,7 +1,9 @@
 package com.jd.app.monitor
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextReplacement
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jd.core.shared.AlertSettings
@@ -132,6 +135,8 @@ class UnpairConfirmationTest {
         showMonitorScreen()
         composeRule.onNodeWithContentDescription("Graphs").performClick()
         composeRule.onNodeWithText("GRAPHS").assertExists()
+        // The graphs are a lazy list: a heading below the first screen exists only once scrolled to (ISSUE-DEC13.1-O234).
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("SENSOR - MOTION"))
         composeRule.onNodeWithText("SENSOR - MOTION").assertExists()
         composeRule.onNodeWithText("7 d").assertExists()
         Espresso.pressBack()

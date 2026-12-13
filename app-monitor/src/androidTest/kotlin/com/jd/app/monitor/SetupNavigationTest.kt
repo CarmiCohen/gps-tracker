@@ -74,7 +74,7 @@ class SetupNavigationTest {
         listOf(
             "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap 'Permissions', then 'Location'.",
             "2. Choose 'Allow all the time'.",
-            "1. Tap the button. If a dialog opens, tap 'Allow'.",
+            "1. Tap the button; a question 'Let app always run in background?' opens.",
             "1. Turn on the top switch 'Allow notifications'.",
             "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed.",
             "2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears.",
@@ -129,7 +129,11 @@ class SetupNavigationTest {
         assertBackOnMap()
     }
 
-    /** ISSUE-NOV25.25-O159: each item names its exact steps; the siren test is only on the SIREN screen. */
+    /**
+     * ISSUE-NOV25.25-O159: each item names its exact steps; the siren test is only on the SIREN screen. The items are
+     * checked by their titles, always shown: a done item hides its button (ISSUE-DEC7.5-O210), so the buttons are
+     * checked with a fixed status in core-ui's `PhoneSetupStatusButtonsTest` (ISSUE-DEC13.1-O234).
+     */
     @Test
     fun phoneSetupNamesStepsAndHasNoSirenTest() {
         openPhoneSetup()
@@ -138,11 +142,11 @@ class SetupNavigationTest {
         // ISSUE-NOV29.36-O176: location all the time, for the own trail after a reboot.
         composeRule.onNodeWithText("2. Choose 'Allow all the time'.", substring = true).assertExists()
         composeRule.onNodeWithText("Allow only while using the app", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText("Allow All the Time").assertExists()
+        composeRule.onNodeWithText(". Location", substring = true).assertExists()
         // ISSUE-DEC2.3-O191: the overlay access, so an alarm opens its screen on a phone in use.
-        composeRule.onNodeWithText("Open Appear on Top").assertExists()
-        composeRule.onNodeWithText("Allow Unrestricted").assertExists()
-        composeRule.onNodeWithText("Open Notification Settings").assertExists()
+        composeRule.onNodeWithText(". Appear on Top", substring = true).assertExists()
+        composeRule.onNodeWithText(". Battery Unrestricted", substring = true).assertExists()
+        composeRule.onNodeWithText(". Notifications", substring = true).assertExists()
         Espresso.pressBack()
         assertBackOnMap()
     }
