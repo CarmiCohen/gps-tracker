@@ -51,6 +51,9 @@ const val GPS_SIGNAL_LOSS_AFTER_MS = 30_000L
 /** An acknowledged breach is raised again this long after, while the tracker is still out (ISSUE-DEC2.11-O194). */
 const val BREACH_REPEAT_MS = 5 * 60_000L
 
+/** An acknowledged disconnection is raised again like a breach, while the tracker stays unheard (ISSUE-DEC13.0-O232). */
+const val OFFLINE_REPEAT_MS = BREACH_REPEAT_MS
+
 const val LOW_BATTERY_BELOW = 20
 const val HIGH_TEMPERATURE_ABOVE = 46f
 
@@ -72,9 +75,9 @@ enum class AlarmType(
     val repeatCause: String = "still active"
 ) {
     // First: the highest priority (ISSUE-NOV22.10-O137); next the combined evidence, above any one alarm (ISSUE-NOV25.9-O140).
-    TRACKER_FORCED_OFFLINE("Tracker disconnected by force"),
+    TRACKER_FORCED_OFFLINE("Tracker disconnected by force", repeatAfterMs = OFFLINE_REPEAT_MS, repeatCause = "still disconnected"),
     TAMPER_SUSPECTED("Tamper suspected", isEvent = true),
-    TRACKER_OFFLINE("Tracker no connection"),
+    TRACKER_OFFLINE("Tracker no connection", repeatAfterMs = OFFLINE_REPEAT_MS, repeatCause = "still no connection"),
     POWER_DISCONNECTED("Tracker power disconnected"),
     LOW_BATTERY("Tracker battery low"),
     HIGH_TEMPERATURE("Tracker temperature high"),
@@ -212,6 +215,9 @@ fun newerReading(current: TrackerReading?, incoming: TrackerReading): TrackerRea
  * within [FORCED_AFTER_ALARM_MS] of a Sensor alarm, the forced disconnection; otherwise the lost connection.
  * ISSUE-DEC2.6-O192: the tracker's silence counts only from [linkBackAtMs], since rows could not arrive while the
  * Monitor's own link was down; and a relay lost with the Monitor's internet gives only the internet alarm.
+ * ISSUE-DEC13.0-O232: while the Monitor's own link is down or just back, the tracker's state is unknown, so an alarm
+ * already raised for its silence ([active]) is kept until a row is heard: a blink of the Monitor's own link neither
+ * ends it nor raises it again.
  */
 fun alarmConditions(
     reading: TrackerReading?,
@@ -228,7 +234,8 @@ fun alarmConditions(
     linkBackAtMs: Long? = null,
     isOldBreachHeld: Boolean = false
 ): Set<AlarmType> = buildSet {
-    if (!isTrackerHeard(reading, watchingSinceMs, nowMs, silenceCause, linkBackAtMs) && isRelayConnected && isLocalInternet) {
+    val isLinkUp = isRelayConnected && isLocalInternet
+    if (!isTrackerHeard(reading, watchingSinceMs, nowMs, silenceCause, linkBackAtMs) && isLinkUp) {
         val lastHeardMs = reading?.receivedAtMs ?: watchingSinceMs
         val isSoonAfterAlarm = lastSensorAlarmAtMs != null && lastHeardMs - lastSensorAlarmAtMs <= FORCED_AFTER_ALARM_MS
         when {
@@ -237,6 +244,8 @@ fun alarmConditions(
             silenceCause?.isForced == true || isSoonAfterAlarm -> add(AlarmType.TRACKER_FORCED_OFFLINE)
             else -> add(AlarmType.TRACKER_OFFLINE)
         }
+    } else if (!isTrackerHeard(reading, watchingSinceMs, nowMs, silenceCause)) {
+        addAll(active intersect TRACKER_UNHEARD_ALARMS)
     }
     if (!isRelayConnected && isLocalInternet) {
         val isLost = if (hasRelayConnected) relayLostSinceMs == null || nowMs - relayLostSinceMs >= RELAY_RECONNECT_GRACE_MS
@@ -279,6 +288,9 @@ fun isTrackerHeard(
     val heardMs = maxOf(reading?.receivedAtMs ?: watchingSinceMs, linkBackAtMs ?: Long.MIN_VALUE)
     return silenceCause == null && nowMs - heardMs < TRACKER_PRESENT_MS
 }
+
+/** The alarms of a tracker not heard, kept while the Monitor's own link hides its state (ISSUE-DEC13.0-O232). */
+private val TRACKER_UNHEARD_ALARMS = setOf(AlarmType.TRACKER_FORCED_OFFLINE, AlarmType.TRACKER_OFFLINE)
 
 /** Violation types with an alarm of their own; any other violation is a GPS jump. */
 private val SENSOR_VIOLATION_ALARMS = mapOf(

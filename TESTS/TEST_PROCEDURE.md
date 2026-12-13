@@ -1469,8 +1469,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **292.1 Unit:** `SeatAlarmJudgeTest`, `MotionSentinelTest`, `LiveSeatDecoderTest`.
 *   **292.2 Phones (Sensor Dec11.3 on the A15 on the chair's frame with session 1's model, `-Seat empty`; the Monitor paired):** `adb logcat -s REV_SeatAlarm REV_SeatLive`. (1) A normal sit: `Sit alert waits for the seat decoder`, then the Monitor's sit alarm about 1 to 2 s after (`...; the seat decoder agrees`) or about 6 s after (`...; the seat decoder: sit`). (2) Three knocks on the empty chair: no sit alarm; a fixed sit among them shows `Sit not alarmed: the seat decoder found knock` in the Events. (3) The stand-up ends the sitting period (`Sit ended: seated ...` dated to it) with no 2 min wait. (4) A very gentle sit the fixed rule misses: `Sit alert (checking): seat decoder: sit ...`. (5) The phone moved off its place: a sit alarms by the fixed rule at once again.
 
+## Chapter 293 - Disconnection Kept Through The Monitor's Own Blink, Repeated Like A Breach (Dec13.0)
+**Status: PENDING** - 293.1 unit passed; 293.2 with the next S21FE Monitor install (ISSUE-DEC13.0-O232)
+*   **293.1 Unit:** `MonitorLinkBackTest`, `ForcedDisconnectionTest`.
+*   **293.2 Phones (Monitor Dec13.0 on the S21FE, Siren box checked; Sensor on the A15):** (1) A15 airplane mode and Wi-Fi off: `Tracker disconnected by force` at once; acknowledge it. (2) Lock the S21FE for over 10 min, then wake it: no `ended` and no new alarm line at the wake. (3) 5 min after the acknowledgement, and every 5 min: `Alarm: Tracker disconnected by force, again: still disconnected` with the siren. (4) A15 back on: the alarm ends, no further repeat.
+
 ---
-**Active Testing Chapters: 275 of 292**
+**Active Testing Chapters: 276 of 293**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160, 260, 261, 262 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

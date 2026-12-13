@@ -3,9 +3,9 @@ package com.jd.app.monitor
 import com.jd.core.shared.ACOUSTIC_ALERT_STATUS
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.SilenceCause
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -60,28 +60,101 @@ class MonitorLinkBackTest {
         assertTrue(isTrackerHeard(reading(lastRow), start, linkBack, null, linkBack))
     }
 
+    /** ISSUE-DEC13.0-O232: the overnight case of 2026-12-12, a forced silence and the Monitor's own link blinking. */
+    @Test
+    fun aRaisedTrackerAlarmOutlastsABlinkOfTheMonitorsOwnLink() {
+        val lastRow = start
+        val now = start + 10 * 60 * 60_000L
+        val forced = setOf(AlarmType.TRACKER_FORCED_OFFLINE)
+        fun at(nowMs: Long, relay: Boolean = true, internet: Boolean = true, linkBack: Long? = null, active: Set<AlarmType> = forced) =
+            alarmConditions(
+                reading(lastRow), watchingSinceMs = start, nowMs = nowMs, active = active,
+                isRelayConnected = relay, hasRelayConnected = true, relayLostSinceMs = nowMs, isLocalInternet = internet,
+                silenceCause = SilenceCause.AIRPLANE_MODE, linkBackAtMs = linkBack
+            )
+        assertEquals("Relay lost, inside its grace", forced, at(now, relay = false))
+        assertEquals("Internet lost", forced + AlarmType.LOCAL_INTERNET_OFFLINE, at(now, internet = false))
+        assertEquals("Link just back", forced, at(now, linkBack = now))
+        assertEquals("Not raised by a blink", emptySet<AlarmType>(), at(now, relay = false, active = emptySet()))
+
+        val plain = setOf(AlarmType.TRACKER_OFFLINE)
+        val withoutNotice = alarmConditions(
+            reading(lastRow), watchingSinceMs = start, nowMs = now, active = plain, linkBackAtMs = now
+        )
+        assertEquals("Kept through the link's grace without a notice too", plain, withoutNotice)
+        val rowHeard = alarmConditions(
+            reading(now), watchingSinceMs = start, nowMs = now, active = plain, linkBackAtMs = now
+        )
+        assertEquals("A row ends it", emptySet<AlarmType>(), rowHeard)
+    }
+
+    @Test
+    fun anAcknowledgedTrackerAlarmIsNeitherEndedNorRaisedAgainByARelayBlink() = runBlocking {
+        val watch = Watch(this)
+        watch.ready()
+        val t0 = watch.now
+        watch.relay.emit(row(sentAtMs = 1_000L))
+        watch.awaitBook { it.isTrackerOnline == true }
+        watch.now = t0 + TRACKER_PRESENT_MS
+        watch.ticks.emit(Unit)
+        watch.awaitBook { AlarmType.TRACKER_OFFLINE in it.active() }
+        watch.acknowledge.emit(Unit)
+        val acknowledged = watch.awaitBook { it.pending.isEmpty() && it.alarms.isNotEmpty() }
+        val alarms = acknowledged.alarms
+        val since = watch.history.size
+
+        // The relay drops for 5 s, inside its grace, then the Monitor waits the link's grace and past it; all before
+        // the alarm's 5 min repeat.
+        val blink = t0 + 2 * 60_000L
+        watch.now = blink
+        watch.isRelayConnected.value = false
+        watch.settle()
+        watch.ticks.emit(Unit)
+        watch.settle()
+        watch.now = blink + 5_000L
+        watch.isRelayConnected.value = true
+        watch.settle()
+        for (afterMs in listOf(1_000L, TRACKER_PRESENT_MS, TRACKER_PRESENT_MS + 1_000L)) {
+            watch.now = blink + 5_000L + afterMs
+            watch.ticks.emit(Unit)
+            watch.settle()
+        }
+
+        val books = listOf(acknowledged) + watch.history.drop(since)
+        books.forEach { assertEquals("The same alarm, still acknowledged", alarms, it.alarms) }
+        books.zipWithNext().forEach { (before, after) ->
+            assertEquals("No end, no new raise", emptyList<LoggedEvent>(), alarmEvents(before, after, watch.now))
+        }
+        watch.job.cancel()
+    }
+
     private class Watch(scope: kotlinx.coroutines.CoroutineScope) {
         var now = 2_000_000L
         val relay = MutableSharedFlow<LocationUpdate>()
         val ticks = MutableSharedFlow<Unit>()
+        val acknowledge = MutableSharedFlow<Unit>()
         val isRelayConnected = MutableStateFlow(true)
         val isLocalInternet = MutableStateFlow(true)
         val latest = MutableStateFlow<AlarmBook?>(null)
+        val history = mutableListOf<AlarmBook>()
         val job = scope.launch {
             alarmBooks(
                 target = MutableStateFlow<String?>("T"),
                 telemetry = relay,
                 settings = MutableStateFlow(AlertSettings()),
                 ticks = ticks,
-                acknowledgements = emptyFlow(),
+                acknowledgements = acknowledge,
                 isRelayConnected = isRelayConnected,
                 isLocalInternet = isLocalInternet,
                 clock = { now }
-            ).collect { latest.value = it }
+            ).collect { history += it; latest.value = it }
         }
 
+        /** Lets the single test thread evaluate everything sent so far. */
+        suspend fun settle() = kotlinx.coroutines.delay(100)
+
         suspend fun ready() = withTimeout(5.seconds) {
-            listOf(relay, ticks).forEach { flow -> flow.subscriptionCount.first { it > 0 } }
+            listOf(relay, ticks, acknowledge).forEach { flow -> flow.subscriptionCount.first { it > 0 } }
         }
 
         /** Waits for the book an event leads to; [now] must not change meanwhile, so it is evaluated at that time. */

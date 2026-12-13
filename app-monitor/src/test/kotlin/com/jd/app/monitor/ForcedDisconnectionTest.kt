@@ -178,4 +178,26 @@ class ForcedDisconnectionTest {
         assertFalse(book.has(AlarmType.TRACKER_OFFLINE))
         watch.job.cancel()
     }
+
+    /** ISSUE-DEC13.0-O232: an acknowledged disconnection sounds again every 5 min while the tracker stays unheard, like a breach. */
+    @Test
+    fun anAcknowledgedDisconnectionIsRaisedAgainEveryFiveMinutesWhileItHolds() {
+        val settings = AlertSettings()
+        assertEquals(BREACH_REPEAT_MS, OFFLINE_REPEAT_MS)
+        listOf(forced to "still disconnected", lost to "still no connection").forEach { (holding, cause) ->
+            val type = holding.single()
+            val raised = AlarmBook().update(holding, settings, nowMs = 0L)
+            val acknowledged = raised.acknowledge(nowMs = 60_000L)
+            assertFalse("$type: quiet before 5 min", acknowledged.update(holding, settings, 60_000L + OFFLINE_REPEAT_MS - 1).needsSiren)
+            val again = acknowledged.update(holding, settings, 60_000L + OFFLINE_REPEAT_MS)
+            assertEquals("$type: sounds again", setOf(type), again.newlySoundingTypes(acknowledged))
+            assertEquals("$type: the same alarm, not a new one", 0L, again.alarms.single().raisedAtMs)
+            assertEquals(
+                listOf(alarmMessage(type) + REPEAT_INFIX + cause),
+                alarmEvents(acknowledged, again, 60_000L + OFFLINE_REPEAT_MS).map { it.message }
+            )
+            val ended = acknowledged.update(none, settings, 60_000L + OFFLINE_REPEAT_MS)
+            assertEquals("$type: a tracker heard again ends it, no repeat", emptyList<Alarm>(), ended.alarms)
+        }
+    }
 }
