@@ -57,6 +57,6 @@ This document provides the definitive specification of all map capabilities, ren
 ---
 
 ## 8. Map Control Column
-- **Live controls**: the map's control column holds `IN`, `OUT`, `SENSOR`, `LOCAL`, and `HOME` (the Home Point editor, section 3); osmdroid's own zoom buttons are hidden.
+- **Live controls** (ISSUE-DEC13.2-O235): the map's control column, shown by the gear toggle, holds the rows `IN` `OUT`; `SENSOR` `LOCAL`; `HOME` (the Home Point editor, section 3) `RADIUS` `FENCE`; `JUMPS` `OUTS`; `SPAN` `DAYS`; `LOAD` `SAVE` `CLEAR` (`MAP_BUTTON_ROWS`). The buttons are transparent with a purple outline; a button is filled while its choice is on (the followed device, a shown layer, an open editor, a shortened span, viewed days); osmdroid's own zoom buttons are hidden.
 - **Absolute Stealth Rule (R872)**: geofence editing is never offered on the Sensor; the Sensor has no map, so R872 holds.
 - *The pre-split gear toggle and `MapToolsOverlay` panel (`VIEWER`/`TRACKER`, `OUT`/`JUMP`, `LOAD`/`SAVE`, `ADD`/`DEL`, `FENCE`, `CLEAR`) were never called by the running Monitor and were removed in Nov17.1 (SIMP-NOV17.0-S1, SIMP-NOV5.0-S1).*

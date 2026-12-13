@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.roundToInt
 import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -253,6 +254,12 @@ private const val WORLD_ZOOM = 3.0
 
 /** The space between the map's control buttons. */
 private val MAP_BUTTON_GAP = 8.dp
+private val MAP_BUTTON_SIZE = 50.dp
+private val MAP_BUTTONS_START = 8.dp
+
+/** Start padding of the map's bottom panels, clear of the widest button row (ISSUE-DEC13.2-O235). */
+private val MAP_PANEL_START =
+    MAP_BUTTONS_START + MAP_BUTTON_SIZE * MAP_BUTTON_MAX_PER_ROW + MAP_BUTTON_GAP * (MAP_BUTTON_MAX_PER_ROW - 1) + 8.dp
 
 /** The geofence circle's alphas (0-255): a faint fill and a half-transparent edge (ISSUE-NOV17.7-O108; were 40 and 255). */
 internal const val FENCE_FILL_ALPHA = 20
@@ -951,7 +958,7 @@ fun MonitorScreen(
                     days = viewedDays,
                     onAdd = onViewDays,
                     onClose = onCloseDayView,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(start = 124.dp, end = 8.dp, bottom = 32.dp)
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(start = MAP_PANEL_START, end = 8.dp, bottom = 32.dp)
                 )
             } else if (sensorPosition == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -971,12 +978,12 @@ fun MonitorScreen(
                 )
             }
 
-            // Map Control Buttons (Two Centering Buttons: SENSOR and LOCAL)
+            // Map control buttons; a button whose mode or layer is on is drawn filled (ISSUE-DEC13.2-O235).
             if (isMapButtonsVisible) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .padding(start = 8.dp)
+                        .padding(start = MAP_BUTTONS_START)
                 ) {
                     // Rows from [MAP_BUTTON_ROWS], grouped by purpose (ISSUE-DEC6.2-O206).
                     Column(verticalArrangement = Arrangement.spacedBy(MAP_BUTTON_GAP)) {
@@ -984,70 +991,69 @@ fun MonitorScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(MAP_BUTTON_GAP)) {
                                 row.forEach { button ->
                                     when (button) {
+                                        MapButton.ZOOM_IN -> MapToolButton(label = "IN", symbol = "+", onClick = { mapView.controller.zoomIn() }, color = com.jd.core.ui.MapZoomPurple)
+                                        MapButton.ZOOM_OUT -> MapToolButton(label = "OUT", symbol = "-", onClick = { mapView.controller.zoomOut() }, color = com.jd.core.ui.MapZoomPurple)
                                         MapButton.SENSOR -> MapToolButton(icon = Icons.Default.Place, label = "SENSOR", onClick = {
                                             followMode = MapFollowMode.TRACKER
                                             sensorPosition?.let { mapView.controller.setCenter(GeoPoint(it.lat, it.lng)) }
-                                        }, iconColor = com.jd.core.ui.SensorGreen)
+                                        }, color = com.jd.core.ui.SensorGreen, selected = followMode == MapFollowMode.TRACKER)
                                         MapButton.LOCAL -> MapToolButton(icon = Icons.Default.Person, label = "LOCAL", onClick = {
                                             followMode = MapFollowMode.VIEWER
                                             localPosition?.let { mapView.controller.setCenter(GeoPoint(it.lat, it.lng)) }
-                                        }, iconColor = com.jd.core.ui.MonitorBrown)
+                                        }, color = com.jd.core.ui.MonitorBrown, selected = followMode == MapFollowMode.VIEWER)
                                         MapButton.HOME -> MapToolButton(
                                             icon = Icons.Default.Home,
                                             label = "HOME",
                                             onClick = { isEditingHome = !isEditingHome; isEditingRadius = false },
-                                            iconColor = if (isEditingHome) Color.White else com.jd.core.ui.SensorGreen,
-                                            containerColor = if (isEditingHome) com.jd.core.ui.SensorGreen else Color.White
+                                            color = com.jd.core.ui.SensorGreen,
+                                            selected = isEditingHome
                                         )
                                         MapButton.RADIUS -> MapToolButton(
                                             label = "RADIUS",
                                             symbol = "↔",
                                             onClick = { isEditingRadius = !isEditingRadius; isEditingHome = false },
-                                            iconColor = if (isEditingRadius) Color.White else com.jd.core.ui.SensorGreen,
-                                            containerColor = if (isEditingRadius) com.jd.core.ui.SensorGreen else Color.White
+                                            color = com.jd.core.ui.SensorGreen,
+                                            selected = isEditingRadius
                                         )
                                         MapButton.FENCE -> MapToolButton(
                                             label = "FENCE",
                                             symbol = "◯",
                                             onClick = { isFenceVisible = !isFenceVisible },
-                                            iconColor = if (isFenceVisible) Color.White else com.jd.core.ui.SensorGreen,
-                                            containerColor = if (isFenceVisible) com.jd.core.ui.SensorGreen else Color.White
+                                            color = com.jd.core.ui.SensorGreen,
+                                            selected = isFenceVisible
                                         )
                                         MapButton.JUMPS -> MapToolButton(
                                             label = "JUMPS",
                                             symbol = "□",
                                             onClick = { isJumpsVisible = !isJumpsVisible },
-                                            iconColor = if (isJumpsVisible) Color.White else Color.Magenta,
-                                            containerColor = if (isJumpsVisible) Color.Magenta else Color.White
+                                            color = Color.Magenta,
+                                            selected = isJumpsVisible
                                         )
                                         MapButton.OUTS -> MapToolButton(
                                             label = "OUTS",
                                             symbol = "●",
                                             onClick = { isBreachesVisible = !isBreachesVisible },
-                                            iconColor = if (isBreachesVisible) Color.White else Color.Red,
-                                            containerColor = if (isBreachesVisible) Color.Red else Color.White
+                                            color = Color.Red,
+                                            selected = isBreachesVisible
                                         )
-                                        MapButton.SPAN -> {
-                                            // Filled while a trail is shortened or hidden, so the map is not taken for a lost trail.
-                                            val isSpanActive = mapSpan.isActive
-                                            MapToolButton(
-                                                label = mapSpan.buttonLabel,
-                                                symbol = "◷",
-                                                onClick = { isSpanDialogOpen = true },
-                                                iconColor = if (isSpanActive) Color.White else com.jd.core.ui.SensorGreen,
-                                                containerColor = if (isSpanActive) com.jd.core.ui.SensorGreen else Color.White
-                                            )
-                                        }
-                                        MapButton.CLEAR -> MapToolButton(icon = Icons.Default.Delete, label = "CLEAR", onClick = { isClearTrailsPending = true }, iconColor = com.jd.core.ui.Rose500)
-                                        MapButton.LOAD -> MapToolButton(icon = TrailLoadIcon, label = "LOAD", onClick = onLoadTrails, iconColor = com.jd.core.ui.SensorGreen)
-                                        MapButton.SAVE -> MapToolButton(icon = TrailSaveIcon, label = "SAVE", onClick = onSaveTrails, iconColor = Color(0xFF6366F1))
+                                        // Filled while a trail is shortened or hidden, so the map is not taken for a lost trail.
+                                        MapButton.SPAN -> MapToolButton(
+                                            label = mapSpan.buttonLabel,
+                                            symbol = "◷",
+                                            onClick = { isSpanDialogOpen = true },
+                                            color = com.jd.core.ui.SensorGreen,
+                                            selected = mapSpan.isActive
+                                        )
                                         MapButton.DAYS -> MapToolButton(
                                             label = "DAYS",
                                             symbol = "▦",
                                             onClick = onViewDays,
-                                            iconColor = if (isViewingDays) Color.White else Color(VIEW_DAY_COLORS[0]),
-                                            containerColor = if (isViewingDays) Color(VIEW_DAY_COLORS[0]) else Color.White
+                                            color = Color(VIEW_DAY_COLORS[0]),
+                                            selected = isViewingDays
                                         )
+                                        MapButton.LOAD -> MapToolButton(icon = TrailLoadIcon, label = "LOAD", onClick = onLoadTrails, color = com.jd.core.ui.SensorGreen)
+                                        MapButton.SAVE -> MapToolButton(icon = TrailSaveIcon, label = "SAVE", onClick = onSaveTrails, color = Color(0xFF6366F1))
+                                        MapButton.CLEAR -> MapToolButton(icon = Icons.Default.Delete, label = "CLEAR", onClick = { isClearTrailsPending = true }, color = com.jd.core.ui.Rose500)
                                     }
                                 }
                             }
@@ -1063,7 +1069,7 @@ fun MonitorScreen(
                     onRemovePoint = { pendingHomeRemoval = it },
                     onDone = { isEditingHome = false },
                     // Clear of the map control columns, which sit at the start edge.
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(start = 124.dp, end = 8.dp, bottom = 8.dp)
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(start = MAP_PANEL_START, end = 8.dp, bottom = 8.dp)
                 )
             }
             if (isEditingRadius) {
@@ -1072,7 +1078,7 @@ fun MonitorScreen(
                     radiusMeters = geofence.radiusMeters,
                     onSetRadius = onSetGeofenceRadius,
                     onDone = { isEditingRadius = false },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(start = 124.dp, end = 8.dp, bottom = 8.dp)
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(start = MAP_PANEL_START, end = 8.dp, bottom = 8.dp)
                 )
             }
         }
@@ -1316,7 +1322,7 @@ fun MonitorMenuBar(
 @Composable
 fun MapSettingsToggle(isMapButtonsVisible: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val purple = com.jd.core.ui.MapZoomPurple
-    val backgroundColor = if (isMapButtonsVisible) purple else Color.White
+    val backgroundColor = if (isMapButtonsVisible) purple else Color.Transparent
     val contentColor = if (isMapButtonsVisible) Color.White else purple
 
     Box(
@@ -1336,22 +1342,27 @@ fun MapSettingsToggle(isMapButtonsVisible: Boolean, onToggle: () -> Unit, modifi
     }
 }
 
+/**
+ * A map button: transparent with an outline, so the map shows through; filled with [color] while [selected],
+ * so the chosen mode or shown layer is visible (ISSUE-DEC13.2-O235).
+ */
 @Composable
-fun MapToolButton(icon: ImageVector? = null, symbol: String? = null, label: String, onClick: () -> Unit, iconColor: Color, containerColor: Color = Color.White) {
+fun MapToolButton(icon: ImageVector? = null, symbol: String? = null, label: String, onClick: () -> Unit, color: Color, selected: Boolean = false) {
     val prp = com.jd.core.ui.MapZoomPurple
+    val contentColor = if (selected) Color.White else color
     CappedFontScale {
         Box(
             modifier = Modifier
-                .size(50.dp)
-                .background(containerColor, RoundedCornerShape(8.dp))
+                .size(MAP_BUTTON_SIZE)
+                .background(if (selected) color else Color.Transparent, RoundedCornerShape(8.dp))
                 .border(1.dp, prp, RoundedCornerShape(8.dp))
-                .clickable { onClick() },
+                .selectable(selected = selected, onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (symbol != null) Text(symbol, color = iconColor, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.height(26.dp))
-                else if (icon != null) Icon(icon, null, tint = iconColor, modifier = Modifier.size(24.dp))
-                Text(label, color = if (containerColor != Color.White && containerColor != Color.Transparent) Color.White else prp, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                if (symbol != null) Text(symbol, color = contentColor, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.height(26.dp))
+                else if (icon != null) Icon(icon, null, tint = contentColor, modifier = Modifier.size(24.dp))
+                Text(label, color = if (selected) Color.White else prp, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
