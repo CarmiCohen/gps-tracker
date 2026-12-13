@@ -45,7 +45,8 @@ This document provides the definitive specification of all map capabilities, ren
 ---
 
 ## 6. Stationary Anchor & Uncertainty Context
-- **Not built**: the `ANCHOR LOCKED` badge, live accuracy circles and the dimmed "ghost" markers for stale telemetry existed only in the pre-split stack, removed in Nov17.1 (SIMP-NOV17.0-S1).
+- **Not built**: the `ANCHOR LOCKED` badge and live accuracy circles existed only in the pre-split stack, removed in Nov17.1 (SIMP-NOV17.0-S1).
+- **Old positions gray** (`MarkerFreshness.kt`, ISSUE-DEC13.1-O233): the Sensor's dot turns gray with `Last seen N ago` under it once the Sensor is not heard (the TRK chip's 35 s rule); the Monitor's own dot turns gray with `Last GPS fix N ago` when its GPS LED does (2 min without a satellite fix). The label counts whole minutes.
 
 ---
 

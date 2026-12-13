@@ -101,6 +101,8 @@ class MonitorActivity : ComponentActivity() {
                 val trail by viewModel.trail.collectAsStateWithLifecycle()
                 val localTrail by viewModel.localTrail.collectAsStateWithLifecycle()
                 val sensorPosition by viewModel.sensorPosition.collectAsStateWithLifecycle()
+                val sensorMarkerLook by viewModel.sensorMarkerLook.collectAsStateWithLifecycle()
+                val localMarkerLook by viewModel.localMarkerLook.collectAsStateWithLifecycle()
                 val mapSpan by viewModel.mapSpan.collectAsStateWithLifecycle()
                 val localHudState by viewModel.localHudState.collectAsStateWithLifecycle()
                 val remoteHudState by viewModel.remoteHudState.collectAsStateWithLifecycle()
@@ -189,6 +191,8 @@ class MonitorActivity : ComponentActivity() {
                         trail = trail,
                         localTrail = localTrail,
                         sensorPosition = sensorPosition,
+                        sensorMarkerLook = sensorMarkerLook,
+                        localMarkerLook = localMarkerLook,
                         alertSettings = alertSettings,
                         isSirenPlaying = isSirenPlaying,
                         sensorSetup = sensorSetup,
@@ -387,6 +391,9 @@ fun MonitorScreen(
     localTrail: List<TrailEntity>,
     /** The Sensor's marker, from its whole stored trail: [trail] is cut to the map's SPAN (ISSUE-DEC3.3-O198). */
     sensorPosition: MapPosition? = newestKnownPosition(trail),
+    /** Gray with a label once the position is old (ISSUE-DEC13.1-O233). */
+    sensorMarkerLook: MarkerLook = MarkerLook(),
+    localMarkerLook: MarkerLook = MarkerLook(),
     alertSettings: AlertSettings,
     isSirenPlaying: Boolean,
     onUpdateAlertSettings: (AlertSettings) -> Unit,
@@ -759,7 +766,7 @@ fun MonitorScreen(
 
     // Overlays
     LaunchedEffect(remoteHudState.isPeerActive, drawnTrail, drawnSensorPosition, localSegments, drawnLocalPosition, sensorPieces, geofence,
-        isEditingHome, isEditingRadius, isFenceVisible, isJumpsVisible, isBreachesVisible, reminders) {
+        isEditingHome, isEditingRadius, isFenceVisible, isJumpsVisible, isBreachesVisible, reminders, sensorMarkerLook, localMarkerLook) {
         mapView.overlays.clear()
         mapView.overlays.add(scaleBar)
 
@@ -842,8 +849,7 @@ fun MonitorScreen(
         drawnLocalPosition?.let { pos ->
             val localMarker = Marker(mapView).apply {
                 position = GeoPoint(pos.lat, pos.lng)
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                icon = deviceMarkerIcon(context, MONITOR_MARKER_COLOR)
+                placeDeviceIcon(deviceMarkerIcon(context, MONITOR_MARKER_COLOR, localMarkerLook))
                 title = "Local Device"
             }
             mapView.overlays.add(localMarker)
@@ -862,8 +868,7 @@ fun MonitorScreen(
         drawnSensorPosition?.let { latest ->
             val marker = Marker(mapView).apply {
                 position = GeoPoint(latest.lat, latest.lng)
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                icon = deviceMarkerIcon(context, SENSOR_MARKER_COLOR)
+                placeDeviceIcon(deviceMarkerIcon(context, SENSOR_MARKER_COLOR, sensorMarkerLook))
                 title = "Tracker Location"
             }
             mapView.overlays.add(marker)
@@ -1490,21 +1495,61 @@ private fun addAccuracyCircle(mapView: MapView, row: TrailEntity, color: Int) {
 internal val MONITOR_MARKER_COLOR = com.jd.core.ui.MonitorBrown.toArgb()
 internal val SENSOR_MARKER_COLOR = com.jd.core.ui.SensorGreen.toArgb()
 
-/** A device's location: a dot in the device color inside a white ring with a dark edge, readable on any map tile. */
-private fun deviceMarkerIcon(context: android.content.Context, color: Int): android.graphics.drawable.Drawable {
+/** An old position's dot (ISSUE-DEC13.1-O233). */
+internal val STALE_MARKER_COLOR = android.graphics.Color.rgb(158, 158, 158)
+
+internal const val DEVICE_DOT_SIZE_DP = 24
+
+/** A device's dot and where its center lies in the icon (fractions), the point that sits on the position. */
+internal class DeviceMarkerIcon(val drawable: android.graphics.drawable.BitmapDrawable, val anchorU: Float, val anchorV: Float)
+
+private fun Marker.placeDeviceIcon(device: DeviceMarkerIcon) {
+    icon = device.drawable
+    setAnchor(device.anchorU, device.anchorV)
+}
+
+/**
+ * A device's location: a dot inside a white ring with a dark edge, readable on any map tile; in the device [color]
+ * while current, gray with the [look]'s label under it once old (ISSUE-DEC13.1-O233).
+ */
+internal fun deviceMarkerIcon(context: android.content.Context, color: Int, look: MarkerLook = MarkerLook()): DeviceMarkerIcon {
     val density = context.resources.displayMetrics.density
-    val sizePx = (24 * density).toInt()
-    val bitmap = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
+    val dotPx = (DEVICE_DOT_SIZE_DP * density).toInt()
+    val label = look.label?.takeIf { look.isStale }
+    val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 12 * density
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        textAlign = android.graphics.Paint.Align.CENTER
+    }
+    val haloPx = 3 * density
+    val textWidth = label?.let { textPaint.measureText(it) + 2 * haloPx } ?: 0f
+    val width = maxOf(dotPx, kotlin.math.ceil(textWidth).toInt())
+    val metrics = textPaint.fontMetrics
+    val textHeight = if (label != null) kotlin.math.ceil(metrics.descent - metrics.ascent + 2 * density).toInt() else 0
+    val height = dotPx + textHeight
+    val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(bitmap)
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    val c = sizePx / 2f
+    val cx = width / 2f
+    val r = dotPx / 2f
     paint.color = android.graphics.Color.argb(160, 0, 0, 0)
-    canvas.drawCircle(c, c, c, paint)
+    canvas.drawCircle(cx, r, r, paint)
     paint.color = android.graphics.Color.WHITE
-    canvas.drawCircle(c, c, c - 1.5f * density, paint)
-    paint.color = color
-    canvas.drawCircle(c, c, c - 4.5f * density, paint)
-    return android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
+    canvas.drawCircle(cx, r, r - 1.5f * density, paint)
+    paint.color = if (look.isStale) STALE_MARKER_COLOR else color
+    canvas.drawCircle(cx, r, r - 4.5f * density, paint)
+    if (label != null) {
+        // Dark text in a white halo, readable on any tile.
+        val baseline = dotPx + 2 * density - metrics.ascent
+        textPaint.style = android.graphics.Paint.Style.STROKE
+        textPaint.strokeWidth = haloPx
+        textPaint.color = android.graphics.Color.WHITE
+        canvas.drawText(label, cx, baseline, textPaint)
+        textPaint.style = android.graphics.Paint.Style.FILL
+        textPaint.color = android.graphics.Color.rgb(66, 66, 66)
+        canvas.drawText(label, cx, baseline, textPaint)
+    }
+    return DeviceMarkerIcon(android.graphics.drawable.BitmapDrawable(context.resources, bitmap), 0.5f, r / height)
 }
 
 /** The Home Point square's side: half the 20 dp it had up to Nov18.0 (ISSUE-NOV17.7-O104). */

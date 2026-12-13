@@ -572,6 +572,24 @@ class MonitorViewModel @Inject constructor(
         .atUiRate()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HudState())
 
+    /** The Sensor's dot: last heard from its newest row, stored or just received, so it survives a Monitor restart (ISSUE-DEC13.1-O233). */
+    val sensorMarkerLook: StateFlow<MarkerLook> = combine(
+        storedTrail.map { rows -> rows.firstOrNull()?.timestamp },
+        uiTelemetry,
+        _ticker
+    ) { storedTs, latest, now ->
+        sensorMarkerLook(listOfNotNull(storedTs, latest?.timestamp).maxOrNull(), now)
+    }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MarkerLook())
+
+    /** This phone's dot, by the age of its last satellite fix, the GPS LED's rule (ISSUE-DEC13.1-O233). */
+    val localMarkerLook: StateFlow<MarkerLook> = combine(lastSatelliteFixMs, _ticker) { fixMs, now ->
+        monitorMarkerLook(fixMs?.let { (now - it).coerceAtLeast(0L) })
+    }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MarkerLook())
+
     val hudState: StateFlow<HudState> = remoteHudState
 
     /** The paired Sensor's newest Info; another tracker's is never shown (ISSUE-NOV10.8-O84 part 2). */
