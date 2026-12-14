@@ -201,7 +201,10 @@ internal class SequenceGraph(
          * state ([SeatOccupancy]): the quiet labels look alike, so the movements before them decide which one it is.
          * A movement is followed by a rest (the background or a quiet label), never directly by another movement: the
          * rows carry no direction, so a sit and a stand-up look alike and only the seat's state parts them; joined
-         * directly they would split one movement into alternating pieces, each flipping the seat.
+         * directly they would split one movement into alternating pieces, each flipping the seat. A sit or stand-up
+         * is followed by the new state's quiet label, not the background: the seat is seen empty (or sat on) before it
+         * can change back, or one seated swivel or shift reads as a stand-up and a sit with a background row between
+         * (ISSUE-DEC14.4-O242).
          */
         fun free(models: List<LabelModel>, background: RowGaussian, startOccupied: Boolean? = null): SequenceGraph {
             class Layer(val filler: Int) {
@@ -229,8 +232,13 @@ internal class SequenceGraph(
                 b.arc(layer.filler, layer.filler, FILLER_STAY)
                 layer.firsts.forEach { b.arc(layer.filler, it, (1 - FILLER_STAY) / layer.firsts.size) }
                 layer.lasts.forEach { (last, model) ->
-                    val target = layers[if (SeatOccupancy.after(model.label, index == 1)) 1 else 0]
-                    val next = if (model.label in SequenceTrainer.QUIET_LABELS) target.entries else target.rests
+                    val afterOccupied = SeatOccupancy.after(model.label, index == 1)
+                    val target = layers[if (afterOccupied) 1 else 0]
+                    val next = when {
+                        model.label in SequenceTrainer.QUIET_LABELS -> target.entries
+                        afterOccupied != (index == 1) && target.quietFirsts.isNotEmpty() -> target.quietFirsts
+                        else -> target.rests
+                    }
                     val leave = 1 - model.stay.last()
                     next.forEach { b.arc(last, it, leave / next.size) }
                 }

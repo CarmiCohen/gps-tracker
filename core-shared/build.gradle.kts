@@ -110,6 +110,13 @@ tasks.register<JavaExec>("evaluateRecordings") {
     args(rootProject.file("RECORDINGS").absolutePath)
 }
 
+// ISSUE-DEC1.6-O188: a still sitter against an empty seat by tiny movements, an offline probe of RECORDINGS/.
+tasks.register<JavaExec>("probeStillSitter") {
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.jd.core.shared.StillSitterProbeKt")
+    args(rootProject.file("RECORDINGS").absolutePath)
+}
+
 // ISSUE-DEC9.7-O227: the per-hour summary of the Sensor's background log, run by TESTS/pull_background.ps1.
 tasks.register<JavaExec>("summarizeBackground") {
     classpath = sourceSets.test.get().runtimeClasspath

@@ -1,59 +1,238 @@
-5 recordings, poor fits 0; leave one out: exact 3/5, found 79% of the labels, 92% of the found right; seat changes right in 4/5
+22 recordings, poor fits 0; leave one out: exact 8/22, found 84% of the labels, 72% of the found right; seat changes right in 16/22
 
 A01: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
-  0.0-  3.3 s  EMPTY         +3.3
-  3.3-  5.1 s  SIT           +16.5
-  5.1- 10.0 s  STILL_SEATED  +3.3
- 10.0- 12.2 s  STAND_UP      +11.6
- 12.2- 25.0 s  EMPTY         +3.5
+  0.0-  3.3 s  EMPTY         +3.4
+  3.3-  5.1 s  SIT           +14.6
+  5.1- 10.0 s  STILL_SEATED  +3.4
+ 10.0- 12.2 s  STAND_UP      +12.0
+ 12.2- 25.0 s  EMPTY         +3.7
 
 A02: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
-  0.0-  5.1 s  EMPTY         +3.6
+  0.0-  5.1 s  EMPTY         +3.7
   5.1-  5.2 s  unknown       +0.0
-  5.2-  8.2 s  SIT           +12.3
-  8.2-  8.6 s  unknown       +0.0
-  8.6- 14.6 s  STILL_SEATED  +3.1
- 14.6- 16.6 s  STAND_UP      +10.7
+  5.2-  8.5 s  SIT           +10.7
+  8.5- 14.6 s  STILL_SEATED  +3.1
+ 14.6- 16.6 s  STAND_UP      +11.0
  16.6- 16.9 s  unknown       +0.0
- 16.9- 27.5 s  EMPTY         +3.5
+ 16.9- 27.5 s  EMPTY         +3.7
 
 A03: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
-  0.0-  3.5 s  EMPTY         +3.6
-  3.5-  4.9 s  SIT           +20.4
-  4.9-  8.4 s  STILL_SEATED  +2.9
-  8.4- 10.5 s  STAND_UP      +9.2
- 10.5- 10.8 s  unknown       +0.0
- 10.8- 21.3 s  EMPTY         +3.6
+  0.0-  3.5 s  EMPTY         +3.7
+  3.5-  4.9 s  SIT           +19.0
+  4.9-  8.4 s  STILL_SEATED  +3.0
+  8.4- 10.5 s  STAND_UP      +7.5
+ 10.5- 10.9 s  unknown       +0.0
+ 10.9- 21.3 s  EMPTY         +3.8
+
+A04: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
+  0.0- 11.2 s  EMPTY         +3.5
+ 11.2- 11.3 s  unknown       +0.0
+ 11.3- 13.4 s  SIT           +11.9
+ 13.4- 23.8 s  STILL_SEATED  +3.2
+ 23.8- 25.3 s  STAND_UP      +9.1
+ 25.3- 33.7 s  EMPTY         +3.5
+
+A05: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
+  0.0-  7.1 s  EMPTY         +3.8
+  7.1-  7.2 s  unknown       +0.0
+  7.2-  9.5 s  SIT           +8.8
+  9.5- 19.8 s  STILL_SEATED  +3.3
+ 19.8- 21.6 s  STAND_UP      +10.8
+ 21.6- 21.7 s  unknown       +0.0
+ 21.7- 29.1 s  EMPTY         +3.7
+
+A06: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
+  0.0-  6.9 s  EMPTY         +3.6
+  6.9-  8.6 s  SIT           +10.2
+  8.6- 23.1 s  STILL_SEATED  +3.4
+ 23.1- 23.3 s  unknown       +0.0
+ 23.3- 24.7 s  STAND_UP      +12.0
+ 24.7- 29.5 s  EMPTY         +3.4
+
+A07: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
+  0.0-  7.3 s  EMPTY         +3.7
+  7.3-  9.4 s  SIT           +8.8
+  9.4- 20.9 s  STILL_SEATED  +3.2
+ 20.9- 22.2 s  STAND_UP      +12.6
+ 22.2- 28.6 s  EMPTY         +3.6
+
+B01: EMPTY,SIT,STILL_SEATED,SHIFT,STILL_SEATED,SHIFT,STILL_SEATED,STAND_UP,EMPTY
+  0.0-  7.5 s  EMPTY         +3.7
+  7.5-  9.3 s  SIT           +6.6
+  9.3- 18.6 s  STILL_SEATED  +3.4
+ 18.6- 19.6 s  unknown       +0.0
+ 19.6- 20.2 s  SHIFT         +9.8
+ 20.2- 28.5 s  STILL_SEATED  +2.9
+ 28.5- 34.7 s  unknown       +0.0
+ 34.7- 36.8 s  SHIFT         +8.0
+ 36.8- 45.4 s  STILL_SEATED  +3.4
+ 45.4- 46.7 s  unknown       +0.0
+ 46.7- 48.2 s  STAND_UP      +11.4
+ 48.2- 48.3 s  unknown       +0.0
+ 48.3- 59.6 s  EMPTY         +3.6
+
+B02: EMPTY,SIT,STILL_SEATED,SHIFT,STILL_SEATED,SHIFT,STILL_SEATED,STAND_UP,EMPTY
+  0.0-  8.5 s  EMPTY         +3.7
+  8.5- 10.6 s  SIT           +8.9
+ 10.6- 11.8 s  STILL_SEATED  +1.8
+ 11.8- 13.5 s  SHIFT         +3.4
+ 13.5- 23.8 s  STILL_SEATED  +3.1
+ 23.8- 23.9 s  unknown       +0.0
+ 23.9- 27.1 s  SHIFT         +8.1
+ 27.1- 34.3 s  STILL_SEATED  +3.5
+ 34.3- 36.6 s  STAND_UP      +9.1
+ 36.6- 43.5 s  EMPTY         +3.5
 
 C01: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY
-  0.0-  8.4 s  EMPTY         +3.4
+  0.0-  8.4 s  EMPTY         +3.6
   8.4-  9.2 s  unknown       +0.0
-  9.2- 10.4 s  KNOCK         +6.8
- 10.4- 16.2 s  EMPTY         +3.2
- 16.2- 17.1 s  KNOCK         +10.4
- 17.1- 17.4 s  unknown       +0.0
- 17.4- 24.7 s  EMPTY         +3.6
+  9.2- 10.4 s  KNOCK         +4.9
+ 10.4- 16.2 s  EMPTY         +3.3
+ 16.2- 17.4 s  KNOCK         +6.5
+ 17.4- 24.7 s  EMPTY         +3.7
  24.7- 25.5 s  unknown       +0.0
- 25.5- 26.8 s  KNOCK         +10.9
- 26.8- 27.0 s  unknown       +0.0
- 27.0- 33.2 s  EMPTY         +3.5
+ 25.5- 26.9 s  KNOCK         +9.3
+ 26.9- 33.2 s  EMPTY         +3.5
 
 C02: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY
-  0.0- 11.3 s  EMPTY         +3.5
- 11.3- 12.5 s  KNOCK         +6.5
- 12.5- 12.7 s  unknown       +0.0
- 12.7- 21.8 s  EMPTY         +3.6
+  0.0- 11.3 s  EMPTY         +3.6
+ 11.3- 12.7 s  KNOCK         +6.0
+ 12.7- 21.8 s  EMPTY         +3.8
  21.8- 22.3 s  unknown       +0.0
- 22.3- 24.1 s  KNOCK         +7.4
+ 22.3- 24.1 s  KNOCK         +6.7
  24.1- 24.3 s  unknown       +0.0
- 24.3- 30.3 s  EMPTY         +3.2
+ 24.3- 30.3 s  EMPTY         +3.3
  30.3- 31.2 s  unknown       +0.0
- 31.2- 32.5 s  KNOCK         +9.4
- 32.5- 37.6 s  EMPTY         +3.4
+ 31.2- 32.7 s  KNOCK         +7.4
+ 32.7- 37.6 s  EMPTY         +3.7
+
+C03: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY
+  0.0- 15.4 s  EMPTY         +3.6
+ 15.4- 16.6 s  unknown       +0.0
+ 16.6- 17.4 s  KNOCK         +6.0
+ 17.4- 26.3 s  EMPTY         +3.6
+ 26.3- 27.9 s  KNOCK         +10.6
+ 27.9- 33.6 s  EMPTY         +3.4
+ 33.6- 34.8 s  KNOCK         +8.2
+ 34.8- 41.2 s  EMPTY         +3.1
+
+C04: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY
+  0.0-  6.0 s  EMPTY         +3.8
+  6.0-  6.7 s  unknown       +0.0
+  6.7-  8.5 s  KNOCK         +7.9
+  8.5- 13.8 s  EMPTY         +3.5
+ 13.8- 15.1 s  KNOCK         +7.4
+ 15.1- 17.1 s  EMPTY         +3.5
+ 17.1- 17.6 s  unknown       +0.0
+ 17.6- 19.0 s  KNOCK         +7.4
+ 19.0- 25.1 s  EMPTY         +3.4
+
+C05: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY
+  0.0-  6.6 s  EMPTY         +3.5
+  6.6-  7.7 s  KNOCK         +7.1
+  7.7- 14.4 s  EMPTY         +3.7
+ 14.4- 15.4 s  KNOCK         +6.1
+ 15.4- 20.8 s  EMPTY         +3.8
+ 20.8- 21.9 s  KNOCK         +4.1
+ 21.9- 27.0 s  EMPTY         +3.5
+
+D01: EMPTY,OBJECT_ON,EMPTY,OBJECT_OFF,EMPTY
+  0.0-  7.7 s  EMPTY         +3.3
+  7.7-  9.1 s  OBJECT_ON     +9.4
+  9.1-  9.3 s  unknown       +0.0
+  9.3- 20.3 s  EMPTY         +3.4
+ 20.3- 20.6 s  OBJECT_OFF    +10.1
+ 20.6- 20.9 s  unknown       +0.0
+ 20.9- 28.8 s  EMPTY         +3.5
+
+D02: EMPTY,OBJECT_ON,EMPTY,OBJECT_OFF,EMPTY
+  0.0-  9.4 s  EMPTY         +3.6
+  9.4- 10.3 s  OBJECT_ON     +11.4
+ 10.3- 10.4 s  unknown       +0.0
+ 10.4- 20.6 s  EMPTY         +3.3
+ 20.6- 20.9 s  OBJECT_OFF    +14.5
+ 20.9- 21.7 s  unknown       +0.0
+ 21.7- 29.3 s  EMPTY         +3.7
+
+L01: EMPTY,SIT,STILL_SEATED
+  0.0-  5.6 s  EMPTY         +3.3
+  5.6-  5.7 s  unknown       +0.0
+  5.7-  8.0 s  SIT           +11.6
+  8.0- 51.4 s  STILL_SEATED  +3.4
+
+L02: EMPTY
+  0.0- 41.2 s  EMPTY         +3.6
+ 41.2- 42.2 s  unknown       +0.0
+
+R01: EMPTY,OTHER,EMPTY,OTHER,EMPTY
+  0.0-  5.5 s  EMPTY         +3.3
+  5.5-  9.3 s  OTHER         +8.3
+  9.3-  9.9 s  unknown       +0.0
+  9.9- 19.7 s  EMPTY         +3.7
+ 19.7- 22.8 s  OTHER         +17.4
+ 22.8- 23.5 s  unknown       +0.0
+ 23.5- 27.8 s  EMPTY         +3.5
+
+R02: EMPTY,OTHER,EMPTY,OTHER,EMPTY
+  0.0-  6.9 s  EMPTY         +3.8
+  6.9- 11.6 s  OTHER         +8.3
+ 11.6- 11.8 s  unknown       +0.0
+ 11.8- 21.8 s  EMPTY         +3.2
+ 21.8- 26.0 s  OTHER         +15.3
+ 26.0- 27.7 s  unknown       +0.0
+ 27.7- 31.4 s  EMPTY         +3.9
+
+W01: EMPTY,SIT,STILL_SEATED,OTHER,STILL_SEATED,OTHER,STILL_SEATED,STAND_UP,EMPTY
+  0.0-  4.3 s  EMPTY         +3.4
+  4.3-  5.2 s  unknown       +0.0
+  5.2-  7.4 s  SIT           +11.0
+  7.4- 13.5 s  STILL_SEATED  +2.3
+ 13.5- 14.2 s  unknown       +0.0
+ 14.2- 18.5 s  OTHER         +11.4
+ 18.5- 28.7 s  STILL_SEATED  +2.1
+ 28.7- 33.4 s  OTHER         +10.2
+ 33.4- 33.8 s  unknown       +0.0
+ 33.8- 39.3 s  STILL_SEATED  +3.3
+ 39.3- 40.9 s  STAND_UP      +12.1
+ 40.9- 41.4 s  unknown       +0.0
+ 41.4- 47.2 s  EMPTY         +3.7
+
+W02: EMPTY,SIT,STILL_SEATED,OTHER,STILL_SEATED,OTHER,STILL_SEATED,STAND_UP,EMPTY
+  0.0-  3.6 s  EMPTY         +3.2
+  3.6-  5.4 s  unknown       +0.0
+  5.4-  6.9 s  SIT           +10.7
+  6.9- 11.7 s  STILL_SEATED  +3.3
+ 11.7- 12.5 s  unknown       +0.0
+ 12.5- 19.2 s  OTHER         +14.7
+ 19.2- 19.6 s  unknown       +0.0
+ 19.6- 26.8 s  STILL_SEATED  +3.0
+ 26.8- 32.2 s  OTHER         +10.4
+ 32.2- 32.3 s  unknown       +0.0
+ 32.3- 38.2 s  STILL_SEATED  +3.3
+ 38.2- 40.5 s  STAND_UP      +9.5
+ 40.5- 40.7 s  unknown       +0.0
+ 40.7- 44.9 s  EMPTY         +3.5
 
 Leave one out:
   A01: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY -> EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
   A02: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY -> EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
   A03: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY -> EMPTY,SIT,STILL_SEATED,KNOCK,STILL_SEATED  SEAT WRONG
+  A04: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY -> EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
+  A05: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY -> EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
+  A06: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY -> EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
+  A07: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY -> EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
+  B01: EMPTY,SIT,STILL_SEATED,SHIFT,STILL_SEATED,SHIFT,STILL_SEATED,STAND_UP,EMPTY -> EMPTY,OTHER,EMPTY,KNOCK,SIT,STILL_SEATED,SHIFT,STILL_SEATED,SHIFT,STILL_SEATED,SHIFT,SHIFT,SHIFT,STILL_SEATED,STAND_UP,EMPTY
+  B02: EMPTY,SIT,STILL_SEATED,SHIFT,STILL_SEATED,SHIFT,STILL_SEATED,STAND_UP,EMPTY -> EMPTY,SIT,STILL_SEATED,KNOCK,STILL_SEATED,STAND_UP,EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY  SEAT WRONG
   C01: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY -> EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY
-  C02: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY -> EMPTY,KNOCK,EMPTY
+  C02: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY -> EMPTY,KNOCK,EMPTY,OTHER,EMPTY,SIT,STILL_SEATED  SEAT WRONG
+  C03: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY -> EMPTY,KNOCK,EMPTY,OBJECT_ON,EMPTY,KNOCK,EMPTY
+  C04: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY -> EMPTY,OBJECT_ON,KNOCK,EMPTY,KNOCK,EMPTY,OBJECT_ON,EMPTY
+  C05: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY -> EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY
+  D01: EMPTY,OBJECT_ON,EMPTY,OBJECT_OFF,EMPTY -> EMPTY,KNOCK,EMPTY,KNOCK,EMPTY
+  D02: EMPTY,OBJECT_ON,EMPTY,OBJECT_OFF,EMPTY -> EMPTY,KNOCK,EMPTY,KNOCK,EMPTY
+  L01: EMPTY,SIT,STILL_SEATED -> EMPTY,OTHER,EMPTY  SEAT WRONG
+  L02: EMPTY -> EMPTY,OBJECT_ON,EMPTY
+  R01: EMPTY,OTHER,EMPTY,OTHER,EMPTY -> EMPTY,OBJECT_ON,OBJECT_ON,KNOCK,EMPTY,OTHER,KNOCK,EMPTY
+  R02: EMPTY,OTHER,EMPTY,OTHER,EMPTY -> EMPTY,OTHER,OBJECT_ON,EMPTY,OTHER,KNOCK,EMPTY
+  W01: EMPTY,SIT,STILL_SEATED,OTHER,STILL_SEATED,OTHER,STILL_SEATED,STAND_UP,EMPTY -> EMPTY,SIT,STILL_SEATED,OTHER,STILL_SEATED,KNOCK,STILL_SEATED,OTHER,STILL_SEATED,OTHER,STILL_SEATED  SEAT WRONG
+  W02: EMPTY,SIT,STILL_SEATED,OTHER,STILL_SEATED,OTHER,STILL_SEATED,STAND_UP,EMPTY -> EMPTY,OTHER,KNOCK,EMPTY,OTHER,SIT,STILL_SEATED,STAND_UP,EMPTY,OTHER,SIT,STILL_SEATED  SEAT WRONG

@@ -93,6 +93,25 @@ class MotionSequenceModelTest {
     }
 
     @Test
+    fun `in decoding a sit or stand-up is followed by the new state's quiet label, not the background`() {
+        val g = RowGaussian(DoubleArray(2), DoubleArray(2) { 1.0 })
+        val labels = listOf(SIT, STAND_UP, SHIFT, MotionLabel.KNOCK, MotionLabel.EMPTY, MotionLabel.STILL_SEATED)
+        val models = labels.map { l -> SequenceTrainer.stateCount(l).let { k -> LabelModel(l, List(k) { g }, DoubleArray(k) { 0.5 }) } }
+        val graph = SequenceGraph.free(models, g)
+        val exits = HashMap<MotionLabel, MutableSet<MotionLabel?>>()
+        graph.nodes.indices.forEach { to ->
+            graph.incoming[to].forEach { arc ->
+                val from = graph.nodes[arc.from]
+                if (from.label != null && graph.startsNewSpan(arc.from, to)) exits.getOrPut(from.label) { HashSet() } += graph.nodes[to].label
+            }
+        }
+        assertEquals(setOf<MotionLabel?>(MotionLabel.STILL_SEATED), exits[SIT])
+        assertEquals(setOf<MotionLabel?>(MotionLabel.EMPTY), exits[STAND_UP])
+        // A movement that keeps the seat's state may still rest in the background.
+        assertTrue(null in exits.getValue(SHIFT) && null in exits.getValue(MotionLabel.KNOCK))
+    }
+
+    @Test
     fun `a stronger movement of the same shape changes only the gain`() {
         val row = doubleArrayOf(2.0, 1.0, 3.0, 0.5, 1.5, 0.7, 0.0)
         val stronger = DoubleArray(row.size) { if (it < MotionRowFeatures.ACCELERATIONS) row[it] + 0.8 else row[it] }
