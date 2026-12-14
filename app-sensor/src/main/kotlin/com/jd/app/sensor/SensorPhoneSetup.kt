@@ -28,6 +28,7 @@ import com.jd.core.shared.SensorSetupItem
 import com.jd.core.shared.SensorSetupReport
 import com.jd.core.ui.BrandGold
 import com.jd.core.ui.KEEP_WHEN_UNUSED_ROW_STEP
+import com.jd.core.ui.batteryQuestionStep
 import com.jd.core.ui.LocationSetupAction
 import com.jd.core.ui.OverlayHeader
 import com.jd.core.ui.SetupStatusItem
@@ -247,7 +248,7 @@ internal fun SensorPhoneSetupOverlay(
                     SensorSetupItem.BATTERY_UNRESTRICTED -> SetupStatusItem(
                         "$number. ${item.label}", granted,
                         "Keeps Android from putting the Sensor to sleep in the background.\n" +
-                            "1. Tap the button; a question 'Let app always run in background?' opens.\n" +
+                            batteryQuestionStep(Build.VERSION.SDK_INT) +
                             "2. Tap 'Allow'.",
                         "Allow Unrestricted"
                     ) {

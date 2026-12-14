@@ -283,7 +283,7 @@ fun PhoneSetupOverlay(
                         granted = granted,
                         title = "$n. Battery Unrestricted",
                         description = "Keeps Android from putting the Monitor to sleep in the background.\n" +
-                            "1. Tap the button; a question 'Let app always run in background?' opens.\n" +
+                            batteryQuestionStep(Build.VERSION.SDK_INT) +
                             "2. Tap 'Allow'.",
                         buttonText = "Allow Unrestricted",
                         onClick = onOpenBatterySettings
@@ -339,9 +339,10 @@ fun PhoneSetupOverlay(
                     MonitorSetupItem.OVERLAY -> SetupStatusItem(
                         granted = granted,
                         title = "$n. Appear on Top",
-                        description = "Lets an alarm open its screen while you use another app. The 'Appear on top' page opens (on some phones 'Display over other apps'):\n" +
-                            "1. Turn on the switch for GPS Monitor.\n" +
-                            "2. Press Back to return here.",
+                        description = "Lets an alarm open its screen while you use another app. The 'Appear on top' list opens (on some phones 'Display over other apps'):\n" +
+                            "1. Scroll to 'GPS Monitor'.\n" +
+                            "2. Turn on the switch at the end of its row.\n" +
+                            "3. Press Back to return here.",
                         buttonText = "Open Appear on Top",
                         onClick = { onOpenOverlaySettings?.invoke() }
                     )

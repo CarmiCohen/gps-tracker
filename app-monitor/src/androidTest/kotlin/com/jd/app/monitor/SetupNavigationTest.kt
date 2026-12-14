@@ -1,5 +1,6 @@
 package com.jd.app.monitor
 
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -13,6 +14,7 @@ import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
 import com.jd.core.ui.HudState
 import com.jd.core.ui.RevolutionTheme
+import com.jd.core.ui.batteryQuestionStep
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -74,7 +76,8 @@ class SetupNavigationTest {
         listOf(
             "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap 'Permissions', then 'Location'.",
             "2. Choose 'Allow all the time'.",
-            "1. Tap the button; a question 'Let app always run in background?' opens.",
+            batteryQuestionStep(Build.VERSION.SDK_INT).trimEnd(),
+            "1. Scroll to 'GPS Monitor'.\n2. Turn on the switch at the end of its row.",
             "1. Turn on the top switch 'Allow notifications'.",
             "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed.",
             "2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears.",

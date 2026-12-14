@@ -66,6 +66,12 @@ fun samsungNeverSleepingSteps(appName: String): String =
         "4. Press Back, open 'Sleeping apps' and then 'Deep sleeping apps'. If '$appName' is listed, tap the three dots at the top, tap 'Remove' and select it.\n" +
         "5. Press Back until you return here."
 
+/** Step 1 of both apps' Battery Unrestricted item: Android 16 renamed the question (ISSUE-DEC13.5-O237). */
+fun batteryQuestionStep(sdkInt: Int): String {
+    val question = if (sdkInt >= 36) "Stop optimizing battery usage?" else "Let app always run in background?"
+    return "1. Tap the button; a question '$question' opens.\n"
+}
+
 fun readNotificationsFullyOn(context: Context): Boolean {
     val manager = NotificationManagerCompat.from(context)
     return notificationsFullyOn(manager.areNotificationsEnabled(), manager.notificationChannelsCompat.map { it.importance })

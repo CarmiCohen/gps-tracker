@@ -86,6 +86,13 @@ class SetupStatusTest {
         assertEquals("Samsung 'Never auto sleeping apps'", com.jd.core.shared.SensorSetupItem.SAMSUNG_NEVER_SLEEPING.label)
     }
 
+    /** ISSUE-DEC13.5-O237: the battery question as Android names it, read on the A15 (API 35) and the S21FE (API 36). */
+    @Test
+    fun batteryStepQuotesTheQuestionOfThePhonesAndroid() {
+        assertEquals("1. Tap the button; a question 'Let app always run in background?' opens.\n", batteryQuestionStep(35))
+        assertEquals("1. Tap the button; a question 'Stop optimizing battery usage?' opens.\n", batteryQuestionStep(36))
+    }
+
     /** ISSUE-NOV29.36-O176: the Location button asks for `Allow all the time` only where the request opens a page. */
     @Test
     fun locationAsksForAllTheTimeAfterAFirstGrant() {
