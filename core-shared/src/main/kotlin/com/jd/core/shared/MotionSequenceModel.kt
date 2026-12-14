@@ -66,13 +66,18 @@ class SeatModel(
     /**
      * Any trained labels, in any order, with unknown stretches between; [startOccupied] is the seat's state before the
      * rows, null if unknown; movements judged against [calm] ([MotionSegmenter.split]), null: the rows' own, as in training.
+     * Only the grid rows from [fromRow] on are decoded, [startOccupied] being the state there: the rows before it are
+     * context for the rows' features only (a movement's settled seat before it).
      */
-    fun decode(samples: List<FeatureSample>, startOccupied: Boolean? = null, calm: SeatCalm? = null): List<LabelSpan> {
+    fun decode(samples: List<FeatureSample>, startOccupied: Boolean? = null, calm: SeatCalm? = null, fromRow: Int = 0): List<LabelSpan> {
         if (samples.isEmpty() || labels.isEmpty()) return emptyList()
-        val obs = observe(samples, calm)
+        val all = observe(samples, calm)
+        if (fromRow >= all.size) return emptyList()
+        val obs = all.subList(fromRow.coerceAtLeast(0), all.size)
         val graph = SequenceGraph.free(labels.values.toList(), background, startOccupied)
         val path = SequenceGraph.viterbi(graph, obs) ?: return emptyList()
-        return spans(graph, path, obs)
+        val offset = fromRow.coerceAtLeast(0)
+        return spans(graph, path, obs).map { it.copy(startRow = it.startRow + offset, endRow = it.endRow + offset) }
     }
 
     /** Rows in time, null where sensor delivery paused ([MotionRowFeatures.grid]); spans count rows in this grid. */
@@ -194,12 +199,17 @@ internal class SequenceGraph(
         /**
          * Every label in any order and repeated, with background stretches between, in two layers by the seat's
          * state ([SeatOccupancy]): the quiet labels look alike, so the movements before them decide which one it is.
+         * A movement is followed by a rest (the background or a quiet label), never directly by another movement: the
+         * rows carry no direction, so a sit and a stand-up look alike and only the seat's state parts them; joined
+         * directly they would split one movement into alternating pieces, each flipping the seat.
          */
         fun free(models: List<LabelModel>, background: RowGaussian, startOccupied: Boolean? = null): SequenceGraph {
             class Layer(val filler: Int) {
                 val firsts = ArrayList<Int>()
+                val quietFirsts = ArrayList<Int>()
                 val lasts = ArrayList<Pair<Int, LabelModel>>()
                 val entries get() = listOf(filler) + firsts
+                val rests get() = listOf(filler) + quietFirsts
             }
             val b = Builder()
             val layers = listOf(false, true).mapIndexed { index, occupied ->
@@ -207,6 +217,7 @@ internal class SequenceGraph(
                 models.filter { SeatOccupancy.allowed(it.label, occupied) }.forEach { model ->
                     val ids = model.states.indices.map { s -> b.node(Node(model.states[s], model.label, s, index)) }
                     layer.firsts += ids.first(); layer.lasts += ids.last() to model
+                    if (model.label in SequenceTrainer.QUIET_LABELS) layer.quietFirsts += ids.first()
                     ids.forEachIndexed { s, id ->
                         b.arc(id, id, model.stay[s])
                         if (s + 1 < ids.size) b.arc(id, ids[s + 1], 1 - model.stay[s])
@@ -218,7 +229,8 @@ internal class SequenceGraph(
                 b.arc(layer.filler, layer.filler, FILLER_STAY)
                 layer.firsts.forEach { b.arc(layer.filler, it, (1 - FILLER_STAY) / layer.firsts.size) }
                 layer.lasts.forEach { (last, model) ->
-                    val next = layers[if (SeatOccupancy.after(model.label, index == 1)) 1 else 0].entries
+                    val target = layers[if (SeatOccupancy.after(model.label, index == 1)) 1 else 0]
+                    val next = if (model.label in SequenceTrainer.QUIET_LABELS) target.entries else target.rests
                     val leave = 1 - model.stay.last()
                     next.forEach { b.arc(last, it, leave / next.size) }
                 }

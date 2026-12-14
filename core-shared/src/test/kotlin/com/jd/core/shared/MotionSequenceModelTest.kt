@@ -71,6 +71,28 @@ class MotionSequenceModelTest {
     }
 
     @Test
+    fun `in decoding a movement is followed by a rest, never directly by another movement`() {
+        val g = RowGaussian(DoubleArray(2), DoubleArray(2) { 1.0 })
+        val labels = listOf(SIT, STAND_UP, SHIFT, MotionLabel.KNOCK, MotionLabel.EMPTY, MotionLabel.STILL_SEATED)
+        val models = labels.map { l -> SequenceTrainer.stateCount(l).let { k -> LabelModel(l, List(k) { g }, DoubleArray(k) { 0.5 }) } }
+        val graph = SequenceGraph.free(models, g)
+        var movementExits = 0
+        graph.nodes.indices.forEach { to ->
+            graph.incoming[to].forEach { arc ->
+                val from = graph.nodes[arc.from]; val next = graph.nodes[to]
+                if (from.label != null && from.label !in SequenceTrainer.QUIET_LABELS && graph.startsNewSpan(arc.from, to)) {
+                    movementExits++
+                    assertTrue("${from.label} -> ${next.label}", next.label == null || next.label in SequenceTrainer.QUIET_LABELS)
+                }
+            }
+        }
+        assertTrue(movementExits > 0)
+        // The forced alignment of an annotation keeps direct joins: a demonstration may go on without a pause.
+        val forced = SequenceGraph.forced(listOf(models[0], models[2]), g)
+        assertTrue(forced.nodes.indices.any { to -> forced.incoming[to].any { forced.nodes[it.from].label == SIT && forced.nodes[to].label == SHIFT } })
+    }
+
+    @Test
     fun `a stronger movement of the same shape changes only the gain`() {
         val row = doubleArrayOf(2.0, 1.0, 3.0, 0.5, 1.5, 0.7, 0.0)
         val stronger = DoubleArray(row.size) { if (it < MotionRowFeatures.ACCELERATIONS) row[it] + 0.8 else row[it] }

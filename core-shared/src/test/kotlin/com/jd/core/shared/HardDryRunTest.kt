@@ -16,9 +16,12 @@ class HardDryRunTest {
         val takes = HardDryRunTakes.session1 + HardDryRunTakes.session2
         val report = RecordingEvaluation.evaluate(takes)
         assertTrue(report.text, report.summary.startsWith("${takes.size} recordings, poor fits 0;"))
-        // Only the fidget found as a shift may differ.
-        val exact = Regex("exact (\\d+)/").find(report.summary)!!.groupValues[1].toInt()
-        assertTrue(report.text, exact >= takes.size - 1)
+        // Only fidgets found as shifts while seated may differ: every annotated shift found, nothing else extra.
+        report.text.lines().filter { it.contains(" -> ") }.forEach { line ->
+            val (typed, found) = line.substringAfter(": ").split(" -> ").map { it.substringBefore("  ").split(",") }
+            assertTrue(report.text, withoutShifts(typed) == withoutShifts(found))
+            assertTrue(report.text, found.count { it == "SHIFT" } >= typed.count { it == "SHIFT" })
+        }
         assertTrue(report.text, report.summary.endsWith("seat changes right in ${takes.size}/${takes.size}"))
         // The bag takes: on and off found as such, not as knocks.
         listOf("HD01", "HD02").forEach { name ->
@@ -29,4 +32,8 @@ class HardDryRunTest {
         // A sample of the evaluation's timelines page, to look at in a browser.
         File("build").takeIf { it.isDirectory }?.let { File(it, "hard-dry-run-timelines.html").writeText(report.html, Charsets.UTF_8) }
     }
+
+    /** The labels with the shifts left out and the still sitting around them joined into one. */
+    private fun withoutShifts(labels: List<String>): List<String> =
+        labels.filter { it != "SHIFT" }.fold(emptyList()) { acc, l -> if (acc.lastOrNull() == l) acc else acc + l }
 }

@@ -1,0 +1,59 @@
+5 recordings, poor fits 0; leave one out: exact 3/5, found 79% of the labels, 92% of the found right; seat changes right in 4/5
+
+A01: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
+  0.0-  3.3 s  EMPTY         +3.3
+  3.3-  5.1 s  SIT           +16.5
+  5.1- 10.0 s  STILL_SEATED  +3.3
+ 10.0- 12.2 s  STAND_UP      +11.6
+ 12.2- 25.0 s  EMPTY         +3.5
+
+A02: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
+  0.0-  5.1 s  EMPTY         +3.6
+  5.1-  5.2 s  unknown       +0.0
+  5.2-  8.2 s  SIT           +12.3
+  8.2-  8.6 s  unknown       +0.0
+  8.6- 14.6 s  STILL_SEATED  +3.1
+ 14.6- 16.6 s  STAND_UP      +10.7
+ 16.6- 16.9 s  unknown       +0.0
+ 16.9- 27.5 s  EMPTY         +3.5
+
+A03: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
+  0.0-  3.5 s  EMPTY         +3.6
+  3.5-  4.9 s  SIT           +20.4
+  4.9-  8.4 s  STILL_SEATED  +2.9
+  8.4- 10.5 s  STAND_UP      +9.2
+ 10.5- 10.8 s  unknown       +0.0
+ 10.8- 21.3 s  EMPTY         +3.6
+
+C01: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY
+  0.0-  8.4 s  EMPTY         +3.4
+  8.4-  9.2 s  unknown       +0.0
+  9.2- 10.4 s  KNOCK         +6.8
+ 10.4- 16.2 s  EMPTY         +3.2
+ 16.2- 17.1 s  KNOCK         +10.4
+ 17.1- 17.4 s  unknown       +0.0
+ 17.4- 24.7 s  EMPTY         +3.6
+ 24.7- 25.5 s  unknown       +0.0
+ 25.5- 26.8 s  KNOCK         +10.9
+ 26.8- 27.0 s  unknown       +0.0
+ 27.0- 33.2 s  EMPTY         +3.5
+
+C02: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY
+  0.0- 11.3 s  EMPTY         +3.5
+ 11.3- 12.5 s  KNOCK         +6.5
+ 12.5- 12.7 s  unknown       +0.0
+ 12.7- 21.8 s  EMPTY         +3.6
+ 21.8- 22.3 s  unknown       +0.0
+ 22.3- 24.1 s  KNOCK         +7.4
+ 24.1- 24.3 s  unknown       +0.0
+ 24.3- 30.3 s  EMPTY         +3.2
+ 30.3- 31.2 s  unknown       +0.0
+ 31.2- 32.5 s  KNOCK         +9.4
+ 32.5- 37.6 s  EMPTY         +3.4
+
+Leave one out:
+  A01: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY -> EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
+  A02: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY -> EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY
+  A03: EMPTY,SIT,STILL_SEATED,STAND_UP,EMPTY -> EMPTY,SIT,STILL_SEATED,KNOCK,STILL_SEATED  SEAT WRONG
+  C01: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY -> EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY
+  C02: EMPTY,KNOCK,EMPTY,KNOCK,EMPTY,KNOCK,EMPTY -> EMPTY,KNOCK,EMPTY

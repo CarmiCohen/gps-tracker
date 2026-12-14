@@ -81,6 +81,7 @@ class LiveSeatDecoderTest {
         val expected = ordered.flatMap { RecordingEvaluation.seatChanges(it.annotation) }
         assertEquals(expected, reported.mapNotNull { it.label }.filter { it == SIT || it == STAND_UP })
         assertEquals(true, decoder.occupied)
+        assertStateFollowsLabels("hard takes", reported)
         reported.zipWithNext().forEach { (a, b) -> assertTrue("$a then $b", b.startMs >= a.startMs && b.endMs > a.endMs) }
     }
 
@@ -210,6 +211,57 @@ class LiveSeatDecoderTest {
         assertTrue(decoder.provisional.isNotEmpty())
         decoder.pause()
         assertEquals(emptyList<ProvisionalSpan>(), decoder.provisional)
+    }
+
+    /**
+     * The A15's chair takes in RECORDINGS/ one after the other through the live decoder, from each start state: the
+     * seat's state changes only by a reported sit or stand-up (never by a quiet label of the other state, from a
+     * re-decoding of rows already reported), and no label fitting its rows worse than the background is reported.
+     */
+    @Test
+    fun `on the real chair takes the state changes only by a reported sit or stand-up`() {
+        val takes = RecordingEvaluation.load(java.io.File("../RECORDINGS")).filter { it.header["model"] == "SM-A155F" }
+        org.junit.Assume.assumeTrue("no A15 takes in RECORDINGS/", takes.size >= 2)
+        val model = SequenceTrainer.train(takes).model
+        val rows = join(takes + takes)
+        for (start in listOf(false, true, null)) {
+            val decoder = LiveSeatDecoder(model, startOccupied = start)
+            val reported = stream(decoder, rows) { _, _ ->
+                decoder.provisional.forEach { assertTrue("$it", it.label == null || it.label in model.labels) }
+            }
+            assertTrue(reported.any { it.label == SIT })
+            assertStateFollowsLabels("start $start", reported)
+        }
+    }
+
+    /**
+     * The A15's live rows of 2026-12-14 (21 min of free sitting, fidgeting, standing and knocking on the chair, kept by
+     * the Sensor's span store) with the model it ran: weak, untrained movements make the sliding window's decodings
+     * disagree about rows already reported. The state still changes only by a reported sit or stand-up.
+     */
+    @Test
+    fun `on the live chair rows the state changes only by a reported sit or stand-up`() {
+        val dir = java.io.File("../RECORDINGS/live")
+        val spans = java.io.File(dir, "chair_2026-12-14_spans.jsonl")
+        org.junit.Assume.assumeTrue("no live rows in RECORDINGS/live", spans.isFile)
+        val model = SeatModelFile.decode(java.io.File(dir, "chair_2026-12-14_model.json").readText(Charsets.UTF_8))
+        val rows = SeatSpanStore(spans, { 0L }, Long.MAX_VALUE).all().flatMap { it.rows }.distinctBy { it.timeMs }.sortedBy { it.timeMs }
+        assertTrue(rows.size > 10_000)
+        for (start in listOf(false, true, null)) {
+            val reported = stream(LiveSeatDecoder(model, startOccupied = start), rows)
+            assertTrue(reported.any { it.label == SIT } && reported.any { it.label == STAND_UP })
+            assertStateFollowsLabels("start $start", reported)
+        }
+    }
+
+    /** Each span's label agrees with the state it was carried into, and a reported label fits better than the background. */
+    private fun assertStateFollowsLabels(what: String, reported: List<LiveSpan>) {
+        reported.forEach { s ->
+            val label = s.label ?: return@forEach
+            assertTrue("$what: ${s.describe(s.endMs)}", s.meanLogRatio > 0)
+            val carried = s.carriedBefore ?: return@forEach
+            SeatOccupancy.before(label)?.let { assertEquals("$what: ${s.describe(s.endMs)}", it, carried) }
+        }
     }
 
     /** Rows fed one by one with a step each second, then 10 s of the last take's calm so its end settles. */

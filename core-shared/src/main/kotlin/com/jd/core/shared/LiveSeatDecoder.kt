@@ -248,18 +248,26 @@ class LiveSeatDecoder(
         generation++
     }
 
+    /**
+     * Decodes from the end of what was reported, in the state it left: the rows before are context for the features
+     * only, so a new decoding cannot change the seat unseen in rows already reported and then report a quiet label
+     * that implies the other state.
+     */
     fun step(): List<LiveSpan> {
         val window: List<FeatureSample>
         val startState: Boolean?
+        val fromMs: Long
         val decodedGeneration: Int
         synchronized(this) {
             window = rows.filter { it.timeMs >= decodeFromMs }
             if (window.isEmpty()) return emptyList()
-            startState = stateAt(window.first().timeMs)
+            fromMs = maxOf(settledUntilMs, window.first().timeMs)
+            startState = stateAt(fromMs)
             decodedGeneration = generation
         }
-        val spans = model.decode(window, startState, calm.reference())
         val times = rowTimes(window)
+        val fromRow = times.indexOfFirst { it >= fromMs }.let { if (it < 0) times.size else it }
+        val spans = model.decode(window, startState, calm.reference(), fromRow)
         val lastMs = window.last().timeMs
         val quiet = ArrayList<LabelSpan>()
         val result = ArrayList<LiveSpan>()
@@ -269,19 +277,20 @@ class LiveSeatDecoder(
             for (span in spans) {
                 val startMs = times[span.startRow]
                 val endMs = if (span.endRow < times.size) times[span.endRow] else lastMs + periodMs
+                // A label explaining its rows worse than the background is no evidence: unknown.
+                val label = span.label?.takeIf { span.meanLogRatio > 0 }
                 if (endMs > lastMs + periodMs - lagMs) {
-                    open += ProvisionalSpan(span.label, startMs, endMs)
+                    open += ProvisionalSpan(label, startMs, endMs)
                     continue
                 }
                 if (endMs <= settledUntilMs) continue
-                val mostlyNew = startMs / 2 + endMs / 2 >= settledUntilMs
                 settledUntilMs = endMs
-                // A span mostly reported by an earlier step, its end only moved a little: not a second event.
-                if (!mostlyNew) continue
                 val rows = window.filter { it.timeMs >= startMs - contextMs && it.timeMs < endMs + contextMs }
                 val carried = changes.last().second
-                result += LiveSpan(span.label, startMs, endMs, span.meanLogRatio, apply(span.label, startMs, endMs), rows, run, carried)
-                if (span.label in SequenceTrainer.QUIET_LABELS) quiet += span
+                result += LiveSpan(label, startMs, endMs, span.meanLogRatio, apply(label, startMs, endMs), rows, run, carried)
+                if (label in SequenceTrainer.QUIET_LABELS) quiet += span
+                // The spans after a rejected one were decoded from the seat it implied: the next step decodes them again.
+                if (label != span.label) break
             }
             provisional = open
             val windowStart = window.first().timeMs
