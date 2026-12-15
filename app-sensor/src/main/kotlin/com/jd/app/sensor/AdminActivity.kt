@@ -114,7 +114,6 @@ class AdminActivity : ComponentActivity() {
                 }
                 
                 LaunchedEffect(Unit) {
-                    identityManager.ensureIdentityGenerated(ForensicIdentity.PREFIX_SENSOR)
                     while(true) {
                         SystemLogger.updateUiSnapshot()
                         delay(1000)
@@ -152,6 +151,12 @@ class AdminActivity : ComponentActivity() {
                         ) {
                             Text("System Idle", color = Color.Gray.copy(alpha = 0.2f))
                         }
+                    } else if (trackerId == ForensicIdentity.PENDING_ID) {
+                        // A new Sensor sends nothing until its user chose its ID (ISSUE-DEC13.5-O237).
+                        SensorIdChoiceScreen(
+                            onStart = { id -> scope.launch { identityManager.setSelfId(id) } },
+                            onImportSettings = { importLauncher.launch(arrayOf("*/*")) }
+                        )
                     } else {
                         PermissionGuard {
                             // Needed when the permissions were granted only now; otherwise onCreate already started it.

@@ -137,17 +137,30 @@ internal fun phoneUsesCameraLightCheck(context: Context): Boolean {
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT)
 }
 
+/**
+ * True where Android will not pause the Sensor when unused (ISSUE-DEC13.5-O237): before Android 11 nothing pauses it;
+ * from 11 the user's switch is off ([autoRevokeWhitelisted]), or Android exempts the app itself because it holds
+ * notification access (an enabled notification listener), and then greys out that switch.
+ */
+internal fun keptWhenUnused(sdkInt: Int, autoRevokeWhitelisted: Boolean, notificationAccess: Boolean): Boolean =
+    sdkInt < Build.VERSION_CODES.R || autoRevokeWhitelisted || notificationAccess
+
 internal fun readSensorSetupStatus(context: Context): SensorSetupStatus {
     fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
     val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    val notificationAccess = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
     return SensorSetupStatus(
         preciseLocation = granted(Manifest.permission.ACCESS_FINE_LOCATION),
         backgroundLocation = hasBackgroundLocation(context),
         microphone = granted(OPTIONAL_MICROPHONE_PERMISSION),
         notifications = readNotificationsFullyOn(context),
         batteryUnrestricted = powerManager.isIgnoringBatteryOptimizations(context.packageName),
-        keptWhenUnused = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || context.packageManager.isAutoRevokeWhitelisted,
-        notificationAccess = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context),
+        keptWhenUnused = keptWhenUnused(
+            Build.VERSION.SDK_INT,
+            autoRevokeWhitelisted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && context.packageManager.isAutoRevokeWhitelisted,
+            notificationAccess = notificationAccess
+        ),
+        notificationAccess = notificationAccess,
         camera = granted(OPTIONAL_CAMERA_PERMISSION)
     )
 }
@@ -261,7 +274,8 @@ internal fun SensorPhoneSetupOverlay(
                         "The Sensor is rarely opened; Android would stop it after a few months. On the App info page:\n" +
                             KEEP_WHEN_UNUSED_ROW_STEP +
                             "2. Turn its switch off.\n" +
-                            "3. Press Back to return here.",
+                            "3. Press Back to return here.\n" +
+                            "With Notification Access on (the item below), Android keeps the Sensor itself and greys out this switch; this item is then done.",
                         "Open App Info"
                     ) { open(appInfo()) }
                     SensorSetupItem.SAMSUNG_NEVER_SLEEPING -> SetupStatusItem(

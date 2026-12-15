@@ -354,9 +354,9 @@ class SensorService : Service(), SensorEventListener {
 
     private fun connectSignaling() {
         serviceScope.launch {
-            // A Sensor started at boot, before its first screen, still connects as `T` (ISSUE-NOV8.101-O59).
-            identityManager.ensureIdentityGenerated(ForensicIdentity.PREFIX_SENSOR)
-            combine(identityManager.selfId, sensorDataStore.relayUrl) { selfId, rawUrl ->
+            // A new Sensor connects only once its user chose an ID on the first screen, so it never joins as another
+            // Sensor's `T` (ISSUE-DEC13.5-O237).
+            combine(identityManager.selfId.filter(ForensicIdentity::isValid), sensorDataStore.relayUrl) { selfId, rawUrl ->
                 val url = RelayConfig.resolve(rawUrl)
                 selfId to url
             }.collect { (selfId, url) ->

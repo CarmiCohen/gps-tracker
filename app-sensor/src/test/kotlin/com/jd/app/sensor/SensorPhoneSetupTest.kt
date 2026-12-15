@@ -102,6 +102,24 @@ class SensorPhoneSetupTest {
     }
 
     @Test
+    fun keptWhenUnusedBeforeAndroid11Always() {
+        assertTrue(keptWhenUnused(Build.VERSION_CODES.Q, autoRevokeWhitelisted = false, notificationAccess = false))
+    }
+
+    @Test
+    fun keptWhenUnusedFromAndroid11FollowsTheUsersSwitch() {
+        assertFalse(keptWhenUnused(Build.VERSION_CODES.VANILLA_ICE_CREAM, autoRevokeWhitelisted = false, notificationAccess = false))
+        assertTrue(keptWhenUnused(Build.VERSION_CODES.VANILLA_ICE_CREAM, autoRevokeWhitelisted = true, notificationAccess = false))
+    }
+
+    /** ISSUE-DEC13.5-O237 frame F3: with notification access Android exempts the app and greys out the switch. */
+    @Test
+    fun keptWhenUnusedWithNotificationAccessAlthoughTheSwitchIsOn() {
+        assertTrue(keptWhenUnused(Build.VERSION_CODES.VANILLA_ICE_CREAM, autoRevokeWhitelisted = false, notificationAccess = true))
+        assertTrue(keptWhenUnused(Build.VERSION_CODES.R, autoRevokeWhitelisted = false, notificationAccess = true))
+    }
+
+    @Test
     fun consoleLineText() {
         assertEquals("PHONE SETUP: COMPLETE", phoneSetupLineText(0))
         assertEquals("PHONE SETUP: 3 MISSING", phoneSetupLineText(3))

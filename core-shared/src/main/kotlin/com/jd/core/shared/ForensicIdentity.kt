@@ -36,11 +36,16 @@ object ForensicIdentity {
     
     fun generateSalt(): String = UUID.randomUUID().toString()
 
+    /** What the identity store reads before an ID is set. */
+    const val PENDING_ID = "PENDING_IDENTITY"
+
     /**
-     * Validates that an ID is not blank (allows any sequence of characters including a single character).
+     * Validates that an ID is not blank (allows any sequence of characters including a single character) and is not
+     * the store's placeholder: a new Sensor sends nothing until its user chose an ID, so it never joins the relay as
+     * another Sensor's `T` (ISSUE-DEC13.5-O237).
      */
     fun isValid(id: String): Boolean {
-        return id.isNotBlank()
+        return id.isNotBlank() && id != PENDING_ID
     }
 
     /**

@@ -18,6 +18,15 @@ class ForensicIdentityTest {
         assertEquals("Default Monitor ID for PREFIX_MONITOR must be 'V'", "V", ForensicIdentity.getDefaultId(ForensicIdentity.PREFIX_MONITOR))
     }
 
+    /** ISSUE-DEC13.5-O237: the store's placeholder is no ID, so a new Sensor never sends under it. */
+    @Test
+    fun thePlaceholderIsNoValidId() {
+        assertFalse(ForensicIdentity.isValid(ForensicIdentity.PENDING_ID))
+        assertFalse(ForensicIdentity.isValid(" "))
+        assertTrue(ForensicIdentity.isValid("T"))
+        assertTrue(ForensicIdentity.isValid("T3"))
+    }
+
     @Test
     fun verifyIdentityGenerationFormat() {
         val rawId = "device-123"

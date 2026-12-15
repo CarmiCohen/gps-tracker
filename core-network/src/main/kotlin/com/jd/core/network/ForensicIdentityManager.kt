@@ -46,7 +46,7 @@ class ForensicIdentityManager(context: Context, fileName: String) {
      * Flow of this device's forensic identity.
      */
     val selfId: Flow<String> = dataStore.data.map { prefs ->
-        prefs[selfIdKey] ?: "PENDING_IDENTITY"
+        prefs[selfIdKey] ?: ForensicIdentity.PENDING_ID
     }
 
     /**
