@@ -118,6 +118,22 @@ object StillSitterProbe {
                 label, s.size, median(s.map { it.swayMdeg }), median(s.map { it.swayBreathMdeg }), median(s.map { it.verticalMms2 }),
                 median(s.map { it.verticalPulseMms2 }), median(s.map { it.vibration }), median(s.map { it.energy })))
         }
+        // Per feature: each state's range, and how many stretches fall inside the other state's range.
+        sb.append("\nranges (min to max), overlap:\n")
+        val empty = stretches.filter { it.label == MotionLabel.EMPTY }
+        val seated = stretches.filter { it.label == MotionLabel.STILL_SEATED }
+        listOf<Pair<String, (Stretch) -> Double>>(
+            "sway" to { it.swayMdeg }, "breath" to { it.swayBreathMdeg }, "vert" to { it.verticalMms2 },
+            "pulse" to { it.verticalPulseMms2 }, "vibration" to { it.vibration }, "energy" to { it.energy }
+        ).forEach { (name, f) ->
+            val e = empty.map(f).filter { !it.isNaN() }
+            val s = seated.map(f).filter { !it.isNaN() }
+            if (e.isEmpty() || s.isEmpty()) return@forEach
+            val sInE = s.count { it in e.min()..e.max() }
+            val eInS = e.count { it in s.min()..s.max() }
+            sb.append(String.format(Locale.US, "%-9s EMPTY %.4f to %.4f  STILL_SEATED %.4f to %.4f  seated inside empty %d/%d, empty inside seated %d/%d\n",
+                name, e.min(), e.max(), s.min(), s.max(), sInE, s.size, eInS, e.size))
+        }
         return sb.toString()
     }
 }
