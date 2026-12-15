@@ -13,20 +13,23 @@ object SeatModelFile {
     /**
      * 2: the settled-change feature ([MotionRowFeatures.SETTLE_SHIFT]); 3: the tilt step between rows' directions
      * ([MotionRowFeatures.tiltStep]); 4: the takes' calm ([SeatCalmReference]); 5: the settled pressure change
-     * ([MotionRowFeatures.SETTLE_PRESSURE]) in place of the pressure step between rows, so an older file is misread.
+     * ([MotionRowFeatures.SETTLE_PRESSURE]) in place of the pressure step between rows, so an older file is misread;
+     * 6: the signed per-movement columns ([MotionRowFeatures.STRONGEST_VERTICAL], [MotionRowFeatures.SETTLE_LEAN]) and
+     * the seat's lean axis.
      */
-    const val VERSION = 5
-    const val OLDEST_VERSION = 5
+    const val VERSION = 6
+    const val OLDEST_VERSION = 6
 
     @Serializable private class Gaussian(val mean: List<Double>, val variance: List<Double>)
     @Serializable private class Label(val label: String, val states: List<Gaussian>, val stay: List<Double>)
     @Serializable private class Position(val gravity: List<Double>, val limitDegrees: Double)
     /** Per [SeatCalm.FEATURES]. */
     @Serializable private class Calm(val level: List<Double>, val spread: List<Double>, val floorLevel: List<Double>, val floorSpread: List<Double>)
-    /** [position]: absent in a model from takes without their gravity; [calm]: absent when the model has none. */
+    /** [position]: absent in a model from takes without their gravity; [calm], [leanAxis]: absent when the model has none. */
     @Serializable private class File(
         val version: Int, val periodMs: Long, val median: List<Double>, val spread: List<Double>,
-        val background: Gaussian, val labels: List<Label>, val position: Position? = null, val calm: Calm? = null
+        val background: Gaussian, val labels: List<Label>, val position: Position? = null, val calm: Calm? = null,
+        val leanAxis: List<Double>? = null
     )
 
     private val json = Json { prettyPrint = true }
@@ -37,7 +40,8 @@ object SeatModelFile {
             VERSION, periodMs, model.scale.median.toList(), model.scale.spread.toList(), model.background.toFile(),
             model.labels.values.map { m -> Label(m.label.name, m.states.map { it.toFile() }, m.stay.toList()) },
             position?.let { Position(it.gravity.toList(), it.limitDegrees) },
-            model.calm?.let { Calm(it.calm.level.toList(), it.calm.spread.toList(), it.floor.level.toList(), it.floor.spread.toList()) }
+            model.calm?.let { Calm(it.calm.level.toList(), it.calm.spread.toList(), it.floor.level.toList(), it.floor.spread.toList()) },
+            model.leanAxis?.let { listOf(it.x, it.y, it.z) }
         )
     )
 
@@ -69,7 +73,11 @@ object SeatModelFile {
                 SeatCalmReference(SeatCalm(c.level.toDoubleArray(), c.spread.toDoubleArray()), SeatCalm(c.floorLevel.toDoubleArray(), c.floorSpread.toDoubleArray()))
             }.getOrElse { throw IllegalArgumentException("seat calm: ${it.message}") }
         }
-        return SeatModel(SeatScale(f.median.toDoubleArray(), f.spread.toDoubleArray()), f.background.toGaussian(size), labels, calm)
+        val axis = f.leanAxis?.let { a ->
+            require(a.size == 3) { "seat lean axis of ${a.size} values, 3 expected" }
+            Direction.of(a[0], a[1], a[2]) ?: throw IllegalArgumentException("seat lean axis of zero length")
+        }
+        return SeatModel(SeatScale(f.median.toDoubleArray(), f.spread.toDoubleArray()), f.background.toGaussian(size), labels, calm, axis)
     }
 
     private fun RowGaussian.toFile() = Gaussian(mean.toList(), variance.toList())

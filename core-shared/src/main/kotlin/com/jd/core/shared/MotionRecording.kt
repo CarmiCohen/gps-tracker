@@ -72,10 +72,11 @@ object FeatureCsv {
 }
 
 /**
- * Per-row observations for the sequence models (ISSUE-DEC1.6-O188). Only sizes, never signs, so a
- * movement that begins up or down gives the same row; the tilt as its change since the last row (the angle the
- * gravity direction turned, [tiltStep], so it does not depend on where the tilt is measured from). A missing row
- * (null, a pause in sensor delivery) stays null: the models skip it.
+ * Per-row observations for the sequence models (ISSUE-DEC1.6-O188). Per row only sizes, never signs, so a
+ * movement that begins up or down gives the same row; signed only per movement, by its most significant part
+ * ([STRONGEST_VERTICAL], [SETTLE_LEAN]), so the models may weigh which way it went, never its first move. The tilt
+ * as its change since the last row (the angle the gravity direction turned, [tiltStep], so it does not depend on
+ * where the tilt is measured from). A missing row (null, a pause in sensor delivery) stays null: the models skip it.
  */
 object MotionRowFeatures {
     const val ENERGY = 0
@@ -84,7 +85,11 @@ object MotionRowFeatures {
     const val SETTLE_PRESSURE = 6
     /** How far the seat settled from where it was before the movement the row belongs to ([settleShift]). */
     const val SETTLE_SHIFT = 7
-    const val SIZE = 8
+    /** The movement's strongest row mean along gravity, signed, up positive ([strongestVertical]). */
+    const val STRONGEST_VERTICAL = 8
+    /** How far the seat settled along the seat's learned lean axis ([settleLean]). */
+    const val SETTLE_LEAN = 9
+    const val SIZE = 10
     const val PERIOD_MS = 100L
     /** The settled seat before and after a movement: up to 3 s of the quiet rows on each side. */
     const val SETTLE_ROWS = 30
@@ -110,15 +115,49 @@ object MotionRowFeatures {
         (Math.round((afterMs - beforeMs).toDouble() / periodMs) - 1).toInt().coerceAtLeast(0)
 
     /**
-     * The rows to scale: [base] plus [SETTLE_PRESSURE] and [SETTLE_SHIFT]; the movements they are measured around are
-     * judged against [calm] ([MotionSegmenter.split]).
+     * The rows to scale: [base] plus the per-movement columns [SETTLE_PRESSURE] to [SETTLE_LEAN]; the movements they
+     * are measured around are judged against [calm] ([MotionSegmenter.split]); [leanAxis]: the seat's ([LeanAxis]).
      */
-    fun raw(samples: List<FeatureSample?>, calm: SeatCalm? = null): List<DoubleArray?> {
+    fun raw(samples: List<FeatureSample?>, calm: SeatCalm? = null, leanAxis: Direction? = null): List<DoubleArray?> {
         val base = base(samples)
         val segments = MotionSegmenter.split(samples, base, calm)
         val pressure = settlePressure(samples, segments)
         val shift = settleShift(samples, segments)
-        return base.mapIndexed { i, r -> r?.let { it + doubleArrayOf(pressure[i], shift[i]) } }
+        val strongest = strongestVertical(samples, segments)
+        val lean = settleLean(samples, segments, leanAxis)
+        return base.mapIndexed { i, r -> r?.let { it + doubleArrayOf(pressure[i], shift[i], strongest[i], lean[i]) } }
+    }
+
+    /**
+     * Per row, m/s²: for each active stretch the row mean along gravity of largest size, with its sign (up positive);
+     * 0 in quiet rows. A sit's strongest part is the body landing (up, as it stops), a stand-up's the weight leaving
+     * (down), whichever way either began; the row mean, not the sample peak, whose sign the seat's ringing decides.
+     */
+    internal fun strongestVertical(samples: List<FeatureSample?>, segments: List<MotionSegment>): DoubleArray {
+        val values = DoubleArray(samples.size)
+        segments.forEach { seg ->
+            if (!seg.active) return@forEach
+            val strongest = samples.subList(seg.startRow, seg.endRow).filterNotNull().maxByOrNull { abs(it.verticalMean) } ?: return@forEach
+            for (r in seg.startRow until seg.endRow) values[r] = strongest.verticalMean
+        }
+        return values
+    }
+
+    /**
+     * Per row, in degrees: for each active stretch, the change of the seat's settled gravity direction ([settledVector])
+     * along [axis], signed; 0 in quiet rows, without an axis or without the direction.
+     */
+    internal fun settleLean(samples: List<FeatureSample?>, segments: List<MotionSegment>, axis: Direction?): DoubleArray {
+        if (axis == null) return DoubleArray(samples.size)
+        return perMovement(samples, segments) { before, after -> settledVector(before, after)?.let { LeanAxis.along(it, axis) } ?: 0.0 }
+    }
+
+    /** The mean gravity direction after minus before, phone frame; null when a side is empty or lacks the direction. */
+    internal fun settledVector(before: List<FeatureSample>, after: List<FeatureSample>): DoubleArray? {
+        if (before.isEmpty() || after.isEmpty() || (before + after).any { it.down == null }) return null
+        val b = Direction.mean(before.map { it.down!! }) ?: return null
+        val a = Direction.mean(after.map { it.down!! }) ?: return null
+        return doubleArrayOf(a.x - b.x, a.y - b.y, a.z - b.z)
     }
 
     /** The per-row features alone, columns 0 to [TILT_STEP]; a tilt step after a missing stretch is measured from the last row before it. */

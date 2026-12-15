@@ -18,6 +18,27 @@ class MotionSequenceModelTest {
     private val sequences = listOf(listOf(SIT, SHIFT, STAND_UP), listOf(SIT, STAND_UP), listOf(SIT, SHIFT, SHIFT, STAND_UP))
     private fun training(scale: Double = 1.0) = (1..9).map { MotionSynth.demo(100L + it, sequences[it % sequences.size], scale) }
 
+    /** A label shown once in one direction does not reject the other; many movements of one sign make the sign count. */
+    @Test
+    fun `a movement state's sign counts only with many movements of that sign`() {
+        val d = MotionRowFeatures.STRONGEST_VERTICAL
+        val prior = DoubleArray(MotionRowFeatures.SIZE).apply { this[d] = 16.0 }
+        val seen = RowGaussian(DoubleArray(MotionRowFeatures.SIZE).apply { this[d] = 4.0; this[0] = 1.0 }, DoubleArray(MotionRowFeatures.SIZE) { 0.01 })
+        val once = SequenceTrainer.withSignPrior(seen, movements = 1, prior = prior)
+        assertEquals(2.0, once.mean[d], 1e-9)
+        assertEquals(12.0 + 0.005, once.variance[d], 1e-9)
+        assertEquals("unsigned columns untouched", 1.0, once.mean[0], 0.0)
+        assertEquals(0.01, once.variance[0], 0.0)
+        val many = SequenceTrainer.withSignPrior(seen, movements = 100, prior = prior)
+        assertEquals(4.0 * 100 / 101, many.mean[d], 1e-9)
+        assertTrue("many movements of one sign: narrow, ${many.variance[d]}", many.variance[d] < 0.5)
+        // The opposite sign: hardly less likely after one movement, far less after many.
+        fun drop(g: RowGaussian) = g.logDensity(DoubleArray(MotionRowFeatures.SIZE).apply { this[d] = 4.0; this[0] = 1.0 }) -
+            g.logDensity(DoubleArray(MotionRowFeatures.SIZE).apply { this[d] = -4.0; this[0] = 1.0 })
+        assertTrue(drop(once) < 2.0)
+        assertTrue(drop(many) > 50.0)
+    }
+
     @Test
     fun `a pause in sensor delivery keeps the timeline and joins nothing`() {
         val take = DryRunTakes.sitTake("A01", 301, 1.0, 1.0)

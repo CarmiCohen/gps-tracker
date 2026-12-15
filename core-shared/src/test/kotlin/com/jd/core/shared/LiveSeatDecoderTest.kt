@@ -26,6 +26,21 @@ class LiveSeatDecoderTest {
         }
     }
 
+    /** The lean is off by default; when learned, its axis travels in the file and the model decodes the same. */
+    @Test
+    fun `a learned lean axis travels in the file`() {
+        assertNull(SequenceTrainer.train(DryRunTakes.session1).model.leanAxis)
+        val model = SequenceTrainer.train(DryRunTakes.session1, learnLean = true).model
+        val axis = model.leanAxis!!
+        val back = SeatModelFile.decode(SeatModelFile.encode(model))
+        assertEquals(axis.x, back.leanAxis!!.x, 1e-12)
+        assertEquals(axis.z, back.leanAxis.z, 1e-12)
+        DryRunTakes.session1.forEach { take ->
+            val start = SeatOccupancy.before(take.annotation.first())
+            assertEquals(take.name, model.decode(take.samples, start), back.decode(take.samples, start))
+        }
+    }
+
     @Test
     fun `a model file of another version, label or size is refused`() {
         val text = SeatModelFile.encode(SequenceTrainer.train(DryRunTakes.session1).model)
@@ -236,15 +251,19 @@ class LiveSeatDecoderTest {
 
     /**
      * The A15's live rows of 2026-12-14 (21 min of free sitting, fidgeting, standing and knocking on the chair, kept by
-     * the Sensor's span store) with the model it ran: weak, untrained movements make the sliding window's decodings
-     * disagree about rows already reported. The state still changes only by a reported sit or stand-up.
+     * the Sensor's span store) with a model of the takes it ran (A01 to A07, C01 to C05), trained with the present
+     * features: weak, untrained movements make the sliding window's decodings disagree about rows already reported.
+     * The state still changes only by a reported sit or stand-up.
      */
     @Test
     fun `on the live chair rows the state changes only by a reported sit or stand-up`() {
         val dir = java.io.File("../RECORDINGS/live")
         val spans = java.io.File(dir, "chair_2026-12-14_spans.jsonl")
         org.junit.Assume.assumeTrue("no live rows in RECORDINGS/live", spans.isFile)
-        val model = SeatModelFile.decode(java.io.File(dir, "chair_2026-12-14_model.json").readText(Charsets.UTF_8))
+        val names = (1..7).map { "A0$it" } + (1..5).map { "C0$it" }
+        val takes = RecordingEvaluation.load(java.io.File("../RECORDINGS")).filter { it.name in names }
+        assertEquals(names.size, takes.size)
+        val model = SequenceTrainer.train(takes).model
         val rows = SeatSpanStore(spans, { 0L }, Long.MAX_VALUE).all().flatMap { it.rows }.distinctBy { it.timeMs }.sortedBy { it.timeMs }
         assertTrue(rows.size > 10_000)
         for (start in listOf(false, true, null)) {

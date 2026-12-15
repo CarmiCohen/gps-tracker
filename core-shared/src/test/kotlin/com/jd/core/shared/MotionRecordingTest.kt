@@ -149,12 +149,63 @@ class MotionRecordingTest {
         assertTrue(FeatureCsv.parse("x", FeatureBuffer.toCsv(emptyList(), emptyMap())).annotation.isEmpty())
     }
 
+    /** The sizes stay direction-free; only the movement's strongest part carries its sign. */
     @Test
-    fun `a sign-flipped movement gives the same rows`() {
+    fun `a sign-flipped movement gives the same sizes and the opposite strongest vertical`() {
         val up = MotionSynth(7).rest(10).move(MotionLabel.SIT, sign = 1.0).samples
         val down = MotionSynth(7).rest(10).move(MotionLabel.SIT, sign = -1.0).samples
         assertTrue(up.zip(down).any { (a, b) -> a.verticalPeak != b.verticalPeak })
-        MotionRowFeatures.raw(up).zip(MotionRowFeatures.raw(down)).forEach { (a, b) -> assertArrayEquals(a, b, 1e-12) }
+        val a = MotionRowFeatures.raw(up); val b = MotionRowFeatures.raw(down)
+        a.zip(b).forEach { (x, y) ->
+            for (d in 0 until MotionRowFeatures.SIZE) {
+                val expected = if (d == MotionRowFeatures.STRONGEST_VERTICAL) -x!![d] else x!![d]
+                assertEquals("column $d", expected, y!![d], 1e-12)
+            }
+        }
+        assertTrue(a.any { it!![MotionRowFeatures.STRONGEST_VERTICAL] != 0.0 })
+    }
+
+    @Test
+    fun `each movement's rows carry its strongest row mean with its sign, quiet rows 0`() {
+        fun row(v: Double) = FeatureSample(0L, v, -3 * v, 0.0, 0.0, 0.0, 0.0, null)
+        val rows = listOf(row(0.0), row(-0.4), row(1.2), row(-0.8), row(0.0), row(0.5), row(-2.0), row(0.0))
+        val segments = listOf(
+            MotionSegment(0, 1, false), MotionSegment(1, 4, true), MotionSegment(4, 5, false),
+            MotionSegment(5, 7, true), MotionSegment(7, 8, false)
+        )
+        // The row mean decides, not the sample peak of the opposite sign.
+        assertArrayEquals(doubleArrayOf(0.0, 1.2, 1.2, 1.2, 0.0, -2.0, -2.0, 0.0), MotionRowFeatures.strongestVertical(rows, segments), 0.0)
+    }
+
+    private fun tilted(deg: Double, aroundDeg: Double = 0.0): FeatureSample {
+        val a = Math.toRadians(deg); val b = Math.toRadians(aroundDeg)
+        return FeatureSample(0L, 0.0, 0.0, 0.0, 0.0, 0.0, deg, null, Direction.of(Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a)))
+    }
+
+    @Test
+    fun `the settled lean is the seat's change along the axis, signed`() {
+        val rows = List(5) { tilted(0.0) } + List(3) { tilted(1.0) } + List(5) { tilted(2.0) }
+        val segments = listOf(MotionSegment(0, 5, false), MotionSegment(5, 8, true), MotionSegment(8, 13, false))
+        assertEquals(2.0, MotionRowFeatures.settleLean(rows, segments, Direction(1.0, 0.0, 0.0))[6], 0.01)
+        assertEquals(-2.0, MotionRowFeatures.settleLean(rows, segments, Direction(-1.0, 0.0, 0.0))[6], 0.01)
+        assertEquals(0.0, MotionRowFeatures.settleLean(rows, segments, Direction(0.0, 1.0, 0.0))[6], 0.001)
+        assertEquals(0.0, MotionRowFeatures.settleLean(rows, segments, Direction(1.0, 0.0, 0.0))[2], 0.0)
+        assertTrue("no axis, no lean", MotionRowFeatures.settleLean(rows, segments, null).all { it == 0.0 })
+    }
+
+    @Test
+    fun `the lean axis follows the sits and the reversed stand-ups, none without them`() {
+        // A sit leans the seat 2 deg toward +x, the stand-up back.
+        val grid = List(10) { tilted(0.0) } + List(3) { tilted(1.0) } + List(10) { tilted(2.0) } + List(3) { tilted(1.0) } + List(10) { tilted(0.0) }
+        fun span(label: MotionLabel, from: Int, to: Int) = LabelSpan(label, from, to, 1.0)
+        val spans = listOf(
+            span(MotionLabel.EMPTY, 0, 10), span(MotionLabel.SIT, 10, 13), span(MotionLabel.STILL_SEATED, 13, 23),
+            span(MotionLabel.STAND_UP, 23, 26), span(MotionLabel.EMPTY, 26, 36)
+        )
+        val axis = LeanAxis.learn(listOf(grid), listOf(spans))!!
+        assertEquals(1.0, axis.x, 1e-3)
+        val knocks = spans.map { if (it.label == MotionLabel.SIT || it.label == MotionLabel.STAND_UP) it.copy(label = MotionLabel.KNOCK) else it }
+        assertNull(LeanAxis.learn(listOf(grid), listOf(knocks)))
     }
 
     @Test

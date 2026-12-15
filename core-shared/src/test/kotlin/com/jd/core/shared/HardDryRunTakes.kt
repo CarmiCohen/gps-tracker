@@ -17,7 +17,8 @@ import kotlin.math.roundToInt
 /**
  * ISSUE-DEC1.6-O188: the planned sessions' takes made hard to tell apart, at the sizes of the real chair traces
  * (100 ms vertical means up to about 1 m/s², a still seat about 0.07 m/s²): every phase of a movement with its own
- * length and size, a movement's first direction up or down at random, a gentle sit as strong as a knock, a long
+ * length and size, a movement's first direction up or down at random (a sit's or stand-up's strongest part keeps its
+ * own, as in the real takes: [MotionRowFeatures.STRONGEST_VERTICAL]), a gentle sit as strong as a knock, a long
  * thump among the knocks, a re-seat among the shifts, and small fidgets no one annotates while seated.
  */
 object HardDryRunTakes {
@@ -59,7 +60,11 @@ object HardDryRunTakes {
         fun sign() = if (random.nextBoolean()) 1.0 else -1.0
 
         fun move(label: MotionLabel, s: Double, phases: List<Phase> = MotionSynth.shape(label)) = apply {
-            synth.move(label, vary(phases, s), sign())
+            val varied = vary(phases, s)
+            val sign = sign()
+            if (label != SIT && label != STAND_UP) { synth.move(label, varied, sign); return@apply }
+            val strongest = varied.indices.maxBy { kotlin.math.abs(varied[it].vertical) }
+            synth.move(label, varied.mapIndexed { i, p -> if (i == strongest) p else p.copy(vertical = p.vertical * sign) })
         }
 
         fun rest(rows: Int, label: MotionLabel) = apply { synth.rest(rows, label) }

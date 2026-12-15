@@ -51,10 +51,12 @@ data class LabelSpan(val label: MotionLabel?, val startRow: Int, val endRow: Int
 /**
  * A seat's learned label models (ISSUE-DEC1.6-O188). The background model, fitted on all the seat's rows, stands
  * for anything not demonstrated: a stretch no label explains better than it stays unknown. [calm]: the takes' calm for
- * the live decoder (ISSUE-DEC9.7-O227), null in a model file before version 4.
+ * the live decoder (ISSUE-DEC9.7-O227), null in a model file before version 4; [leanAxis]: the seat's ([LeanAxis]),
+ * null when its takes showed none.
  */
 class SeatModel(
-    val scale: SeatScale, val background: RowGaussian, val labels: Map<MotionLabel, LabelModel>, val calm: SeatCalmReference? = null
+    val scale: SeatScale, val background: RowGaussian, val labels: Map<MotionLabel, LabelModel>, val calm: SeatCalmReference? = null,
+    val leanAxis: Direction? = null
 ) {
 
     /** The labels in this order, each at least once, found in the rows; null when the rows are too short. */
@@ -82,7 +84,7 @@ class SeatModel(
 
     /** Rows in time, null where sensor delivery paused ([MotionRowFeatures.grid]); spans count rows in this grid. */
     internal fun observe(samples: List<FeatureSample>, calm: SeatCalm? = null) =
-        MotionRowFeatures.splitGain(scale.apply(MotionRowFeatures.raw(MotionRowFeatures.grid(samples), calm)))
+        MotionRowFeatures.splitGain(scale.apply(MotionRowFeatures.raw(MotionRowFeatures.grid(samples), calm, leanAxis)))
 
     internal class Alignment(val graph: SequenceGraph, val path: IntArray)
 
@@ -296,9 +298,39 @@ data class AlignedRecording(val recording: MotionRecording, val spans: List<Labe
 data class TrainingResult(val model: SeatModel, val recordings: List<AlignedRecording>, val iterations: Int)
 
 /**
+ * A seat's lean axis (ISSUE-DEC1.6-O188): the direction, in the phone's frame, in which the settled gravity direction
+ * moves under a sit and back under a stand-up, from the seat's own aligned sits and stand-ups. Posture and the chair's
+ * place on the floor change a single movement's lean, so it feeds a weighted feature ([MotionRowFeatures.SETTLE_LEAN]),
+ * not a rule.
+ */
+object LeanAxis {
+    /** The [change] (after minus before, unit directions) along [axis], in degrees. */
+    fun along(change: DoubleArray, axis: Direction): Double = Math.toDegrees(change[0] * axis.x + change[1] * axis.y + change[2] * axis.z)
+
+    /** Sits' settled changes plus stand-ups' reversed, each between its quiet neighbours; null when none has one. */
+    fun learn(grids: List<List<FeatureSample?>>, spans: List<List<LabelSpan>?>): Direction? {
+        val sum = DoubleArray(3)
+        grids.forEachIndexed { i, grid ->
+            val s = spans[i] ?: return@forEachIndexed
+            s.forEachIndexed { k, span ->
+                val sign = when (span.label) { MotionLabel.SIT -> 1.0; MotionLabel.STAND_UP -> -1.0; else -> return@forEachIndexed }
+                val before = s.getOrNull(k - 1)?.takeIf { it.label in SequenceTrainer.QUIET_LABELS } ?: return@forEachIndexed
+                val after = s.getOrNull(k + 1)?.takeIf { it.label in SequenceTrainer.QUIET_LABELS } ?: return@forEachIndexed
+                val b = grid.subList(maxOf(before.startRow, span.startRow - MotionRowFeatures.SETTLE_ROWS), span.startRow).filterNotNull()
+                val a = grid.subList(span.endRow, minOf(after.endRow, span.endRow + MotionRowFeatures.SETTLE_ROWS)).filterNotNull()
+                val v = MotionRowFeatures.settledVector(b, a) ?: return@forEachIndexed
+                for (d in 0..2) sum[d] += sign * v[d]
+            }
+        }
+        return Direction.of(sum[0], sum[1], sum[2])
+    }
+}
+
+/**
  * Learns a seat's label models from demonstrations annotated only with the order of what happened
  * (ISSUE-DEC1.6-O188): Viterbi training. [MotionSegmenter]'s active and quiet stretches give the first models,
- * then forced alignment and re-estimation repeat until the alignments stop changing.
+ * then forced alignment and re-estimation repeat until the alignments stop changing. With `learnLean` the seat's lean
+ * axis follows from that alignment ([LeanAxis]) and training continues from it with the lean measured along the axis.
  */
 object SequenceTrainer {
     const val MAX_ITERATIONS = 20
@@ -311,28 +343,48 @@ object SequenceTrainer {
 
     fun stateCount(label: MotionLabel) = if (label in QUIET_LABELS) 1 else MOVEMENT_STATES
 
-    fun train(recordings: List<MotionRecording>): TrainingResult {
+    /**
+     * The settled lean as a feature: off, since it read the few bags and chair moves recorded as sits; to be weighed
+     * again with more of those takes.
+     */
+    const val LEARN_LEAN_DEFAULT = false
+
+    fun train(recordings: List<MotionRecording>, learnLean: Boolean = LEARN_LEAN_DEFAULT): TrainingResult {
         val usable = recordings.filter { it.samples.isNotEmpty() && it.annotation.isNotEmpty() }
         require(usable.isNotEmpty()) { "no annotated recording" }
         val grids = usable.map { MotionRowFeatures.grid(it.samples) }
-        val raw = grids.map { MotionRowFeatures.raw(it) }
+        val first = fit(usable, grids, leanAxis = null, startCodes = null)
+        if (!learnLean) return first.result
+        val axis = LeanAxis.learn(grids, first.result.recordings.map { it.spans }) ?: return first.result
+        val second = fit(usable, grids, axis, first.codes)
+        return second.result.copy(iterations = first.result.iterations + second.result.iterations)
+    }
+
+    private class Fit(val result: TrainingResult, val codes: List<IntArray?>)
+
+    /** Viterbi training with the lean measured along [leanAxis]; [startCodes]: a previous fit's alignment to start from. */
+    private fun fit(usable: List<MotionRecording>, grids: List<List<FeatureSample?>>, leanAxis: Direction?, startCodes: List<IntArray?>?): Fit {
+        val raw = grids.map { MotionRowFeatures.raw(it, leanAxis = leanAxis) }
         val scale = SeatScale.fit(raw.flatten())
         val obs = raw.map { MotionRowFeatures.splitGain(scale.apply(it)) }
         val background = RowGaussian.fit(obs.flatten().filterNotNull())!!
+        val prior = signedPrior(raw, obs)
 
-        var model = SeatModel(scale, background, initialModels(usable, grids, obs, background))
-        var previous: List<IntArray?>? = null
+        val initial = initialModels(usable, grids, obs, background)
+        var model = SeatModel(scale, background, if (startCodes == null) initial else reestimate(initial, obs, startCodes, prior), leanAxis = leanAxis)
+        var previous: List<IntArray?>? = startCodes
         var iterations = 0
         while (iterations < MAX_ITERATIONS) {
             iterations++
             val alignments = usable.indices.map { model.alignScaled(obs[it], usable[it].annotation) }
-            val codes = alignments.map { a -> a?.let { stateCodes(it, uniformWithinSpans = iterations == 1) } }
+            val codes = alignments.map { a -> a?.let { stateCodes(it, uniformWithinSpans = iterations == 1 && startCodes == null) } }
             if (previous != null && codes.indices.all { codes[it] contentEqualsNullable previous[it] }) break
             previous = codes
-            model = SeatModel(scale, background, reestimate(model.labels, obs, codes))
+            model = SeatModel(scale, background, reestimate(model.labels, obs, codes, prior), leanAxis = leanAxis)
         }
         val aligned = usable.map { AlignedRecording(it, model.align(it.samples, it.annotation)) }
-        return TrainingResult(SeatModel(scale, background, model.labels, SeatCalmReference.fromGrids(grids)), aligned, iterations)
+        val result = TrainingResult(SeatModel(scale, background, model.labels, SeatCalmReference.fromGrids(grids), leanAxis), aligned, iterations)
+        return Fit(result, previous ?: emptyList())
     }
 
     private infix fun IntArray?.contentEqualsNullable(other: IntArray?) = this?.contentEquals(other) ?: (other == null)
@@ -382,8 +434,46 @@ object SequenceTrainer {
         return codes
     }
 
+    /** The per-movement signed columns: one value per movement, so a state learns their sign from movements, not rows. */
+    val SIGNED_COLUMNS = setOf(MotionRowFeatures.STRONGEST_VERTICAL, MotionRowFeatures.SETTLE_LEAN)
+
+    /** Movements of unknown sign a movement state's signed columns start from ([withSignPrior]). */
+    const val SIGN_PRIOR_MOVEMENTS = 1.0
+
+    /** Per column: the mean square of the scaled signed column over the movements' rows (its spread when the sign is unknown); 0 elsewhere. */
+    private fun signedPrior(raw: List<List<DoubleArray?>>, obs: List<List<DoubleArray?>>): DoubleArray {
+        val size = obs.firstNotNullOfOrNull { rows -> rows.firstNotNullOfOrNull { it } }?.size ?: MotionRowFeatures.SIZE
+        val prior = DoubleArray(size)
+        SIGNED_COLUMNS.forEach { d ->
+            var sum = 0.0; var n = 0
+            raw.forEachIndexed { i, rows -> rows.forEachIndexed { t, r -> if (r != null && r[d] != 0.0) { obs[i][t]?.let { sum += it[d] * it[d]; n++ } } } }
+            prior[d] = if (n == 0) 0.0 else sum / n
+        }
+        return prior
+    }
+
+    /**
+     * A movement state's signed columns as if [SIGN_PRIOR_MOVEMENTS] more movements of unknown sign (mean 0, spread
+     * [prior]) had been seen besides its [movements]: a label shown once or twice in one direction does not reject the
+     * other, while many movements of one sign make it count.
+     */
+    internal fun withSignPrior(g: RowGaussian, movements: Int, prior: DoubleArray): RowGaussian {
+        val mean = g.mean.copyOf(); val variance = g.variance.copyOf()
+        val n = movements.toDouble(); val k = SIGN_PRIOR_MOVEMENTS
+        SIGNED_COLUMNS.forEach { d ->
+            if (d >= prior.size || prior[d] <= 0.0) return@forEach
+            val m = n * mean[d] / (n + k)
+            val square = (n * (variance[d] + mean[d] * mean[d]) + k * prior[d]) / (n + k)
+            mean[d] = m
+            variance[d] = (square - m * m).coerceAtLeast(RowGaussian.floor(d))
+        }
+        return RowGaussian(mean, variance)
+    }
+
     /** A missing row counts for a state's duration, not for its Gaussian. */
-    private fun reestimate(old: Map<MotionLabel, LabelModel>, obs: List<List<DoubleArray?>>, codes: List<IntArray?>): Map<MotionLabel, LabelModel> =
+    private fun reestimate(
+        old: Map<MotionLabel, LabelModel>, obs: List<List<DoubleArray?>>, codes: List<IntArray?>, prior: DoubleArray
+    ): Map<MotionLabel, LabelModel> =
         old.mapValues { (label, model) ->
             val states = model.states.indices.map { s ->
                 val code = label.ordinal * 16 + s
@@ -396,7 +486,12 @@ object SequenceTrainer {
                         if (t == 0 || c[t - 1] != code) visits++
                     }
                 }
-                val gaussian = RowGaussian.fit(rows) ?: model.states[s]
+                val fitted = RowGaussian.fit(rows)
+                val gaussian = when {
+                    fitted == null -> model.states[s]
+                    label in QUIET_LABELS || visits == 0 -> fitted
+                    else -> withSignPrior(fitted, visits, prior)
+                }
                 val stay = if (visits == 0) model.stay[s] else stayFor(duration.toDouble() / visits)
                 gaussian to stay
             }
