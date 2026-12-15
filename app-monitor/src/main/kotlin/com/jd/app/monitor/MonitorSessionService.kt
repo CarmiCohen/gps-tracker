@@ -47,6 +47,7 @@ class MonitorSessionService : Service() {
     @Inject lateinit var ownTrail: OwnTrailRecorder
     @Inject lateinit var locationSource: MonitorLocationSource
     @Inject lateinit var foreground: MonitorForeground
+    @Inject lateinit var duplicateSensor: DuplicateSensorWarning
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var signalingJob: Job? = null
@@ -146,7 +147,7 @@ class MonitorSessionService : Service() {
             // The relay saw two phones join as the followed Sensor (ISSUE-DEC15.4-O243).
             launch {
                 signalingClient.duplicateSensorFlow.filter { isFollowedSensorNotice(it, targetId) }.collect { notice ->
-                    announceDuplicateSensor(this@MonitorSessionService, eventLog, notice)
+                    announceDuplicateSensorChange(this@MonitorSessionService, eventLog, duplicateSensor.state.apply(notice))
                 }
             }
 
@@ -214,6 +215,9 @@ class MonitorSessionService : Service() {
         super.onDestroy()
         alarmEngine.stop()
         signalingClient.disconnect()
+        // Off the relay, the warning can no longer end here; the next session's join tells it again.
+        duplicateSensor.state.forget()
+        androidx.core.app.NotificationManagerCompat.from(this).cancel(DUPLICATE_SENSOR_NOTIFICATION_ID)
         serviceScope.cancel()
     }
 

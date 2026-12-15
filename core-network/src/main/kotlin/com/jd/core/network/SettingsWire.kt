@@ -54,13 +54,17 @@ sealed interface SettingsMessage {
     data class DuplicateSensor(val notice: com.jd.core.shared.DuplicateSensorNotice) : SettingsMessage
 }
 
-/** The relay's `duplicate_sensor` notice (ISSUE-DEC15.4-O243): `id` the Sensor ID, `phones` how many installs joined as it. */
+/**
+ * The relay's `duplicate_sensor` notice (ISSUE-DEC15.4-O243): `id` the Sensor ID, `phones` how many installs are joined
+ * as it; one or none clears the warning.
+ */
 internal object DuplicateSensorWire {
     const val TYPE = "duplicate_sensor"
 
     fun decode(data: JSONObject): com.jd.core.shared.DuplicateSensorNotice? {
         val id = data.optString("id").takeIf { it.isNotBlank() } ?: return null
-        val phones = data.optInt("phones", 0).takeIf { it > 1 } ?: return null
+        if (!data.has("phones")) return null
+        val phones = data.optInt("phones", -1).takeIf { it >= 0 } ?: return null
         return com.jd.core.shared.DuplicateSensorNotice(id, phones)
     }
 }

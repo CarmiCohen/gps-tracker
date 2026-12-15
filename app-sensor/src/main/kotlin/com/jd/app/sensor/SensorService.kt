@@ -767,7 +767,7 @@ class SensorService : Service(), SensorEventListener {
             .launchIn(serviceScope)
         // Another phone joined under this Sensor's ID (ISSUE-DEC15.4-O243): the user at either phone sees it.
         signalingClient.duplicateSensorFlow
-            .onEach { notice -> eventLog.record(EventLevel.WARNING, duplicateSensorMessage(notice)) }
+            .onEach { notice -> announceDuplicateSensorChange(this, eventLog, serviceStatus.duplicateSensor.apply(notice)) }
             .launchIn(serviceScope)
     }
 
@@ -1397,6 +1397,11 @@ class SensorService : Service(), SensorEventListener {
         orchestrator.cancelAll()
         fixStore.clear()
         serviceStatus.markStopped()
+        // A stopped Sensor leaves the relay, or it would stay joined as its ID while the process lives (ISSUE-DEC15.4-O243).
+        signalingClient.disconnectAfterLastWord()
+        // Off the relay, this phone no longer hears whether the duplicate lasts; its next join tells it again.
+        serviceStatus.duplicateSensor.forget()
+        getSystemService(NotificationManager::class.java).cancel(DUPLICATE_SENSOR_NOTIFICATION_ID)
         if (isInitialized) {
             sensorManager.unregisterListener(this)
             ownVibrationWatch?.stop()

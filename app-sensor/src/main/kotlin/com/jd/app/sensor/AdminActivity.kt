@@ -97,6 +97,7 @@ class AdminActivity : ComponentActivity() {
                 val isServiceRunning by viewModel.isServiceRunning.collectAsStateWithLifecycle()
                 val serviceUptimeText by viewModel.serviceUptimeText.collectAsStateWithLifecycle()
                 val refusedAccess by viewModel.refusedAccess.collectAsStateWithLifecycle()
+                val duplicateSensor by viewModel.duplicateSensor.collectAsStateWithLifecycle()
                 val logs by SystemLogger.logs.collectAsStateWithLifecycle()
                 val scope = rememberCoroutineScope()
                 val context = LocalContext.current
@@ -141,6 +142,20 @@ class AdminActivity : ComponentActivity() {
                     }
 
                     val sensorBehaviour by viewModel.sensorBehaviour.collectAsStateWithLifecycle()
+                    // Shown on the idle screen and the console, not over an overlay's header (ISSUE-DEC15.4-O243).
+                    val duplicateBanner: @Composable () -> Unit = {
+                        duplicateSensor?.let { notice ->
+                            com.jd.core.ui.DuplicateSensorBanner(
+                                notice = notice,
+                                detail = "Their rows mix. Give this phone its own ID, or stop the other phone's Sensor.",
+                                actionLabel = "Change ID",
+                                onAction = {
+                                    isLocked = false
+                                    showSettings = true
+                                }
+                            )
+                        }
+                    }
 
                     if (isLocked) {
                         Box(
@@ -150,6 +165,7 @@ class AdminActivity : ComponentActivity() {
                             contentAlignment = Alignment.Center
                         ) {
                             Text("System Idle", color = Color.Gray.copy(alpha = 0.2f))
+                            Box(Modifier.align(Alignment.TopCenter)) { duplicateBanner() }
                         }
                     } else if (trackerId == ForensicIdentity.PENDING_ID) {
                         // A new Sensor sends nothing until its user chose its ID (ISSUE-DEC13.5-O237).
@@ -251,7 +267,8 @@ class AdminActivity : ComponentActivity() {
                                         viewModel.updateRelayUrl(newUrl)
                                     }
                                 )
-                            } else {
+                            } else Column(Modifier.fillMaxSize()) {
+                                duplicateBanner()
                                 SensorAdminConsole(
                                     hudState = hudState,
                                     isServiceRunning = isServiceRunning,

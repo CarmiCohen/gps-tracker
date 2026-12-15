@@ -31,6 +31,8 @@ class MonitorApp : Application(), Configuration.Provider {
         const val SESSION_CHANNEL_ID = "monitor_session"
         /** Default importance: what the Sensor phone lacks, never with the siren (ISSUE-NOV10.8-O86, user decision 2026-11-18). */
         const val SETUP_CHANNEL_ID = "monitor_sensor_setup"
+        /** High importance, sound and vibration, no siren: two phones connected as the followed Sensor (ISSUE-DEC15.4-O243). */
+        const val DUPLICATE_CHANNEL_ID = "monitor_duplicate_sensor"
         /** Shared by both until Nov7.2; the session service had lowered it to low importance. */
         const val LEGACY_CHANNEL_ID = "critical_violation_channel"
     }
@@ -84,6 +86,12 @@ fun createMonitorNotificationChannels(context: Context) {
     manager.createNotificationChannel(
         NotificationChannel(MonitorApp.SETUP_CHANNEL_ID, "Sensor Phone Warnings", NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = "What the Sensor phone lacks, such as a permission taken back. No siren."
+        }
+    )
+    manager.createNotificationChannel(
+        NotificationChannel(MonitorApp.DUPLICATE_CHANNEL_ID, "Two Sensor phones", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Two phones are connected under the followed Sensor's ID: their rows mix. No siren."
+            enableVibration(true)
         }
     )
 }

@@ -42,4 +42,48 @@ class DuplicateSensorTest {
         assertTrue(message, message.startsWith("2 phones are connected as the Sensor 'T'"))
         assertTrue(message, message.contains("Manual Device ID Setup"))
     }
+
+    private fun n(id: String, phones: Int) = DuplicateSensorNotice(id, phones)
+
+    @Test
+    fun aDuplicateRaisesOnceAndARepeatIsSilent() {
+        assertEquals(DuplicateSensorChange.Raised(n("T", 2)), duplicateSensorChange(null, n("T", 2)))
+        assertEquals("the count sent again at a rejoin", DuplicateSensorChange.None, duplicateSensorChange(n("T", 2), n("T", 2)))
+        assertEquals(DuplicateSensorChange.Changed(n("T", 3)), duplicateSensorChange(n("T", 2), n("T", 3)))
+    }
+
+    @Test
+    fun oneOrNoPhoneClearsAndIsSilentWhenNothingIsShown() {
+        assertEquals(DuplicateSensorChange.Cleared("T"), duplicateSensorChange(n("T", 2), n("T", 1)))
+        assertEquals(DuplicateSensorChange.Cleared("T"), duplicateSensorChange(n("T", 2), n("T", 0)))
+        assertEquals(DuplicateSensorChange.None, duplicateSensorChange(null, n("T", 1)))
+    }
+
+    @Test
+    fun anotherIdReplacesTheShownWarning() {
+        // The Sensor took another ID, or the Monitor follows another Sensor: the old warning is stale.
+        assertEquals(DuplicateSensorChange.Cleared("T"), duplicateSensorChange(n("T", 2), n("X", 1)))
+        assertEquals(DuplicateSensorChange.Raised(n("X", 2)), duplicateSensorChange(n("T", 2), n("X", 2)))
+    }
+
+    @Test
+    fun shownAfterFollowsTheChange() {
+        val shown = n("T", 2)
+        assertEquals(n("T", 3), DuplicateSensorChange.Changed(n("T", 3)).shownAfter(shown))
+        assertEquals(null, DuplicateSensorChange.Cleared("T").shownAfter(shown))
+        assertEquals(shown, DuplicateSensorChange.None.shownAfter(shown))
+        assertTrue(duplicateSensorClearedMessage("T").contains("'T'"))
+    }
+
+    @Test
+    fun stateKeepsTheShownWarningForTheBanner() {
+        val state = DuplicateSensorState()
+        assertEquals(DuplicateSensorChange.None, state.apply(n("T", 1)))
+        assertEquals(null, state.shown.value)
+        assertEquals(DuplicateSensorChange.Raised(n("T", 2)), state.apply(n("T", 2)))
+        assertEquals(DuplicateSensorChange.None, state.apply(n("T", 2)))
+        assertEquals(n("T", 2), state.shown.value)
+        assertEquals(DuplicateSensorChange.Cleared("T"), state.apply(n("T", 1)))
+        assertEquals(null, state.shown.value)
+    }
 }

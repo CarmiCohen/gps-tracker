@@ -1,5 +1,6 @@
 package com.jd.app.sensor
 
+import com.jd.core.shared.DuplicateSensorState
 import com.jd.core.shared.SensorBehaviour
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +15,9 @@ import javax.inject.Singleton
  */
 @Singleton
 class SensorServiceStatus @Inject constructor() {
+    /** The two-Sensors warning, for the service's notification and the screen's banner (ISSUE-DEC15.4-O243). */
+    val duplicateSensor = DuplicateSensorState()
+
     private val running = MutableStateFlow(false)
     val isRunning: StateFlow<Boolean> = running.asStateFlow()
 

@@ -19,6 +19,8 @@ class SensorApp : Application() {
         const val CHANNEL_ID = "sensor_service_channel"
         /** Warnings the Sensor user must act on, such as noise detection off after a restart (ISSUE-NOV8.103-O60). */
         const val WARNING_CHANNEL_ID = "sensor_warning_channel"
+        /** Two phones connected as this Sensor: heads-up, sound and vibration (ISSUE-DEC15.4-O243). */
+        const val DUPLICATE_CHANNEL_ID = "sensor_duplicate_channel"
     }
 
     override fun onCreate() {
@@ -49,9 +51,18 @@ class SensorApp : Application() {
                 "GPS Sensor Warnings",
                 NotificationManager.IMPORTANCE_DEFAULT
             )
+            val duplicateChannel = NotificationChannel(
+                DUPLICATE_CHANNEL_ID,
+                "Two Sensor phones",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Another phone is connected under this Sensor's ID: their rows mix."
+                enableVibration(true)
+            }
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(serviceChannel)
             manager.createNotificationChannel(warningChannel)
+            manager.createNotificationChannel(duplicateChannel)
         }
     }
 }

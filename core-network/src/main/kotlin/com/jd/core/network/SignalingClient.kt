@@ -74,6 +74,12 @@ interface SignalingClient {
     fun sendLastWord(cause: com.jd.core.shared.SilenceCause)
 
     /**
+     * Sensor: leaves the relay once a last word asked for before has gone (ISSUE-DEC15.4-O243). A stopped Sensor whose
+     * process lives on would otherwise stay joined as its Sensor ID. A connection made again meanwhile is kept.
+     */
+    fun disconnectAfterLastWord() = disconnect()
+
+    /**
      * Monitor: Requests missing data range (R-ID 768).
      */
     suspend fun requestBackfill(request: BackfillRequest): Boolean

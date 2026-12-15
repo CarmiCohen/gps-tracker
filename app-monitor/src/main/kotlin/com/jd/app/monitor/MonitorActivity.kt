@@ -149,6 +149,7 @@ class MonitorActivity : ComponentActivity() {
                 val alarmBook by viewModel.alarms.collectAsStateWithLifecycle()
                 val geofence by viewModel.geofence.collectAsStateWithLifecycle()
                 val sensorSetup by viewModel.sensorSetup.collectAsStateWithLifecycle()
+                val duplicateSensor by viewModel.duplicateSensor.collectAsStateWithLifecycle()
                 val driveQuestion by viewModel.driveQuestionShown.collectAsStateWithLifecycle()
                 val events by viewModel.events.collectAsStateWithLifecycle()
 
@@ -181,7 +182,14 @@ class MonitorActivity : ComponentActivity() {
                         onUpdateRelayUrl = { url -> viewModel.updateRelayUrl(url) },
                         onImportSettings = importSettings
                     )
-                } else {
+                } else Column(Modifier.fillMaxSize()) {
+                    // Above the map and its overlays, so it never covers an overlay's header (ISSUE-DEC15.4-O243).
+                    duplicateSensor?.let { notice ->
+                        com.jd.core.ui.DuplicateSensorBanner(
+                            notice = notice,
+                            detail = "Their rows mix on this map. On the other Sensor phone: Setup, Settings, Manual Device ID Setup."
+                        )
+                    }
                     MonitorScreen(
                         localHudState = localHudState,
                         remoteHudState = remoteHudState,

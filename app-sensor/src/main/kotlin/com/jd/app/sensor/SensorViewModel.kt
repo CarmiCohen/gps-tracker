@@ -165,6 +165,9 @@ class SensorViewModel @Inject constructor(
     /** What a background start was refused; opening the app restores it (ISSUE-NOV8.103-O60). */
     val refusedAccess: StateFlow<RefusedAccess> = serviceStatus.refusedAccess
 
+    /** Another phone connected under this Sensor's ID, for the red banner (ISSUE-DEC15.4-O243). */
+    val duplicateSensor: StateFlow<com.jd.core.shared.DuplicateSensorNotice?> = serviceStatus.duplicateSensor.shown
+
     // The microphone and motion states are shown on the Info screen only (SIMP-NOV15.5-S1), from SensorService.buildInfo.
 
     private val _ticker = flow {

@@ -124,6 +124,7 @@ class SocketioSignalingClient @Inject constructor(
     override val monitorIdFlow: StateFlow<String?> = _monitorIdFlow.asStateFlow()
 
     private var currentRoom: String? = null // The room joined as `secret`, where the latency pings go.
+    @Volatile private var lastWordJob: Job? = null
     private var pingJob: Job? = null
 
     private var bytesSent: Long = 0
@@ -441,7 +442,7 @@ class SocketioSignalingClient @Inject constructor(
 
     override fun sendLastWord(cause: com.jd.core.shared.SilenceCause) {
         val sentAtMs = System.currentTimeMillis()
-        clientScope.launch {
+        lastWordJob = clientScope.launch {
             val deviceId = currentDeviceId
             if (deviceId == null || !_isConnected.value) {
                 SystemLogger.w("Signaling", "Last word ${cause.wire} not sent: not connected")
@@ -450,6 +451,18 @@ class SocketioSignalingClient @Inject constructor(
             flushPendingBatch() // The rows taken before the word reach the relay before it.
             emitCounted(LastWordWire.EVENT, LastWordWire.encode(deviceId, cause, sentAtMs))
             SystemLogger.i("Signaling", "Last word sent: ${cause.wire}")
+        }
+    }
+
+    override fun disconnectAfterLastWord() {
+        val leaving = socket ?: return
+        val pending = lastWordJob
+        clientScope.launch {
+            pending?.join()
+            if (socket === leaving) {
+                disconnect()
+                SystemLogger.i("Signaling", "Left the relay: the Sensor stopped")
+            }
         }
     }
 

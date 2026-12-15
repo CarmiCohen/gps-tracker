@@ -74,8 +74,12 @@ class MonitorViewModel @Inject constructor(
     private val trailTransfer: MonitorTrailTransfer,
     private val setupReports: SensorSetupReports,
     private val driveQuestion: DriveQuestion,
+    duplicateSensorWarning: DuplicateSensorWarning,
     @param:ApplicationContext private val context: Context
 ) : ViewModel() {
+
+    /** Two phones connected as the followed Sensor, for the red banner (ISSUE-DEC15.4-O243). */
+    val duplicateSensor: StateFlow<com.jd.core.shared.DuplicateSensorNotice?> = duplicateSensorWarning.state.shown
 
     private val _transferMessages = MutableSharedFlow<String>(extraBufferCapacity = 1)
 
