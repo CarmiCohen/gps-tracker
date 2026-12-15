@@ -143,6 +143,12 @@ class MonitorSessionService : Service() {
             launch {
                 signalingClient.sensorSetupFlow.filterNotNull().collect { setupReports.take(it, "relay") }
             }
+            // The relay saw two phones join as the followed Sensor (ISSUE-DEC15.4-O243).
+            launch {
+                signalingClient.duplicateSensorFlow.filter { isFollowedSensorNotice(it, targetId) }.collect { notice ->
+                    announceDuplicateSensor(this@MonitorSessionService, eventLog, notice)
+                }
+            }
 
             // The Monitor's events list also holds the paired Sensor's events (ISSUE-NOV10.8-O84); those it missed while
             // offline it asks for, however many (ISSUE-NOV15.4-O98 part 4).

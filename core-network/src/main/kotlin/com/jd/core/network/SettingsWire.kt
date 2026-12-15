@@ -49,6 +49,20 @@ sealed interface SettingsMessage {
 
     /** The relay's traffic totals, sent by the relay itself to the Sensor (ISSUE-NOV27.1-O166). */
     data class RelayTraffic(val report: RelayTrafficReport) : SettingsMessage
+
+    /** The relay's word that two phones joined as one Sensor (ISSUE-DEC15.4-O243). */
+    data class DuplicateSensor(val notice: com.jd.core.shared.DuplicateSensorNotice) : SettingsMessage
+}
+
+/** The relay's `duplicate_sensor` notice (ISSUE-DEC15.4-O243): `id` the Sensor ID, `phones` how many installs joined as it. */
+internal object DuplicateSensorWire {
+    const val TYPE = "duplicate_sensor"
+
+    fun decode(data: JSONObject): com.jd.core.shared.DuplicateSensorNotice? {
+        val id = data.optString("id").takeIf { it.isNotBlank() } ?: return null
+        val phones = data.optInt("phones", 0).takeIf { it > 1 } ?: return null
+        return com.jd.core.shared.DuplicateSensorNotice(id, phones)
+    }
 }
 
 /**
@@ -95,6 +109,7 @@ object SettingsWire {
         SeatVerdictWire.TYPE -> SeatVerdictWire.decode(data)?.let(SettingsMessage::SeatVerdict)
         MonitorViewWire.TYPE -> MonitorViewWire.decode(data)?.let(SettingsMessage::View)
         RelayTrafficWire.TYPE -> RelayTrafficWire.decode(data)?.let(SettingsMessage::RelayTraffic)
+        DuplicateSensorWire.TYPE -> DuplicateSensorWire.decode(data)?.let(SettingsMessage::DuplicateSensor)
         else -> null
     }
 

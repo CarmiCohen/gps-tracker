@@ -354,6 +354,10 @@ class SensorService : Service(), SensorEventListener {
 
     private fun connectSignaling() {
         serviceScope.launch {
+            // The relay tells two phones under one ID apart by this token (ISSUE-DEC15.4-O243).
+            val installToken = withContext(Dispatchers.IO) {
+                InstallToken.readOrCreate(java.io.File(noBackupFilesDir, InstallToken.FILE_NAME))
+            }
             // A new Sensor connects only once its user chose an ID on the first screen, so it never joins as another
             // Sensor's `T` (ISSUE-DEC13.5-O237).
             combine(identityManager.selfId.filter(ForensicIdentity::isValid), sensorDataStore.relayUrl) { selfId, rawUrl ->
@@ -365,7 +369,8 @@ class SensorService : Service(), SensorEventListener {
                 signalingClient.connect(
                     url = url,
                     deviceId = selfId,
-                    secret = selfId
+                    secret = selfId,
+                    installToken = installToken
                 )
             }
         }
@@ -759,6 +764,10 @@ class SensorService : Service(), SensorEventListener {
                 val step = sensorDataStore.countRelayTraffic(report, sensorBehaviour.trafficPlan, System.currentTimeMillis())
                 step.crossed?.let { eventLog.record(it, step.month.summary()) }
             }
+            .launchIn(serviceScope)
+        // Another phone joined under this Sensor's ID (ISSUE-DEC15.4-O243): the user at either phone sees it.
+        signalingClient.duplicateSensorFlow
+            .onEach { notice -> eventLog.record(EventLevel.WARNING, duplicateSensorMessage(notice)) }
             .launchIn(serviceScope)
     }
 

@@ -41,12 +41,15 @@ interface SignalingClient {
     /**
      * Connect with Backfill support.
      * @param lastSequenceId The last ID stored in the Monitor's local Room DB.
+     * @param installToken Sensor only: this installation's token, by which the relay tells two phones under one ID
+     * from one phone reconnecting (ISSUE-DEC15.4-O243).
      */
     suspend fun connect(
         url: String, 
         deviceId: String, 
         secret: String, 
-        lastSequenceId: Long = 0L 
+        lastSequenceId: Long = 0L,
+        installToken: String? = null
     )
 
     fun disconnect()
@@ -234,4 +237,7 @@ interface SignalingClient {
 
     /** Sensor: each traffic report of the relay (ISSUE-NOV27.1-O166). */
     val relayTrafficFlow: Flow<com.jd.core.shared.RelayTrafficReport> get() = kotlinx.coroutines.flow.emptyFlow()
+
+    /** Both roles: each relay notice that two phones joined as one Sensor (ISSUE-DEC15.4-O243). */
+    val duplicateSensorFlow: Flow<com.jd.core.shared.DuplicateSensorNotice> get() = kotlinx.coroutines.flow.emptyFlow()
 }

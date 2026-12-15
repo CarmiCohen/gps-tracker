@@ -117,6 +117,9 @@ class SocketioSignalingClient @Inject constructor(
     private val _relayTrafficFlow = MutableSharedFlow<RelayTrafficReport>(extraBufferCapacity = 4) // ISSUE-NOV27.1-O166
     override val relayTrafficFlow: SharedFlow<RelayTrafficReport> = _relayTrafficFlow.asSharedFlow()
 
+    private val _duplicateSensorFlow = MutableSharedFlow<com.jd.core.shared.DuplicateSensorNotice>(extraBufferCapacity = 4) // ISSUE-DEC15.4-O243
+    override val duplicateSensorFlow: SharedFlow<com.jd.core.shared.DuplicateSensorNotice> = _duplicateSensorFlow.asSharedFlow()
+
     private val _monitorIdFlow = MutableStateFlow<String?>(null) // ISSUE-NOV22.7-O135; disconnect keeps it.
     override val monitorIdFlow: StateFlow<String?> = _monitorIdFlow.asStateFlow()
 
@@ -136,7 +139,7 @@ class SocketioSignalingClient @Inject constructor(
     private val BATCH_TIME_MS = 500L
     private val BATCH_SIZE_LIMIT = 10
 
-    override suspend fun connect(url: String, deviceId: String, secret: String, lastSequenceId: Long) {
+    override suspend fun connect(url: String, deviceId: String, secret: String, lastSequenceId: Long, installToken: String?) {
         if (socket != null && currentDeviceId == deviceId && currentUrl == url) return
 
         // A changed relay or identity replaces the session; a kept socket would retry forever.
@@ -160,6 +163,7 @@ class SocketioSignalingClient @Inject constructor(
                     put("id", deviceId)
                     put("secret", secret)
                     put("lastSeq", lastSequenceId)
+                    installToken?.let { put("token", it) } // ISSUE-DEC15.4-O243
                 })
                 pushToken?.let { emit("push_token", pushTokenPayload(it)) } // After join: the relay files it under the joined room.
                 _linkStats.update { it.afterLink(true, System.currentTimeMillis()) }
@@ -267,6 +271,7 @@ class SocketioSignalingClient @Inject constructor(
                     is SettingsMessage.SeatVerdict -> _seatVerdictFlow.tryEmit(message.request)
                     is SettingsMessage.View -> _monitorViewFlow.tryEmit(MonitorView(monitorId.orEmpty(), message.isForeground))
                     is SettingsMessage.RelayTraffic -> _relayTrafficFlow.tryEmit(message.report)
+                    is SettingsMessage.DuplicateSensor -> _duplicateSensorFlow.tryEmit(message.notice)
                     null -> Unit
                 }
             }
