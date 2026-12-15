@@ -250,6 +250,27 @@ class SeatVerdictTest {
         assertFalse("the clearing itself keeps no example", feedback.isCleared(cleared))
     }
 
+    /** O220: an example the full store drops is answered as removed, so the Monitor no longer shows it kept. */
+    @Test
+    fun `an example dropped by the full store is answered as removed`() {
+        val oneLine = File(directory, "one.jsonl").also { SeatTeachStore(it).add("T0", 1L, taught(SIT)) }.length()
+        val small = SeatTeachStore(File(directory, "small.jsonl"), maxBytes = oneLine * 5 / 2)
+        val smallHandler = SeatVerdictHandler(spans, small, record = { message, kind ->
+            answers += message to kind
+            "A${answers.size}"
+        }, clockText = { "t$it" })
+        assertTrue(small.add("T1", 80_000L, taught(SIT)).isEmpty())
+        spans.add(span("S1", SIT, true))
+        spans.add(span("S2", KNOCK, false))
+        smallHandler.handle(SeatVerdictRequest.judge("S1", KNOCK), null)
+        smallHandler.handle(SeatVerdictRequest.judge("S2", KNOCK), null)
+        assertEquals(listOf("A1", "A2"), small.all().map { it.first })
+        assertEquals("Example dropped: sit at t80000; the oldest go when the store is full" to SeatVerdict.removedKind("T1"), answers.last())
+        val taughtAnswer = answer(SeatTeach.kind(SIT), id = "T1")
+        val feedback = SeatFeedback(listOf(taughtAnswer, answer(answers.last().second, id = "A3", atMs = 2L)))
+        assertFalse(feedback.isKept(taughtAnswer))
+    }
+
     @Test
     fun `a teach store line from before Dec9_3 still reads`() {
         val file = File(directory, "old.jsonl")

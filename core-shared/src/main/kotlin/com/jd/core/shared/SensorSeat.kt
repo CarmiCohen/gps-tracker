@@ -246,7 +246,7 @@ class SensorSeat(
             val message = SeatTeachEvent.message(example, seatSet)
             SystemLogger.i("SeatTeach", message)
             val id = events.record(EventLevel.INFO, message, SeatTeach.kind(example.label), atMs = tapWallMs)
-            teachStore.add(id, tapWallMs, example)
+            SeatVerdict.reportPruned(teachStore.add(id, tapWallMs, example), { text, kind -> events.record(EventLevel.INFO, text, kind) })
             refreshSeatedRest()
         }
     }

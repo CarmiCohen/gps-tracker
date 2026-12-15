@@ -126,6 +126,38 @@ class SeatSpansTest {
         assertEquals((20 - kept.size until 20).map { "X%02d".format(it) }, kept)
     }
 
+    /** A long quiet span keeps its last 10 s with the context before it, so a busy seat's week fits (O217). */
+    @Test
+    fun `a long quiet span is kept as its last stretch with context`() {
+        val store = SeatSpanStore(File(directory, "quiet.jsonl"), clock = { 100_000L })
+        val rows = rowsUntil(66_000L)
+        store.add(StoredSeatSpan("Q1", 90_000L, MotionLabel.EMPTY, 3_000L, 63_000L, 0.8, false, rows))
+        val kept = store.find("Q1")!!
+        assertEquals(63_000L - SeatTeach.QUIET_MS, kept.startMs)
+        assertEquals(63_000L, kept.endMs)
+        val context = MotionRowFeatures.SETTLE_ROWS * MotionRowFeatures.PERIOD_MS
+        assertEquals(rows.filter { it.timeMs >= kept.startMs - context }.map { it.timeMs }, kept.rows.map { it.timeMs })
+        assertEquals(rows.last().timeMs, kept.rows.last().timeMs)
+    }
+
+    @Test
+    fun `a movement span and a short quiet span are kept whole`() {
+        val store = SeatSpanStore(File(directory, "whole.jsonl"), clock = { 100_000L })
+        val long = rowsUntil(66_000L)
+        store.add(StoredSeatSpan("M1", 90_000L, MotionLabel.OTHER, 3_000L, 63_000L, 0.8, true, long))
+        val short = rowsUntil(14_000L)
+        store.add(StoredSeatSpan("Q2", 91_000L, MotionLabel.STILL_SEATED, 3_000L, 11_000L, 0.8, true, short))
+        assertEquals(3_000L, store.find("M1")!!.startMs)
+        assertEquals(long.size, store.find("M1")!!.rows.size)
+        assertEquals(3_000L, store.find("Q2")!!.startMs)
+        assertEquals(short.size, store.find("Q2")!!.rows.size)
+    }
+
+    private fun rowsUntil(toMs: Long): List<FeatureSample> {
+        val template = HardDryRunTakes.session1.first().samples.first()
+        return (0L until toMs step MotionRowFeatures.PERIOD_MS).map { template.copy(timeMs = it) }
+    }
+
     private fun event(level: EventLevel, kind: String?) = EventEntry("E-$kind-$level", 1L, EventSource.SENSOR, level, "m", kind = kind)
 
     private fun stored(id: String, wallMs: Long, label: MotionLabel) = StoredSeatSpan(

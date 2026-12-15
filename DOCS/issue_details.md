@@ -159,12 +159,6 @@ The check guards only the takes' sits and stand-ups, and in-sample (both models 
 ### ISSUE-DEC9.3-O216 (Low, under O188) - What correcting a span gives up (Dec9.3)
 Only a span the Sensor still keeps (7 days, 20 MB) can be judged, and a missed movement (an unknown span) has no event to correct; a removal cannot be undone; a correction sets the live state only for a span of the decoder's present run (no pause, `cmd=seat`, model load or restart since, `LiveSeatDecoder.run`) with no newer evidence of the state (Dec9.6), and spans kept before Dec9.6 have no run, so they never set it; a correction sets the state from the last settled span on, so a seat change between the wrong span and the correction that the decoder could not see (it held the wrong state) is lost; examples from the Events list carry no placement (one model per phone); a Dec9.2 Sensor ignores verdicts and the Monitor shows `sent` with no answer; the buttons are not checked on a phone yet (chapter 286).
 
-### ISSUE-DEC9.6-O217 (Low, under O188) - The span store holds 2 to 4 days, not 7 (Dec9.6 review)
-`seat_spans.jsonl` is capped at 20 MB; a quiet span is up to the decoder's 60 s of rows plus 3 s each side, about 60 KB (about 90 bytes a row), so a busy seat fills it in about 2 to 4 days and a span older than that cannot be judged on the Monitor (O216's 7 days is the time cap only). Options: keep a quiet span's rows thinned, or only the movement spans' rows.
-
-### ISSUE-DEC9.6-O220 (Low, under O188) - Taught examples are pruned silently (Dec9.6 review)
-Above 5 MB `SeatTeachStore` drops the oldest examples first; a judged quiet span is about 60 KB, so about 80 of them fill it. The Monitor still shows a pruned example as kept (`SeatFeedback` reads only the answers), and no event tells.
-
 ### ISSUE-DEC9.6-O222 (Low, under O188) - The live decoder ignores the active placement (Dec9.6 review)
 One model per phone: switching the placement from the chair to the car keeps decoding with the chair's model (O215 covers only training). Per-seat models are design point (f).
 

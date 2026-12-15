@@ -271,10 +271,12 @@ class SeatTeachTest {
         near(example.rows.last().energy.times(1000).toLong(), read.rows.last().energy.times(1000).toLong(), 1L)
 
         val small = SeatTeachStore(folder.root.resolve("small.jsonl"), maxBytes = 3_000L)
-        (1..10).forEach { small.add("e$it", it.toLong(), example) }
+        val pruned = (1..10).flatMap { small.add("e$it", it.toLong(), example) }
         val kept = small.all().map { it.first }
         assertTrue(kept.isNotEmpty() && kept.size < 10)
         assertEquals("the newest kept", "e10", kept.last())
+        assertEquals("each dropped one reported once (O220)", (1..10).map { "e$it" } - kept.toSet(), pruned.map { it.eventId })
+        assertEquals(PrunedExample("e1", 1L, SIT), pruned.first())
     }
 
     @Test

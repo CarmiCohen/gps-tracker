@@ -63,8 +63,9 @@ data class StoredSeatSpan(
 /**
  * The seat decoder's reported spans with their rows (ISSUE-DEC1.6-O188), one JSON line each, so a span the Monitor
  * corrects later can become a training example. Kept as long as the events ([EventLog.RETENTION_MS]) and within
- * [maxBytes]; pruned with some slack (a day, a tenth), so the file is not rewritten at every span. Calls run on any one thread at a
- * time (synchronized); they read or write the file, so not on the main thread.
+ * [maxBytes]; pruned with some slack (a day, a tenth), so the file is not rewritten at every span. A quiet span keeps
+ * only its last [SeatTeach.QUIET_MS] with the context ([quietKept]), so a busy seat's week fits (ISSUE-DEC9.6-O217).
+ * Calls run on any one thread at a time (synchronized); they read or write the file, so not on the main thread.
  */
 class SeatSpanStore(
     private val file: File,
@@ -92,7 +93,7 @@ class SeatSpanStore(
             oldestWallMs = read.minOfOrNull { it.wallStartMs }
             loaded = true
         }
-        lines.append(listOf(json.encodeToString(Line.serializer(), span.toLine())))
+        lines.append(listOf(json.encodeToString(Line.serializer(), quietKept(span).toLine())))
         oldestWallMs = minOf(oldestWallMs ?: span.wallStartMs, span.wallStartMs)
         val nowMs = clock()
         val expired = oldestWallMs!! < nowMs - EventLog.RETENTION_MS - PRUNE_SLACK_MS
@@ -141,7 +142,18 @@ class SeatSpanStore(
     companion object {
         const val FILE_NAME = "seat_spans.jsonl"
 
-        /** About a week of a busy seat's movements; a long quiet span is at most the decoder's minute of rows. */
+        /**
+         * A quiet span longer than [SeatTeach.QUIET_MS] cut to its last stretch of that length, with the rows of up to
+         * [contextMs] before it (ISSUE-DEC9.6-O217): as much calm as a taught quiet example takes. A contiguous stretch,
+         * not thinned rows, so the features between consecutive rows stay right; a movement span is kept whole.
+         */
+        fun quietKept(span: StoredSeatSpan, contextMs: Long = MotionRowFeatures.SETTLE_ROWS * MotionRowFeatures.PERIOD_MS): StoredSeatSpan {
+            if (span.label !in SequenceTrainer.QUIET_LABELS || span.endMs - span.startMs <= SeatTeach.QUIET_MS) return span
+            val startMs = span.endMs - SeatTeach.QUIET_MS
+            return span.copy(startMs = startMs, rows = span.rows.filter { it.timeMs >= startMs - contextMs })
+        }
+
+        /** About a week of a busy seat's spans: each at most about 16 s of rows once a quiet one is cut ([quietKept]). */
         const val MAX_BYTES = 20L * 1024 * 1024
         const val PRUNE_SLACK_MS = 24 * 3_600_000L
     }

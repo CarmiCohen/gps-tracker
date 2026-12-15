@@ -329,12 +329,15 @@ object SeatTeachEvent {
     }
 }
 
+/** An example [SeatTeachStore] dropped to make room: its answer event's id, wall time and label (null: unknown here). */
+data class PrunedExample(val eventId: String, val wallMs: Long, val label: MotionLabel?)
+
 /**
  * The taught examples (ISSUE-DEC1.6-O188), one JSON line each under their answer event's id, kept apart from the
  * recorded takes for the Sensor's own training; a span judged on the Monitor ([SeatVerdict]) is one too, under its
  * verdict's answer, and its span's id, so a later verdict replaces it. Not expired; within [maxBytes] the oldest go
- * first, pruned with a tenth's slack. Calls run on any one thread at a time (synchronized); they read or write the
- * file, so not on the main thread.
+ * first, pruned with a tenth's slack, and [add] returns them so the caller tells the Monitors (ISSUE-DEC9.6-O220).
+ * Calls run on any one thread at a time (synchronized); they read or write the file, so not on the main thread.
  */
 class SeatTeachStore(private val file: File, private val maxBytes: Long = MAX_BYTES) {
     @Serializable
@@ -349,10 +352,10 @@ class SeatTeachStore(private val file: File, private val maxBytes: Long = MAX_BY
 
     /**
      * [eventId] the answer event's, [wallMs] the tap's (or the span's) wall time; [spanEventId] the judged span's
-     * event, whose earlier example this one replaces.
+     * event, whose earlier example this one replaces. Returns the oldest examples pruned to make room, oldest first.
      */
     @Synchronized
-    fun add(eventId: String, wallMs: Long, example: TaughtExample, spanEventId: String? = null) {
+    fun add(eventId: String, wallMs: Long, example: TaughtExample, spanEventId: String? = null): List<PrunedExample> {
         val line = Line(
             eventId, wallMs, example.placementId, example.label.name, example.tapMs, example.startMs, example.endMs,
             example.found, example.decoderLabel?.name, FeatureBuffer.toCsv(example.rows, emptyMap()), spanEventId
@@ -363,7 +366,7 @@ class SeatTeachStore(private val file: File, private val maxBytes: Long = MAX_BY
         } else {
             lines.append(listOf(encode(line)))
         }
-        if (file.length() > maxBytes + maxBytes / 10) prune()
+        return if (file.length() > maxBytes + maxBytes / 10) prune() else emptyList()
     }
 
     /** Deletes the example kept under [eventId]; returns its wall time and example, null when none was kept. */
@@ -398,10 +401,11 @@ class SeatTeachStore(private val file: File, private val maxBytes: Long = MAX_BY
 
     private fun encode(line: Line): String = json.encodeToString(Line.serializer(), line)
 
-    private fun prune() {
+    private fun prune(): List<PrunedExample> {
+        val read = readLines()
         val kept = ArrayList<String>()
         var bytes = 0L
-        for (line in readLines().asReversed()) {
+        for (line in read.asReversed()) {
             val text = encode(line)
             bytes += text.length + 1
             if (bytes > maxBytes) break
@@ -409,6 +413,9 @@ class SeatTeachStore(private val file: File, private val maxBytes: Long = MAX_BY
         }
         kept.reverse()
         lines.rewrite(kept)
+        return read.take(read.size - kept.size).map { line ->
+            PrunedExample(line.id, line.wallMs, MotionLabel.entries.firstOrNull { it.name == line.label })
+        }
     }
 
     private fun readLines(): List<Line> = lines.readLines().orEmpty().mapNotNull { text ->

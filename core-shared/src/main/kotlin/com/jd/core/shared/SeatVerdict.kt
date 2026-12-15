@@ -83,6 +83,14 @@ object SeatVerdict {
     fun removedMessage(label: MotionLabel, timeText: String): String =
         "Example removed: ${SeatSpanEvent.labelText(label)} at $timeText; the next retrain leaves it out"
 
+    /** The answer to an example the full store dropped (ISSUE-DEC9.6-O220), a removal's kind, so the Monitor no longer shows it kept. */
+    fun prunedMessage(label: MotionLabel?, timeText: String): String =
+        "Example dropped: ${label?.let(SeatSpanEvent::labelText) ?: "an example"} at $timeText; the oldest go when the store is full"
+
+    /** Records a removal answer for each of [pruned]. */
+    fun reportPruned(pruned: List<PrunedExample>, record: (message: String, kind: String) -> Unit, clockText: (Long) -> String = ::clockText) =
+        pruned.forEach { record(prunedMessage(it.label, clockText(it.wallMs)), removedKind(it.eventId)) }
+
     /** A wall time as the answers show it, on the phone's own clock and zone. */
     fun clockText(wallMs: Long): String = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(wallMs))
 }
@@ -185,7 +193,8 @@ class SeatVerdictHandler(
         ) decoder.correct(target, span.decoderRun, span.endMs) else null
         val message = SeatVerdict.message(span, right, seatSet, clockText(span.wallStartMs))
         val id = record(message, SeatVerdict.kind(right, span.eventId))
-        examples.add(id, span.wallStartMs, SeatVerdict.example(span, right), spanEventId = span.eventId)
+        val pruned = examples.add(id, span.wallStartMs, SeatVerdict.example(span, right), spanEventId = span.eventId)
+        SeatVerdict.reportPruned(pruned, { text, kind -> record(text, kind) }, clockText)
         return message
     }
 }
