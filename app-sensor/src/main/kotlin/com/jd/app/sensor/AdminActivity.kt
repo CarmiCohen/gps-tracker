@@ -482,7 +482,7 @@ fun SettingsOverlay(
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = com.jd.core.ui.StatusRed)
             ) {
-                Text("CLEAN SETUP")
+                Text("MAINTENANCE")
             }
         }
 

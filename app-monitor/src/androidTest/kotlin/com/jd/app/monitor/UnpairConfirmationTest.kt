@@ -83,7 +83,7 @@ class UnpairConfirmationTest {
 
     private fun tapCleanAction(label: String) {
         composeRule.onNodeWithContentDescription("Setup").performClick()
-        composeRule.onNodeWithText("CLEAN").performClick()
+        composeRule.onNodeWithText("MAINTENANCE").performClick()
         composeRule.onNodeWithText(label).performScrollTo().performClick()
     }
 

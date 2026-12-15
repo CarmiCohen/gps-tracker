@@ -1220,7 +1220,7 @@ fun MonitorScreen(
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = com.jd.core.ui.StatusRed)
                         ) {
-                            Text("CLEAN", fontSize = 10.sp)
+                            Text("MAINTENANCE", fontSize = 10.sp)
                         }
                     }
                 }

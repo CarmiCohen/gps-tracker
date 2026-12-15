@@ -162,7 +162,7 @@ class SetupNavigationTest {
     fun sirenHeaderAndBackClose() = assertNoXAndBackCloses("SIREN", "SIREN & AUDIO SETUP")
 
     @Test
-    fun cleanSetupHeaderAndBackClose() = assertNoXAndBackCloses("CLEAN", "MAINTENANCE & CLEAN SETUP")
+    fun cleanSetupHeaderAndBackClose() = assertNoXAndBackCloses("MAINTENANCE", "MAINTENANCE & CLEAN SETUP")
 
     @Test
     fun backFromEventsReturnsToTheMap() {
