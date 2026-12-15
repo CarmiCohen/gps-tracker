@@ -16,12 +16,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -54,7 +50,6 @@ import com.jd.core.shared.ForensicIdentity
 import com.jd.core.shared.RelayConfig
 import com.jd.core.network.ForensicIdentityManager
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -98,7 +93,6 @@ class AdminActivity : ComponentActivity() {
                 val serviceUptimeText by viewModel.serviceUptimeText.collectAsStateWithLifecycle()
                 val refusedAccess by viewModel.refusedAccess.collectAsStateWithLifecycle()
                 val duplicateSensor by viewModel.duplicateSensor.collectAsStateWithLifecycle()
-                val logs by SystemLogger.logs.collectAsStateWithLifecycle()
                 val scope = rememberCoroutineScope()
                 val context = LocalContext.current
                 var initialAutoStartTriggered by rememberSaveable { mutableStateOf(false) }
@@ -112,13 +106,6 @@ class AdminActivity : ComponentActivity() {
                 val exportSettings: () -> Unit = { saveSettingsFile(viewModel.exportFileName()) }
                 LaunchedEffect(Unit) {
                     viewModel.transferMessages.collect { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
-                }
-                
-                LaunchedEffect(Unit) {
-                    while(true) {
-                        SystemLogger.updateUiSnapshot()
-                        delay(1000)
-                    }
                 }
 
                 Surface(
@@ -276,7 +263,6 @@ class AdminActivity : ComponentActivity() {
                                     trackerId = trackerId,
                                     lastMonitorId = lastMonitorId,
                                     relayUrl = relayUrl,
-                                    logs = logs,
                                     onSettingsClick = { showSettings = true },
                                     onEventsClick = { showEventsOverlay = true },
                                     onInfoClick = { showInfoOverlay = true },
@@ -605,7 +591,6 @@ fun SensorAdminConsole(
     /** The ID of the Monitor heard last, null while none was (ISSUE-NOV22.7-O135). */
     lastMonitorId: String?,
     relayUrl: String,
-    logs: List<SystemLogger.LogEntry>, 
     onSettingsClick: () -> Unit,
     onEventsClick: () -> Unit,
     onInfoClick: () -> Unit,
@@ -613,7 +598,6 @@ fun SensorAdminConsole(
     onOpenPhoneSetup: () -> Unit
 ) {
     val context = LocalContext.current
-    val listState = rememberLazyListState()
     var showSetupDialog by rememberSaveable { mutableStateOf(false) }
     var showStopConfirmDialog by rememberSaveable { mutableStateOf(false) }
     val setupStatus by rememberSensorSetupStatus() // Live: the user may change it in the system settings.
@@ -719,27 +703,6 @@ fun SensorAdminConsole(
                         ) {
                             Text("START SERVICE")
                         }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(text = "LIVE EVENT LOG", style = MaterialTheme.typography.labelLarge)
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.05f))
-            ) {
-                LazyColumn(state = listState) {
-                    items(logs) { entry ->
-                        Text(
-                            text = entry.toString(),
-                            fontSize = 10.sp,
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
-                        )
                     }
                 }
             }
