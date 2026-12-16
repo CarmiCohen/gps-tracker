@@ -6,6 +6,14 @@ import android.app.NotificationManager.IMPORTANCE_LOW
 import android.app.NotificationManager.IMPORTANCE_NONE
 import android.os.Build
 import com.jd.core.ui.MonitorSetupItem.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -91,6 +99,83 @@ class SetupStatusTest {
     fun batteryStepQuotesTheQuestionOfThePhonesAndroid() {
         assertEquals("1. Tap the button; a question 'Let app always run in background?' opens.\n", batteryQuestionStep(35))
         assertEquals("1. Tap the button; a question 'Stop optimizing battery usage?' opens.\n", batteryQuestionStep(36))
+    }
+
+    /** ISSUE-DEC13.5-O237 F5: MIUI's own pages, read on the Redmi Note 9 (MIUI 13, Android 12). */
+    @Test
+    fun xiaomiPhonesAreKnownByTheirMakerNames() {
+        assertTrue(isXiaomi("Xiaomi"))
+        assertTrue(isXiaomi("Redmi"))
+        assertTrue(isXiaomi("POCO"))
+        assertFalse(isXiaomi("samsung"))
+        assertFalse(isXiaomi("Google"))
+    }
+
+    @Test
+    fun xiaomiStepsNameMiuisPages() {
+        assertEquals("App permissions", appInfoPermissionsRow("Xiaomi"))
+        assertTrue(batterySteps(31, "Xiaomi").contains("2. Tap 'No restrictions'."))
+        assertFalse(batterySteps(31, "Xiaomi").contains("'Allow'"))
+        assertTrue(keepWhenUnusedSteps("Xiaomi").contains("1. Tap 'App permissions' and scroll to the bottom ('Unused apps')."))
+        assertTrue(keepWhenUnusedSteps("Xiaomi").contains("2. Turn off the switch 'Remove permissions and free up space'."))
+        assertTrue(notificationSteps("Xiaomi").contains("1. Turn on the top switch 'Show notifications'."))
+        assertTrue(notificationSteps("Xiaomi").contains("under 'Notification categories', tap each category"))
+    }
+
+    @Test
+    fun otherMakersKeepAndroidsAndSamsungsSteps() {
+        assertEquals("Permissions", appInfoPermissionsRow("samsung"))
+        assertEquals(batteryQuestionStep(35) + "2. Tap 'Allow'.\n", batterySteps(35, "samsung"))
+        assertTrue(keepWhenUnusedSteps("samsung").startsWith(KEEP_WHEN_UNUSED_ROW_STEP + "2. Turn its switch off."))
+        assertTrue(notificationSteps("samsung").contains("1. Turn on the top switch 'Allow notifications'."))
+    }
+
+    /** MIUI's Autostart app-op: allowed is on, ignored is off (`MIUIOP(10008): ignore` on the Redmi), anything else unreadable. */
+    @Test
+    fun miuiAutostartFollowsItsAppOpMode() {
+        assertEquals(true, miuiAutostartOn(android.app.AppOpsManager.MODE_ALLOWED))
+        assertEquals(false, miuiAutostartOn(android.app.AppOpsManager.MODE_IGNORED))
+        assertNull(miuiAutostartOn(android.app.AppOpsManager.MODE_DEFAULT))
+        assertNull(miuiAutostartOn(null))
+    }
+
+    /**
+     * MIUI's battery saver adds the app to Android's list only after the app is back in front: the shown status must be
+     * read again shortly after the return, not only on it; then the reads stop (the page becomes idle) until the next return.
+     */
+    @Test
+    fun liveStatusIsReadAgainShortlyAfterEachReturn() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val owner = object : androidx.lifecycle.LifecycleOwner {
+                val registry = androidx.lifecycle.LifecycleRegistry.createUnsafe(this)
+                override val lifecycle: androidx.lifecycle.Lifecycle get() = registry
+            }
+            var setting = false
+            var reads = 0
+            var shown: Boolean? = null
+            val job = launch {
+                refreshAfterResume(owner.lifecycle, 500L, 5_000L, { reads++; setting }) { shown = it }
+            }
+            owner.registry.currentState = androidx.lifecycle.Lifecycle.State.RESUMED
+            runCurrent()
+            assertEquals(false, shown)
+
+            setting = true // Applied by the settings page a moment after the return.
+            advanceTimeBy(501L)
+            assertEquals(true, shown)
+
+            advanceTimeBy(10_000L) // Then no more reads while in front: one on return, ten in the 5 s after it.
+            assertEquals(11, reads)
+
+            owner.registry.currentState = androidx.lifecycle.Lifecycle.State.STARTED
+            owner.registry.currentState = androidx.lifecycle.Lifecycle.State.RESUMED
+            runCurrent()
+            assertEquals(12, reads) // The next return reads again.
+            job.cancel()
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     /** ISSUE-NOV29.36-O176: the Location button asks for `Allow all the time` only where the request opens a page. */

@@ -54,6 +54,59 @@ class SensorPhoneSetupTest {
         assertTrue(SensorSetupItem.CAMERA.optional)
     }
 
+    /** ISSUE-DEC13.5-O237 F5: on the Redmi Note 9 (Android 12) MIUI's Autostart replaces Samsung's list. */
+    @Test
+    fun xiaomiOnAndroid12ShowsAutostartAndNoSamsungItem() {
+        assertEquals(
+            listOf(
+                SensorSetupItem.PRECISE_LOCATION,
+                SensorSetupItem.BACKGROUND_LOCATION,
+                SensorSetupItem.MICROPHONE,
+                SensorSetupItem.NOTIFICATIONS,
+                SensorSetupItem.BATTERY_UNRESTRICTED,
+                SensorSetupItem.KEEP_WHEN_UNUSED,
+                SensorSetupItem.XIAOMI_AUTOSTART,
+                SensorSetupItem.NOTIFICATION_ACCESS
+            ),
+            sensorSetupItems(Build.VERSION_CODES.S, "Xiaomi")
+        )
+        assertFalse(SensorSetupItem.XIAOMI_AUTOSTART in sensorSetupItems(Build.VERSION_CODES.S, "samsung"))
+    }
+
+    /** Autostart off is missing and told to the Monitor; where MIUI does not let it be read it is never counted. */
+    @Test
+    fun autostartOffIsMissingAndUnreadableIsNotCounted() {
+        val items = sensorSetupItems(Build.VERSION_CODES.S, "Xiaomi")
+        assertEquals(listOf(SensorSetupItem.XIAOMI_AUTOSTART), allGranted.copy(xiaomiAutostart = false).missingItems(items))
+        assertEquals(true, allGranted.copy(xiaomiAutostart = true).isGranted(SensorSetupItem.XIAOMI_AUTOSTART))
+        assertNull(allGranted.isGranted(SensorSetupItem.XIAOMI_AUTOSTART))
+        assertEquals(0, allGranted.missingCount(items))
+    }
+
+    /** Each step names MIUI's own page, as read on the Redmi Note 9 (MIUI 13). */
+    @Test
+    fun xiaomiStepsNameMiuisPages() {
+        fun steps(item: SensorSetupItem) = sensorSetupSteps(item, Build.VERSION_CODES.S, "Xiaomi")
+        assertTrue(steps(SensorSetupItem.PRECISE_LOCATION).contains("1. Tap 'App permissions', then 'Location'."))
+        assertTrue(steps(SensorSetupItem.BACKGROUND_LOCATION).contains("tap 'App permissions', then 'Location'"))
+        assertTrue(steps(SensorSetupItem.MICROPHONE).contains("tap 'App permissions', 'Microphone'"))
+        assertTrue(steps(SensorSetupItem.NOTIFICATIONS).contains("1. Turn on the top switch 'Show notifications'."))
+        assertTrue(steps(SensorSetupItem.BATTERY_UNRESTRICTED).endsWith("2. Tap 'No restrictions'."))
+        assertTrue(steps(SensorSetupItem.KEEP_WHEN_UNUSED).contains("2. Turn off the switch 'Remove permissions and free up space'."))
+        assertTrue(steps(SensorSetupItem.XIAOMI_AUTOSTART).contains("1. Turn on the switch 'Autostart', and tap 'OK' in the question"))
+        assertTrue(steps(SensorSetupItem.NOTIFICATION_ACCESS).contains("3. Turn on the switch 'Allow notification access'"))
+    }
+
+    @Test
+    fun samsungStepsAreUnchanged() {
+        fun steps(item: SensorSetupItem) = sensorSetupSteps(item, Build.VERSION_CODES.VANILLA_ICE_CREAM, "samsung")
+        assertTrue(steps(SensorSetupItem.PRECISE_LOCATION).contains("1. Tap 'Permissions', then 'Location'."))
+        assertTrue(steps(SensorSetupItem.BATTERY_UNRESTRICTED).endsWith("2. Tap 'Allow'."))
+        assertTrue(steps(SensorSetupItem.KEEP_WHEN_UNUSED).contains("2. Turn its switch off."))
+        assertTrue(steps(SensorSetupItem.NOTIFICATIONS).contains("1. Turn on the top switch 'Allow notifications'."))
+        assertTrue(steps(SensorSetupItem.NOTIFICATION_ACCESS).contains("2. Turn on the switch at the end of the 'GPS Sensor' row"))
+    }
+
     @Test
     fun manufacturerMatchIgnoresCase() {
         assertTrue(SensorSetupItem.SAMSUNG_NEVER_SLEEPING in sensorSetupItems(Build.VERSION_CODES.TIRAMISU, "SAMSUNG"))

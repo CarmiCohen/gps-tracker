@@ -1490,8 +1490,14 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **296.2 Monitor on a phone (release Dec16.6 on the S21FE):** (1) Graphs, 1 min and 6 min: only Noise and Light, no connection strip, Sitting, Distance from home or other panels; 1 h: all back. (2) Setup, EXPORT: the toast names `Download/GPS-Tracker/Settings/M-<day>-<time>.json`; IMPORT opens the picker in `Settings`.
 *   **296.3 Sensor on a phone (release Dec16.6 on the A15):** the Setup wrench green; EXPORT writes `Download/GPS-Tracker/Settings/S-<day>-<time>.json`; the Graphs' 1 min as in 296.2 (1).
 
+## Chapter 297 - The Sensor on the Redmi Note 9, MIUI's Phone Setup (Dec16.7)
+**Status: D** - 297.1 unit passed; 297.2 passed on the Redmi; 297.3 pending (ISSUE-NOV6.0-O26, ISSUE-DEC13.5-O237 F5)
+*   **297.1 Unit:** `SensorPhoneSetupTest` (the Xiaomi item list, Autostart missing or unreadable, MIUI's steps, Samsung's unchanged); `SetupStatusTest` (Xiaomi names, the shared MIUI steps, the Autostart app-op modes, the status read again after each return).
+*   **297.2 Redmi (release Sensor Dec16.7, `Xi`):** `SensorPhoneSetupStepsTest` by `am instrument`; each item's status against Android (`dumpsys package`, `deviceidle whitelist`, `cmd appops get`) and each button's page; Autostart off by App info, reboot: the Sensor stays off (with notification access on it starts).
+*   **297.3 Overnight:** the Redmi with the screen off overnight, the S21FE Monitor on `Xi`: the same Sensor process in the morning, rows continuing, no silence notice.
+
 ---
-**Active Testing Chapters: 279 of 296**
+**Active Testing Chapters: 280 of 297**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160, 260, 261, 262 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

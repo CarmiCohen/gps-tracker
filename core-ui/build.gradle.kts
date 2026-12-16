@@ -39,6 +39,7 @@ dependencies {
     implementation("androidx.compose.animation:animation")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3") // The live setup status' refresh (ISSUE-DEC13.5-O237)
 
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test:runner:1.5.2")

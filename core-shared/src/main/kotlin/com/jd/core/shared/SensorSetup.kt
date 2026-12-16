@@ -16,6 +16,8 @@ enum class SensorSetupItem(val label: String, val optional: Boolean = false) {
     BATTERY_UNRESTRICTED("Battery 'Unrestricted'"),
     KEEP_WHEN_UNUSED("Keep the Sensor When Unused"),
     SAMSUNG_NEVER_SLEEPING("Samsung '$SAMSUNG_NEVER_SLEEPING_LIST'"),
+    /** MIUI starts no app on its own without it, not even after a reboot (ISSUE-DEC13.5-O237 F5). */
+    XIAOMI_AUTOSTART("Xiaomi 'Autostart'"),
     NOTIFICATION_ACCESS("Notification Access (optional)", optional = true),
     /** The front camera as a second light meter (ISSUE-DEC1.3-O187); last, as optional items are never sent. */
     CAMERA("Camera for the Light Check (optional)", optional = true)

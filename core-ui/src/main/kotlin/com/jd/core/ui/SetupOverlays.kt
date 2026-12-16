@@ -272,7 +272,7 @@ fun PhoneSetupOverlay(
                         title = "$n. Location",
                         // All the time: the session started after a reboot records the own trail with the app closed (ISSUE-NOV29.36-O176).
                         description = "For this phone's own trail, also after a reboot while the Monitor stays closed.\n" +
-                            "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap 'Permissions', then 'Location'.\n" +
+                            "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap '${appInfoPermissionsRow(Build.MANUFACTURER)}', then 'Location'.\n" +
                             "2. Choose 'Allow all the time'.\n" +
                             "3. Turn on 'Use precise location'.\n" +
                             "4. Press Back until you return here.",
@@ -283,8 +283,7 @@ fun PhoneSetupOverlay(
                         granted = granted,
                         title = "$n. Battery Unrestricted",
                         description = "Keeps Android from putting the Monitor to sleep in the background.\n" +
-                            batteryQuestionStep(Build.VERSION.SDK_INT) +
-                            "2. Tap 'Allow'.",
+                            batterySteps(Build.VERSION.SDK_INT, Build.MANUFACTURER).trimEnd(),
                         buttonText = "Allow Unrestricted",
                         onClick = onOpenBatterySettings
                     )
@@ -293,9 +292,7 @@ fun PhoneSetupOverlay(
                         granted = granted,
                         title = "$n. Keep the Monitor When Unused",
                         description = "If the Monitor is not opened for a few months, Android would remove its permissions. On the App info page:\n" +
-                            KEEP_WHEN_UNUSED_ROW_STEP +
-                            "2. Turn its switch off.\n" +
-                            "3. Press Back to return here.",
+                            keepWhenUnusedSteps(Build.MANUFACTURER).trimEnd(),
                         buttonText = "Open App Info",
                         onClick = { onOpenAppInfo?.invoke() }
                     )
@@ -310,9 +307,7 @@ fun PhoneSetupOverlay(
                         granted = granted,
                         title = "$n. Notifications",
                         description = "Shows the running session and the alarms. The 'GPS Monitor' notification page opens:\n" +
-                            "1. Turn on the top switch 'Allow notifications'.\n" +
-                            "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed.\n" +
-                            "3. Press Back until you return here.",
+                            notificationSteps(Build.MANUFACTURER).trimEnd(),
                         buttonText = "Open Notification Settings",
                         onClick = onOpenNotificationSettings
                     )

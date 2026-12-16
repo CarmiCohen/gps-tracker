@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.jd.core.shared.SAMSUNG_NEVER_SLEEPING_LIST
 import com.jd.core.shared.SAMSUNG_UNUSED_APP_ROW
@@ -56,6 +56,69 @@ fun notificationsFullyOn(appEnabled: Boolean, categoryImportances: List<Int>): B
 const val KEEP_WHEN_UNUSED_ROW_STEP =
     "1. Find the row 'Pause app activity if unused' (on Samsung '$SAMSUNG_UNUSED_APP_ROW', in the first group of rows).\n"
 
+/** Xiaomi's phones (Xiaomi, Redmi, POCO) run MIUI, whose own pages differ from Android's (ISSUE-DEC13.5-O237 F5). */
+fun isXiaomi(manufacturer: String): Boolean = manufacturer.lowercase() in setOf("xiaomi", "redmi", "poco")
+
+/** The App info row that lists the app's permissions: MIUI's own App info calls it 'App permissions'. */
+fun appInfoPermissionsRow(manufacturer: String): String = if (isXiaomi(manufacturer)) "App permissions" else "Permissions"
+
+/**
+ * Both apps' Keep When Unused steps from App info. MIUI's App info has no such row: the switch is at the bottom of its
+ * 'App permissions' page, under 'Unused apps', named as Android 12 names it.
+ */
+fun keepWhenUnusedSteps(manufacturer: String): String =
+    if (isXiaomi(manufacturer)) {
+        "1. Tap 'App permissions' and scroll to the bottom ('Unused apps').\n" +
+            "2. Turn off the switch 'Remove permissions and free up space'.\n" +
+            "3. Press Back until you return here.\n"
+    } else {
+        KEEP_WHEN_UNUSED_ROW_STEP + "2. Turn its switch off.\n" + "3. Press Back to return here.\n"
+    }
+
+/** Both apps' Battery Unrestricted steps: MIUI answers the battery request with its own battery saver choices. */
+fun batterySteps(sdkInt: Int, manufacturer: String): String =
+    if (isXiaomi(manufacturer)) {
+        "1. Tap the button; MIUI's battery saver page for the app opens.\n" +
+            "2. Tap 'No restrictions'.\n"
+    } else {
+        batteryQuestionStep(sdkInt) + "2. Tap 'Allow'.\n"
+    }
+
+/** Both apps' Notifications steps on the app's notification page; MIUI lists the categories, each on a page of its own. */
+fun notificationSteps(manufacturer: String): String =
+    if (isXiaomi(manufacturer)) {
+        "1. Turn on the top switch 'Show notifications'.\n" +
+            "2. At the bottom, under 'Notification categories', tap each category, turn on its top switch 'Show notifications' and press Back.\n" +
+            "3. Press Back until you return here.\n"
+    } else {
+        "1. Turn on the top switch 'Allow notifications'.\n" +
+            "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed.\n" +
+            "3. Press Back until you return here.\n"
+    }
+
+/** MIUI's own app-op for Autostart (`MIUIOP(10008)` in `cmd appops get`); not part of Android's API. */
+const val MIUI_OP_AUTO_START = 10008
+
+/** Autostart from its app-op mode: on, off, or null for a mode MIUI does not use for it (not readable). */
+fun miuiAutostartOn(mode: Int?): Boolean? = when (mode) {
+    android.app.AppOpsManager.MODE_ALLOWED -> true
+    android.app.AppOpsManager.MODE_IGNORED -> false
+    else -> null
+}
+
+/**
+ * Whether MIUI lets this app start on its own (after a reboot, its boot broadcast is dropped without it), or null where
+ * it cannot be read: Android has no public call for MIUI's app-op, so the hidden `checkOpNoThrow(int, int, String)`.
+ */
+fun readMiuiAutostart(context: Context): Boolean? = miuiAutostartOn(
+    runCatching {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+        android.app.AppOpsManager::class.java
+            .getMethod("checkOpNoThrow", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java)
+            .invoke(appOps, MIUI_OP_AUTO_START, android.os.Process.myUid(), context.packageName) as Int
+    }.getOrNull()
+)
+
 /** Both apps' steps for Samsung's sleeping-apps lists, from the Samsung Battery page, for the app named [appName]. */
 fun samsungNeverSleepingSteps(appName: String): String =
     "Samsung puts apps to sleep on its own. Android does not let the app read these lists, so this item always shows 'Check yourself'. The Samsung Battery page opens:\n" +
@@ -83,19 +146,39 @@ tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-/** A live status, read again each time the user comes back from a system settings page or permission dialog. */
+/** After each return to the front, a setup page reads its status again every [LIVE_SETUP_STATUS_INTERVAL_MS] for [LIVE_SETUP_STATUS_FOLLOW_UP_MS]. */
+const val LIVE_SETUP_STATUS_INTERVAL_MS = 500L
+const val LIVE_SETUP_STATUS_FOLLOW_UP_MS = 5_000L
+
+/**
+ * Reads the status on each return to the front and again every [intervalMs] for [followUpMs] after it: a settings page
+ * may apply its change only after the app is back (MIUI's battery saver adds the app to Android's list a moment later),
+ * so a read on return alone would keep showing the old status. It stops then, so the page becomes idle (a Compose test
+ * waits for that) until the next return.
+ */
+suspend fun <T> refreshAfterResume(lifecycle: Lifecycle, intervalMs: Long, followUpMs: Long, read: () -> T, publish: (T) -> Unit) {
+    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        publish(read())
+        var waited = 0L
+        while (waited < followUpMs) {
+            kotlinx.coroutines.delay(intervalMs)
+            waited += intervalMs
+            publish(read())
+        }
+    }
+}
+
+/** A live status, read again when the user comes back from a system settings page or permission dialog. */
 @Composable
 fun <T> rememberLiveSetupStatus(read: (Context) -> T): State<T> {
     val context = LocalContext.current
     val status = remember { mutableStateOf(read(context)) }
     val currentRead by rememberUpdatedState(read)
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) status.value = currentRead(context)
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    LaunchedEffect(lifecycleOwner) {
+        refreshAfterResume(
+            lifecycleOwner.lifecycle, LIVE_SETUP_STATUS_INTERVAL_MS, LIVE_SETUP_STATUS_FOLLOW_UP_MS, { currentRead(context) }
+        ) { status.value = it }
     }
     return status
 }
