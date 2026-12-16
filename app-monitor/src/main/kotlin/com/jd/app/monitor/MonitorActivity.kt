@@ -266,7 +266,9 @@ private val MAP_BUTTON_SIZE = 50.dp
 private val MAP_BUTTONS_START = 8.dp
 
 /** The lower button rows' bottom padding: just above the version name and the scale bar. */
-private val MAP_LOWER_BUTTONS_BOTTOM = 32.dp
+internal val MAP_LOWER_BUTTONS_BOTTOM = 32.dp
+
+internal const val MAP_VERSION_LABEL_TAG = "mapVersionLabel"
 
 /** Start padding of the map's bottom panels, clear of the upper button rows (ISSUE-DEC13.2-O235). */
 private val MAP_PANEL_START =
@@ -281,7 +283,7 @@ internal const val FENCE_FILL_ALPHA = 20
 internal const val FENCE_OUTLINE_ALPHA = 160
 
 /** The scale bar's distance from the map's right and bottom edges, in pixels. */
-private const val SCALE_BAR_OFFSET_PX = 24
+internal const val SCALE_BAR_OFFSET_PX = 24
 private const val DEVICE_ZOOM = 18.0
 
 @Composable
@@ -933,17 +935,9 @@ fun MonitorScreen(
                 modifier = Modifier.fillMaxSize()
             )
             
-            // The version at the bottom left, opposite the scale (ISSUE-NOV17.0-O101); left also on a right-to-left
-            // phone, where the osmdroid scale stays at the right. The name alone, without "Version:" (ISSUE-NOV18.6-O116).
-            Text(
-                text = getAppVersionName(LocalContext.current),
-                fontSize = 10.sp,
-                color = Color.DarkGray,
-                modifier = Modifier
-                    .align(androidx.compose.ui.AbsoluteAlignment.BottomLeft)
-                    .absolutePadding(left = 8.dp, bottom = 8.dp)
-                    .background(Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
-                    .padding(horizontal = 4.dp, vertical = 1.dp)
+            MapVersionLabel(
+                getAppVersionName(LocalContext.current),
+                Modifier.align(androidx.compose.ui.AbsoluteAlignment.BottomLeft)
             )
 
             // The most important states at the top of the map, clear of the settings toggle (ISSUE-DEC1.2-O185).
@@ -1351,6 +1345,29 @@ fun MapSettingsToggle(isMapButtonsVisible: Boolean, onToggle: () -> Unit, modifi
             contentDescription = "Toggle Map Controls",
             tint = contentColor,
             modifier = Modifier.size(26.dp)
+        )
+    }
+}
+
+/**
+ * The version name at the map's bottom left, opposite the scale (ISSUE-NOV17.0-O101); left also on a right-to-left
+ * phone, where the osmdroid scale stays at the right. Its bottom is level with the scale bar's, and its font scale is
+ * capped and its line height tight, so a large system font keeps it below the lower button rows (Dec16.5).
+ */
+@Composable
+internal fun MapVersionLabel(versionName: String, modifier: Modifier = Modifier) {
+    val bottom = with(androidx.compose.ui.platform.LocalDensity.current) { SCALE_BAR_OFFSET_PX.toDp() }
+    CappedFontScale {
+        Text(
+            text = versionName,
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            color = Color.DarkGray,
+            modifier = modifier
+                .absolutePadding(left = 8.dp, bottom = bottom)
+                .testTag(MAP_VERSION_LABEL_TAG)
+                .background(Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                .padding(horizontal = 4.dp, vertical = 1.dp)
         )
     }
 }
