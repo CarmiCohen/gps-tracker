@@ -33,7 +33,7 @@ object TakeTimeline {
      * `settled`: how far the seat settled from where it was before each movement; pressure only where the phone has it,
      * with `pressure settled`: the size of each movement's settled pressure change in units of the barometer's noise.
      */
-    private class Trace(val name: String, val value: (Int, FeatureSample) -> Double?)
+    private class Trace(val name: String, val signed: Boolean = false, val value: (Int, FeatureSample) -> Double?)
 
     private fun traces(grid: List<FeatureSample?>): List<Trace> {
         val raw = MotionRowFeatures.raw(grid)
@@ -42,7 +42,9 @@ object TakeTimeline {
             Trace("vertical") { _, s -> abs(s.verticalPeak) },
             Trace("horizontal") { _, s -> s.horizontalPeak },
             Trace("tilt") { _, s -> abs(s.tiltDegrees) },
-            Trace("settled") { i, _ -> raw[i]?.get(MotionRowFeatures.SETTLE_SHIFT) }
+            Trace("settled") { i, _ -> raw[i]?.get(MotionRowFeatures.SETTLE_SHIFT) },
+            // Each movement's integrated height (MovementShapeProbe.heightTrace): probed, not a feature.
+            MovementShapeProbe.heightTrace(grid).let { h -> Trace("height cm", signed = true) { i, _ -> h[i] } }
         )
         val firstPressure = grid.firstNotNullOfOrNull { it?.pressureHPa } ?: return base
         return base + Trace("pressure") { _, s -> s.pressureHPa?.let { abs(it - firstPressure) } } +
@@ -83,12 +85,16 @@ object TakeTimeline {
         traces.forEachIndexed { k, trace ->
             val top = k * (TRACE_HEIGHT + GAP)
             val values = grid.mapIndexed { i, s -> s?.let { trace.value(i, it) } }
-            val max = values.filterNotNull().maxOrNull()?.takeIf { it > 0.0 } ?: 1.0
+            val max = values.filterNotNull().maxOfOrNull { abs(it) }?.takeIf { it > 0.0 } ?: 1.0
             out.append("<rect x=\"$LEFT\" y=\"$top\" width=\"$PLOT_WIDTH\" height=\"$TRACE_HEIGHT\" fill=\"none\" stroke=\"#ccc\"/>")
             out.append("<text x=\"4\" y=\"${top + 14}\">${trace.name}</text>")
-            out.append("<text x=\"4\" y=\"${top + 28}\" fill=\"#777\">max ${String.format(Locale.US, "%.3g", max)}</text>")
+            out.append("<text x=\"4\" y=\"${top + 28}\" fill=\"#777\">${if (trace.signed) "±" else "max "}${String.format(Locale.US, "%.3g", max)}</text>")
+            // A signed trace: 0 in the middle, up positive.
+            val zero = if (trace.signed) top + TRACE_HEIGHT / 2.0 else top + TRACE_HEIGHT.toDouble()
+            val span = if (trace.signed) TRACE_HEIGHT / 2.0 else TRACE_HEIGHT.toDouble()
+            if (trace.signed) out.append("<line x1=\"$LEFT\" y1=\"${f(zero)}\" x2=\"${LEFT + PLOT_WIDTH}\" y2=\"${f(zero)}\" stroke=\"#ddd\"/>")
             runs(values).forEach { run ->
-                val points = run.joinToString(" ") { i -> "${f(x(i) + 0.5 * PLOT_WIDTH / rows)},${f(top + TRACE_HEIGHT - values[i]!! / max * TRACE_HEIGHT)}" }
+                val points = run.joinToString(" ") { i -> "${f(x(i) + 0.5 * PLOT_WIDTH / rows)},${f(zero - values[i]!! / max * span)}" }
                 out.append("<polyline points=\"$points\" fill=\"none\" stroke=\"#1565c0\" stroke-width=\"1\"/>")
             }
         }

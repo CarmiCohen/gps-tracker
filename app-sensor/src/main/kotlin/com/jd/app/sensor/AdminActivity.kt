@@ -621,11 +621,11 @@ fun SensorAdminConsole(
             ) {
                 // Every icon gets an equal share of the width beside the label, all of it tappable (Nov19.5, user request).
                 val share = Modifier.weight(1f)
-                com.jd.core.ui.MenuBarIcon(Icons.Default.Build, "Setup", com.jd.core.ui.MonitorBrown, { showSetupDialog = true }, share)
+                com.jd.core.ui.MenuBarIcon(Icons.Default.Build, "Setup", com.jd.core.ui.MonitorPurple, { showSetupDialog = true }, share)
                 // One setup icon (ISSUE-NOV17.7-O109): the Settings screen opens from the Setup dialog's SETTINGS button.
                 com.jd.core.ui.MenuBarIcon(Icons.AutoMirrored.Filled.List, "Events", com.jd.core.ui.BrandGold, onEventsClick, share)
                 com.jd.core.ui.MenuBarIcon(Icons.Default.Info, "Info", com.jd.core.ui.InfoBlue, onInfoClick, share)
-                com.jd.core.ui.MenuBarIcon(com.jd.core.ui.GraphsIcon, "Graphs", com.jd.core.ui.GraphsViolet, onGraphsClick, share)
+                com.jd.core.ui.MenuBarIcon(com.jd.core.ui.GraphsIcon, "Graphs", com.jd.core.ui.GraphsBrown, onGraphsClick, share)
                 // This Sensor's STATIONARY / MOVING replaces the `SENSOR: T` header (Nov19.3); always whole (Nov19.5).
                 com.jd.core.ui.SensorMotionLabel(trackerState = hudState.trackerState, active = true)
             }

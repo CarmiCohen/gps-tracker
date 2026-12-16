@@ -117,7 +117,7 @@ fun SeatTeachOverlay(
 
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900) {
         Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-            OverlayHeader(title = "TEACH: ${placement.name}", color = MonitorBrown, onClose = onClose)
+            OverlayHeader(title = "TEACH: ${placement.name}", color = MonitorPurple, onClose = onClose)
             Spacer(Modifier.height(8.dp))
             Text(SEAT_TEACH_NOTE, color = Slate500, fontSize = 11.sp)
             Spacer(Modifier.height(12.dp))
@@ -163,7 +163,7 @@ fun SeatTeachOverlay(
 private fun TeachButton(label: MotionLabel, onTap: (MotionLabel) -> Unit) {
     Button(
         onClick = { onTap(label) },
-        colors = ButtonDefaults.buttonColors(containerColor = MonitorBrown),
+        colors = ButtonDefaults.buttonColors(containerColor = MonitorPurple),
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
     ) { Text(SeatTeach.buttonText(label)) }
 }

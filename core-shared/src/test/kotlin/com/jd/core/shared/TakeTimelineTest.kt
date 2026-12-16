@@ -27,7 +27,8 @@ class TakeTimelineTest {
         val take = TakeTimeline.Take(MotionRecording("p", emptyMap(), samples, listOf(MotionLabel.EMPTY)), null, null, "")
         val svg = TakeTimeline.svg(take)
         assertTrue(svg.contains("<title>sensor paused 0.3-0.7 s</title>"))
-        assertEquals(2 * 5, Regex("<polyline").findAll(svg).count())
+        assertEquals("two runs of six traces (with the height)", 2 * 6, Regex("<polyline").findAll(svg).count())
+        assertTrue(svg.contains(">height cm<"))
         assertTrue(svg.contains("too short for these labels"))
         assertTrue(svg.contains("not decoded"))
     }

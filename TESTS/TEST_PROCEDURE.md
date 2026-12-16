@@ -33,8 +33,8 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 **Status: L** - 4.3 to 4.6 verified; 4.2 verified in Nov7.3: alarms appear on the Monitor only (chapter 129.7), and `SensorStealthGuardTest` keeps the Sensor silent
 *   **4.2 Remote HUD Sync:** Verify Alarm manifest ONLY appears on Viewer.
 *   **4.3 State Sync:** Confirm Tracker and Viewer HUD transition between states simultaneously.
-*   **4.4 Dual HUD Status Lines Audit:** Verify the Monitor displays two distinct status lines: Line 1 (Local Device) with a local GPS LED in **orange-brown (`#D2691E`, cyan up to Nov19.1)**, and Line 2 (Sensor / Tracker) with a sensor GPS LED in **Green (`#10B981`)** when connected.
-*   **4.5 Dual Centering Buttons Audit:** Verify map controls feature two distinct centering buttons: **`SENSOR`** (Green icon) and **`LOCAL`** (orange-brown icon since Nov19.2).
+*   **4.4 Dual HUD Status Lines Audit:** Verify the Monitor displays two distinct status lines: Line 1 (Local Device) with a local GPS LED in **purple (`#A855F7` since Dec16.4; orange-brown `#D2691E` Nov19.2 to Dec16.3, cyan up to Nov19.1)**, and Line 2 (Sensor / Tracker) with a sensor GPS LED in **Green (`#10B981`)** when connected.
+*   **4.5 Dual Centering Buttons Audit:** Verify map controls feature two distinct centering buttons: **`SENSOR`** (Green icon) and **`LOCAL`** (purple icon since Dec16.4, orange-brown Nov19.2 to Dec16.3).
 *   **4.6 Connection-Aware Auto-Centering Audit:** 
     *   *Disconnected State:* Confirm that when devices are not connected, the local line reflects local GPS status and the map automatically centers around the monitor device.
     *   *Connected State:* Confirm that when connected, each GPS LED reflects its device correctly and the map auto-centers around the known device (Sensor if both known).
@@ -150,7 +150,7 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 
 ## Chapter 30 - Map Settings & Persistence (R800)
 **Status: D** - Only in `OsmMap`, which has no callers
-*   **30.1 Tools Overlay:** Toggle purple gear; verify Map Tools visibility.
+*   **30.1 Tools Overlay:** Toggle the orange-brown gear (purple up to Dec16.3); verify Map Tools visibility.
 *   **30.2 Back = Commit:** Change settings and exit via Back; verify re-init and commit.
 
 ## Chapter 31 - Accessibility & Screen Reader (R69)
@@ -701,7 +701,7 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 ## Chapter 148 - Local Trail Storage & Pruning (Nov7.38)
 **Status: A** - `OwnTrailRecordingTest` (instrumented, Nov27.4), `MapCenterResolverTest`, `TrailStorageBoundTest` (ISSUE-NOV6.2-O29, ISSUE-NOV6.0-O23). Nov27.4: `LocalTrailTest` removed (user decision 2026-11-27): it built rows and filtered its own lists, never ran the recording, and passed while the own trail barely grew (ISSUE-NOV27.2-O170); the background rate is chapter 264
 *   **148.1 Local Trail Entity Ingestion:** Verify that the Monitor persists its own movement path (`isLocalUser = true`) in `TrailDao` via `MonitorRepository.insertLocalTrail` when receiving location fixes from `MonitorLocationSource`, storing local trail points with `isLocalUser = true`. Automated by `OwnTrailRecordingTest` (`OwnTrailRecorder` to Room: one own row per fix, a second start records once, a new Monitor ID takes the next fixes, nothing without permission).
-*   **148.2 Dual Trail Map Rendering:** Verify that `MonitorActivity` renders independent polylines for remote tracker trail (green, blue up to Nov19.1) and local viewer trail (orange-brown, cyan up to Nov19.1) on the osmdroid map canvas. The pieces of both trails: `MapCenterResolverTest` (`monitorPhoneTrailDrawsNoSpikes`); the colours are not automated.
+*   **148.2 Dual Trail Map Rendering:** Verify that `MonitorActivity` renders independent polylines for remote tracker trail (green, blue up to Nov19.1) and local viewer trail (purple since Dec16.4, orange-brown Nov19.2 to Dec16.3, cyan up to Nov19.1) on the osmdroid map canvas. The pieces of both trails: `MapCenterResolverTest` (`monitorPhoneTrailDrawsNoSpikes`); the colours are not automated.
 *   **148.3 Local Trail TTL Pruning:** Verify that `TrailDao.pruneLocalTrail` successfully prunes local user trail entries older than 48 hours without affecting remote tracker trail storage. Automated by `TrailStorageBoundTest.localRowsExpireAfter48Hours`.
 
 ## Chapter 149 - Unpaired Tracker Trail Retention (Nov8.0)
@@ -1013,8 +1013,8 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 
 ## Chapter 206 - Icons That Tell The Apps And The Devices Apart (Nov17.6)
 **Status: L** - verified by the user on the A15 (ISSUE-NOV17.6-O103, SOT 1.445)
-*   **206.1 Launcher (device):** the launcher shows GPS Monitor as a white eye on orange-brown (cyan up to Nov19.1) and GPS Sensor as a white pin on green.
-*   **206.2 Map (device):** in the Monitor's map the Monitor's own position is an orange-brown dot (cyan up to Nov19.1) and the Sensor's a green dot, each in a white ring; Home Points stay green squares, OUT points red dots.
+*   **206.1 Launcher (device):** the launcher shows GPS Monitor as a white eye on purple (orange-brown Nov19.2 to Dec16.3, cyan up to Nov19.1) and GPS Sensor as a white pin on green.
+*   **206.2 Map (device):** in the Monitor's map the Monitor's own position is a purple dot (orange-brown Nov19.2 to Dec16.3, cyan up to Nov19.1) and the Sensor's a green dot, each in a white ring; Home Points stay green squares, OUT points red dots.
 
 ## Chapter 207 - Backfill Keeps Battery And Temperature (Nov17.7)
 **Status: A / L** - `ForensicEntryIntegrityTest`, `LocationRowWireTest` pass; 207.3 verified on the A15; 207.4 verified in the Nov17.15 Two-phone test (S21FE offline about 21:45:00 to 21:46:37, no gap in the 1 h graphs) (ISSUE-NOV17.3-O102, SOT 1.446)
@@ -1091,7 +1091,7 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 ## Chapter 221 - Save, Load And Clear Trails On The Map (Nov18.5)
 **Status: L / A** - `MonitorTrailFileTest` (6) and `BackfillContentionTest` passed; 221.2 on the A15 with a debug Monitor paired to T: SAVE 10176 rows, CLEAR, after 80 s only 683 rows of T all newer than the clear, LOAD 10176 rows back (ISSUE-NOV17.7-O107, SOT 1.460)
 *   **221.1 Units:** `MonitorTrailFileTest`: every row survives the trail file; a settings file, non-JSON, a file without `format` and a newer `formatVersion` are refused with a message; the name is `GPS-Monitor-trails-yyyyMMdd-HHmm.json`; a `TrailClear` keeps away only the cleared tracker's rows older than the clear, and only that tracker's missing start is no gap.
-*   **221.2 Live (device):** on a paired Monitor the map buttons stand in 4 rows of two (IN/OUT, SENSOR/LOCAL, HOME/CLEAR, LOAD/SAVE); SAVE writes the file (toast `Trails saved: N points`); CLEAR asks, then the trail is gone and stays gone over 60 s while the Sensor sends; LOAD of the saved file brings the rows back (toast `Trails loaded: N points`).
+*   **221.2 Live (device):** on a paired Monitor LOAD, SAVE and CLEAR are in the map's bottom row with SPAN and DAYS (the layout: 295.2); SAVE writes the file (toast `Trails saved: N points`); CLEAR asks, then the trail is gone and stays gone over 60 s while the Sensor sends; LOAD of the saved file brings the rows back (toast `Trails loaded: N points`).
 
 ## Chapter 222 - The Map Shows The Version Name Alone (Nov18.6)
 **Status: A / S** - `UnpairConfirmationTest.theMapShowsTheVersion` passed on the A15; 222.2 passed on the S21FE in Nov18.9 (ISSUE-NOV18.6-O116, SOT 1.461)
@@ -1132,10 +1132,10 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **228.1 Instrumented:** `SetupNavigationTest.alertsHeaderAndBackClose`, `sirenHeaderAndBackClose`, `cleanSetupHeaderAndBackClose`: opened from the Setup dialog, the header's `Close` X is displayed and returns to the map; opened again, Back returns to the map with the activity not finishing; `backFromEventsReturnsToTheMap`.
 *   **228.2 Device:** on each overlay of both apps (Alerts, Siren, Phone Setup, Clean Setup, Info, Graphs, Events; Sensor: Configuration, Detection Settings, Sensor Phone Setup) the X is on screen beside the whole title, also on the narrow S21FE; Back closes the overlay one level (Detection Settings to Configuration to Sensor Admin).
 
-## Chapter 229 - The Monitor Is Orange-Brown (Nov19.2)
+## Chapter 229 - The Monitor's Own Color: Orange-Brown (Nov19.2), Purple Since Dec16.4
 **Status: L** - `DeviceColorsTest` 4/4 (964 unit tests); 229.2 not run: the A15 has no paired Monitor and the S21FE was disconnected; since Nov19.5 the LEDs are green, red or gray in both apps (chapter 232), so 229.2's LED colors no longer apply (ISSUE-NOV19.2-O123, SIMP-NOV17.6-S1, SOT 1.468)
-*   **229.1 Unit:** `DeviceColorsTest`: the Monitor and Sensor colors are at least 90 degrees of hue apart, the Monitor's hue is orange (15 to 40 degrees) and not light, the Event log marks `MONITOR` and `SENSOR` in the device colors, and the graph tones (main, second, limit) are at least 30 degrees apart.
-*   **229.2 Device:** on the Monitor, the HUD's own LEDs, the map's own dot and trail, the `LOCAL` button, the Setup icon and the `MONITOR:` label are orange-brown, the Sensor's dot, trail and `TRK` LED green; the launcher shows a white eye on orange-brown; on the Sensor, `SENSOR: <id>` is green and its `VWR` LED orange-brown; Satellites in Graphs shows Used and In view in different colors.
+*   **229.1 Unit:** `DeviceColorsTest`: the Monitor and Sensor colors are at least 90 degrees of hue apart, the Monitor's hue is purple (260 to 300 degrees; orange up to Dec16.3), the Graphs icon, the map tool buttons and the Monitor-off shading take the old orange-brown `#D2691E` and stay at least 90 degrees from the graphs' main line, the Event log marks `MONITOR` and `SENSOR` in the device colors, and the graph tones (main, second, limit) are at least 30 degrees apart.
+*   **229.2 Device:** on the Monitor, the HUD's own LEDs, the map's own dot and trail, the `LOCAL` button, the Setup icon and the `MONITOR:` label are purple, the Sensor's dot, trail and `TRK` LED green; the launcher shows a white eye on purple; the Graphs icon, the map gear and the map buttons' outlines are orange-brown; on the Sensor, `SENSOR: <id>` is green, its Setup icon purple and its Graphs icon orange-brown; Satellites in Graphs shows Used and In view in different colors.
 
 ## Chapter 230 - Tractor Icon, GPS-Tracker Folder, Motion In The Menu Bar (Nov19.3)
 **Status: L / D** - `HudStateTest` (bare ID) in 964 unit tests; 230.2 passed on the A15 for the Sensor (bar `STATIONARY`, HUD ID `T`); 230.3 passed on the S21FE Monitor (Nov25.11: SAVE and EXPORT wrote to `Download/GPS-Tracker` with no picker, the Events name the path, the EXPORT toast cuts it; IMPORT and LOAD opened the picker there), the Sensor's EXPORT in 231.3; the Monitor part of 230.2 not run (ISSUE-NOV19.3-O124 to O126, SIMP-NOV19.2-S1, SIMP-NOV18.11-S1, SOT 1.469)
@@ -1479,8 +1479,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **294.1 Unit and icon:** `MarkerFreshnessTest`; `DeviceMarkerIconTest` on the A15.
 *   **294.2 Phones (Monitor Dec13.1, the Sensor paired):** (1) The Sensor running: its dot green, no label. (2) Stop the Sensor (or airplane mode on its phone): about 35 s later, when TRK turns gray, its dot gray with `Last seen 1 min ago` under it, counting up each minute; the dot still on its last position. (3) Close and reopen the Monitor while the Sensor is off: still gray, the label counts from the Sensor's last row. (4) The Sensor back: the dot green again, the label gone. (5) The Monitor indoors without satellites for 2 min (GPS LED gray): its own dot gray with `Last GPS fix N min ago`; outdoors again: back to its color.
 
+## Chapter 295 - The Monitor Purple, The Map Buttons Regrouped (Dec16.4)
+**Status: L** - 295.1 unit; 295.2 not run yet
+*   **295.1 Unit:** `DeviceColorsTest` (the Monitor purple, the old purples orange-brown); `MapButtonLayoutTest`: zoom and centering in the upper rows; HOME, RADIUS, FENCE, JUMPS, OUTS in one row, just above SPAN, DAYS, LOAD, SAVE, CLEAR, the bottom row; no upper row wider than 2, no lower row wider than 5.
+*   **295.2 Monitor on a phone:** open the map's gear: IN/OUT and SENSOR/LOCAL at the left middle; at the bottom left two rows of five, HOME RADIUS FENCE JUMPS OUTS above SPAN DAYS LOAD SAVE CLEAR, the lower row just above the version name and clear of the scale bar, all five fit the width; HOME and RADIUS open their editors above the two rows, and DAYS' bar shows above them too; with the gear closed the editors and the bar return to the bottom. The colors of 229.2.
+
 ---
-**Active Testing Chapters: 277 of 294**
+**Active Testing Chapters: 278 of 295**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160, 260, 261, 262 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

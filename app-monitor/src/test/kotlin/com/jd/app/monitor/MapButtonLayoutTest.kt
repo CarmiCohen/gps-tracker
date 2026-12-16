@@ -18,31 +18,44 @@ class MapButtonLayoutTest {
 
     @Test
     fun `outs sits next to jumps`() {
-        assertEquals(listOf(MapButton.JUMPS, MapButton.OUTS), rowOf(MapButton.OUTS))
+        val row = rowOf(MapButton.OUTS)
+        assertEquals(row.indexOf(MapButton.JUMPS) + 1, row.indexOf(MapButton.OUTS))
     }
 
     @Test
-    fun `home, radius and fence share one row`() {
-        assertEquals(listOf(MapButton.HOME, MapButton.RADIUS, MapButton.FENCE), rowOf(MapButton.HOME))
+    fun `home, radius, fence, jumps and outs share one row`() {
+        assertEquals(
+            listOf(MapButton.HOME, MapButton.RADIUS, MapButton.FENCE, MapButton.JUMPS, MapButton.OUTS),
+            rowOf(MapButton.OUTS)
+        )
     }
 
     @Test
-    fun `span and days share one row`() {
-        assertEquals(listOf(MapButton.SPAN, MapButton.DAYS), rowOf(MapButton.SPAN))
+    fun `span, days, load, save and clear share one row`() {
+        assertEquals(
+            listOf(MapButton.SPAN, MapButton.DAYS, MapButton.LOAD, MapButton.SAVE, MapButton.CLEAR),
+            rowOf(MapButton.SPAN)
+        )
     }
 
     @Test
-    fun `load, save and clear share one row`() {
-        assertEquals(listOf(MapButton.LOAD, MapButton.SAVE, MapButton.CLEAR), rowOf(MapButton.LOAD))
+    fun `the trails row is the bottom row and the home area row is just above it`() {
+        assertEquals(rowOf(MapButton.SPAN), MAP_BUTTON_LOWER_ROWS.last())
+        assertEquals(rowOf(MapButton.HOME), MAP_BUTTON_LOWER_ROWS.first())
+        assertEquals(2, MAP_BUTTON_LOWER_ROWS.size)
     }
 
     @Test
-    fun `zoom in and zoom out share one row`() {
-        assertEquals(listOf(MapButton.ZOOM_IN, MapButton.ZOOM_OUT), rowOf(MapButton.ZOOM_IN))
+    fun `zoom and centering stay in the upper rows`() {
+        assertEquals(
+            listOf(listOf(MapButton.ZOOM_IN, MapButton.ZOOM_OUT), listOf(MapButton.SENSOR, MapButton.LOCAL)),
+            MAP_BUTTON_UPPER_ROWS
+        )
     }
 
     @Test
-    fun `no row is wider than the editors' clearance`() {
-        assertTrue(MAP_BUTTON_ROWS.all { it.size in 1..MAP_BUTTON_MAX_PER_ROW })
+    fun `no row is wider than its group's clearance`() {
+        assertTrue(MAP_BUTTON_UPPER_ROWS.all { it.size in 1..MAP_BUTTON_UPPER_MAX_PER_ROW })
+        assertTrue(MAP_BUTTON_LOWER_ROWS.all { it.size in 1..MAP_BUTTON_LOWER_MAX_PER_ROW })
     }
 }

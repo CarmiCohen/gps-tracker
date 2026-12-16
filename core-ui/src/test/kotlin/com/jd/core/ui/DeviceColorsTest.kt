@@ -36,20 +36,28 @@ class DeviceColorsTest {
 
     @Test
     fun theMonitorAndTheSensorColorsAreFarApart() {
-        // The old cyan #06B6D4 was 29 degrees from the green; the brown is about 135.
-        assertTrue(hueDistance(MonitorBrown, SensorGreen) >= 90f)
+        // The old cyan #06B6D4 was 29 degrees from the green; the purple is about 110.
+        assertTrue(hueDistance(MonitorPurple, SensorGreen) >= 90f)
     }
 
     @Test
-    fun theMonitorColorIsOrangeBrown() {
-        val h = hue(MonitorBrown)
-        assertTrue("hue $h is not orange", h in 15f..40f)
-        assertTrue("not dark enough for brown", max(MonitorBrown.red, max(MonitorBrown.green, MonitorBrown.blue)) < 0.9f)
+    fun theMonitorColorIsPurple() {
+        val h = hue(MonitorPurple)
+        assertTrue("hue $h is not purple", h in 260f..300f)
+    }
+
+    @Test
+    fun theToolColorsAreTheOldMonitorBrownAndNotTheMonitorColor() {
+        val brown = Color(0xFFD2691E)
+        assertEquals(brown, GraphsBrown)
+        assertEquals(brown, MapToolBrown)
+        assertEquals(GraphsBrown, MONITOR_OFF_COLOR)
+        assertTrue(hueDistance(MONITOR_OFF_COLOR, toneColor(GraphTone.MAIN)) >= 90f)
     }
 
     @Test
     fun theEventLogMarksEachDeviceInItsColor() {
-        assertEquals(MonitorBrown, sourceColor(EventSource.MONITOR))
+        assertEquals(MonitorPurple, sourceColor(EventSource.MONITOR))
         assertEquals(SensorGreen, sourceColor(EventSource.SENSOR))
     }
 

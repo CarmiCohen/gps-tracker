@@ -83,7 +83,7 @@ fun AlertManagementOverlay(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            OverlayHeader(title = "ALERTS & SENSORS SETUP", color = MonitorBrown, onClose = onClose)
+            OverlayHeader(title = "ALERTS & SENSORS SETUP", color = MonitorPurple, onClose = onClose)
             // Quick Batch Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -158,7 +158,7 @@ fun AlertManagementOverlay(
                 onUpdateAlertSettings(draftAlertSettings.copy(jammerDetection = it))
             }
             // Section 2: Location & Geofence
-            Text("LOCATION & GEOFENCE ALARMS", color = MonitorBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("LOCATION & GEOFENCE ALARMS", color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             AlarmToggle("Geofence Boundary Breach", draftAlertSettings.distance) {
                 onUpdateAlertSettings(draftAlertSettings.copy(distance = it))
             }
@@ -325,7 +325,7 @@ fun AlarmSoundOverlay(
                 }
             }
             // Audio Behaviors
-            Text("AUDIO & SIREN BEHAVIORS", color = MonitorBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("AUDIO & SIREN BEHAVIORS", color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             AlarmToggle("Enable Device Haptic Vibration", draftAlertSettings.vibrationEnabled) {
                 onUpdateAlertSettings(draftAlertSettings.copy(vibrationEnabled = it))
             }
@@ -336,7 +336,7 @@ fun AlarmSoundOverlay(
                 onUpdateAlertSettings(draftAlertSettings.copy(overrideSilence = true, useMaxVolume = it))
             }
             // Volume Mode & Custom Slider
-            Text("VOLUME CONTROL MODE", color = MonitorBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("VOLUME CONTROL MODE", color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 FilterChip(
                     selected = !draftAlertSettings.useCustomVolume,
@@ -385,7 +385,7 @@ fun AlarmSoundOverlay(
 /** One alarm group's style: sound, vibration and its share of the siren volume (ISSUE-NOV22.10-O138). */
 @Composable
 private fun AlarmStyleSection(title: String, members: String, style: AlarmStyle, onChange: (AlarmStyle) -> Unit) {
-    Text(title, color = MonitorBrown, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    Text(title, color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     Text(members, color = Slate500, fontSize = 11.sp)
     AlarmToggle("Sound", style.sound) { onChange(style.copy(sound = it)) }
     AlarmToggle("Vibration", style.vibrate) { onChange(style.copy(vibrate = it)) }
@@ -458,7 +458,7 @@ fun AlarmToggle(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = StatusGreen, checkedTrackColor = MonitorBrown)
+            colors = SwitchDefaults.colors(checkedThumbColor = StatusGreen, checkedTrackColor = MonitorPurple)
         )
     }
 }
@@ -485,7 +485,7 @@ fun SensitivitySlider(
             onValueChangeFinished = { if (position != value) onValueCommitted(position) },
             valueRange = 0.1f..1.0f,
             modifier = Modifier.fillMaxWidth(),
-            colors = SliderDefaults.colors(thumbColor = MonitorBrown, activeTrackColor = MonitorBrown)
+            colors = SliderDefaults.colors(thumbColor = MonitorPurple, activeTrackColor = MonitorPurple)
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(SENSITIVITY_LESS_END, color = Slate500, fontSize = 10.sp)

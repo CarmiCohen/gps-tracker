@@ -126,7 +126,7 @@ fun EventLogOverlay(
             val header = @Composable { headerActions: @Composable RowScope.() -> Unit ->
                 OverlayHeader(
                     title = "EVENTS",
-                    color = MonitorBrown,
+                    color = MonitorPurple,
                     onClose = onClose,
                     fontSize = 18.sp,
                     subtitle = eventCountText(listed.size),
@@ -248,7 +248,7 @@ private fun FilterChoice(option: EventFilter, chosen: EventFilter, modifier: Mod
     EventChip(
         option.label,
         isOn = option == chosen,
-        color = if (option == EventFilter.ALARMS) Rose500 else MonitorBrown,
+        color = if (option == EventFilter.ALARMS) Rose500 else MonitorPurple,
         modifier = modifier,
         onClick = { onChoose(option) }
     )
@@ -304,9 +304,9 @@ private fun EventDetail(event: EventEntry, onClose: () -> Unit, onShowGraphs: ()
             Text("${event.source.label} phone - ${event.level.name}", color = levelColor(event.level), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(event.message, fontSize = 13.sp)
             TextButton(onClick = onShowGraphs, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                Icon(GraphsIcon, contentDescription = null, tint = MonitorBrown, modifier = Modifier.size(16.dp))
+                Icon(GraphsIcon, contentDescription = null, tint = MonitorPurple, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Graphs at this time", color = MonitorBrown, fontSize = 12.sp)
+                Text("Graphs at this time", color = MonitorPurple, fontSize = 12.sp)
             }
             actions()
         }
@@ -318,9 +318,9 @@ private fun EventDetail(event: EventEntry, onClose: () -> Unit, onShowGraphs: ()
  * the brand's marks the chip in it even when off, as the red Alarms filter (ISSUE-NOV25.12-O142).
  */
 @Composable
-internal fun EventChip(label: String, isOn: Boolean, modifier: Modifier = Modifier, color: Color = MonitorBrown, onClick: () -> Unit) {
+internal fun EventChip(label: String, isOn: Boolean, modifier: Modifier = Modifier, color: Color = MonitorPurple, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
-    val isMarked = color != MonitorBrown
+    val isMarked = color != MonitorPurple
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -350,7 +350,7 @@ private fun levelColor(level: EventLevel): Color = when (level) {
 }
 
 internal fun sourceColor(source: EventSource): Color = when (source) {
-    EventSource.MONITOR -> MonitorBrown
+    EventSource.MONITOR -> MonitorPurple
     EventSource.SENSOR -> SensorGreen
 }
 

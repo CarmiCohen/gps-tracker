@@ -70,7 +70,7 @@ fun SeatPlacementOverlay(
 
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900) {
         Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-            OverlayHeader(title = SEAT_PLACEMENT_TITLE, color = MonitorBrown, onClose = onClose)
+            OverlayHeader(title = SEAT_PLACEMENT_TITLE, color = MonitorPurple, onClose = onClose)
             Spacer(Modifier.height(8.dp))
             Text(SEAT_PLACEMENT_NOTE, color = Slate500, fontSize = 11.sp)
             Spacer(Modifier.height(12.dp))
@@ -89,7 +89,7 @@ fun SeatPlacementOverlay(
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick = { editingId = 0L },
-                colors = ButtonDefaults.buttonColors(containerColor = MonitorBrown),
+                colors = ButtonDefaults.buttonColors(containerColor = MonitorPurple),
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) { Text("ADD PLACEMENT") }
             Spacer(Modifier.height(32.dp))
@@ -151,7 +151,7 @@ private fun PlacementRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (isActive) MonitorBrown.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(8.dp))
+            .background(if (isActive) MonitorPurple.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(8.dp))
             .clickable(onClick = onChoose)
             .padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -159,7 +159,7 @@ private fun PlacementRow(
         RadioButton(
             selected = isActive,
             onClick = onChoose,
-            colors = RadioButtonDefaults.colors(selectedColor = MonitorBrown)
+            colors = RadioButtonDefaults.colors(selectedColor = MonitorPurple)
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -256,7 +256,7 @@ fun DriveQuestionDialog(
                 settings.carSeatPlacements().forEach { placement ->
                     Button(
                         onClick = { onChoose(placement) },
-                        colors = ButtonDefaults.buttonColors(containerColor = MonitorBrown),
+                        colors = ButtonDefaults.buttonColors(containerColor = MonitorPurple),
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Use ${placement.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }

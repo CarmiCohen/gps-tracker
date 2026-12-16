@@ -48,10 +48,14 @@ object MovementShapeProbe {
      * integrated to a speed, which is set back to zero at the far end by removing a linear drift (the seat rests on both
      * sides), and integrated again. NaN when a row is missing.
      */
-    fun heightChange(grid: List<FeatureSample?>, start: Int, end: Int, periodS: Double = 0.1): Double {
+    fun heightChange(grid: List<FeatureSample?>, start: Int, end: Int, periodS: Double = 0.1): Double =
+        heightCurve(grid, start, end, periodS)?.second?.last() ?: Double.NaN
+
+    /** The first row of the integration and the height after each row from it, cm; null when a row is missing. */
+    fun heightCurve(grid: List<FeatureSample?>, start: Int, end: Int, periodS: Double = 0.1): Pair<Int, DoubleArray>? {
         val from = maxOf(0, start - HEIGHT_MARGIN_ROWS); val to = minOf(grid.size, end + HEIGHT_MARGIN_ROWS)
         val rows = grid.subList(from, to)
-        if (rows.size < 3 || rows.any { it == null }) return Double.NaN
+        if (rows.size < 3 || rows.any { it == null }) return null
         val tau = 0.3 // MotionSentinel's GRAVITY_TIME_CONSTANT_S (private there).
         var held = 0.0
         val accel = rows.map { r -> val d = r!!.verticalMean; held += d * periodS / tau; d + held }
@@ -60,8 +64,25 @@ object MovementShapeProbe {
         accel.forEachIndexed { i, a -> v += a * periodS; speed[i] = v }
         val last = speed.last()
         var h = 0.0
-        speed.indices.forEach { i -> h += (speed[i] - last * (i + 1) / speed.size) * periodS }
-        return h * 100
+        val curve = DoubleArray(speed.size) { i -> h += (speed[i] - last * (i + 1) / speed.size) * periodS; h * 100 }
+        return from to curve
+    }
+
+    /**
+     * Per row, cm: each movement ([MotionSegmenter]'s active stretch) integrated from 0 with its quiet margins, its end
+     * held until the next movement; 0 before the first. For the timelines page: a sit dips a few cm, a knock runs away.
+     */
+    fun heightTrace(grid: List<FeatureSample?>): DoubleArray {
+        val values = DoubleArray(grid.size)
+        var hold = 0.0; var next = 0
+        MotionSegmenter.split(grid).filter { it.active }.forEach { seg ->
+            val (from, curve) = heightCurve(grid, seg.startRow, seg.endRow) ?: return@forEach
+            for (r in next until from) values[r] = hold
+            curve.forEachIndexed { i, h -> if (from + i >= next) values[from + i] = h }
+            next = from + curve.size; hold = curve.last()
+        }
+        for (r in next until grid.size) values[r] = hold
+        return values
     }
 
     /** The same height change over quiet windows of [rows] rows inside the aligned EMPTY and STILL_SEATED spans: the noise. */

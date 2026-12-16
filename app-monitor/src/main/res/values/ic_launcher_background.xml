@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Monitor orange-brown (MonitorBrown, HudStatusBar; ISSUE-NOV19.2-O123). -->
-    <color name="ic_launcher_background">#D2691E</color>
+    <!-- Monitor purple (MonitorPurple, HudStatusBar; ISSUE-NOV19.2-O123). -->
+    <color name="ic_launcher_background">#A855F7</color>
 </resources>

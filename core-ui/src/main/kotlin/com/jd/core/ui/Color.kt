@@ -26,12 +26,12 @@ val BrandGold = Color(0xFFF59E0B)
 val Rose500 = Color(0xFFF43F5E)
 
 // Device colors (ISSUE-NOV19.2-O123): one color per device in the HUD, the map, the launcher and the overlays.
-// The Monitor is orange-brown, near the gold setup headers, so it can no longer be taken for the Sensor green.
-val MonitorBrown = Color(0xFFD2691E)
+// The Monitor is purple, far from the Sensor green and readable both on the dark screens and under white text.
+val MonitorPurple = Color(0xFFA855F7)
 val SensorGreen = Color(0xFF10B981)
 
 // Toolbar and map button colors (SIMP-NOV19.2-S1): named here so no screen writes a literal hex.
 val InfoBlue = Color(0xFF3B82F6)
-val GraphsViolet = Color(0xFFA78BFA)
-val MapZoomPurple = Color(0xFF800080)
+val GraphsBrown = Color(0xFFD2691E)
+val MapToolBrown = Color(0xFFD2691E)
 

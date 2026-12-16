@@ -54,7 +54,7 @@ import java.util.Locale
  * built by core-shared (`sensorGraphScreen`, `monitorGraphScreen`). A gap in a line is a time without samples; where
  * the Sensor's service was stopped its graphs are shaded gray and the stops are listed with their reasons
  * (ISSUE-NOV15.6-O100 part 3), so a remaining gap means the Monitor did not receive those samples yet. On a Monitor the
- * times it did not run itself are violet in the connection strip and shaded violet in every graph (ISSUE-DEC6.3-O207). A limit line is
+ * times it did not run itself are brown in the connection strip and shaded brown in every graph (ISSUE-DEC6.3-O207). A limit line is
  * dashed red, and the battery's green background marks charging. Opened from an event, the period is centred on the
  * event's time, marked by a dashed white line, and [onNow] returns to the period ending now (part 4). When wider than
  * tall the header, periods, notes and service stops form a side column beside the graphs, as in the Events list
@@ -110,7 +110,7 @@ fun GraphsOverlay(
                             modifier = Modifier.width(SIDE_COLUMN_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            OverlayHeader(title = title, color = MonitorBrown, onClose = onClose, fontSize = 18.sp)
+                            OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp)
                             ViewPeriod.entries.chunked(2).forEach { pair ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     pair.forEach { option ->
@@ -128,7 +128,7 @@ fun GraphsOverlay(
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        OverlayHeader(title = title, color = MonitorBrown, onClose = onClose, fontSize = 18.sp)
+                        OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp)
                         // Six periods: scrolls sideways where the phone is too narrow for them.
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -169,7 +169,7 @@ private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, Stri
             item(key = "section-${section.title}") {
                 Text(
                     section.title,
-                    color = MonitorBrown,
+                    color = MonitorPurple,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
@@ -198,7 +198,7 @@ private fun ServiceStopList(stops: List<ServiceStop>, timeText: (Long) -> String
 
 /**
  * The Monitor-to-Sensor connection (ISSUE-NOV25.22-O146): one bar, green where both were connected, red where not or
- * only partly, violet where the Monitor did not run (ISSUE-DEC6.3-O207), empty where not known; with the graphs' time
+ * only partly, brown where the Monitor did not run (ISSUE-DEC6.3-O207), empty where not known; with the graphs' time
  * ticks.
  */
 @Composable
@@ -527,8 +527,8 @@ private fun DrawScope.drawGraphLine(line: GraphLine, step: Float, y: (Float) -> 
 }
 
 internal fun toneColor(tone: GraphTone): Color = when (tone) {
-    GraphTone.MAIN -> MonitorBrown
-    GraphTone.SECOND -> Color(0xFF60A5FA) // light blue: gold is too close to the brown main line (ISSUE-NOV19.2-O123)
+    GraphTone.MAIN -> MonitorPurple
+    GraphTone.SECOND -> Color(0xFF60A5FA) // light blue: far from the purple main line (ISSUE-NOV19.2-O123)
     GraphTone.LIMIT -> Rose500
 }
 
@@ -565,7 +565,7 @@ private val TICK_LABEL_GAP = 8.dp
 private val BAND_COLOR = StatusGreen
 private val STOPPED_COLOR = Slate500
 
-/** The Monitor not running, the same violet in the strip and every graph (ISSUE-DEC6.3-O207); no line or band uses it. */
-internal val MONITOR_OFF_COLOR = GraphsViolet
+/** The Monitor not running, the same brown in the strip and every graph (ISSUE-DEC6.3-O207); no line or band uses it. */
+internal val MONITOR_OFF_COLOR = GraphsBrown
 private const val MAX_STOPS_LISTED = 3
 private const val DAY_MS = 24 * 3_600_000L
