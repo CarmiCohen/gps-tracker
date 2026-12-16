@@ -1,6 +1,6 @@
 package com.jd.app.monitor
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,11 +29,9 @@ const val VIEWED_DAYS_BAR_TAG = "viewed_days_bar"
 @Composable
 fun ViewedDaysBar(days: List<ViewedDay>, onAdd: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     Surface(modifier = modifier.testTag(VIEWED_DAYS_BAR_TAG), shape = RoundedCornerShape(8.dp), color = Color.White.copy(alpha = 0.92f), shadowElevation = 4.dp) {
-        Row(
-            modifier = Modifier.padding(start = 10.dp, end = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
+        // The days' line above the buttons: beside the map's left button column the bar is narrow, and on one line
+        // with the buttons "Viewing:" broke.
+        Column(modifier = Modifier.padding(start = 10.dp, end = 2.dp, top = 6.dp)) {
             Text(
                 text = buildAnnotatedString {
                     append("Viewing: ")
@@ -43,11 +41,12 @@ fun ViewedDaysBar(days: List<ViewedDay>, onAdd: () -> Unit, onClose: () -> Unit,
                     }
                 },
                 color = Color.DarkGray,
-                fontSize = 13.sp,
-                modifier = Modifier.weight(1f)
+                fontSize = 13.sp
             )
-            TextButton(onClick = onAdd) { Text("ADD", fontSize = 12.sp) }
-            TextButton(onClick = onClose) { Text("CLOSE", fontSize = 12.sp) }
+            Row(modifier = Modifier.align(Alignment.End)) {
+                TextButton(onClick = onAdd) { Text("ADD", fontSize = 12.sp) }
+                TextButton(onClick = onClose) { Text("CLOSE", fontSize = 12.sp) }
+            }
         }
     }
 }

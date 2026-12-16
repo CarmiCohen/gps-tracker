@@ -60,23 +60,22 @@ fun HomeRadiusEditor(
         color = Color.Black.copy(alpha = 0.85f),
         contentColor = Color.White
     ) {
+        // The title, the field and DONE each on a line of their own: beside the map's left button column the panel
+        // is narrow, and on one line they broke their words.
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "RADIUS: ${radiusMeters.roundToInt()} m",
-                    fontWeight = FontWeight.Bold,
-                    color = com.jd.core.ui.SensorGreen,
-                    fontSize = 13.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(onClick = onDone) { Text("DONE") }
-            }
+            Text(
+                "RADIUS: ${radiusMeters.roundToInt()} m",
+                fontWeight = FontWeight.Bold,
+                color = com.jd.core.ui.SensorGreen,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
                     singleLine = true,
-                    label = { Text("Metres from 0") },
+                    label = { Text("Metres") },
                     isError = parsed == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { store() }),
@@ -86,6 +85,7 @@ fun HomeRadiusEditor(
                 Spacer(Modifier.width(8.dp))
                 TextButton(onClick = store, enabled = parsed != null) { Text("SET") }
             }
+            TextButton(onClick = onDone, modifier = Modifier.align(Alignment.End)) { Text("DONE") }
         }
     }
 }

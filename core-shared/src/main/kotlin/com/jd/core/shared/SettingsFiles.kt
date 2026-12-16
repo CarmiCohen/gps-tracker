@@ -27,9 +27,16 @@ fun checkSettingsFile(format: String, version: Int, expected: String) {
     if (version > SETTINGS_FILE_VERSION) throw SettingsFileException("The file is from a newer app version; update the app first")
 }
 
-/** The suggested file name, such as `GPS-Monitor-settings-20261116-1530.json`. */
-fun settingsFileName(appName: String, nowMs: Long): String =
-    "GPS-$appName-settings-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date(nowMs))}.json"
+/** The settings files' folder inside GPS-Tracker, apart from the weekly trail folders (ISSUE-DEC16.6-O248). */
+const val SETTINGS_FOLDER = "Settings"
+
+/** The app letters of the settings file names: M for the Monitor, S for the Sensor. */
+const val MONITOR_SETTINGS_LETTER = "M"
+const val SENSOR_SETTINGS_LETTER = "S"
+
+/** The suggested file name, the app's letter and the time in the day files' style, such as `M-Dec15-1423.json`. */
+fun settingsFileName(appLetter: String, nowMs: Long): String =
+    "$appLetter-${SimpleDateFormat("MMMdd-HHmm", Locale.US).format(Date(nowMs))}.json"
 
 /**
  * The revision an imported setting gets: newer than the one stored here and the one in the file, so the peer takes it

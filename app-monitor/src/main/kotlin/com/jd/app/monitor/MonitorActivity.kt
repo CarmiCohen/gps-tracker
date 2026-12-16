@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jd.core.shared.SETTINGS_FOLDER
 import com.jd.core.ui.CappedFontScale
 import com.jd.core.ui.HudState
 import com.jd.core.ui.HudStatusBar
@@ -120,14 +121,14 @@ class MonitorActivity : ComponentActivity() {
                 }
                 val context = LocalContext.current
 
-                // The settings file (ISSUE-NOV10.8-O80) and the map's trail file (ISSUE-NOV17.7-O107) are saved straight
-                // to Download/GPS-Tracker (Nov19.3) by the one core-ui saver (SIMP-NOV19.3-S1).
-                val saveSettingsFile = com.jd.core.ui.rememberGpsTrackerSaver(SETTINGS_FILE_MIME_TYPE, viewModel::exportSettings)
+                // The settings file (ISSUE-NOV10.8-O80) is saved straight to Download/GPS-Tracker/Settings (ISSUE-DEC16.6-O248)
+                // and the map's trail file (ISSUE-NOV17.7-O107) to Download/GPS-Tracker, by the one core-ui saver (SIMP-NOV19.3-S1).
+                val saveSettingsFile = com.jd.core.ui.rememberGpsTrackerSaver(SETTINGS_FILE_MIME_TYPE, SETTINGS_FOLDER, viewModel::exportSettings)
                 val importLauncher = rememberLauncherForActivityResult(
-                    com.jd.core.ui.OpenInGpsTrackerFolder()
+                    com.jd.core.ui.OpenInGpsTrackerFolder(SETTINGS_FOLDER)
                 ) { uri -> uri?.let(viewModel::importSettings) }
                 val exportSettings: () -> Unit = { saveSettingsFile(viewModel.exportFileName()) }
-                val saveTrailsFile = com.jd.core.ui.rememberGpsTrackerSaver(SETTINGS_FILE_MIME_TYPE, viewModel::saveTrails)
+                val saveTrailsFile = com.jd.core.ui.rememberGpsTrackerSaver(SETTINGS_FILE_MIME_TYPE, onSaved = viewModel::saveTrails)
                 val loadTrailsLauncher = rememberLauncherForActivityResult(
                     com.jd.core.ui.OpenInGpsTrackerFolder()
                 ) { uri -> uri?.let(viewModel::loadTrails) }
@@ -277,6 +278,27 @@ private val MAP_PANEL_START =
 /** Bottom padding of the map's bottom panels while the buttons show: above the lower button rows. */
 private val MAP_PANEL_BOTTOM = MAP_LOWER_BUTTONS_BOTTOM +
     MAP_BUTTON_SIZE * MAP_BUTTON_LOWER_ROWS.size + MAP_BUTTON_GAP * (MAP_BUTTON_LOWER_ROWS.size - 1) + 8.dp
+
+/**
+ * A map bottom panel (HOME's and RADIUS' editors, the saved days bar) at its place: above the lower button rows and
+ * clear of the upper ones while the buttons show, else full width above the version name and the scale bar. Its font
+ * scale is capped like the buttons', so a large system font does not break its words.
+ */
+@Composable
+internal fun BoxScope.MapBottomPanel(
+    buttonsVisible: Boolean,
+    content: @Composable (Modifier) -> Unit
+) {
+    CappedFontScale {
+        content(
+            Modifier.align(Alignment.BottomCenter).padding(
+                start = if (buttonsVisible) MAP_PANEL_START else MAP_BUTTONS_START,
+                end = 8.dp,
+                bottom = if (buttonsVisible) MAP_PANEL_BOTTOM else MAP_LOWER_BUTTONS_BOTTOM
+            )
+        )
+    }
+}
 
 /** The geofence circle's alphas (0-255): a faint fill and a half-transparent edge (ISSUE-NOV17.7-O108; were 40 and 255). */
 internal const val FENCE_FILL_ALPHA = 20
@@ -963,13 +985,9 @@ fun MonitorScreen(
 
             if (isViewingDays) {
                 BackHandler(onBack = onCloseDayView)
-                ViewedDaysBar(
-                    days = viewedDays,
-                    onAdd = onViewDays,
-                    onClose = onCloseDayView,
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                        .padding(start = MAP_PANEL_START, end = 8.dp, bottom = if (isMapButtonsVisible) MAP_PANEL_BOTTOM else 32.dp)
-                )
+                MapBottomPanel(isMapButtonsVisible) { placement ->
+                    ViewedDaysBar(days = viewedDays, onAdd = onViewDays, onClose = onCloseDayView, modifier = placement)
+                }
             } else if (sensorPosition == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("Waiting for Telemetry...", color = Color.Gray, fontWeight = FontWeight.Medium)
@@ -1069,24 +1087,25 @@ fun MonitorScreen(
 
             if (isEditingHome) {
                 BackHandler { isEditingHome = false }
-                HomePointEditor(
-                    geofence = geofence,
-                    onRemovePoint = { pendingHomeRemoval = it },
-                    onDone = { isEditingHome = false },
-                    // Clear of the map buttons: the upper rows at the start edge, the lower rows at the bottom.
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                        .padding(start = MAP_PANEL_START, end = 8.dp, bottom = if (isMapButtonsVisible) MAP_PANEL_BOTTOM else 8.dp)
-                )
+                MapBottomPanel(isMapButtonsVisible) { placement ->
+                    HomePointEditor(
+                        geofence = geofence,
+                        onRemovePoint = { pendingHomeRemoval = it },
+                        onDone = { isEditingHome = false },
+                        modifier = placement
+                    )
+                }
             }
             if (isEditingRadius) {
                 BackHandler { isEditingRadius = false }
-                HomeRadiusEditor(
-                    radiusMeters = geofence.radiusMeters,
-                    onSetRadius = onSetGeofenceRadius,
-                    onDone = { isEditingRadius = false },
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                        .padding(start = MAP_PANEL_START, end = 8.dp, bottom = if (isMapButtonsVisible) MAP_PANEL_BOTTOM else 8.dp)
-                )
+                MapBottomPanel(isMapButtonsVisible) { placement ->
+                    HomeRadiusEditor(
+                        radiusMeters = geofence.radiusMeters,
+                        onSetRadius = onSetGeofenceRadius,
+                        onDone = { isEditingRadius = false },
+                        modifier = placement
+                    )
+                }
             }
         }
     }

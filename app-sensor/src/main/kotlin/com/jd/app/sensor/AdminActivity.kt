@@ -97,11 +97,11 @@ class AdminActivity : ComponentActivity() {
                 val context = LocalContext.current
                 var initialAutoStartTriggered by rememberSaveable { mutableStateOf(false) }
 
-                // The settings file (ISSUE-NOV10.8-O80) is saved straight to Download/GPS-Tracker (Nov19.3)
-                // by the one core-ui saver (SIMP-NOV19.3-S1).
-                val saveSettingsFile = com.jd.core.ui.rememberGpsTrackerSaver(SETTINGS_FILE_MIME_TYPE, viewModel::exportSettings)
+                // The settings file (ISSUE-NOV10.8-O80) is saved straight to Download/GPS-Tracker/Settings
+                // (ISSUE-DEC16.6-O248) by the one core-ui saver (SIMP-NOV19.3-S1).
+                val saveSettingsFile = com.jd.core.ui.rememberGpsTrackerSaver(SETTINGS_FILE_MIME_TYPE, com.jd.core.shared.SETTINGS_FOLDER, viewModel::exportSettings)
                 val importLauncher = rememberLauncherForActivityResult(
-                    com.jd.core.ui.OpenInGpsTrackerFolder()
+                    com.jd.core.ui.OpenInGpsTrackerFolder(com.jd.core.shared.SETTINGS_FOLDER)
                 ) { uri -> uri?.let(viewModel::importSettings) }
                 val exportSettings: () -> Unit = { saveSettingsFile(viewModel.exportFileName()) }
                 LaunchedEffect(Unit) {
@@ -621,7 +621,8 @@ fun SensorAdminConsole(
             ) {
                 // Every icon gets an equal share of the width beside the label, all of it tappable (Nov19.5, user request).
                 val share = Modifier.weight(1f)
-                com.jd.core.ui.MenuBarIcon(Icons.Default.Build, "Setup", com.jd.core.ui.MonitorPurple, { showSetupDialog = true }, share)
+                // The Setup wrench in each app's own color: green here, purple on the Monitor (ISSUE-DEC16.6-O249).
+                com.jd.core.ui.MenuBarIcon(Icons.Default.Build, "Setup", com.jd.core.ui.SensorGreen, { showSetupDialog = true }, share)
                 // One setup icon (ISSUE-NOV17.7-O109): the Settings screen opens from the Setup dialog's SETTINGS button.
                 com.jd.core.ui.MenuBarIcon(Icons.AutoMirrored.Filled.List, "Events", com.jd.core.ui.BrandGold, onEventsClick, share)
                 com.jd.core.ui.MenuBarIcon(Icons.Default.Info, "Info", com.jd.core.ui.InfoBlue, onInfoClick, share)

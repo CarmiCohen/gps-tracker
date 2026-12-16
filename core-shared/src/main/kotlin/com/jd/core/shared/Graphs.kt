@@ -385,6 +385,10 @@ val monitorGraphSection = GraphSectionSpec(
 /** Per-second samples and their point count, for a short period's [GraphPanelSpec.hasSeconds] panels (ISSUE-NOV30.1-O180). */
 data class GraphSeconds(val samples: List<GraphSample>, val count: Int)
 
+/**
+ * A section over [startMs]..[endMs]. With [seconds] (a short period) only its [GraphPanelSpec.hasSeconds] panels, a
+ * point a second: the others would show a single minute point there.
+ */
 fun graphSection(
     spec: GraphSectionSpec,
     samples: List<GraphSample>,
@@ -395,9 +399,11 @@ fun graphSection(
     seconds: GraphSeconds? = null
 ): GraphSection = GraphSection(
     spec.title,
-    spec.panels.map { panel ->
-        if (seconds != null && panel.hasSeconds) graphPanel(panel, seconds.samples, startMs, endMs, seconds.count, GRAPH_SECOND_INTERVAL_MS)
-        else graphPanel(panel, samples, startMs, endMs, count)
+    if (seconds != null) {
+        spec.panels.filter { it.hasSeconds }
+            .map { graphPanel(it, seconds.samples, startMs, endMs, seconds.count, GRAPH_SECOND_INTERVAL_MS) }
+    } else {
+        spec.panels.map { graphPanel(it, samples, startMs, endMs, count) }
     },
     stoppedSpans
 )
@@ -458,9 +464,11 @@ fun sensorGraphScreen(
     return GraphScreenState(
         startMs = startMs,
         endMs = endMs,
-        sections = sensorGraphSections().map { graphSection(it, samples, startMs, endMs, count, spans, seconds) },
-        sitting = sittingPanel(samples, startMs, endMs, count),
-        homeDistance = graphPanel(homeDistanceSpec, samples, startMs, endMs, count),
+        sections = sensorGraphSections().map { graphSection(it, samples, startMs, endMs, count, spans, seconds) }
+            .filter { it.panels.isNotEmpty() },
+        // The minute-only panels are left out of the short periods, as the sections' (ISSUE-DEC16.6-O247).
+        sitting = if (period.isShort) null else sittingPanel(samples, startMs, endMs, count),
+        homeDistance = if (period.isShort) null else graphPanel(homeDistanceSpec, samples, startMs, endMs, count),
         sensorStoppedSpans = spans,
         note = if (samples.isEmpty()) "No samples yet: the Sensor takes one a minute while its service runs" else null,
         focusMs = focusMs,
@@ -499,10 +507,12 @@ fun monitorGraphScreen(
     return GraphScreenState(
         startMs = startMs,
         endMs = endMs,
-        sections = sensorGraphSections("SENSOR - ").map { graphSection(it, sensorSamples, startMs, endMs, count, spans, seconds) } +
-            graphSection(monitorGraphSection, ownSamples, startMs, endMs, count),
-        sitting = sittingPanel(sensorSamples, startMs, endMs, count),
-        homeDistance = graphPanel(homeDistanceSpec, sensorSamples, startMs, endMs, count),
+        sections = (sensorGraphSections("SENSOR - ").map { graphSection(it, sensorSamples, startMs, endMs, count, spans, seconds) } +
+            graphSection(monitorGraphSection, ownSamples, startMs, endMs, count, seconds = seconds?.copy(samples = emptyList())))
+            .filter { it.panels.isNotEmpty() },
+        // The minute-only panels are left out of the short periods, as the sections' (ISSUE-DEC16.6-O247).
+        sitting = if (period.isShort) null else sittingPanel(sensorSamples, startMs, endMs, count),
+        homeDistance = if (period.isShort) null else graphPanel(homeDistanceSpec, sensorSamples, startMs, endMs, count),
         sensorStoppedSpans = spans,
         note = when {
             newestSensorMs == null -> "No Sensor samples yet: they are asked for while this screen is open and the Sensor is online"
@@ -511,7 +521,11 @@ fun monitorGraphScreen(
         },
         focusMs = focusMs,
         serviceStops = stops,
-        connectionStrip = if (monitorOffMs > 0) strip.copy(summary = "${strip.summary} · Monitor off ${durationText(monitorOffMs)}") else strip,
+        connectionStrip = when {
+            period.isShort -> null
+            monitorOffMs > 0 -> strip.copy(summary = "${strip.summary} · Monitor off ${durationText(monitorOffMs)}")
+            else -> strip
+        },
         monitorOffSpans = monitorOffSpans(monitorOff, startMs, endMs),
         monitorOffMs = monitorOffMs
     )

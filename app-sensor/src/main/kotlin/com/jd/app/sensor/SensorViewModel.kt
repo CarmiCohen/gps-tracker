@@ -66,7 +66,7 @@ class SensorViewModel @Inject constructor(
     val transferMessages: SharedFlow<String> = _transferMessages.asSharedFlow()
 
     /** The name the file picker suggests for an export. */
-    fun exportFileName(): String = settingsFileName("Sensor", System.currentTimeMillis())
+    fun exportFileName(): String = settingsFileName(com.jd.core.shared.SENSOR_SETTINGS_LETTER, System.currentTimeMillis())
 
     /**
      * [savedTo] is the shown path when the file went straight to the GPS-Tracker folder (Nov19.3). The event is a

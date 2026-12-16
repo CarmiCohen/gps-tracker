@@ -105,9 +105,12 @@ class MonitorSettingsFileTest {
     }
 
     @Test
-    fun theSuggestedNameCarriesAppAndTime() {
-        val name = settingsFileName("Monitor", 0L)
-        assertTrue(name, Regex("""GPS-Monitor-settings-\d{8}-\d{4}\.json""").matches(name))
+    fun theSuggestedNameCarriesAppLetterDayAndTime() {
+        val name = settingsFileName(com.jd.core.shared.MONITOR_SETTINGS_LETTER, 0L)
+        assertTrue(name, Regex("""M-[A-Z][a-z]{2}\d{2}-\d{4}\.json""").matches(name))
+        val dec15 = java.util.Calendar.getInstance().apply { set(2026, java.util.Calendar.DECEMBER, 15, 14, 23) }.timeInMillis
+        assertEquals("S-Dec15-1423.json", settingsFileName(com.jd.core.shared.SENSOR_SETTINGS_LETTER, dec15))
+        assertEquals("Settings", com.jd.core.shared.SETTINGS_FOLDER)
     }
 
     private fun assertRefused(json: String, message: String) {

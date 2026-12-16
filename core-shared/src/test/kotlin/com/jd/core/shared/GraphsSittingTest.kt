@@ -2,6 +2,7 @@ package com.jd.core.shared
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -209,11 +210,32 @@ class GraphsSittingTest {
             assertEquals(60, noise.size)
             assertEquals(listOf(47, 48, 49), noise.indices.filter { noise[it] == -20f })
             assertEquals(60, motion.panels.single { it.title == "Light" }.lines.first().points.size)
-            assertEquals("The other panels keep a point a minute", 1, motion.panels.single { it.title == "Vibration" }.lines.first().points.size)
         }
         val hour = sensorGraphScreen(minutes, ViewPeriod.HOUR, nowMs, secondSamples = seconds)
         assertEquals("Not in the longer periods", 60, hour.sections.first().panels.single { it.title == "Noise" }.lines.first().points.size)
         assertFalse(hour.sections.first().panels.single { it.title == "Noise" }.lines.first().points.dropLast(1).any { it != null })
+    }
+
+    @Test
+    fun `a short period shows only the panels with a point a second`() {
+        val minutes = listOf(GraphSample.of(nowMs, mapOf(GraphField.NOISE_DBFS to -20.0, GraphField.VIBRATION_G to 0.1)))
+        for (period in listOf(ViewPeriod.MINUTE, ViewPeriod.SIX_MINUTES)) {
+            for (screen in listOf(
+                sensorGraphScreen(minutes, period, nowMs),
+                monitorGraphScreen(minutes, minutes, period, nowMs)
+            )) {
+                val panels = screen.sections.flatMap { it.panels }.map { it.title }
+                assertEquals("$period", listOf("Noise", "Light"), panels)
+                assertNull(screen.sitting)
+                assertNull(screen.homeDistance)
+                assertNull(screen.connectionStrip)
+            }
+        }
+        val hour = monitorGraphScreen(minutes, minutes, ViewPeriod.HOUR, nowMs)
+        assertTrue("The longer periods keep every panel", hour.sections.flatMap { it.panels }.any { it.title == "Vibration" })
+        assertNotNull(hour.sitting)
+        assertNotNull(hour.homeDistance)
+        assertNotNull(hour.connectionStrip)
     }
 
     @Test

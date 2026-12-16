@@ -28,26 +28,35 @@ object GpsTrackerFolder {
 
     val canSaveDirectly: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
-    /** A new empty file named [displayName] in the folder, or null when it cannot be created (or before Android 10). */
-    fun createFile(context: Context, displayName: String, mimeType: String): Uri? {
+    /** The folder's path, or that of its [subfolder] (such as `Settings`, ISSUE-DEC16.6-O248). */
+    fun relativePath(subfolder: String? = null): String = if (subfolder == null) RELATIVE_PATH else "$RELATIVE_PATH/$subfolder"
+
+    /**
+     * A new empty file named [displayName] in the folder or its [subfolder] (created as needed), or null when it cannot
+     * be created (or before Android 10).
+     */
+    fun createFile(context: Context, displayName: String, mimeType: String, subfolder: String? = null): Uri? {
         if (!canSaveDirectly) return null
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
             put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, RELATIVE_PATH)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath(subfolder))
         }
         return runCatching {
             context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
         }.getOrNull()
     }
 
-    /** Where the open picker starts: the folder on the primary storage (a hint the picker may ignore if it does not exist yet). */
-    val initialUri: Uri = DocumentsContract.buildDocumentUri(
-        "com.android.externalstorage.documents", "primary:$RELATIVE_PATH"
+    /** Where a picker starts: the folder or its [subfolder] on the primary storage (a hint the picker may ignore if it does not exist yet). */
+    fun initialUri(subfolder: String? = null): Uri = DocumentsContract.buildDocumentUri(
+        "com.android.externalstorage.documents", "primary:${relativePath(subfolder)}"
     )
 
+    /** The folder's own start uri. */
+    val initialUri: Uri get() = initialUri(null)
+
     /** The shown path, for the "saved to" message. */
-    fun shownPath(displayName: String): String = "$RELATIVE_PATH/$displayName"
+    fun shownPath(displayName: String, subfolder: String? = null): String = "${relativePath(subfolder)}/$displayName"
 }
 
 /**
@@ -57,29 +66,33 @@ object GpsTrackerFolder {
  * no path (the picker shows the user where the file went). A cancelled picker calls nothing.
  */
 @Composable
-fun rememberGpsTrackerSaver(mimeType: String, onSaved: (uri: Uri, savedTo: String?) -> Unit): (displayName: String) -> Unit {
+fun rememberGpsTrackerSaver(
+    mimeType: String,
+    subfolder: String? = null,
+    onSaved: (uri: Uri, savedTo: String?) -> Unit
+): (displayName: String) -> Unit {
     val context = LocalContext.current
     val currentOnSaved by rememberUpdatedState(onSaved)
-    val pickerLauncher = rememberLauncherForActivityResult(CreateInGpsTrackerFolder(mimeType)) { uri ->
+    val pickerLauncher = rememberLauncherForActivityResult(CreateInGpsTrackerFolder(mimeType, subfolder)) { uri ->
         uri?.let { currentOnSaved(it, null) }
     }
-    return remember(context, mimeType, pickerLauncher) {
+    return remember(context, mimeType, subfolder, pickerLauncher) {
         { name ->
-            GpsTrackerFolder.createFile(context, name, mimeType)
-                ?.let { currentOnSaved(it, GpsTrackerFolder.shownPath(name)) }
+            GpsTrackerFolder.createFile(context, name, mimeType, subfolder)
+                ?.let { currentOnSaved(it, GpsTrackerFolder.shownPath(name, subfolder)) }
                 ?: pickerLauncher.launch(name)
         }
     }
 }
 
-/** The system open picker, starting in the GPS-Tracker folder. */
-class OpenInGpsTrackerFolder : ActivityResultContracts.OpenDocument() {
+/** The system open picker, starting in the GPS-Tracker folder or its [subfolder]. */
+class OpenInGpsTrackerFolder(private val subfolder: String? = null) : ActivityResultContracts.OpenDocument() {
     override fun createIntent(context: Context, input: Array<String>): Intent =
-        super.createIntent(context, input).putExtra(DocumentsContract.EXTRA_INITIAL_URI, GpsTrackerFolder.initialUri)
+        super.createIntent(context, input).putExtra(DocumentsContract.EXTRA_INITIAL_URI, GpsTrackerFolder.initialUri(subfolder))
 }
 
-/** The system save picker, starting in the GPS-Tracker folder (used only before Android 10). */
-class CreateInGpsTrackerFolder(mimeType: String) : ActivityResultContracts.CreateDocument(mimeType) {
+/** The system save picker, starting in the GPS-Tracker folder or its [subfolder] (used only before Android 10). */
+class CreateInGpsTrackerFolder(mimeType: String, private val subfolder: String? = null) : ActivityResultContracts.CreateDocument(mimeType) {
     override fun createIntent(context: Context, input: String): Intent =
-        super.createIntent(context, input).putExtra(DocumentsContract.EXTRA_INITIAL_URI, GpsTrackerFolder.initialUri)
+        super.createIntent(context, input).putExtra(DocumentsContract.EXTRA_INITIAL_URI, GpsTrackerFolder.initialUri(subfolder))
 }
