@@ -36,7 +36,7 @@ class SeatSpansTest {
     fun `what the seat holds is a main event, the rest details, and the text tells the seat`() {
         listOf(MotionLabel.SIT, MotionLabel.STAND_UP, MotionLabel.OBJECT_ON, MotionLabel.OBJECT_OFF)
             .forEach { assertEquals(it.name, EventLevel.INFO, SeatSpanEvent.level(it)) }
-        listOf(MotionLabel.KNOCK, MotionLabel.SHIFT, MotionLabel.EMPTY, MotionLabel.STILL_SEATED, MotionLabel.PHONE_HANDLED, MotionLabel.OTHER)
+        listOf(MotionLabel.KNOCK, MotionLabel.SHIFT, MotionLabel.EMPTY, MotionLabel.STILL_SEATED, MotionLabel.PHONE_HANDLED, MotionLabel.SEATED_MOVE, MotionLabel.CHAIR_MOVED)
             .forEach { assertEquals(it.name, EventLevel.DETAIL, SeatSpanEvent.level(it)) }
         val span = LiveSpan(MotionLabel.STAND_UP, 1_000, 3_400, 2.345, false)
         assertEquals("Seat decoder: stand up, 2.4 s, score +2.3; seat empty", SeatSpanEvent.message(span))
@@ -144,7 +144,7 @@ class SeatSpansTest {
     fun `a movement span and a short quiet span are kept whole`() {
         val store = SeatSpanStore(File(directory, "whole.jsonl"), clock = { 100_000L })
         val long = rowsUntil(66_000L)
-        store.add(StoredSeatSpan("M1", 90_000L, MotionLabel.OTHER, 3_000L, 63_000L, 0.8, true, long))
+        store.add(StoredSeatSpan("M1", 90_000L, MotionLabel.CHAIR_MOVED, 3_000L, 63_000L, 0.8, true, long))
         val short = rowsUntil(14_000L)
         store.add(StoredSeatSpan("Q2", 91_000L, MotionLabel.STILL_SEATED, 3_000L, 11_000L, 0.8, true, short))
         assertEquals(3_000L, store.find("M1")!!.startMs)

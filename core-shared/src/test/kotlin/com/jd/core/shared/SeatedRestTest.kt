@@ -56,7 +56,7 @@ class SeatedRestTest {
     fun `bags, knocks, other and examples without a movement found do not widen it`() {
         val rest = SeatedRest.of(
             null,
-            listOf(example(MotionLabel.OBJECT_ON, 9.0), example(MotionLabel.KNOCK, 9.0), example(MotionLabel.OTHER, 9.0), example(MotionLabel.SIT, 9.0, found = false))
+            listOf(example(MotionLabel.OBJECT_ON, 9.0), example(MotionLabel.KNOCK, 9.0), example(MotionLabel.SEATED_MOVE, 9.0), example(MotionLabel.SIT, 9.0, found = false))
         )
         assertEquals(SIT_PERIOD_NEW_REST_DEG, rest.leanLimitDegrees, 1e-9)
         assertNotNull(rest.judge(6.0, 0.0))

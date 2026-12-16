@@ -4,7 +4,8 @@ import com.jd.core.shared.MotionLabel.EMPTY
 import com.jd.core.shared.MotionLabel.KNOCK
 import com.jd.core.shared.MotionLabel.OBJECT_OFF
 import com.jd.core.shared.MotionLabel.OBJECT_ON
-import com.jd.core.shared.MotionLabel.OTHER
+import com.jd.core.shared.MotionLabel.CHAIR_MOVED
+import com.jd.core.shared.MotionLabel.SEATED_MOVE
 import com.jd.core.shared.MotionLabel.SHIFT
 import com.jd.core.shared.MotionLabel.SIT
 import com.jd.core.shared.MotionLabel.STAND_UP
@@ -54,14 +55,14 @@ object DryRunTakes {
 
     fun rollTake(name: String, seed: Long, strengths: List<Double>): MotionRecording {
         val synth = MotionSynth(seed).rest(60, EMPTY)
-        strengths.forEach { synth.move(OTHER, roll(it)).rest(90, EMPTY) }
+        strengths.forEach { synth.move(CHAIR_MOVED, roll(it)).rest(90, EMPTY) }
         return synth.recording(name)
     }
 
-    /** Sit, swivel half round and roll the chair while seated (the same movement as an empty roll: OTHER, the seat stays occupied), stand up. */
+    /** Sit, swivel half round and roll the chair while seated (the same movement as an empty roll, the seat staying occupied), stand up. */
     fun wheelTake(name: String, seed: Long, sit: Double, moves: List<Double>, stand: Double): MotionRecording {
         val synth = MotionSynth(seed).rest(50, EMPTY).moveAt(SIT, sit).rest(80, STILL_SEATED)
-        moves.forEach { synth.move(OTHER, roll(it)).rest(80, STILL_SEATED) }
+        moves.forEach { synth.move(SEATED_MOVE, roll(it)).rest(80, STILL_SEATED) }
         return synth.moveAt(STAND_UP, stand).rest(50, EMPTY).recording(name)
     }
 

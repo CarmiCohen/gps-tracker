@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $action = 'com.jd.app.sensor.DEMO_RECORD'
 $pkg = 'com.jd.app.sensor'
-$labels = @('SIT', 'STAND_UP', 'SHIFT', 'STILL_SEATED', 'EMPTY', 'KNOCK', 'PHONE_HANDLED', 'OBJECT_ON', 'OBJECT_OFF', 'OTHER')
+$labels = @('SIT', 'STAND_UP', 'SHIFT', 'STILL_SEATED', 'EMPTY', 'KNOCK', 'PHONE_HANDLED', 'OBJECT_ON', 'OBJECT_OFF', 'SEATED_MOVE', 'CHAIR_MOVED')
 
 function Normalize([string]$text) { return ($text -replace '\s', '').ToUpper() }
 function Get-Unknown([string]$sequence) {

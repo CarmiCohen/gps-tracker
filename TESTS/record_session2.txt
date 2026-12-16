@@ -8,11 +8,11 @@
 .\TESTS\record_demo.ps1 -Name D01 -Expect "EMPTY,OBJECT_ON,EMPTY,OBJECT_OFF,EMPTY"
 .\TESTS\record_demo.ps1 -Name D02 -Expect "EMPTY,OBJECT_ON,EMPTY,OBJECT_OFF,EMPTY"
 # R01, R02: the empty chair rolled about 1 m, about 9 s later turned half round.
-.\TESTS\record_demo.ps1 -Name R01 -Expect "EMPTY,OTHER,EMPTY,OTHER,EMPTY"
-.\TESTS\record_demo.ps1 -Name R02 -Expect "EMPTY,OTHER,EMPTY,OTHER,EMPTY"
-# W01, W02: sit, swivel half round while seated, about 8 s later roll about 1 m while seated (feet pushing), stand up. The chair moved is OTHER, as when empty; the seat stays occupied, not a stand-up.
-.\TESTS\record_demo.ps1 -Name W01 -Expect "EMPTY,SIT,STILL_SEATED,OTHER,STILL_SEATED,OTHER,STILL_SEATED,STAND_UP,EMPTY"
-.\TESTS\record_demo.ps1 -Name W02 -Expect "EMPTY,SIT,STILL_SEATED,OTHER,STILL_SEATED,OTHER,STILL_SEATED,STAND_UP,EMPTY"
+.\TESTS\record_demo.ps1 -Name R01 -Expect "EMPTY,CHAIR_MOVED,EMPTY,CHAIR_MOVED,EMPTY"
+.\TESTS\record_demo.ps1 -Name R02 -Expect "EMPTY,CHAIR_MOVED,EMPTY,CHAIR_MOVED,EMPTY"
+# W01, W02: sit, swivel half round while seated, about 8 s later roll about 1 m while seated (feet pushing), stand up. The chair moved with its sitter is SEATED_MOVE; the seat stays occupied, not a stand-up.
+.\TESTS\record_demo.ps1 -Name W01 -Expect "EMPTY,SIT,STILL_SEATED,SEATED_MOVE,STILL_SEATED,SEATED_MOVE,STILL_SEATED,STAND_UP,EMPTY"
+.\TESTS\record_demo.ps1 -Name W02 -Expect "EMPTY,SIT,STILL_SEATED,SEATED_MOVE,STILL_SEATED,SEATED_MOVE,STILL_SEATED,STAND_UP,EMPTY"
 # L01 sit and stay still about 40 s (press Enter while still seated); L02 the empty chair about 45 s, nobody near it.
 .\TESTS\record_demo.ps1 -Name L01 -Expect "EMPTY,SIT,STILL_SEATED"
 .\TESTS\record_demo.ps1 -Name L02 -Expect "EMPTY"

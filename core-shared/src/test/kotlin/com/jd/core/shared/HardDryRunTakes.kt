@@ -4,7 +4,7 @@ import com.jd.core.shared.MotionLabel.EMPTY
 import com.jd.core.shared.MotionLabel.KNOCK
 import com.jd.core.shared.MotionLabel.OBJECT_OFF
 import com.jd.core.shared.MotionLabel.OBJECT_ON
-import com.jd.core.shared.MotionLabel.OTHER
+import com.jd.core.shared.MotionLabel.CHAIR_MOVED
 import com.jd.core.shared.MotionLabel.SHIFT
 import com.jd.core.shared.MotionLabel.SIT
 import com.jd.core.shared.MotionLabel.STAND_UP
@@ -105,7 +105,7 @@ object HardDryRunTakes {
 
     private fun rollTake(seat: Seat, name: String, seed: Long, strengths: List<Double>): MotionRecording {
         val take = Take(seed, seat).rest(60, EMPTY)
-        strengths.forEach { take.move(OTHER, it, DryRunTakes.roll(1.0)).rest(90, EMPTY) }
+        strengths.forEach { take.move(CHAIR_MOVED, it, DryRunTakes.roll(1.0)).rest(90, EMPTY) }
         return take.recording(name)
     }
 

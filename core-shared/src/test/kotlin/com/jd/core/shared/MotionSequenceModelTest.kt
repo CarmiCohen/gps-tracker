@@ -89,6 +89,10 @@ class MotionSequenceModelTest {
         assertEquals(false, SeatOccupancy.before(SIT))
         assertEquals(true, SeatOccupancy.before(STAND_UP))
         assertNull(SeatOccupancy.before(MotionLabel.KNOCK))
+        assertEquals(true, SeatOccupancy.before(MotionLabel.SEATED_MOVE))
+        assertEquals(false, SeatOccupancy.before(MotionLabel.CHAIR_MOVED))
+        assertTrue(SeatOccupancy.after(MotionLabel.SEATED_MOVE, occupied = true))
+        assertFalse(SeatOccupancy.after(MotionLabel.CHAIR_MOVED, occupied = false))
     }
 
     @Test

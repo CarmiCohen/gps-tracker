@@ -19,7 +19,7 @@ object SeatTeach {
     /** Movements: snapped to the nearest active stretch within [SNAP_MS] of the tap. */
     val MOVEMENTS = listOf(
         MotionLabel.SIT, MotionLabel.STAND_UP, MotionLabel.SHIFT, MotionLabel.KNOCK,
-        MotionLabel.OBJECT_ON, MotionLabel.OBJECT_OFF, MotionLabel.OTHER
+        MotionLabel.OBJECT_ON, MotionLabel.OBJECT_OFF, MotionLabel.SEATED_MOVE, MotionLabel.CHAIR_MOVED
     )
 
     /** States: the quiet rows up to [QUIET_MS] before the tap. Handling the phone is left out: it moves the phone. */
@@ -63,7 +63,8 @@ object SeatTeach {
         MotionLabel.KNOCK -> "Knock or bump"
         MotionLabel.OBJECT_ON -> "Bag on the seat"
         MotionLabel.OBJECT_OFF -> "Bag off the seat"
-        MotionLabel.OTHER -> "Other movement"
+        MotionLabel.SEATED_MOVE -> "Swivel or roll while seated"
+        MotionLabel.CHAIR_MOVED -> "Empty chair moved"
         MotionLabel.EMPTY -> "Seat empty now"
         MotionLabel.STILL_SEATED -> "Sitting still now"
         MotionLabel.PHONE_HANDLED -> "Phone handled"

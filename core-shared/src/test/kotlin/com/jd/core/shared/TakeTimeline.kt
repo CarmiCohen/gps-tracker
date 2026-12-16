@@ -25,7 +25,7 @@ object TakeTimeline {
         MotionLabel.SIT to "#2e7d32", MotionLabel.STAND_UP to "#c62828", MotionLabel.SHIFT to "#f9a825",
         MotionLabel.STILL_SEATED to "#a5d6a7", MotionLabel.EMPTY to "#e0e0e0", MotionLabel.KNOCK to "#6a1b9a",
         MotionLabel.PHONE_HANDLED to "#0277bd", MotionLabel.OBJECT_ON to "#8d6e63", MotionLabel.OBJECT_OFF to "#d7ccc8",
-        MotionLabel.OTHER to "#ff7043"
+        MotionLabel.SEATED_MOVE to "#ff7043", MotionLabel.CHAIR_MOVED to "#26a69a"
     )
 
     /**

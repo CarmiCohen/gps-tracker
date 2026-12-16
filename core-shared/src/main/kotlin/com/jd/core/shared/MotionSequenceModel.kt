@@ -119,8 +119,8 @@ class SeatModel(
  */
 object SeatOccupancy {
     fun allowed(label: MotionLabel, occupied: Boolean): Boolean = when (label) {
-        MotionLabel.EMPTY, MotionLabel.SIT -> !occupied
-        MotionLabel.STILL_SEATED, MotionLabel.SHIFT, MotionLabel.STAND_UP -> occupied
+        MotionLabel.EMPTY, MotionLabel.SIT, MotionLabel.CHAIR_MOVED -> !occupied
+        MotionLabel.STILL_SEATED, MotionLabel.SHIFT, MotionLabel.STAND_UP, MotionLabel.SEATED_MOVE -> occupied
         else -> true
     }
 

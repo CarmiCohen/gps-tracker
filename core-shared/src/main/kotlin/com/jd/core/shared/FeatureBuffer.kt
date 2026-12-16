@@ -9,8 +9,10 @@ import kotlin.math.sqrt
 /**
  * The fixed labels for annotated demonstrations (ISSUE-DEC1.6-O188); the car adds its own later.
  * `OBJECT_ON` and `OBJECT_OFF`: a bag or the like put on or taken off the seat, which may look like a sit or a stand-up.
+ * `SEATED_MOVE`: the chair swivelled or rolled with its sitter (the seat stays occupied); `CHAIR_MOVED`: the empty chair
+ * moved (it stays empty). Two labels, not one, so a stand-up is weighed only against seated moves (O188).
  */
-enum class MotionLabel { SIT, STAND_UP, SHIFT, STILL_SEATED, EMPTY, KNOCK, PHONE_HANDLED, OBJECT_ON, OBJECT_OFF, OTHER }
+enum class MotionLabel { SIT, STAND_UP, SHIFT, STILL_SEATED, EMPTY, KNOCK, PHONE_HANDLED, OBJECT_ON, OBJECT_OFF, SEATED_MOVE, CHAIR_MOVED }
 
 /** A unit vector in the phone's frame (ISSUE-DEC1.6-O188). */
 data class Direction(val x: Double, val y: Double, val z: Double) {
