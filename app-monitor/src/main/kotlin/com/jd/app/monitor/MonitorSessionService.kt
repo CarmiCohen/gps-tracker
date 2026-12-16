@@ -147,7 +147,7 @@ class MonitorSessionService : Service() {
             // The relay saw two phones join as the followed Sensor (ISSUE-DEC15.4-O243).
             launch {
                 signalingClient.duplicateSensorFlow.filter { isFollowedSensorNotice(it, targetId) }.collect { notice ->
-                    announceDuplicateSensorChange(this@MonitorSessionService, eventLog, duplicateSensor.state.apply(notice))
+                    duplicateSensor.take(this@MonitorSessionService, eventLog, notice)
                 }
             }
 

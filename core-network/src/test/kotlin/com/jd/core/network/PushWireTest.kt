@@ -1,5 +1,6 @@
 package com.jd.core.network
 
+import com.jd.core.shared.DuplicateSensorNotice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -31,11 +32,19 @@ class PushWireTest {
         assertTrue(setup is PushMessage.Setup)
         assertEquals(3L, (setup as PushMessage.Setup).report.behaviourRevision)
         assertEquals("T", setup.trackerId)
+
+        // ISSUE-DEC15.6-O244: the relay's two-Sensors notice, as relay registry.js duplicatePush writes it.
+        val duplicate = PushWire.decode(mapOf(PushWire.DUPLICATE_KEY to """{"type":"duplicate_sensor","id":"T","phones":2,"ts":5}"""))
+        assertEquals(PushMessage.Duplicate(DuplicateSensorNotice("T", 2)), duplicate)
+        assertEquals("T", duplicate!!.trackerId)
+        val ended = PushWire.decode(mapOf(PushWire.DUPLICATE_KEY to """{"type":"duplicate_sensor","id":"T","phones":1,"ts":6}"""))
+        assertEquals(PushMessage.Duplicate(DuplicateSensorNotice("T", 1)), ended)
     }
 
     @Test
     fun testTheKeysAreTheRelays() {
-        // relay index.js writes data: { row }, { notice } and { setup }; a rename there must show here.
+        // relay index.js writes data: { row }, { notice }, { setup } and { duplicate }; a rename there must show here.
+        assertEquals("duplicate", PushWire.DUPLICATE_KEY)
         assertEquals("row", PushWire.ROW_KEY)
         assertEquals("notice", PushWire.NOTICE_KEY)
         assertEquals("setup", PushWire.SETUP_KEY)
@@ -48,6 +57,9 @@ class PushWireTest {
         assertNull("a row that is not JSON", PushWire.decode(mapOf(PushWire.ROW_KEY to "not a row")))
         assertNull("another notice type", PushWire.decode(mapOf(PushWire.NOTICE_KEY to """{"type":"other","id":"T","lastTs":1}""")))
         assertNull("a malformed setup report", PushWire.decode(mapOf(PushWire.SETUP_KEY to """{"type":"sensor_setup","id":"T"}""")))
+        assertNull("a two-Sensors notice that is not JSON", PushWire.decode(mapOf(PushWire.DUPLICATE_KEY to "not JSON")))
+        assertNull("another type under the duplicate key", PushWire.decode(mapOf(PushWire.DUPLICATE_KEY to """{"type":"other","id":"T","phones":2}""")))
+        assertNull("a two-Sensors notice without a count", PushWire.decode(mapOf(PushWire.DUPLICATE_KEY to """{"type":"duplicate_sensor","id":"T"}""")))
     }
 
     @Test

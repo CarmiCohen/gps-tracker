@@ -27,6 +27,20 @@ const val DUPLICATE_SENSOR_NOTIFICATION_ID = 2003
 @Singleton
 class DuplicateSensorWarning @Inject constructor() {
     val state = DuplicateSensorState()
+
+    /**
+     * Takes the relay's [notice], by the relay link or by push (ISSUE-DEC15.6-O244): the same notice by both roads is
+     * announced once. When no warning is shown afterwards the notification goes too, also without a change, as after a
+     * restarted process that no longer knows it posted one.
+     */
+    fun take(context: Context, eventLog: EventRecorder, notice: DuplicateSensorNotice): DuplicateSensorChange {
+        val change = state.apply(notice)
+        announceDuplicateSensorChange(context, eventLog, change)
+        if (change == DuplicateSensorChange.None && state.shown.value == null) {
+            NotificationManagerCompat.from(context).cancel(DUPLICATE_SENSOR_NOTIFICATION_ID)
+        }
+        return change
+    }
 }
 
 /**

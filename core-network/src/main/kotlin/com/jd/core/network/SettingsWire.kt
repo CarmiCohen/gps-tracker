@@ -67,6 +67,12 @@ internal object DuplicateSensorWire {
         val phones = data.optInt("phones", -1).takeIf { it >= 0 } ?: return null
         return com.jd.core.shared.DuplicateSensorNotice(id, phones)
     }
+
+    /** The pushed copy of the notice (ISSUE-DEC15.6-O244); null unless it is a readable `duplicate_sensor`. */
+    fun decodeText(text: String): com.jd.core.shared.DuplicateSensorNotice? {
+        val data = runCatching { JSONObject(text) }.getOrNull() ?: return null
+        return if (data.optString("type") == TYPE) decode(data) else null
+    }
 }
 
 /**

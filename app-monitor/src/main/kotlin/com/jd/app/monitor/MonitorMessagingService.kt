@@ -8,6 +8,7 @@ import com.jd.core.network.PushMessage
 import com.jd.core.network.PushWire
 import com.jd.core.network.SignalingClient
 import com.jd.core.network.isPairedTracker
+import com.jd.core.shared.EventLog
 import com.jd.core.shared.SystemLogger
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
@@ -21,6 +22,8 @@ import javax.inject.Inject
  * the only place that raises alarms; a push that finds the session dead starts it.
  * The Sensor's changed phone setup report comes at normal priority and goes to [SensorSetupReports], which notifies
  * a new warning without the session (ISSUE-NOV10.8-O86, the O83 warnings).
+ * The relay's two-Sensors notice goes to [DuplicateSensorWarning], the session's own path, so a Monitor whose app is
+ * closed is warned too; a warning starts the session, which then follows its end over the relay (ISSUE-DEC15.6-O244).
  * [PushWire] reads every push, and one pairing check comes before the dispatch (SIMP-NOV18.12-S1).
  */
 @AndroidEntryPoint
@@ -30,6 +33,8 @@ class MonitorMessagingService : FirebaseMessagingService() {
     @Inject lateinit var identityManager: ForensicIdentityManager
     @Inject lateinit var pushedRows: PushedRows
     @Inject lateinit var setupReports: SensorSetupReports
+    @Inject lateinit var duplicateSensor: DuplicateSensorWarning
+    @Inject lateinit var eventLog: EventLog
 
     override fun onNewToken(token: String) {
         signalingClient.registerPushToken(token)
@@ -49,9 +54,10 @@ class MonitorMessagingService : FirebaseMessagingService() {
             return
         }
         when (message) {
-            is PushMessage.Setup -> {
-                runBlocking { setupReports.take(message.report, "push") }
-                return
+            is PushMessage.Setup -> runBlocking { setupReports.take(message.report, "push") }
+            is PushMessage.Duplicate -> {
+                val change = duplicateSensor.take(this, eventLog, message.notice)
+                SystemLogger.i("Push", "Two-Sensors notice of '${message.trackerId}' (${message.notice.phones} phones) by push: $change")
             }
             is PushMessage.Row -> {
                 pushedRows.offer(message.row, nowMs)
@@ -62,6 +68,7 @@ class MonitorMessagingService : FirebaseMessagingService() {
                 SystemLogger.i("Push", silenceArrivalLine(message.silence, isHighPriority))
             }
         }
+        if (!pushStartsSession(message)) return
 
         // Android lets a high-priority push start a foreground service from the background; one that it delivered
         // at normal priority may not, and then the row is raised only if the session is already running.
@@ -79,4 +86,15 @@ private val PushMessage.kind: String
         is PushMessage.Row -> "row"
         is PushMessage.Silence -> "silence notice"
         is PushMessage.Setup -> "setup report"
+        is PushMessage.Duplicate -> "two-Sensors notice"
     }
+
+/**
+ * Whether [message] starts the Monitor's session: an alarm row, a silence notice and a two-Sensors warning do; a setup
+ * report is notified without it, and a two-Sensors end only removes the notification (ISSUE-DEC15.6-O244).
+ */
+fun pushStartsSession(message: PushMessage): Boolean = when (message) {
+    is PushMessage.Row, is PushMessage.Silence -> true
+    is PushMessage.Setup -> false
+    is PushMessage.Duplicate -> message.notice.isDuplicate
+}

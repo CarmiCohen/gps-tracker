@@ -1,0 +1,71 @@
+package com.jd.app.monitor
+
+import android.app.NotificationManager
+import android.content.Context
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.jd.core.shared.DuplicateSensorChange
+import com.jd.core.shared.DuplicateSensorNotice
+import com.jd.core.shared.EventLevel
+import com.jd.core.shared.EventRecorder
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * ISSUE-DEC15.6-O244: on the device, the Monitor takes the two-Sensors notice by the relay link or by push through one
+ * path: the same notice by both roads posts once, the end removes it, and a restarted process told the end removes the
+ * notification it no longer knows it posted. Needs the notification permission
+ * (`adb shell pm grant com.jd.app.monitor android.permission.POST_NOTIFICATIONS`).
+ */
+@RunWith(AndroidJUnit4::class)
+class DuplicateSensorNoticeDeviceTest {
+
+    private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val notifications = context.getSystemService(NotificationManager::class.java)
+    private val events = mutableListOf<EventLevel>()
+    private val eventLog = object : EventRecorder {
+        override fun record(level: EventLevel, message: String, kind: String?, atMs: Long?): String {
+            events += level
+            return events.size.toString()
+        }
+    }
+
+    private fun shown() = notifications.activeNotifications.singleOrNull { it.id == DUPLICATE_SENSOR_NOTIFICATION_ID }
+
+    @Before
+    fun setUp() = createMonitorNotificationChannels(context)
+
+    @After
+    fun tearDown() = notifications.cancel(DUPLICATE_SENSOR_NOTIFICATION_ID)
+
+    @Test
+    fun theSameNoticeByBothRoadsIsPostedOnceAndItsEndRemovesIt() {
+        val warning = DuplicateSensorWarning()
+        assertEquals(DuplicateSensorChange.Raised(DuplicateSensorNotice("T", 2)), warning.take(context, eventLog, DuplicateSensorNotice("T", 2)))
+        val posted = shown()
+        assertNotNull(posted)
+        assertEquals(MonitorApp.DUPLICATE_CHANNEL_ID, posted!!.notification.channelId)
+
+        assertEquals("the other road", DuplicateSensorChange.None, warning.take(context, eventLog, DuplicateSensorNotice("T", 2)))
+        assertEquals("not posted again", posted.postTime, shown()!!.postTime)
+
+        assertEquals(DuplicateSensorChange.Cleared("T"), warning.take(context, eventLog, DuplicateSensorNotice("T", 1)))
+        assertNull(shown())
+        assertEquals(listOf(EventLevel.WARNING, EventLevel.INFO), events)
+    }
+
+    @Test
+    fun aRestartedProcessToldTheEndRemovesTheNotification() {
+        DuplicateSensorWarning().take(context, eventLog, DuplicateSensorNotice("T", 2))
+        assertNotNull(shown())
+        val restarted = DuplicateSensorWarning() // Its state knows of no warning.
+        assertEquals(DuplicateSensorChange.None, restarted.take(context, eventLog, DuplicateSensorNotice("T", 1)))
+        assertNull(shown())
+        assertEquals("no end event without a known warning", listOf(EventLevel.WARNING), events)
+    }
+}

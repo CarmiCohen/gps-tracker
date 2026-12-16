@@ -81,9 +81,6 @@ User request 2026-12-13. The barometer has no graph: today it shows only as the 
 ## Open Gaps
 The sit limits (O155, O163 learning, O173) stay below as sub-sections of O188 (Work Queue).
 
-### ISSUE-DEC15.6-O244 (Low) - Two-Sensors warning limits
-The warning of O243 (Dec15.5, Dec15.6) travels over the relay link only: a Monitor whose app is closed learns it at its next session's join, not by push. The Sensor's heads-up notification and banner have no automated test (no Robolectric in the app tests); checked live on the A15 and the S21FE (Dec15.6).
-
 ### ISSUE-DEC7.2-O145 (Low) - Daily trail archive limits
 Without a picked folder, or when writing fails (folder deleted, access revoked; one `Trail archive failed` warning per new problem), thinning and the cap still delete rows, so those rows are lost as before. Rows removed by the map's CLEAR are not archived (by design). Today's rows are written only after midnight, unless the 100,000-row cap cuts into them first. The writer (`TrailArchiver`, SAF) has no automated test: it needs a folder the user grants; checked by hand on the A15 (Dec7.2).
 
