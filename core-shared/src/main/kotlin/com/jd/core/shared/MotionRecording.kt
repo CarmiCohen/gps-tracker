@@ -30,7 +30,8 @@ object FeatureCsv {
                 }
                 columns == 0 -> {
                     columns = when (line) {
-                        FeatureBuffer.CSV_COLUMNS -> 12
+                        FeatureBuffer.CSV_COLUMNS -> 15
+                        FeatureBuffer.CSV_COLUMNS_NO_MAGNETIC -> 12
                         FeatureBuffer.CSV_COLUMNS_NO_VIBRATION -> 11
                         FeatureBuffer.CSV_COLUMNS_NO_DOWN -> 8
                         else -> throw IllegalArgumentException("$name: unexpected column line '$line'")
@@ -56,6 +57,7 @@ object FeatureCsv {
         fun number(i: Int) = cells[i].trim().toDouble()
         fun optional(i: Int) = cells.getOrNull(i)?.trim()?.takeIf { it.isNotEmpty() }?.toDouble()
         val dx = optional(8); val dy = optional(9); val dz = optional(10)
+        val mx = optional(12); val my = optional(13); val mz = optional(14)
         return FeatureSample(
             timeMs = cells[0].trim().toLong(),
             verticalMean = number(1),
@@ -66,7 +68,8 @@ object FeatureCsv {
             tiltDegrees = number(6),
             pressureHPa = optional(7),
             down = if (dx != null && dy != null && dz != null) Direction.of(dx, dy, dz) else null,
-            vibration = optional(11)
+            vibration = optional(11),
+            magnetic = if (mx != null && my != null && mz != null) FieldVector(mx, my, mz) else null
         )
     }
 }
@@ -89,7 +92,13 @@ object MotionRowFeatures {
     const val STRONGEST_VERTICAL = 8
     /** How far the seat settled along the seat's learned lean axis ([settleLean]). */
     const val SETTLE_LEAN = 9
-    const val SIZE = 10
+    /** The movement's shape: its strongest 3 rows' share of its energy² ([concentration]). */
+    const val CONCENTRATION = 10
+    /** The movement's shape: the path gravity's direction travelled over it ([tiltPath]). */
+    const val TILT_PATH = 11
+    /** How far the seat's heading turned over the movement the row belongs to ([settleHeading]). */
+    const val SETTLE_HEADING = 12
+    const val SIZE = 13
     const val PERIOD_MS = 100L
     /** The settled seat before and after a movement: up to 3 s of the quiet rows on each side. */
     const val SETTLE_ROWS = 30
@@ -115,7 +124,7 @@ object MotionRowFeatures {
         (Math.round((afterMs - beforeMs).toDouble() / periodMs) - 1).toInt().coerceAtLeast(0)
 
     /**
-     * The rows to scale: [base] plus the per-movement columns [SETTLE_PRESSURE] to [SETTLE_LEAN]; the movements they
+     * The rows to scale: [base] plus the per-movement columns [SETTLE_PRESSURE] to [SETTLE_HEADING]; the movements they
      * are measured around are judged against [calm] ([MotionSegmenter.split]); [leanAxis]: the seat's ([LeanAxis]).
      */
     fun raw(samples: List<FeatureSample?>, calm: SeatCalm? = null, leanAxis: Direction? = null): List<DoubleArray?> {
@@ -125,8 +134,80 @@ object MotionRowFeatures {
         val shift = settleShift(samples, segments)
         val strongest = strongestVertical(samples, segments)
         val lean = settleLean(samples, segments, leanAxis)
-        return base.mapIndexed { i, r -> r?.let { it + doubleArrayOf(pressure[i], shift[i], strongest[i], lean[i]) } }
+        val concentration = shape(samples, segments, ::concentration)
+        val path = shape(samples, segments, ::tiltPath)
+        val heading = perMovement(samples, segments, ::settleHeading)
+        return base.mapIndexed { i, r ->
+            r?.let { it + doubleArrayOf(pressure[i], shift[i], strongest[i], lean[i], concentration[i], path[i], heading[i]) }
+        }
     }
+
+    /**
+     * Degrees the seat's heading turned from the quiet rows before a movement to those after it (0 to 180): a turn about
+     * the vertical (a swivel, a turned chair), which gravity's direction cannot show. Each side's heading is a compass's:
+     * the field across gravity measured from the phone's axis most across gravity, so a lean of the seat barely counts.
+     * NaN (not measured) when a side lacks the field: a take without a magnetometer says nothing of the turn, and a 0 would
+     * teach every label that it never turns; 0 when a side has no rows or lacks gravity's direction.
+     */
+    internal fun settleHeading(before: List<FeatureSample>, after: List<FeatureSample>): Double {
+        if ((before + after).any { it.magnetic == null }) return Double.NaN
+        val down = sideDown(before) ?: return 0.0
+        val axis = listOf(Direction(1.0, 0.0, 0.0), Direction(0.0, 1.0, 0.0), Direction(0.0, 0.0, 1.0))
+            .minBy { abs(it.x * down.x + it.y * down.y + it.z * down.z) }
+        val b = heading(before, axis) ?: return 0.0
+        val a = heading(after, axis) ?: return 0.0
+        val turn = abs(a - b) % 360.0
+        return if (turn > 180.0) 360.0 - turn else turn
+    }
+
+    private fun sideDown(rows: List<FeatureSample>): Direction? =
+        if (rows.isEmpty() || rows.any { it.down == null }) null else Direction.mean(rows.map { it.down!! })
+
+    /** Degrees from [axis] to the rows' mean field, both across their mean gravity direction, about it; null without both. */
+    private fun heading(rows: List<FeatureSample>, axis: Direction): Double? {
+        if (rows.any { it.magnetic == null }) return null
+        val d = sideDown(rows) ?: return null
+        val h = across(rows.sumOf { it.magnetic!!.x }, rows.sumOf { it.magnetic!!.y }, rows.sumOf { it.magnetic!!.z }, d) ?: return null
+        val r = across(axis.x, axis.y, axis.z, d) ?: return null
+        val cross = doubleArrayOf(r[1] * h[2] - r[2] * h[1], r[2] * h[0] - r[0] * h[2], r[0] * h[1] - r[1] * h[0])
+        val sin = cross[0] * d.x + cross[1] * d.y + cross[2] * d.z
+        val cos = r[0] * h[0] + r[1] * h[1] + r[2] * h[2]
+        return Math.toDegrees(kotlin.math.atan2(sin, cos))
+    }
+
+    /** The vector with its part along [d] removed; null when nothing is left. */
+    private fun across(x: Double, y: Double, z: Double, d: Direction): DoubleArray? {
+        val along = x * d.x + y * d.y + z * d.z
+        val v = doubleArrayOf(x - along * d.x, y - along * d.y, z - along * d.z)
+        return if (v.all { it == 0.0 }) null else v
+    }
+
+    /** Each active stretch's rows get [measure] of its rows (missing ones left out); quiet rows 0. */
+    private fun shape(samples: List<FeatureSample?>, segments: List<MotionSegment>, measure: (List<FeatureSample>) -> Double): DoubleArray {
+        val values = DoubleArray(samples.size)
+        segments.forEach { seg ->
+            if (!seg.active) return@forEach
+            val rows = samples.subList(seg.startRow, seg.endRow).filterNotNull()
+            if (rows.isEmpty()) return@forEach
+            val value = measure(rows)
+            for (r in seg.startRow until seg.endRow) values[r] = value
+        }
+        return values
+    }
+
+    /** Rows whose share of a movement's energy² [concentration] weighs: a knock's lies in a few, a sit's or a roll's is spread. */
+    const val CONCENTRATION_ROWS = 3
+
+    /** The strongest [CONCENTRATION_ROWS] consecutive rows' share of the movement's energy², 1 for a movement as short. */
+    internal fun concentration(rows: List<FeatureSample>): Double {
+        val e = rows.map { it.energy * it.energy }
+        val total = e.sum()
+        if (e.size <= CONCENTRATION_ROWS || total <= 0.0) return 1.0
+        return (0..e.size - CONCENTRATION_ROWS).maxOf { s -> (s until s + CONCENTRATION_ROWS).sumOf { e[it] } } / total
+    }
+
+    /** Degrees gravity's direction travelled over the movement, row to row: a swivel or a roll wobbles the seat long. */
+    internal fun tiltPath(rows: List<FeatureSample>): Double = rows.zipWithNext { a, b -> tiltStep(b, a) }.sum()
 
     /**
      * Per row, m/s²: for each active stretch the row mean along gravity of largest size, with its sign (up positive);
@@ -306,7 +387,7 @@ class SeatScale(val median: DoubleArray, val spread: DoubleArray) {
             val spread = DoubleArray(size)
             for (d in 0 until size) {
                 if (d in NOISE_UNITS) { median[d] = 0.0; spread[d] = 1.0; continue }
-                val values = raw.map { it[d] }
+                val values = raw.map { it[d] }.filter { !it.isNaN() } // NaN: not measured (a missing sensor).
                 median[d] = median(values)
                 spread[d] = robustSpread(values, median[d])
             }

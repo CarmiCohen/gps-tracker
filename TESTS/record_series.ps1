@@ -18,7 +18,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $action = 'com.jd.app.sensor.DEMO_RECORD'
 $pkg = 'com.jd.app.sensor'
-$minSensorCode = 295  # Dec8.14: each row carries gravity's direction
+$minSensorCode = 338  # Dec16.3: each row carries the magnetic field; since Dec8.14 gravity's direction
 
 $names = @($First..($First + $Count - 1) | ForEach-Object { '{0}{1:D2}' -f $Prefix, $_ })
 if ($First + $Count - 1 -gt 99) { throw "-First plus -Count goes past ${Prefix}99." }

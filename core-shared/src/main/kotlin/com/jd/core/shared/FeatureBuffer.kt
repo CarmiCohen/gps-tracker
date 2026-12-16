@@ -30,6 +30,9 @@ data class Direction(val x: Double, val y: Double, val z: Double) {
     }
 }
 
+/** The magnetic field in the phone's frame, µT (ISSUE-DEC1.6-O188). */
+data class FieldVector(val x: Double, val y: Double, val z: Double)
+
 /**
  * One period's motion features in the gravity frame (ISSUE-DEC1.6-O188).
  * Vertical is the deviation along gravity (signed, up positive), horizontal the size across it, both m/s².
@@ -38,6 +41,8 @@ data class Direction(val x: Double, val y: Double, val z: Double) {
  * [vibration] (ISSUE-DEC9.7-O227): the spread of the samples around the row's own mean, m/s²: with the accelerometer at
  * about 50 Hz the band from about 5 to 25 Hz (vibration carried by the building or the ground), while the row's mean is
  * the band below (body movement); energy² = |mean|² + vibration². Null in takes recorded before Dec9.7.
+ * [magnetic]: the last magnetometer reading, so a swivel shows as a turned heading, which gravity cannot see; null on a
+ * phone without one and in takes recorded before Dec16.3.
  */
 data class FeatureSample(
     val timeMs: Long,
@@ -49,7 +54,8 @@ data class FeatureSample(
     val tiltDegrees: Double,
     val pressureHPa: Double?,
     val down: Direction? = null,
-    val vibration: Double? = null
+    val vibration: Double? = null,
+    val magnetic: FieldVector? = null
 )
 
 /**
@@ -70,6 +76,7 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
     private var gravitySum = DoubleArray(3)
     private var referenceGravity: DoubleArray? = null
     private var pressure: Double? = null
+    private var magnetic: FieldVector? = null
     private var dropped = 0
 
     /** One accelerometer sample with the current gravity estimate; ignored before gravity is known. */
@@ -95,6 +102,9 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
 
     @Synchronized
     fun onPressure(hPa: Double) { pressure = hPa }
+
+    @Synchronized
+    fun onMagnetic(x: Double, y: Double, z: Double) { magnetic = FieldVector(x, y, z) }
 
     /** Empties the buffer; the next row sets the tilt reference. */
     @Synchronized
@@ -139,7 +149,8 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
                 tiltDegrees = angleDegrees(reference, mean),
                 pressureHPa = pressure,
                 down = Direction.of(mean[0], mean[1], mean[2]),
-                vibration = vibration()
+                vibration = vibration(),
+                magnetic = magnetic
             )
             rows.addLast(row)
             onRow?.invoke(row)
@@ -168,7 +179,9 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
         const val CSV_COLUMNS_NO_DOWN = "time_ms,vertical_mean,vertical_peak,horizontal_mean,horizontal_peak,energy,tilt_deg,pressure_hpa"
         /** Takes recorded before Dec9.7: no vibration per row. */
         const val CSV_COLUMNS_NO_VIBRATION = "$CSV_COLUMNS_NO_DOWN,down_x,down_y,down_z"
-        const val CSV_COLUMNS = "$CSV_COLUMNS_NO_VIBRATION,vibration"
+        /** Takes recorded before Dec16.3: no magnetic field per row. */
+        const val CSV_COLUMNS_NO_MAGNETIC = "$CSV_COLUMNS_NO_VIBRATION,vibration"
+        const val CSV_COLUMNS = "$CSV_COLUMNS_NO_MAGNETIC,mag_x,mag_y,mag_z"
 
         /** `#`-prefixed header lines (key=value), then the column line, then one row per sample. */
         fun toCsv(samples: List<FeatureSample>, header: Map<String, String>): String = buildString {
@@ -183,6 +196,8 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
                 val d = s.down
                 listOf(d?.x, d?.y, d?.z).forEach { v -> append(',').append(v?.let { String.format(Locale.US, "%.6f", it) } ?: "") }
                 append(',').append(s.vibration?.let { String.format(Locale.US, "%.4f", it) } ?: "")
+                val m = s.magnetic
+                listOf(m?.x, m?.y, m?.z).forEach { v -> append(',').append(v?.let { String.format(Locale.US, "%.3f", it) } ?: "") }
                 append('\n')
             }
         }

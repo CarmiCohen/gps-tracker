@@ -15,10 +15,11 @@ object SeatModelFile {
      * ([MotionRowFeatures.tiltStep]); 4: the takes' calm ([SeatCalmReference]); 5: the settled pressure change
      * ([MotionRowFeatures.SETTLE_PRESSURE]) in place of the pressure step between rows, so an older file is misread;
      * 6: the signed per-movement columns ([MotionRowFeatures.STRONGEST_VERTICAL], [MotionRowFeatures.SETTLE_LEAN]) and
-     * the seat's lean axis.
+     * the seat's lean axis; 7: the movement's shape ([MotionRowFeatures.CONCENTRATION], [MotionRowFeatures.TILT_PATH])
+     * and the settled heading ([MotionRowFeatures.SETTLE_HEADING]).
      */
-    const val VERSION = 6
-    const val OLDEST_VERSION = 6
+    const val VERSION = 7
+    const val OLDEST_VERSION = 7
 
     @Serializable private class Gaussian(val mean: List<Double>, val variance: List<Double>)
     @Serializable private class Label(val label: String, val states: List<Gaussian>, val stay: List<Double>)

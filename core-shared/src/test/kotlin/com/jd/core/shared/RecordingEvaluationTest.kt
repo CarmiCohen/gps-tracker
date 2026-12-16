@@ -44,9 +44,9 @@ class RecordingEvaluationTest {
         // The minimum is a Sensor with the live decoder (Dec8.9, version code 290) or later.
         val min = Regex("minSensorCode = (\\d+)").find(script)!!.groupValues[1].toInt()
         assertTrue("minimum at least Dec8.9", min >= 290)
-        // Seat model version 6 (Dec15.0, code 328): an older Sensor refuses the evaluation's model.
-        assertEquals(6, SeatModelFile.VERSION)
-        assertTrue("minimum reads model version 6", min >= 328)
+        // Seat model version 7 (Dec16.3, code 338): an older Sensor refuses the evaluation's model.
+        assertEquals(7, SeatModelFile.VERSION)
+        assertTrue("minimum reads model version 7", min >= 338)
         assertTrue("push checked", script.indexOf("\$LASTEXITCODE", push) > push)
     }
 

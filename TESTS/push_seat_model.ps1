@@ -26,7 +26,7 @@ $takes = @(Get-ChildItem -LiteralPath $recordings -Filter '*.csv' -File |
     Where-Object { Select-String -LiteralPath $_.FullName -Pattern '^#\s*annotation=\s*\S' -Quiet })
 
 # Preflight: the right phone on adb with a Sensor that has the live decoder.
-$minSensorCode = 328  # Dec15.0: seat model version 6 (the signed per-movement columns and the lean axis, O188)
+$minSensorCode = 338  # Dec16.3: seat model version 7 (the movement's shape); before it Dec15.0's version 6 (the signed per-movement columns and the lean axis, O188)
 $state = & { $ErrorActionPreference = 'Continue'; (adb -s $Serial get-state 2>$null | Out-String).Trim() }
 if ($state -ne 'device') { throw "Phone $Serial is not on adb ($(if ($state) { $state } else { 'not found' })); connect it and allow USB debugging." }
 $dump = adb -s $Serial shell dumpsys package $pkg 2>&1 | Out-String

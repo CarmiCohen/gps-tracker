@@ -77,9 +77,28 @@ class FeatureBufferTest {
         val lines = csv.trimEnd().lines()
         assertEquals("# phone=A15", lines[0])
         assertEquals(FeatureBuffer.CSV_COLUMNS, lines[1])
-        assertEquals("100,1.0000,2.0000,0.5000,0.7500,2.5000,10.0000,,,,,", lines[2])
+        assertEquals("100,1.0000,2.0000,0.5000,0.7500,2.5000,10.0000,,,,,,,,", lines[2])
         val withDown = FeatureBuffer.toCsv(listOf(sample.copy(down = Direction(0.0, 0.6, 0.8), vibration = 0.25)), emptyMap()).trimEnd().lines()
-        assertEquals("100,1.0000,2.0000,0.5000,0.7500,2.5000,10.0000,,0.000000,0.600000,0.800000,0.2500", withDown[1])
+        assertEquals("100,1.0000,2.0000,0.5000,0.7500,2.5000,10.0000,,0.000000,0.600000,0.800000,0.2500,,,", withDown[1])
+    }
+
+    /** ISSUE-DEC1.6-O188: each row carries the last magnetometer reading, written and read back; absent in older takes. */
+    @Test
+    fun `the magnetic field is carried into the rows and read back from the csv`() {
+        val buffer = FeatureBuffer(periodMs = 100)
+        feed(buffer, 0, 110)
+        buffer.onMagnetic(12.5, -30.25, 18.0)
+        feed(buffer, 110, 210)
+        val rows = buffer.snapshot()
+        assertNull("no reading yet", rows[0].magnetic)
+        assertEquals(FieldVector(12.5, -30.25, 18.0), rows[1].magnetic)
+        val read = FeatureCsv.parse("t", FeatureBuffer.toCsv(rows, emptyMap())).samples
+        assertNull(read[0].magnetic)
+        assertEquals(FieldVector(12.5, -30.25, 18.0), read[1].magnetic)
+        val older = FeatureBuffer.CSV_COLUMNS_NO_MAGNETIC + "\n100,1.0,2.0,0.5,0.75,2.5,10.0,,0.0,0.6,0.8,0.25\n"
+        val old = FeatureCsv.parse("old", older).samples.single()
+        assertNull(old.magnetic)
+        assertEquals(0.25, old.vibration!!, 1e-9)
     }
 
     // ISSUE-DEC9.7-O227: the row's vibration band, the spread inside the row around its own mean.

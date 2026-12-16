@@ -124,6 +124,13 @@ tasks.register<JavaExec>("probeMovementDirection") {
     args(rootProject.file("RECORDINGS").absolutePath)
 }
 
+// ISSUE-DEC1.6-O188: which measures of a movement's own shape tell the still confused labels apart, an offline probe of RECORDINGS/.
+tasks.register<JavaExec>("probeMovementShape") {
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.jd.core.shared.MovementShapeProbeKt")
+    args(rootProject.file("RECORDINGS").absolutePath)
+}
+
 // ISSUE-DEC9.7-O227: the per-hour summary of the Sensor's background log, run by TESTS/pull_background.ps1.
 tasks.register<JavaExec>("summarizeBackground") {
     classpath = sourceSets.test.get().runtimeClasspath

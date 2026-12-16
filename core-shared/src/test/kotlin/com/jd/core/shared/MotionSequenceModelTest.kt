@@ -39,6 +39,30 @@ class MotionSequenceModelTest {
         assertTrue(drop(many) > 50.0)
     }
 
+    /**
+     * A column a take does not have (NaN: no magnetometer on that phone or version) is left out, not learned as 0: the
+     * states fit it from the rows that have it, a state none of whose rows has it takes the prior's, and a row without it
+     * is judged on its other columns by every state alike.
+     */
+    @Test
+    fun `a column a row does not have is left out of fitting and judging`() {
+        val nan = Double.NaN
+        val g = RowGaussian.fit(listOf(doubleArrayOf(1.0, 10.0), doubleArrayOf(3.0, nan), doubleArrayOf(2.0, 20.0)))!!
+        assertEquals(2.0, g.mean[0], 1e-12)
+        assertEquals("only the rows that have it", 15.0, g.mean[1], 1e-12)
+        assertEquals(25.0, g.variance[1], 1e-12)
+        val prior = RowGaussian(doubleArrayOf(0.0, 7.0), doubleArrayOf(1.0, 4.0))
+        val unseen = RowGaussian.fit(listOf(doubleArrayOf(1.0, nan), doubleArrayOf(3.0, nan)), prior)!!
+        assertEquals(7.0, unseen.mean[1], 0.0)
+        assertEquals(4.0, unseen.variance[1], 0.0)
+        val one = RowGaussian(doubleArrayOf(0.0, 0.0), doubleArrayOf(1.0, 1.0))
+        assertEquals("judged on the column it has", RowGaussian(doubleArrayOf(0.0), doubleArrayOf(1.0)).logDensity(doubleArrayOf(0.5)),
+            one.logDensity(doubleArrayOf(0.5, nan)), 1e-12)
+        val scale = SeatScale.fit(listOf(doubleArrayOf(1.0, nan), doubleArrayOf(3.0, 4.0), doubleArrayOf(2.0, 6.0)))
+        assertEquals("the scale from the values measured", 5.0, scale.median[1], 1e-12)
+        assertTrue(scale.apply(listOf(doubleArrayOf(2.0, nan)))[0]!![1].isNaN())
+    }
+
     @Test
     fun `a pause in sensor delivery keeps the timeline and joins nothing`() {
         val take = DryRunTakes.sitTake("A01", 301, 1.0, 1.0)

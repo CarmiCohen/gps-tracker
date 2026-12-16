@@ -916,12 +916,14 @@ class SensorService : Service(), SensorEventListener {
 
     /**
      * The accelerometer runs at about 50 Hz (`SENSOR_DELAY_GAME`), which the lift integration needs; the barometer, where
-     * there is one, at the normal rate. Events arrive on their own thread, not the main one.
+     * there is one, at the normal rate. The magnetometer, where there is one, feeds the seat's rows a swivel's heading
+     * (ISSUE-DEC1.6-O188). Events arrive on their own thread, not the main one.
      */
     private fun registerSensors() {
         val accel = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         val gravity = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
         val pressure = sensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE)
+        val magnetic = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
         hasGravitySensor = gravity != null
         hasBarometer = pressure != null
         val handler = Handler(HandlerThread("MotionSensors").also { it.start(); motionThread = it }.looper)
@@ -929,6 +931,7 @@ class SensorService : Service(), SensorEventListener {
         accel?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME, handler) }
         gravity?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME, handler) }
         pressure?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL, handler) }
+        magnetic?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME, handler) }
         ownVibrationWatch = OwnVibrationWatch(this) { isOwn ->
             motionSentinel.isOwnVibrationActive = isOwn
             acousticMonitor.isOwnSoundActive = isOwn
@@ -943,7 +946,7 @@ class SensorService : Service(), SensorEventListener {
         serviceStatus.setMotion(MotionState(isRunning = accel != null, hasBarometer = hasBarometer))
         SystemLogger.i(
             "Motion",
-            "Accelerometer: ${accel != null}, gravity sensor: $hasGravitySensor, barometer: $hasBarometer. Tilt, lift and sit arm after ${MOTION_ARM_AFTER_STILL_MS / 1000} s of rest"
+            "Accelerometer: ${accel != null}, gravity sensor: $hasGravitySensor, barometer: $hasBarometer, magnetometer: ${magnetic != null}. Tilt, lift and sit arm after ${MOTION_ARM_AFTER_STILL_MS / 1000} s of rest"
         )
     }
 
@@ -1029,6 +1032,11 @@ class SensorService : Service(), SensorEventListener {
                 featureBuffer.onPressure(event.values[0].toDouble())
                 sensorSeat.onPressure(event.values[0].toDouble())
                 motionSentinel.onPressure(event.values[0].toDouble(), eventMs)?.let(::onMotionAlert)
+            }
+            Sensor.TYPE_MAGNETIC_FIELD -> {
+                val (x, y, z) = Triple(event.values[0].toDouble(), event.values[1].toDouble(), event.values[2].toDouble())
+                featureBuffer.onMagnetic(x, y, z)
+                sensorSeat.onMagnetic(x, y, z)
             }
         }
     }

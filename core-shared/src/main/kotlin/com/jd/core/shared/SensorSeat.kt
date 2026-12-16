@@ -94,6 +94,8 @@ class SensorSeat(
 
     fun onPressure(hPa: Double) = features.onPressure(hPa)
 
+    fun onMagnetic(x: Double, y: Double, z: Double) = features.onMagnetic(x, y, z)
+
     /** Each live row (motion sensor thread); the tests feed recorded rows here. */
     internal fun onRow(row: FeatureSample) {
         positionWatch?.let { watch -> watch.onRow(row)?.let { onPositionChange(it, watch.limitDegrees) } }

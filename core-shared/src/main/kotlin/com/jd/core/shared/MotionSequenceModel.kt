@@ -4,15 +4,19 @@ import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.ln
 
-/** Diagonal Gaussian over scaled rows (ISSUE-DEC1.6-O188). */
+/**
+ * Diagonal Gaussian over scaled rows (ISSUE-DEC1.6-O188). A NaN value is a column the row does not have (a take from a
+ * phone or a version without that sensor): left out of the density for every state alike, so the states stay comparable.
+ */
 class RowGaussian(val mean: DoubleArray, val variance: DoubleArray) {
-    private val norm = -0.5 * variance.sumOf { ln(2 * PI * it) }
+    private val norms = DoubleArray(variance.size) { -0.5 * ln(2 * PI * variance[it]) }
 
     fun logDensity(x: DoubleArray): Double {
-        var s = norm
+        var s = 0.0
         for (i in mean.indices) {
+            if (x[i].isNaN()) continue
             val d = x[i] - mean[i]
-            s -= 0.5 * d * d / variance[i]
+            s += norms[i] - 0.5 * d * d / variance[i]
         }
         return s
     }
@@ -27,12 +31,22 @@ class RowGaussian(val mean: DoubleArray, val variance: DoubleArray) {
          */
         fun floor(d: Int) = if (d in SeatScale.NOISE_UNITS) 1.0 else VARIANCE_FLOOR
 
-        fun fit(rows: List<DoubleArray>): RowGaussian? {
+        /**
+         * Per column over the rows that have it (not NaN); a column none of them has takes [prior]'s, so a state never
+         * shown a sensor's values judges them as the seat's background does (mean 0, variance 1 without a prior).
+         */
+        fun fit(rows: List<DoubleArray>, prior: RowGaussian? = null): RowGaussian? {
             if (rows.isEmpty()) return null
             val size = rows[0].size
-            val mean = DoubleArray(size) { d -> rows.sumOf { it[d] } / rows.size }
-            val variance = DoubleArray(size) { d ->
-                (rows.sumOf { (it[d] - mean[d]) * (it[d] - mean[d]) } / rows.size).coerceAtLeast(floor(d))
+            val mean = DoubleArray(size); val variance = DoubleArray(size)
+            for (d in 0 until size) {
+                var n = 0; var sum = 0.0
+                rows.forEach { if (!it[d].isNaN()) { n++; sum += it[d] } }
+                if (n == 0) { mean[d] = prior?.mean?.get(d) ?: 0.0; variance[d] = prior?.variance?.get(d) ?: 1.0; continue }
+                mean[d] = sum / n
+                var square = 0.0
+                rows.forEach { if (!it[d].isNaN()) square += (it[d] - mean[d]) * (it[d] - mean[d]) }
+                variance[d] = (square / n).coerceAtLeast(floor(d))
             }
             return RowGaussian(mean, variance)
         }
@@ -371,7 +385,7 @@ object SequenceTrainer {
         val prior = signedPrior(raw, obs)
 
         val initial = initialModels(usable, grids, obs, background)
-        var model = SeatModel(scale, background, if (startCodes == null) initial else reestimate(initial, obs, startCodes, prior), leanAxis = leanAxis)
+        var model = SeatModel(scale, background, if (startCodes == null) initial else reestimate(initial, obs, startCodes, prior, background), leanAxis = leanAxis)
         var previous: List<IntArray?>? = startCodes
         var iterations = 0
         while (iterations < MAX_ITERATIONS) {
@@ -380,7 +394,7 @@ object SequenceTrainer {
             val codes = alignments.map { a -> a?.let { stateCodes(it, uniformWithinSpans = iterations == 1 && startCodes == null) } }
             if (previous != null && codes.indices.all { codes[it] contentEqualsNullable previous[it] }) break
             previous = codes
-            model = SeatModel(scale, background, reestimate(model.labels, obs, codes, prior), leanAxis = leanAxis)
+            model = SeatModel(scale, background, reestimate(model.labels, obs, codes, prior, background), leanAxis = leanAxis)
         }
         val aligned = usable.map { AlignedRecording(it, model.align(it.samples, it.annotation)) }
         val result = TrainingResult(SeatModel(scale, background, model.labels, SeatCalmReference.fromGrids(grids), leanAxis), aligned, iterations)
@@ -401,8 +415,8 @@ object SequenceTrainer {
                 if (seg.active) { activeRows += rows; activeLengths += span.size } else { quietRows += rows; quietLengths += span.size }
             }
         }
-        val active = RowGaussian.fit(activeRows) ?: background
-        val quiet = RowGaussian.fit(quietRows) ?: background
+        val active = RowGaussian.fit(activeRows, background) ?: background
+        val quiet = RowGaussian.fit(quietRows, background) ?: background
         val activeMean = activeLengths.average().takeIf { !it.isNaN() } ?: MOVEMENT_STATES.toDouble()
         val quietMean = quietLengths.average().takeIf { !it.isNaN() } ?: 10.0
         return recordings.flatMap { it.annotation }.distinct().associateWith { label ->
@@ -470,9 +484,9 @@ object SequenceTrainer {
         return RowGaussian(mean, variance)
     }
 
-    /** A missing row counts for a state's duration, not for its Gaussian. */
+    /** A missing row counts for a state's duration, not for its Gaussian; a column no row of a state has, [background]'s. */
     private fun reestimate(
-        old: Map<MotionLabel, LabelModel>, obs: List<List<DoubleArray?>>, codes: List<IntArray?>, prior: DoubleArray
+        old: Map<MotionLabel, LabelModel>, obs: List<List<DoubleArray?>>, codes: List<IntArray?>, prior: DoubleArray, background: RowGaussian
     ): Map<MotionLabel, LabelModel> =
         old.mapValues { (label, model) ->
             val states = model.states.indices.map { s ->
@@ -486,7 +500,7 @@ object SequenceTrainer {
                         if (t == 0 || c[t - 1] != code) visits++
                     }
                 }
-                val fitted = RowGaussian.fit(rows)
+                val fitted = RowGaussian.fit(rows, background)
                 val gaussian = when {
                     fitted == null -> model.states[s]
                     label in QUIET_LABELS || visits == 0 -> fitted

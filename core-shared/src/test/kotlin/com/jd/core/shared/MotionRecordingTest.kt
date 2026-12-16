@@ -177,6 +177,77 @@ class MotionRecordingTest {
         assertArrayEquals(doubleArrayOf(0.0, 1.2, 1.2, 1.2, 0.0, -2.0, -2.0, 0.0), MotionRowFeatures.strongestVertical(rows, segments), 0.0)
     }
 
+    /** The movement's shape: a knock's energy lies in a few rows, a sit's or a roll's is spread over many. */
+    @Test
+    fun `a knock's energy is concentrated, a long movement's spread`() {
+        fun row(e: Double) = FeatureSample(0L, 0.0, 0.0, 0.0, 0.0, e, 0.0, null)
+        val knock = listOf(0.1, 3.0, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1).map(::row)
+        val spread = List(10) { row(1.0) }
+        assertTrue(MotionRowFeatures.concentration(knock) > 0.95)
+        assertEquals(0.3, MotionRowFeatures.concentration(spread), 1e-9)
+        assertEquals("as short as the window", 1.0, MotionRowFeatures.concentration(spread.take(MotionRowFeatures.CONCENTRATION_ROWS)), 0.0)
+        // A stronger knock of the same shape: the same value (a share, no global limit).
+        assertEquals(MotionRowFeatures.concentration(knock), MotionRowFeatures.concentration(knock.map { it.copy(energy = 5 * it.energy) }), 1e-12)
+    }
+
+    /** A swivel or a roll wobbles the seat back and forth: a long path, though the seat may settle where it was. */
+    @Test
+    fun `the tilt path sums the wobble, the settled change does not`() {
+        val wobble = listOf(0.0, 1.0, 0.0, 1.0, 0.0).map { tilted(it) }
+        assertEquals(4.0, MotionRowFeatures.tiltPath(wobble), 0.01)
+        assertEquals(0.0, MotionRowFeatures.tiltPath(wobble.take(1)), 0.0)
+    }
+
+    /**
+     * The phone on its long edge (gravity along its x axis), the earth's field 30 µT across gravity and 35 µT along it; a
+     * swivel by [yawDeg] turns the part across gravity about it; [leanDeg] tilts the phone about its z axis, which turns
+     * gravity and the field alike.
+     */
+    private fun edgeRow(yawDeg: Double, leanDeg: Double = 0.0, magnetic: Boolean = true): FeatureSample {
+        val y = Math.toRadians(yawDeg); val l = Math.toRadians(leanDeg)
+        fun lean(v: DoubleArray) = doubleArrayOf(v[0] * cos(l) - v[1] * sin(l), v[0] * sin(l) + v[1] * cos(l), v[2])
+        val d = lean(doubleArrayOf(1.0, 0.0, 0.0))
+        val m = lean(doubleArrayOf(35.0, 30 * cos(y), 30 * sin(y)))
+        return FeatureSample(0L, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, Direction.of(d[0], d[1], d[2]),
+            magnetic = if (magnetic) FieldVector(m[0], m[1], m[2]) else null)
+    }
+
+    /** A swivel turns the seat's heading, which gravity's direction cannot show; a lean of the seat barely does. */
+    @Test
+    fun `the settled heading is the swivel's turn about gravity, not the seat's lean`() {
+        assertEquals(40.0, MotionRowFeatures.settleHeading(List(5) { edgeRow(0.0) }, List(5) { edgeRow(40.0) }), 1e-6)
+        assertEquals("either way", 40.0, MotionRowFeatures.settleHeading(List(5) { edgeRow(10.0) }, List(5) { edgeRow(-30.0) }), 1e-6)
+        assertEquals("across north", 20.0, MotionRowFeatures.settleHeading(List(5) { edgeRow(170.0) }, List(5) { edgeRow(-170.0) }), 1e-6)
+        assertEquals("a 3 deg lean", 0.0, MotionRowFeatures.settleHeading(List(5) { edgeRow(0.0) }, List(5) { edgeRow(0.0, leanDeg = 3.0) }), 0.5)
+        assertTrue("no magnetometer: not measured", MotionRowFeatures.settleHeading(List(5) { edgeRow(0.0, magnetic = false) }, List(5) { edgeRow(40.0) }).isNaN())
+        assertEquals("no rows on a side", 0.0, MotionRowFeatures.settleHeading(emptyList(), List(5) { edgeRow(40.0) }), 0.0)
+    }
+
+    @Test
+    fun `each movement's rows carry its settled heading, quiet rows 0`() {
+        val rows = List(10) { edgeRow(0.0) } + List(3) { edgeRow(15.0 * it) } + List(10) { edgeRow(45.0) }
+        val raw = MotionRowFeatures.raw(rows.mapIndexed { i, s -> s.copy(timeMs = i * 100L, energy = if (i in 10..12) 5.0 else 0.01 * (i % 3)) })
+        assertEquals(45.0, raw[11]!![MotionRowFeatures.SETTLE_HEADING], 1e-6)
+        assertEquals(0.0, raw[3]!![MotionRowFeatures.SETTLE_HEADING], 0.0)
+        assertEquals(0.0, raw[20]!![MotionRowFeatures.SETTLE_HEADING], 0.0)
+    }
+
+    @Test
+    fun `each movement's rows carry its shape, quiet rows 0`() {
+        val samples = MotionSynth(3).rest(30).move(MotionLabel.KNOCK).rest(30).move(MotionLabel.SIT).rest(30).samples
+        val grid = MotionRowFeatures.grid(samples)
+        val raw = MotionRowFeatures.raw(grid)
+        val segments = MotionSegmenter.split(grid)
+        assertTrue(segments.count { it.active } >= 2)
+        segments.forEach { seg ->
+            val c = (seg.startRow until seg.endRow).map { raw[it]!![MotionRowFeatures.CONCENTRATION] }.distinct()
+            val p = (seg.startRow until seg.endRow).map { raw[it]!![MotionRowFeatures.TILT_PATH] }.distinct()
+            assertEquals("one value per stretch", 1, c.size)
+            assertEquals(1, p.size)
+            if (!seg.active) { assertEquals(0.0, c[0], 0.0); assertEquals(0.0, p[0], 0.0) } else assertTrue(c[0] > 0.0)
+        }
+    }
+
     private fun tilted(deg: Double, aroundDeg: Double = 0.0): FeatureSample {
         val a = Math.toRadians(deg); val b = Math.toRadians(aroundDeg)
         return FeatureSample(0L, 0.0, 0.0, 0.0, 0.0, 0.0, deg, null, Direction.of(Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a)))
