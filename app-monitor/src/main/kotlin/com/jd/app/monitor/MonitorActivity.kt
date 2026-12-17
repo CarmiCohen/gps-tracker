@@ -720,6 +720,7 @@ fun MonitorScreen(
             onOpenAppInfo = { context.openSetupScreen(MonitorSetupScreen.APP_INFO) },
             onOpenSamsungBattery = { context.openSetupScreen(MonitorSetupScreen.SAMSUNG_BATTERY) },
             onOpenOverlaySettings = { context.openSetupScreen(MonitorSetupScreen.OVERLAY) },
+            onOpenMiuiOtherPermissions = { context.openSetupScreen(MonitorSetupScreen.MIUI_OTHER_PERMISSIONS) },
             onClose = { showPhoneSetupOverlay = false }
         )
         return

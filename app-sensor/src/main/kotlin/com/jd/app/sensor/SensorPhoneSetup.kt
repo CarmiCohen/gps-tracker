@@ -29,6 +29,7 @@ import com.jd.core.shared.SensorSetupReport
 import com.jd.core.ui.BrandGold
 import com.jd.core.ui.appInfoPermissionsRow
 import com.jd.core.ui.batterySteps
+import com.jd.core.ui.MIUI_AUTOSTART_STEPS
 import com.jd.core.ui.isXiaomi
 import com.jd.core.ui.keepWhenUnusedSteps
 import com.jd.core.ui.notificationSteps
@@ -212,9 +213,7 @@ internal fun sensorSetupSteps(item: SensorSetupItem, sdkInt: Int, manufacturer: 
         SensorSetupItem.SAMSUNG_NEVER_SLEEPING -> samsungNeverSleepingSteps("GPS Sensor")
         SensorSetupItem.XIAOMI_AUTOSTART ->
             "Without it MIUI does not let the Sensor start on its own: after the phone restarts, it stays off until it is opened (with Notification Access on, Android keeps it ready and it starts anyway). On the App info page:\n" +
-                "1. Turn on the switch 'Autostart', and tap 'OK' in the question about battery and memory.\n" +
-                "2. Press Back to return here.\n" +
-                "If MIUI does not let the Sensor read it, this item shows 'Check yourself'."
+                MIUI_AUTOSTART_STEPS
         SensorSetupItem.NOTIFICATION_ACCESS ->
             "Lets the Sensor tell a silent notification's vibration from a knock at the highest sensitivity settings. Only the fact that a notification vibrates is used; its content is not read.\n" +
                 if (isXiaomi(manufacturer)) {

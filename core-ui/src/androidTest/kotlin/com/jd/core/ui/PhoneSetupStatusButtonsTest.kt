@@ -22,7 +22,8 @@ class PhoneSetupStatusButtonsTest {
 
     private fun status(all: Boolean) = MonitorSetupStatus(
         location = all, batteryUnrestricted = all, keptWhenUnused = all, notifications = all,
-        dndAccess = all, fullScreenIntent = all, overlay = all
+        dndAccess = all, fullScreenIntent = all, overlay = all,
+        xiaomiAutostart = all, xiaomiBackgroundPopup = all, xiaomiLockScreen = all
     )
 
     private fun show(all: Boolean, homePoints: Int) {

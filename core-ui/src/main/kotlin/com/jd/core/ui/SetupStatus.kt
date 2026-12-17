@@ -96,28 +96,52 @@ fun notificationSteps(manufacturer: String): String =
             "3. Press Back until you return here.\n"
     }
 
-/** MIUI's own app-op for Autostart (`MIUIOP(10008)` in `cmd appops get`); not part of Android's API. */
+/** MIUI's own app-ops (`MIUIOP(n)` in `cmd appops get`), not part of Android's API: Autostart. */
 const val MIUI_OP_AUTO_START = 10008
 
-/** Autostart from its app-op mode: on, off, or null for a mode MIUI does not use for it (not readable). */
-fun miuiAutostartOn(mode: Int?): Boolean? = when (mode) {
+/** MIUI's `Show on Lock screen` (Other permissions): without it MIUI keeps the app's screens off the lock screen (ISSUE-DEC13.5-O237 F6). */
+const val MIUI_OP_SHOW_WHEN_LOCKED = 10020
+
+/** MIUI's `Display pop-up windows while running in the background`: without it MIUI drops the app's screen starts from the background. */
+const val MIUI_OP_BACKGROUND_START_ACTIVITY = 10021
+
+/** A MIUI app-op's mode: allowed, ignored (MIUI's off), or null for a mode MIUI does not use for its switches (not readable). */
+fun miuiAppOpOn(mode: Int?): Boolean? = when (mode) {
     android.app.AppOpsManager.MODE_ALLOWED -> true
     android.app.AppOpsManager.MODE_IGNORED -> false
     else -> null
 }
 
 /**
- * Whether MIUI lets this app start on its own (after a reboot, its boot broadcast is dropped without it), or null where
- * it cannot be read: Android has no public call for MIUI's app-op, so the hidden `checkOpNoThrow(int, int, String)`.
+ * Whether MIUI allows [op] for this app, or null where it cannot be read: Android has no public call for MIUI's
+ * app-ops, so the hidden `checkOpNoThrow(int, int, String)`.
  */
-fun readMiuiAutostart(context: Context): Boolean? = miuiAutostartOn(
+fun readMiuiAppOp(context: Context, op: Int): Boolean? = miuiAppOpOn(
     runCatching {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
         android.app.AppOpsManager::class.java
             .getMethod("checkOpNoThrow", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java)
-            .invoke(appOps, MIUI_OP_AUTO_START, android.os.Process.myUid(), context.packageName) as Int
+            .invoke(appOps, op, android.os.Process.myUid(), context.packageName) as Int
     }.getOrNull()
 )
+
+/** Whether MIUI lets this app start on its own (after a reboot, its boot broadcast is dropped without it). */
+fun readMiuiAutostart(context: Context): Boolean? = readMiuiAppOp(context, MIUI_OP_AUTO_START)
+
+/** Both apps' Autostart steps on MIUI's App info page, whose top switch it is. */
+const val MIUI_AUTOSTART_STEPS =
+    "1. Turn on the switch 'Autostart', and tap 'OK' in the question about battery and memory.\n" +
+        "2. Press Back to return here.\n" +
+        "If MIUI does not let the app read it, this item shows 'Check yourself'."
+
+/**
+ * Steps for one row of MIUI's 'Other permissions' page (its button opens that page); each row asks in a question.
+ * Where MIUI's page cannot be opened, App info opens and the page is its row 'Other permissions'.
+ */
+fun miuiOtherPermissionSteps(row: String): String =
+    "1. Tap the button; the 'Other permissions' page opens (if App info opens instead, tap 'Other permissions').\n" +
+        "2. Tap '$row', then 'Always allow' in the question.\n" +
+        "3. Press Back to return here."
 
 /** Both apps' steps for Samsung's sleeping-apps lists, from the Samsung Battery page, for the app named [appName]. */
 fun samsungNeverSleepingSteps(appName: String): String =

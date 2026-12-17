@@ -8,7 +8,10 @@ import android.net.Uri
 import android.provider.Settings
 
 /** How a settings screen is pointed at this app. */
-enum class SetupTarget { PACKAGE_URI, PACKAGE_EXTRA, LIST }
+enum class SetupTarget { PACKAGE_URI, PACKAGE_EXTRA, MIUI_PACKAGE_EXTRA, LIST }
+
+/** The extra by which MIUI's own permission pages take the app. */
+const val MIUI_EXTRA_PACKAGE = "extra_pkgname"
 
 /**
  * The settings screen behind each Phone Setup button (ISSUE-NOV25.25-O159): this app's own page where Android has one,
@@ -25,11 +28,14 @@ enum class MonitorSetupScreen(val action: String, val target: SetupTarget) {
     FULL_SCREEN_INTENT(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, SetupTarget.PACKAGE_URI),
     OVERLAY(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, SetupTarget.PACKAGE_URI),
     // Samsung's Battery page, with its sleeping-apps lists (ISSUE-NOV29.36-O177); other phones get App info.
-    SAMSUNG_BATTERY("com.samsung.android.sm.ACTION_BATTERY", SetupTarget.LIST);
+    SAMSUNG_BATTERY("com.samsung.android.sm.ACTION_BATTERY", SetupTarget.LIST),
+    // MIUI's 'Other permissions' page for this app: lock screen and background pop-ups (ISSUE-DEC13.5-O237 F6).
+    MIUI_OTHER_PERMISSIONS("miui.intent.action.APP_PERM_EDITOR", SetupTarget.MIUI_PACKAGE_EXTRA);
 
     fun intent(packageName: String): Intent = when (target) {
         SetupTarget.PACKAGE_URI -> Intent(action, Uri.parse("package:$packageName"))
         SetupTarget.PACKAGE_EXTRA -> Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        SetupTarget.MIUI_PACKAGE_EXTRA -> Intent(action).putExtra(MIUI_EXTRA_PACKAGE, packageName)
         SetupTarget.LIST -> Intent(action)
     }
 }

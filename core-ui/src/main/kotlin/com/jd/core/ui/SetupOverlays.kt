@@ -139,14 +139,15 @@ fun CleanSetupOverlay(
 
 /** The Monitor's Phone Setup items, in screen order. */
 enum class MonitorSetupItem {
-    LOCATION, BATTERY_UNRESTRICTED, KEEP_WHEN_UNUSED, SAMSUNG_NEVER_SLEEPING, NOTIFICATIONS, DND_ACCESS,
-    FULL_SCREEN_INTENT, OVERLAY, HOME_POINTS
+    LOCATION, BATTERY_UNRESTRICTED, KEEP_WHEN_UNUSED, SAMSUNG_NEVER_SLEEPING, XIAOMI_AUTOSTART, NOTIFICATIONS, DND_ACCESS,
+    FULL_SCREEN_INTENT, OVERLAY, XIAOMI_BACKGROUND_POPUP, XIAOMI_LOCK_SCREEN, HOME_POINTS
 }
 
 /**
  * The items this phone shows (ISSUE-NOV29.36-O177): the unused-app pause exists from Android 11, the full-screen page
  * from Android 14, the sleeping-apps lists on Samsung only; an item without an action is left out (ISSUE-NOV10.8-O76).
  * The overlay item from Android 10, where a background app first needs it to open its alarm screen (ISSUE-DEC2.3-O191).
+ * On MIUI also its Autostart and the two 'Other permissions' rows the alarm screen needs (ISSUE-DEC13.5-O237 F6).
  */
 fun monitorSetupItems(
     sdkInt: Int = Build.VERSION.SDK_INT,
@@ -154,11 +155,14 @@ fun monitorSetupItems(
     hasAppInfo: Boolean = true,
     hasSamsungBattery: Boolean = true,
     hasMap: Boolean = true,
-    hasOverlay: Boolean = true
+    hasOverlay: Boolean = true,
+    hasMiuiOtherPermissions: Boolean = true
 ): List<MonitorSetupItem> = MonitorSetupItem.entries.filter { item ->
     when (item) {
         MonitorSetupItem.KEEP_WHEN_UNUSED -> hasAppInfo && sdkInt >= Build.VERSION_CODES.R
         MonitorSetupItem.SAMSUNG_NEVER_SLEEPING -> hasSamsungBattery && manufacturer.equals("samsung", ignoreCase = true)
+        MonitorSetupItem.XIAOMI_AUTOSTART -> hasAppInfo && isXiaomi(manufacturer)
+        MonitorSetupItem.XIAOMI_BACKGROUND_POPUP, MonitorSetupItem.XIAOMI_LOCK_SCREEN -> hasMiuiOtherPermissions && isXiaomi(manufacturer)
         MonitorSetupItem.FULL_SCREEN_INTENT -> sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
         MonitorSetupItem.OVERLAY -> hasOverlay && sdkInt >= Build.VERSION_CODES.Q
         MonitorSetupItem.HOME_POINTS -> hasMap
@@ -174,7 +178,11 @@ data class MonitorSetupStatus(
     val notifications: Boolean,
     val dndAccess: Boolean,
     val fullScreenIntent: Boolean,
-    val overlay: Boolean
+    val overlay: Boolean,
+    // MIUI's own switches; null off MIUI or where MIUI does not let them be read.
+    val xiaomiAutostart: Boolean?,
+    val xiaomiBackgroundPopup: Boolean?,
+    val xiaomiLockScreen: Boolean?
 ) {
     /** True or false, or null where Android does not let an app read the setting (Samsung's sleeping-apps lists). */
     fun isGranted(item: MonitorSetupItem, homePointsCount: Int): Boolean? = when (item) {
@@ -186,9 +194,43 @@ data class MonitorSetupStatus(
         MonitorSetupItem.DND_ACCESS -> dndAccess
         MonitorSetupItem.FULL_SCREEN_INTENT -> fullScreenIntent
         MonitorSetupItem.OVERLAY -> overlay
+        MonitorSetupItem.XIAOMI_AUTOSTART -> xiaomiAutostart
+        MonitorSetupItem.XIAOMI_BACKGROUND_POPUP -> xiaomiBackgroundPopup
+        MonitorSetupItem.XIAOMI_LOCK_SCREEN -> xiaomiLockScreen
         MonitorSetupItem.HOME_POINTS -> homePointsCount > 0
     }
 }
+
+/**
+ * The Do not disturb access steps on the list its button opens: Samsung's list has a switch on each row; Android's own
+ * list (MIUI's too) opens the app's page with its switch (ISSUE-DEC13.5-O237 F6).
+ */
+fun dndAccessSteps(manufacturer: String): String =
+    if (manufacturer.equals("samsung", ignoreCase = true)) {
+        "The 'Do not disturb access' list opens:\n" +
+            "1. Scroll to 'GPS Monitor'.\n" +
+            "2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears.\n" +
+            "3. Press Back to return here."
+    } else {
+        "The 'Do Not Disturb access' list opens:\n" +
+            "1. Scroll to 'GPS Monitor' and tap it.\n" +
+            "2. Turn on the switch 'Allow Do Not Disturb', and tap 'Allow' in the question.\n" +
+            "3. Press Back until you return here."
+    }
+
+/** The Appear on top steps: Samsung's 'Appear on top' list has a switch on each row; Android's own list opens the app's page. */
+fun overlaySteps(manufacturer: String): String =
+    if (manufacturer.equals("samsung", ignoreCase = true)) {
+        "The 'Appear on top' list opens:\n" +
+            "1. Scroll to 'GPS Monitor'.\n" +
+            "2. Turn on the switch at the end of its row.\n" +
+            "3. Press Back to return here."
+    } else {
+        "The 'Display over other apps' list opens:\n" +
+            "1. Scroll to 'GPS Monitor' and tap it.\n" +
+            "2. Turn on the switch 'Allow display over other apps'.\n" +
+            "3. Press Back until you return here."
+    }
 
 /** Location is done with precise location and, from Android 10, `Allow all the time`: what the item asks for. */
 fun monitorLocationDone(sdkInt: Int, precise: Boolean, background: Boolean): Boolean =
@@ -198,6 +240,7 @@ fun readMonitorSetupStatus(context: Context): MonitorSetupStatus {
     fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
     val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     val notifications = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    val miui = isXiaomi(Build.MANUFACTURER)
     return MonitorSetupStatus(
         location = monitorLocationDone(
             Build.VERSION.SDK_INT,
@@ -209,7 +252,10 @@ fun readMonitorSetupStatus(context: Context): MonitorSetupStatus {
         notifications = readNotificationsFullyOn(context),
         dndAccess = notifications.isNotificationPolicyAccessGranted,
         fullScreenIntent = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || notifications.canUseFullScreenIntent(),
-        overlay = Settings.canDrawOverlays(context)
+        overlay = Settings.canDrawOverlays(context),
+        xiaomiAutostart = if (miui) readMiuiAutostart(context) else null,
+        xiaomiBackgroundPopup = if (miui) readMiuiAppOp(context, MIUI_OP_BACKGROUND_START_ACTIVITY) else null,
+        xiaomiLockScreen = if (miui) readMiuiAppOp(context, MIUI_OP_SHOW_WHEN_LOCKED) else null
     )
 }
 
@@ -228,6 +274,7 @@ fun PhoneSetupOverlay(
     onOpenAppInfo: (() -> Unit)? = null,
     onOpenSamsungBattery: (() -> Unit)? = null,
     onOpenOverlaySettings: (() -> Unit)? = null,
+    onOpenMiuiOtherPermissions: (() -> Unit)? = null,
     // The live status by default; a test passes a fixed one, so it does not depend on the phone's permissions (ISSUE-DEC13.1-O234).
     readStatus: (Context) -> MonitorSetupStatus = ::readMonitorSetupStatus
 ) {
@@ -237,7 +284,8 @@ fun PhoneSetupOverlay(
         hasAppInfo = onOpenAppInfo != null,
         hasSamsungBattery = onOpenSamsungBattery != null,
         hasMap = onOpenMap != null,
-        hasOverlay = onOpenOverlaySettings != null
+        hasOverlay = onOpenOverlaySettings != null,
+        hasMiuiOtherPermissions = onOpenMiuiOtherPermissions != null
     )
     val status by rememberLiveSetupStatus(readStatus)
 
@@ -303,6 +351,14 @@ fun PhoneSetupOverlay(
                         buttonText = "Open Samsung Battery",
                         onClick = { onOpenSamsungBattery?.invoke() }
                     )
+                    MonitorSetupItem.XIAOMI_AUTOSTART -> SetupStatusItem(
+                        granted = granted,
+                        title = "$n. Xiaomi 'Autostart'",
+                        description = "Without it MIUI does not let the Monitor start on its own: after the phone restarts, its relay link and alarms stay off until it is opened. On the App info page:\n" +
+                            MIUI_AUTOSTART_STEPS,
+                        buttonText = "Open App Info",
+                        onClick = { onOpenAppInfo?.invoke() }
+                    )
                     MonitorSetupItem.NOTIFICATIONS -> SetupStatusItem(
                         granted = granted,
                         title = "$n. Notifications",
@@ -314,10 +370,7 @@ fun PhoneSetupOverlay(
                     MonitorSetupItem.DND_ACCESS -> SetupStatusItem(
                         granted = granted,
                         title = "$n. Do Not Disturb Access",
-                        description = "Lets the siren sound in Do not disturb mode. The 'Do not disturb access' list opens:\n" +
-                            "1. Scroll to 'GPS Monitor'.\n" +
-                            "2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears.\n" +
-                            "3. Press Back to return here.",
+                        description = "Lets the siren sound in Do not disturb mode. " + dndAccessSteps(Build.MANUFACTURER),
                         buttonText = "Open Do Not Disturb Access",
                         onClick = onOpenDndSettings
                     )
@@ -334,12 +387,26 @@ fun PhoneSetupOverlay(
                     MonitorSetupItem.OVERLAY -> SetupStatusItem(
                         granted = granted,
                         title = "$n. Appear on Top",
-                        description = "Lets an alarm open its screen while you use another app. The 'Appear on top' list opens (on some phones 'Display over other apps'):\n" +
-                            "1. Scroll to 'GPS Monitor'.\n" +
-                            "2. Turn on the switch at the end of its row.\n" +
-                            "3. Press Back to return here.",
+                        description = "Lets an alarm open its screen while you use another app. " + overlaySteps(Build.MANUFACTURER),
                         buttonText = "Open Appear on Top",
                         onClick = { onOpenOverlaySettings?.invoke() }
+                    )
+                    // O237 F6: MIUI drops a background app's screen start, and keeps it off the lock screen, without its own switches.
+                    MonitorSetupItem.XIAOMI_BACKGROUND_POPUP -> SetupStatusItem(
+                        granted = granted,
+                        title = "$n. Xiaomi Pop-Up Windows",
+                        description = "MIUI lets an alarm open its screen while the Monitor runs in the background only with this switch, even with Appear on top.\n" +
+                            miuiOtherPermissionSteps("Display pop-up windows while running in the background"),
+                        buttonText = "Open Other Permissions",
+                        onClick = { onOpenMiuiOtherPermissions?.invoke() }
+                    )
+                    MonitorSetupItem.XIAOMI_LOCK_SCREEN -> SetupStatusItem(
+                        granted = granted,
+                        title = "$n. Xiaomi Lock Screen",
+                        description = "MIUI lets an alarm open its screen over the lock screen only with this switch.\n" +
+                            miuiOtherPermissionSteps("Show on Lock screen"),
+                        buttonText = "Open Other Permissions",
+                        onClick = { onOpenMiuiOtherPermissions?.invoke() }
                     )
                     MonitorSetupItem.HOME_POINTS -> SetupStatusItem(
                         granted = granted,

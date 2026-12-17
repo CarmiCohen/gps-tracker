@@ -48,4 +48,27 @@ class MonitorSetupItemsTest {
         )
         assertEquals(listOf(LOCATION, BATTERY_UNRESTRICTED, NOTIFICATIONS, DND_ACCESS, FULL_SCREEN_INTENT), items)
     }
+
+    /** ISSUE-DEC13.5-O237 F6: on the Redmi Note 9 (Android 12) MIUI's three switches, no Samsung list, no full-screen page. */
+    @Test
+    fun xiaomiOnAndroid12ShowsMiuisItems() {
+        assertEquals(
+            listOf(
+                LOCATION, BATTERY_UNRESTRICTED, KEEP_WHEN_UNUSED, XIAOMI_AUTOSTART, NOTIFICATIONS, DND_ACCESS,
+                OVERLAY, XIAOMI_BACKGROUND_POPUP, XIAOMI_LOCK_SCREEN, HOME_POINTS
+            ),
+            monitorSetupItems(Build.VERSION_CODES.S, "Xiaomi")
+        )
+    }
+
+    @Test
+    fun miuiItemsOnlyOnXiaomiAndWithTheirAction() {
+        listOf(XIAOMI_AUTOSTART, XIAOMI_BACKGROUND_POPUP, XIAOMI_LOCK_SCREEN).forEach {
+            assertFalse(it in monitorSetupItems(Build.VERSION_CODES.S, "samsung"))
+        }
+        val items = monitorSetupItems(Build.VERSION_CODES.S, "Redmi", hasAppInfo = false, hasMiuiOtherPermissions = false)
+        assertFalse(XIAOMI_AUTOSTART in items)
+        assertFalse(XIAOMI_BACKGROUND_POPUP in items)
+        assertFalse(XIAOMI_LOCK_SCREEN in items)
+    }
 }

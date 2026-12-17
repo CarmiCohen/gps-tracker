@@ -41,6 +41,15 @@ class MonitorSetupScreenTest {
         assertEquals(SetupTarget.PACKAGE_URI, MonitorSetupScreen.OVERLAY.target)
     }
 
+    /** ISSUE-DEC13.5-O237 F6: MIUI's own 'Other permissions' page, which takes the app by its own extra. */
+    @Test
+    fun miuiOtherPermissionsOpensThisAppsMiuiPage() {
+        val screen = MonitorSetupScreen.MIUI_OTHER_PERMISSIONS
+        assertEquals("miui.intent.action.APP_PERM_EDITOR", screen.action)
+        assertEquals(SetupTarget.MIUI_PACKAGE_EXTRA, screen.target)
+        assertEquals("extra_pkgname", MIUI_EXTRA_PACKAGE)
+    }
+
     @Test
     fun doNotDisturbAccessHasOnlyTheSystemList() {
         assertEquals(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, MonitorSetupScreen.DND_ACCESS.action)

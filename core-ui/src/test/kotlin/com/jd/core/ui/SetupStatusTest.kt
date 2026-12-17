@@ -25,7 +25,8 @@ class SetupStatusTest {
 
     private val allGranted = MonitorSetupStatus(
         location = true, batteryUnrestricted = true, keptWhenUnused = true, notifications = true,
-        dndAccess = true, fullScreenIntent = true, overlay = true
+        dndAccess = true, fullScreenIntent = true, overlay = true,
+        xiaomiAutostart = true, xiaomiBackgroundPopup = true, xiaomiLockScreen = true
     )
 
     @Test
@@ -45,6 +46,41 @@ class SetupStatusTest {
         assertEquals(false, allGranted.copy(fullScreenIntent = false).isGranted(FULL_SCREEN_INTENT, 1))
         assertEquals(false, allGranted.copy(overlay = false).isGranted(OVERLAY, 1))
         assertEquals(true, allGranted.copy(overlay = false).isGranted(DND_ACCESS, 1))
+    }
+
+    /** ISSUE-DEC13.5-O237 F6: MIUI's three switches each follow their own app-op; unreadable ones show 'Check yourself'. */
+    @Test
+    fun eachMiuiItemFollowsItsOwnAppOp() {
+        assertEquals(false, allGranted.copy(xiaomiAutostart = false).isGranted(XIAOMI_AUTOSTART, 1))
+        assertEquals(false, allGranted.copy(xiaomiBackgroundPopup = false).isGranted(XIAOMI_BACKGROUND_POPUP, 1))
+        assertEquals(false, allGranted.copy(xiaomiLockScreen = false).isGranted(XIAOMI_LOCK_SCREEN, 1))
+        assertEquals(true, allGranted.copy(xiaomiLockScreen = false).isGranted(XIAOMI_BACKGROUND_POPUP, 1))
+        assertNull(allGranted.copy(xiaomiBackgroundPopup = null).isGranted(XIAOMI_BACKGROUND_POPUP, 1))
+    }
+
+    /** MIUI's app-op numbers as `cmd appops get` lists them after each switch on the Redmi Note 9. */
+    @Test
+    fun miuiOpNumbersMatchTheirSwitches() {
+        assertEquals(10008, MIUI_OP_AUTO_START)
+        assertEquals(10020, MIUI_OP_SHOW_WHEN_LOCKED)
+        assertEquals(10021, MIUI_OP_BACKGROUND_START_ACTIVITY)
+    }
+
+    /** Samsung's lists switch on each row; Android's own lists (the Redmi's) open the app's page with its switch. */
+    @Test
+    fun dndAndOverlayStepsFollowTheMakersList() {
+        assertTrue(dndAccessSteps("samsung").contains("2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears."))
+        assertTrue(overlaySteps("samsung").contains("The 'Appear on top' list opens"))
+        assertTrue(dndAccessSteps("Xiaomi").contains("1. Scroll to 'GPS Monitor' and tap it.\n2. Turn on the switch 'Allow Do Not Disturb'"))
+        assertTrue(overlaySteps("Xiaomi").contains("The 'Display over other apps' list opens"))
+        assertTrue(overlaySteps("Xiaomi").contains("2. Turn on the switch 'Allow display over other apps'."))
+    }
+
+    @Test
+    fun miuiOtherPermissionStepsNameTheRowAndMiuisAllowChoice() {
+        val steps = miuiOtherPermissionSteps("Show on Lock screen")
+        assertTrue(steps.contains("the 'Other permissions' page opens"))
+        assertTrue(steps.contains("2. Tap 'Show on Lock screen', then 'Always allow' in the question."))
     }
 
     @Test
@@ -130,13 +166,13 @@ class SetupStatusTest {
         assertTrue(notificationSteps("samsung").contains("1. Turn on the top switch 'Allow notifications'."))
     }
 
-    /** MIUI's Autostart app-op: allowed is on, ignored is off (`MIUIOP(10008): ignore` on the Redmi), anything else unreadable. */
+    /** MIUI's app-ops: allowed is on, ignored is off (`MIUIOP(10008): ignore` on the Redmi), anything else unreadable. */
     @Test
-    fun miuiAutostartFollowsItsAppOpMode() {
-        assertEquals(true, miuiAutostartOn(android.app.AppOpsManager.MODE_ALLOWED))
-        assertEquals(false, miuiAutostartOn(android.app.AppOpsManager.MODE_IGNORED))
-        assertNull(miuiAutostartOn(android.app.AppOpsManager.MODE_DEFAULT))
-        assertNull(miuiAutostartOn(null))
+    fun miuiAppOpFollowsItsMode() {
+        assertEquals(true, miuiAppOpOn(android.app.AppOpsManager.MODE_ALLOWED))
+        assertEquals(false, miuiAppOpOn(android.app.AppOpsManager.MODE_IGNORED))
+        assertNull(miuiAppOpOn(android.app.AppOpsManager.MODE_DEFAULT))
+        assertNull(miuiAppOpOn(null))
     }
 
     /**
