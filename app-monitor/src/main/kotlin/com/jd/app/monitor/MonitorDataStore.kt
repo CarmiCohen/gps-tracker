@@ -2,6 +2,7 @@ package com.jd.app.monitor
 
 import android.content.Context
 import androidx.datastore.core.DataMigration
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -48,8 +49,12 @@ internal object SirenTypeIntoAlertSettingsMigration : DataMigration<Preferences>
  * MonitorDataStore: Persistent settings for the Watcher application.
  * Hardened Revol30.1: Identity and Target tracking moved to ForensicIdentityManager.
  * This class now handles UI and application-specific settings only.
+ * [store] is the app's `monitor_settings`; the device tests pass their own, so they neither read nor change the
+ * installed Monitor's trail marks and settings (ISSUE-DEC17.4-O250).
  */
-class MonitorDataStore(private val context: Context) {
+class MonitorDataStore(private val store: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.monitorDataStore)
+
     private val relayUrlKey = stringPreferencesKey("relay_url")
     private val isDndBypassEnabledKey = booleanPreferencesKey("dnd_bypass_enabled")
     private val alertSettingsKey = ALERT_SETTINGS_KEY
@@ -70,14 +75,14 @@ class MonitorDataStore(private val context: Context) {
      * The Sensor phone warnings the last setup notification covered, so each one is notified once, also across
      * restarts of the Monitor (ISSUE-NOV10.8-O86, user decision 2026-11-18).
      */
-    val notifiedSetupWarnings: Flow<Set<String>> = context.monitorDataStore.data.map { it[notifiedSetupWarningsKey] ?: emptySet() }
+    val notifiedSetupWarnings: Flow<Set<String>> = store.data.map { it[notifiedSetupWarningsKey] ?: emptySet() }
 
     suspend fun saveNotifiedSetupWarnings(warnings: Set<String>) {
-        context.monitorDataStore.edit { it[notifiedSetupWarningsKey] = warnings }
+        store.edit { it[notifiedSetupWarningsKey] = warnings }
     }
 
     /** The user's last trail clear, or null (ISSUE-NOV17.7-O107). */
-    val trailClear: Flow<TrailClear?> = context.monitorDataStore.data.map { prefs ->
+    val trailClear: Flow<TrailClear?> = store.data.map { prefs ->
         val trackerId = prefs[trailClearTrackerKey]
         val atMs = prefs[trailClearAtKey]
         if (trackerId != null && atMs != null) TrailClear(trackerId, atMs) else null
@@ -85,7 +90,7 @@ class MonitorDataStore(private val context: Context) {
 
     /** Stores [clear]; null forgets the last one, so a new pairing gets the Sensor's whole history again. */
     suspend fun saveTrailClear(clear: TrailClear?) {
-        context.monitorDataStore.edit { prefs ->
+        store.edit { prefs ->
             if (clear == null) {
                 prefs.remove(trailClearTrackerKey)
                 prefs.remove(trailClearAtKey)
@@ -97,14 +102,14 @@ class MonitorDataStore(private val context: Context) {
     }
 
     /** How far the Sensor's stored trail was thinned, or null (ISSUE-NOV27.1-O168). */
-    val trailThinned: Flow<TrailThinned?> = context.monitorDataStore.data.map { prefs ->
+    val trailThinned: Flow<TrailThinned?> = store.data.map { prefs ->
         val trackerId = prefs[trailThinnedTrackerKey]
         val upToMs = prefs[trailThinnedUpToKey]
         if (trackerId != null && upToMs != null) TrailThinned(trackerId, upToMs) else null
     }
 
     suspend fun saveTrailThinned(mark: TrailThinned?) {
-        context.monitorDataStore.edit { prefs ->
+        store.edit { prefs ->
             if (mark == null) {
                 prefs.remove(trailThinnedTrackerKey)
                 prefs.remove(trailThinnedUpToKey)
@@ -116,7 +121,7 @@ class MonitorDataStore(private val context: Context) {
     }
 
     /** The Sensor's spans of rows paced on purpose, or null (SIMP-NOV22.8-S2). */
-    val pacedSpans: Flow<PacedSpans?> = context.monitorDataStore.data.map { prefs ->
+    val pacedSpans: Flow<PacedSpans?> = store.data.map { prefs ->
         val trackerId = prefs[pacedTrackerKey]
         val spans = prefs[pacedSpansKey]
         if (trackerId != null && spans != null) PacedSpans(trackerId, decodeSpans(spans)) else null
@@ -124,7 +129,7 @@ class MonitorDataStore(private val context: Context) {
 
     /** Adds the paced rows between [fromSeq] and [toSeq] of [trackerId] in one read and write, as [withPaced] does. */
     suspend fun addPacedSpan(trackerId: String, fromSeq: Long, toSeq: Long, keepFromSeq: Long) {
-        context.monitorDataStore.edit { prefs ->
+        store.edit { prefs ->
             val stored = prefs[pacedTrackerKey]?.let { id -> PacedSpans(id, decodeSpans(prefs[pacedSpansKey].orEmpty())) }
             val updated = stored.withPaced(trackerId, fromSeq, toSeq, keepFromSeq)
             prefs[pacedTrackerKey] = updated.trackerId
@@ -133,39 +138,39 @@ class MonitorDataStore(private val context: Context) {
     }
 
     /** The map's SPAN choice, kept across restarts (ISSUE-DEC3.1-O197); an unknown stored name falls back to the default. */
-    val mapSpan: Flow<MapSpanChoice> = context.monitorDataStore.data.map { prefs ->
+    val mapSpan: Flow<MapSpanChoice> = store.data.map { prefs ->
         MapSpanChoice.fromStored(prefs[mapSpanKey], prefs[mapSpanScopeKey])
     }
 
     suspend fun saveMapSpan(choice: MapSpanChoice) {
-        context.monitorDataStore.edit { prefs ->
+        store.edit { prefs ->
             prefs[mapSpanKey] = choice.storedSpan
             prefs[mapSpanScopeKey] = choice.storedScope
         }
     }
 
     /** The daily trail archive's folder, a tree uri the user picked, or null when none is picked (ISSUE-NOV25.22-O145). */
-    val archiveFolder: Flow<String?> = context.monitorDataStore.data.map { it[archiveFolderKey] }
+    val archiveFolder: Flow<String?> = store.data.map { it[archiveFolderKey] }
 
     suspend fun saveArchiveFolder(uri: String?) {
-        context.monitorDataStore.edit { prefs -> if (uri == null) prefs.remove(archiveFolderKey) else prefs[archiveFolderKey] = uri }
+        store.edit { prefs -> if (uri == null) prefs.remove(archiveFolderKey) else prefs[archiveFolderKey] = uri }
     }
 
     /** Per trail, which days are written to the archive ([ArchiveMark], ISSUE-NOV25.22-O145). */
-    val archiveMarks: Flow<Map<String, ArchiveMark>> = context.monitorDataStore.data.map { decodeArchiveMarks(it[archiveMarksKey]) }
+    val archiveMarks: Flow<Map<String, ArchiveMark>> = store.data.map { decodeArchiveMarks(it[archiveMarksKey]) }
 
     /** Changes the archive marks in one read and write, so a backfill's dirty days and the archiver's progress do not race. */
     suspend fun updateArchiveMarks(change: (Map<String, ArchiveMark>) -> Map<String, ArchiveMark>) {
-        context.monitorDataStore.edit { prefs -> prefs[archiveMarksKey] = encodeArchiveMarks(change(decodeArchiveMarks(prefs[archiveMarksKey]))) }
+        store.edit { prefs -> prefs[archiveMarksKey] = encodeArchiveMarks(change(decodeArchiveMarks(prefs[archiveMarksKey]))) }
     }
 
-    val relayUrl: Flow<String?> = context.monitorDataStore.data.map { it[relayUrlKey] }
-    val isDndBypassEnabled: Flow<Boolean> = context.monitorDataStore.data.map { it[isDndBypassEnabledKey] ?: false }
+    val relayUrl: Flow<String?> = store.data.map { it[relayUrlKey] }
+    val isDndBypassEnabled: Flow<Boolean> = store.data.map { it[isDndBypassEnabledKey] ?: false }
 
-    val alertSettings: Flow<AlertSettings> = context.monitorDataStore.data.map { prefs -> decodeAlertSettings(prefs[alertSettingsKey]) }
+    val alertSettings: Flow<AlertSettings> = store.data.map { prefs -> decodeAlertSettings(prefs[alertSettingsKey]) }
 
     /** The user's Home Points and radius; the Monitor is their source and the Sensor enforces them (ISSUE-NOV8.13-O51). */
-    val geofence: Flow<GeofenceConfig> = context.monitorDataStore.data.map { prefs -> decodeGeofence(prefs[geofenceKey]) }
+    val geofence: Flow<GeofenceConfig> = store.data.map { prefs -> decodeGeofence(prefs[geofenceKey]) }
 
     /**
      * Applies [change] to the stored geofence and stamps a new revision, so the Sensor takes it over any older copy;
@@ -176,7 +181,7 @@ class MonitorDataStore(private val context: Context) {
         change: (GeofenceConfig) -> GeofenceConfig
     ): Pair<GeofenceConfig, GeofenceConfig> {
         lateinit var edit: Pair<GeofenceConfig, GeofenceConfig>
-        context.monitorDataStore.edit { prefs ->
+        store.edit { prefs ->
             val current = decodeGeofence(prefs[geofenceKey])
             val changed = change(current).revisedAfter(current, nowMs)
             prefs[geofenceKey] = Json.encodeToString(changed)
@@ -191,7 +196,7 @@ class MonitorDataStore(private val context: Context) {
      */
     suspend fun adoptGeofence(config: GeofenceConfig): Boolean {
         var stored = false
-        context.monitorDataStore.edit { prefs ->
+        store.edit { prefs ->
             if (config.supersedes(decodeGeofence(prefs[geofenceKey]))) {
                 prefs[geofenceKey] = Json.encodeToString(config)
                 stored = true
@@ -204,11 +209,11 @@ class MonitorDataStore(private val context: Context) {
         json?.let { runCatching { Json.decodeFromString<GeofenceConfig>(it) }.getOrNull() } ?: GeofenceConfig()
 
     suspend fun saveRelayUrl(url: String) {
-        context.monitorDataStore.edit { it[relayUrlKey] = url }
+        store.edit { it[relayUrlKey] = url }
     }
 
     suspend fun setDndBypass(enabled: Boolean) {
-        context.monitorDataStore.edit { it[isDndBypassEnabledKey] = enabled }
+        store.edit { it[isDndBypassEnabledKey] = enabled }
     }
 
     /**
@@ -218,7 +223,7 @@ class MonitorDataStore(private val context: Context) {
      */
     suspend fun saveAlertSettings(settings: AlertSettings, nowMs: Long = System.currentTimeMillis()): AlertSettings {
         var before = AlertSettings()
-        context.monitorDataStore.edit { prefs ->
+        store.edit { prefs ->
             before = decodeAlertSettings(prefs[alertSettingsKey])
             prefs[alertSettingsKey] = Json.encodeToString(settings.revisedAfter(before, nowMs))
         }
@@ -227,7 +232,7 @@ class MonitorDataStore(private val context: Context) {
 
     /** [file] with the stored settings filled in (ISSUE-NOV10.8-O80). */
     suspend fun exportInto(file: MonitorSettingsFile): MonitorSettingsFile {
-        val prefs = context.monitorDataStore.data.first()
+        val prefs = store.data.first()
         return file.copy(
             relayUrl = prefs[relayUrlKey],
             dndBypass = prefs[isDndBypassEnabledKey] ?: false,
@@ -241,7 +246,7 @@ class MonitorDataStore(private val context: Context) {
      * the Sensor takes them over the copies it holds (ISSUE-NOV10.8-O80).
      */
     suspend fun importFrom(file: MonitorSettingsFile, nowMs: Long = System.currentTimeMillis()) {
-        context.monitorDataStore.edit { prefs ->
+        store.edit { prefs ->
             val relayUrl = file.relayUrl
             if (relayUrl == null) prefs.remove(relayUrlKey) else prefs[relayUrlKey] = relayUrl
             prefs[isDndBypassEnabledKey] = file.dndBypass

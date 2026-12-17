@@ -15,6 +15,7 @@ import com.jd.core.shared.EventSource
 import com.jd.core.ui.HudState
 import com.jd.core.ui.RevolutionTheme
 import com.jd.core.ui.batteryQuestionStep
+import com.jd.core.ui.isXiaomi
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -69,24 +70,47 @@ class SetupNavigationTest {
 
     private fun openPhoneSetup() = openFromSetup("PHONE", phoneSetupTitle)
 
-    /** Each Phone Setup item lists the exact steps to take on the page its button opens (ISSUE-NOV25.25-O159). */
+    /**
+     * Each Phone Setup item lists the exact steps to take on the page its button opens (ISSUE-NOV25.25-O159), on a
+     * Samsung its own lists, on MIUI its own pages (ISSUE-DEC13.5-O237 F6, ISSUE-DEC17.4-O250).
+     */
     @Test
     fun phoneSetupItemsListTheStepsOnTheOpenedPage() {
         openPhoneSetup()
-        listOf(
-            "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap 'Permissions', then 'Location'.",
+        val samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+        val xiaomi = isXiaomi(Build.MANUFACTURER)
+        val common = listOf(
             "2. Choose 'Allow all the time'.",
-            batteryQuestionStep(Build.VERSION.SDK_INT).trimEnd(),
+            "3. Tap DONE when finished."
+        )
+        val byMaker = when {
+            xiaomi -> listOf(
+                "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap 'App permissions', then 'Location'.",
+                "2. Tap 'No restrictions'.",
+                "2. Turn off the switch 'Remove permissions and free up space'.",
+                "1. Turn on the top switch 'Show notifications'.",
+                "2. Turn on the switch 'Allow Do Not Disturb', and tap 'Allow' in the question.",
+                "2. Turn on the switch 'Allow display over other apps'.",
+                "1. Turn on the switch 'Autostart', and tap 'OK' in the question",
+                "2. Tap 'Display pop-up windows while running in the background', then 'Always allow' in the question.",
+                "2. Tap 'Show on Lock screen', then 'Always allow' in the question."
+            )
+            else -> listOf(
+                "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap 'Permissions', then 'Location'.",
+                batteryQuestionStep(Build.VERSION.SDK_INT).trimEnd(),
+                "1. Turn on the top switch 'Allow notifications'.",
+                "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed."
+            )
+        }
+        // ISSUE-NOV29.36-O177: Samsung's lists have a switch on each row, and its sleeping-apps item is shown.
+        val samsungOnly = if (!samsung) emptyList() else listOf(
             "1. Scroll to 'GPS Monitor'.\n2. Turn on the switch at the end of its row.",
-            "1. Turn on the top switch 'Allow notifications'.",
-            "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed.",
             "2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears.",
-            "3. Tap DONE when finished.",
-            // ISSUE-NOV29.36-O177: the A15 is a Samsung on Android 11+, so both items are shown.
             "1. Find the row 'Pause app activity if unused' (on Samsung 'Manage app if unused', in the first group of rows).",
             "2. Tap 'Never auto sleeping apps', then the '+' at the top of the screen.",
             "3. Tick 'GPS Monitor' in the list and tap 'Add'. If it is not listed, it is already Unrestricted (the battery item)"
-        ).forEach { step ->
+        )
+        (common + byMaker + samsungOnly).forEach { step ->
             composeRule.onNodeWithText(step, substring = true).assertExists()
         }
     }

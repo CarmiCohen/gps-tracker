@@ -7,6 +7,7 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -32,6 +33,9 @@ class MapJitterAuditTest {
 
     @Inject
     lateinit var identityManager: ForensicIdentityManager
+
+    @Inject
+    lateinit var siren: SirenPlayer
 
     private val testTrackerId = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
@@ -83,5 +87,8 @@ class MapJitterAuditTest {
         
         // Verification: Ensure all points are rendered
         // (Accessing the MapView inside Compose usually requires custom semantics or view inspection)
+
+        // The paired tracker sends nothing, so the real screen may raise its alarms; the run stays silent (O250).
+        assertFalse("The test run sounded the siren", siren.isPlaying.value)
     }
 }

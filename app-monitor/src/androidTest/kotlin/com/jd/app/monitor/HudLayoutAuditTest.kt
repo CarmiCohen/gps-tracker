@@ -93,20 +93,37 @@ class HudLayoutAuditTest {
         }
     }
 
+    /**
+     * The compact line is shorter and only as tall as its numbers plus its 1 dp gaps: no inherited line height. Its
+     * numbers are fitted to the free width (ISSUE-DEC1.1-O183), so a fixed share of the standard line, which grows
+     * with the font scale instead, held only at the A15's font 1.3 (ISSUE-DEC17.4-O250); on a 384 dp phone at font 1.0.
+     */
     @Test
     fun compactHudIsShorterThanStandardHud() {
         composeRule.setContent {
-            RevolutionTheme {
-                HudStatusBar(monitorLine, Modifier.testTag("standard"))
-                HudStatusBar(monitorLine, Modifier.testTag("compact"), compact = true)
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
+                RevolutionTheme {
+                    Column(Modifier.width(384.dp)) {
+                        HudStatusBar(monitorLine, Modifier.testTag("standard"))
+                        HudStatusBar(monitorLine, Modifier.testTag("compact"), compact = true)
+                    }
+                }
             }
         }
 
         val standard = composeRule.onNodeWithTag("standard").getUnclippedBoundsInRoot()
         val compact = composeRule.onNodeWithTag("compact").getUnclippedBoundsInRoot()
+        val compactHeight = (compact.bottom - compact.top).value
+        val standardHeight = (standard.bottom - standard.top).value
+        val numbers = composeRule.onAllNodesWithTag(HUD_TAG_BATTERY).fetchSemanticsNodes()
+            .map { it.boundsInRoot }
+            .single { with(composeRule.density) { it.top.toDp() } >= compact.top }
+        val numbersHeight = with(composeRule.density) { numbers.height.toDp() }.value
+        assertTrue("Compact ${compactHeight}dp shorter than standard ${standardHeight}dp", compactHeight < standardHeight)
         assertTrue(
-            "Compact HUD must be under 60% of the standard height",
-            (compact.bottom - compact.top).value < (standard.bottom - standard.top).value * 0.6f
+            "Compact ${compactHeight}dp only its numbers ${numbersHeight}dp and the 1 dp gaps",
+            compactHeight <= numbersHeight + 2f + 0.5f
         )
     }
 

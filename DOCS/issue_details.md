@@ -67,6 +67,9 @@ User request 2026-12-13. The barometer has no graph: today it shows only as the 
 ## Open Gaps
 The sit limits (O155, O163 learning, O173) stay below as sub-sections of O188 (Work Queue).
 
+### ISSUE-DEC17.4-O250 limits (Low) - What the Monitor phone tests' isolation gives up (Dec17.4)
+The tests keep their settings (`monitor_settings_test`, Siren box off) and identity (factory `V`, unpaired) in their own files, reset for each test; the in-memory database was already their own. `HiltTestRunner` closes a Hilt screen Android starts while no test has built the Hilt component (a live alarm, the launcher); during a Hilt test such a screen opens with that test's fakes. `BackfillGapRecoveryTest.scanningTheFullTableStaysFast` (scan under 1 s) failed once on the Redmi under full-suite load and passed 3/3 alone: the limit is not raised. A run on the Redmi needs `svc power stayon true` (its flaky cable lets `stayon usb` drop, and Compose tests hang behind the lock screen); a freshly installed Monitor needs fine and coarse location granted, or `EdgeToEdgeLayoutTest` fails under the permission prompt. Restoring the installed Monitor reopens it, and its real pending alarms sound then (Dec17.4: `Tracker noise detection off` from `T`).
+
 ### ISSUE-DEC13.5-O237 limits (Low) - What the Phone Setup per phone and role gives up (Dec17.2)
 The steps quote Android's and MIUI's English names; on a phone in another language the user matches them by place and meaning (O152 deferred). The Sensor's Keep When Unused reads only notification access among Android's exemption reasons. MIUI's switches (Autostart 10008, Show on Lock screen 10020, background pop-ups 10021) are read by the hidden `checkOpNoThrow`: where MIUI does not let them be read the item shows `Check yourself`. The steps are checked on Samsung (One UI, Android 15 and 16) and MIUI 13 (Android 12) only; other makers get Android's own pages' steps (DND access and Appear on top: tap the app, then its switch).
 

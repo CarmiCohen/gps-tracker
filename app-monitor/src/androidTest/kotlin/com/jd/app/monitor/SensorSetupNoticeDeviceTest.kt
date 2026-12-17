@@ -31,7 +31,7 @@ class SensorSetupNoticeDeviceTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val identity = ForensicIdentityManager(context, "sensor_setup_notice_test.preferences_pb")
-    private val dataStore = MonitorDataStore(context)
+    private val dataStore = testMonitorDataStore(context)
     private val reports = SensorSetupReports(context, identity, dataStore)
 
     private fun setupNotification() = notifications.activeNotifications.singleOrNull { it.id == SENSOR_SETUP_NOTIFICATION_ID }

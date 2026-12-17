@@ -1,6 +1,8 @@
 package com.jd.app.monitor
 
 import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -180,10 +182,13 @@ object TestMonitorModule {
     @Singleton
     fun provideSignalingClient(): SignalingClient = FakeSignalingClient()
 
+    /** Reset to the factory identity (`V`, unpaired) for each test, so no test's ID or pairing reaches the next (O250). */
     @Provides
     @Singleton
     fun provideForensicIdentityManager(): ForensicIdentityManager {
-        return ForensicIdentityManager(ApplicationProvider.getApplicationContext(), TEST_IDENTITY_FILE)
+        return ForensicIdentityManager(ApplicationProvider.getApplicationContext(), TEST_IDENTITY_FILE).also {
+            runBlocking { it.resetIdentity(com.jd.core.shared.ForensicIdentity.PREFIX_MONITOR) }
+        }
     }
 
     @Provides
@@ -205,10 +210,7 @@ object TestMonitorModule {
 
     @Provides
     @Singleton
-    fun provideMonitorDataStore(): MonitorDataStore {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        return MonitorDataStore(context)
-    }
+    fun provideMonitorDataStore(): MonitorDataStore = testMonitorDataStore(ApplicationProvider.getApplicationContext())
 
     /** The tests' own event file, so a run never writes into the installed Monitor's Events list (ISSUE-NOV10.8-O84). */
     @Provides
@@ -237,6 +239,23 @@ object TestMonitorModule {
         dataStore: MonitorDataStore
     ): MonitorRepository {
         return MonitorRepository(trailDao, signalingClient, dataStore)
+    }
+}
+
+/** The tests' own settings file, so a run never reads or changes the installed Monitor's `monitor_settings` (ISSUE-DEC17.4-O250). */
+private val Context.testMonitorSettings by preferencesDataStore(name = TEST_MONITOR_SETTINGS_FILE)
+
+const val TEST_MONITOR_SETTINGS_FILE = "monitor_settings_test"
+
+/**
+ * A [MonitorDataStore] on the tests' own file, emptied first, so each test starts from the default settings, but with
+ * the Siren box off: a test that opens the real Monitor screen raises real alarms, and a run must never sound the
+ * siren on the phone (ISSUE-DEC17.4-O250). A test that needs the siren on turns it on itself.
+ */
+fun testMonitorDataStore(context: Context): MonitorDataStore {
+    runBlocking { context.testMonitorSettings.edit { it.clear() } }
+    return MonitorDataStore(context.testMonitorSettings).also {
+        runBlocking { it.saveAlertSettings(com.jd.core.shared.AlertSettings(globalMute = true)) }
     }
 }
 
