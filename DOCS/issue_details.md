@@ -8,9 +8,6 @@
 
 ## Work Queue
 
-### ISSUE-NOV6.0-O26 (row 18)
-Run the Sensor on a device below API 35: the user's Redmi Note 9 (`40e0e4b30406`, MIUI 13, Android 12 = API 31, in Hebrew). **Dec16.7**: release Sensor installed as `Xi` (user request: the Redmi replaces the A15 as the test Sensor), runs and sends; Phone Setup all Done (F5); three reboots (Autostart and notification access) checked; the S21FE Monitor follows `Xi`. Left: the overnight run with the screen off from 2026-12-16 23:35 (same process, rows continuing, no silence notice on the Monitor). **Device notes**: MIUI installs over USB only with Developer options `Install via USB` and `USB debugging (Security settings)` on, and then asks on screen for 5 s (`input tap 762 2018`, or install while locked); taps need the Security settings switch; adb over Wi-Fi at `192.168.1.105:5555` (the cable is flaky); `am instrument` needs `cmd appops set com.jd.app.sensor 10021 allow` (MIUI's start in background; restore `ignore`), the screen awake; `cmd appops set ... 10008` (Autostart) is reset by MIUI at boot: change it only by App info's switch.
-
 ### ISSUE-NOV19.0-O122 (row 72)
 Measure the Monitor's battery use with its permanent relay connection. **Needs**: very low priority: only once the project is otherwise complete (user decision 2026-11-19).
 
@@ -66,7 +63,7 @@ The Phone Setup page per phone and role (user request 2026-12-13; merged with IS
 - **F4 S21FE (Android 16), Monitor**: passed (Dec14.1, release Monitor Dec13.7, the phone in Hebrew): all nine statuses match Android's settings; each item made Missing showed its button, which opened the page its steps name. Two texts corrected: the battery question is `Stop optimizing battery usage?` from Android 16 (`batteryQuestionStep`, both apps), and Appear on top opens the list of all apps (`Scroll to 'GPS Monitor'` added). The S21FE shows them from its next Monitor install.
 - **F5 Redmi Note 9 (Xiaomi, API 31), Sensor**: passed (Dec16.7, release Sensor, the phone in Hebrew): every status matches Android's and MIUI's state; each button opened the page its steps name. Fixed: the new item `Xiaomi 'Autostart'` (MIUI's app-op 10008, read by the hidden `checkOpNoThrow`; off, the boot broadcast is dropped and the Sensor stays off after a reboot, unless notification access keeps the process alive), the battery steps (`No restrictions` on MIUI's battery saver page), Keep When Unused (App permissions, bottom, `Remove permissions and free up space`), `App permissions` for `Permissions`, the notification and notification-access pages of Android 12 on MIUI; the status read again for 5 s after each return (MIUI's battery saver writes its change a moment late). No lock-in-recents item: a swipe and MIUI's clear-all leave the Sensor running. Limit (Low): where MIUI does not let the app-op be read, the item shows `Check yourself`.
 - **F6 Redmi Note 9, Monitor**: the shared texts (battery, Keep When Unused, Notifications, `App permissions`) already name MIUI's pages; still missing: Autostart, MIUI's own `Display pop-up windows while running in the background` and `Show on Lock screen`, which the alarm screen needs; no full-screen item (API 31, correct).
-**Needs**: each phone in the role; F5 and F6 the Redmi (O26) and the MIUI pages to be read first.
+**Needs**: each phone in the role; F6 the Redmi (device notes in `DOCS/operational_notes.md`) and the MIUI pages to be read first.
 
 ### ISSUE-DEC13.7-O240 (row 107) - A pressure panel in the Monitor's Graphs
 User request 2026-12-13. The barometer has no graph: today it shows only as the Info screen's `Air pressure` line, the Lift alert (`MotionSentinel`'s smoothed pressure) and the PC's `timelines.html` traces (`pressure`, `pressure settled`). Wanted: a panel of its own in the Monitor's Graphs, like the others: the Sensor's smoothed pressure level per minute (or the height change from the period's start), with lifts and the decoder's sits marked; shown only when the Sensor has a barometer (`No barometer` otherwise). Open design points: level in hPa or height in m (the weather's drift dominates over hours: perhaps the change within each minute); new graph fields at the end (older Monitors ignore them).
@@ -92,9 +89,6 @@ Back since 2026-12-01 (Dec1.0). On 2026-11-22 `https://gps-survival-relay.onrend
 
 ### ISSUE-NOV5.0-O4 (Medium) - Test coverage gap, reduced in Nov5.2 and Nov10.7
 Every chapter now has a `**Status:**` line under its heading in `TESTS/TEST_PROCEDURE.md`. Still outstanding are the chapters needing a person (H) or the S21FE or a second viewer (S); Nov10.7 ran 19 (failed, O73), 125.7 and 137.4 with the S21FE. `ProductionReadinessAuditTest` holds three math checks only; `TESTS/device_audit.cmd` now performs the real Davey and StackLog audit.
-
-### ISSUE-NOV6.0-O26 (Medium) - The Sensor has never been run below API 35
-`minSdk` is 26; since Nov25.5 every build checks `core-shared` against API 26. Since Dec16.7 the release Sensor runs on the Redmi Note 9 (API 31); the overnight run there is left (row 18).
 
 ### ISSUE-NOV5.2-O16 limits (Low) - What the clock floor gives up
 Since Nov29.5 a Sensor whose buffer holds no number starts at `(now - 2026-01-01) / 100 ms + 1000` (`SequenceStart.kt`), above any number an earlier install could have given at one per 100 ms. It trusts the phone's clock: a clock set back before the old install's last row, or a burst above ten rows a second beyond the 1 000 margin, could still repeat a number. The Monitor asks once per process for the skipped range (an empty answer). The fresh-install check on a phone, chapter 270.2, passed in Dec15.8.

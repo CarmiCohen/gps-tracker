@@ -1491,7 +1491,7 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **296.3 Sensor on a phone (release Dec16.6 on the A15):** the Setup wrench green; EXPORT writes `Download/GPS-Tracker/Settings/S-<day>-<time>.json`; the Graphs' 1 min as in 296.2 (1).
 
 ## Chapter 297 - The Sensor on the Redmi Note 9, MIUI's Phone Setup (Dec16.7)
-**Status: D** - 297.1 unit passed; 297.2 passed on the Redmi; 297.3 pending (ISSUE-NOV6.0-O26, ISSUE-DEC13.5-O237 F5)
+**Status: PASSED** (Dec17.0) - 297.1 unit; 297.2 on the Redmi (Dec16.7); 297.3 the night of 2026-12-16 to 17: the same Sensor process from 23:35 to 07:24, 3 882 rows (one per 7.7 s), the battery exemption and Autostart kept; the S21FE Monitor: no silence notice, two relay reconnects of 2 to 3 s (ISSUE-NOV6.0-O26, ISSUE-DEC13.5-O237 F5)
 *   **297.1 Unit:** `SensorPhoneSetupTest` (the Xiaomi item list, Autostart missing or unreadable, MIUI's steps, Samsung's unchanged); `SetupStatusTest` (Xiaomi names, the shared MIUI steps, the Autostart app-op modes, the status read again after each return).
 *   **297.2 Redmi (release Sensor Dec16.7, `Xi`):** `SensorPhoneSetupStepsTest` by `am instrument`; each item's status against Android (`dumpsys package`, `deviceidle whitelist`, `cmd appops get`) and each button's page; Autostart off by App info, reboot: the Sensor stays off (with notification access on it starts).
 *   **297.3 Overnight:** the Redmi with the screen off overnight, the S21FE Monitor on `Xi`: the same Sensor process in the morning, rows continuing, no silence notice.
