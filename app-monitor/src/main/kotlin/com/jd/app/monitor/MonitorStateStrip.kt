@@ -101,6 +101,15 @@ fun stateChips(book: AlarmBook, events: List<EventEntry>, isMoving: Boolean, now
     else all.take(STATE_STRIP_MAX_CHIPS) + StateChip("+${all.size - STATE_STRIP_MAX_CHIPS}", ChipStyle.MORE)
 }
 
+/** Where a tap on the strip leads. */
+enum class StripTap { ALARM_SCREEN, EVENTS }
+
+/**
+ * An unacknowledged alarm opens the red alarm screen, so it can be acknowledged in the app even with the Red alert
+ * screen box off; otherwise the Events list explains the chips left (ISSUE-DEC17.7-O251).
+ */
+fun stripTapTarget(book: AlarmBook): StripTap = if (book.pending.isNotEmpty()) StripTap.ALARM_SCREEN else StripTap.EVENTS
+
 /** The event alarms this Monitor raised in the last [RECENT_EVENT_MS], newest first, each type once. */
 private fun recentEventAlarms(events: List<EventEntry>, nowMs: Long): List<AlarmType> =
     events.asSequence()

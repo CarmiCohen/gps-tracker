@@ -94,4 +94,21 @@ class StateChipsTest {
         val book = AlarmBook(listOf(alarm(AlarmType.TRACKER_OFFLINE), alarm(AlarmType.LOW_BATTERY)))
         assertEquals(3, stateChips(book, emptyList(), isMoving = true, nowMs = now).size)
     }
+
+    /** ISSUE-DEC17.7-O251: an alarm still waiting is acknowledged from the strip, in the app. */
+    @Test
+    fun aTapWithAnUnacknowledgedAlarmOpensTheAlarmScreen() {
+        val book = AlarmBook(listOf(
+            alarm(AlarmType.POWER_DISCONNECTED),
+            alarm(AlarmType.TAMPER_SUSPECTED, acknowledged = false),
+        ), isAlertScreenOn = false)
+        assertEquals(StripTap.ALARM_SCREEN, stripTapTarget(book))
+    }
+
+    @Test
+    fun aTapWithEverythingAcknowledgedOpensTheEvents() {
+        val book = AlarmBook(listOf(alarm(AlarmType.POWER_DISCONNECTED), alarm(AlarmType.TILT_ALERT, active = false)))
+        assertEquals(StripTap.EVENTS, stripTapTarget(book))
+        assertEquals(StripTap.EVENTS, stripTapTarget(AlarmBook()))
+    }
 }

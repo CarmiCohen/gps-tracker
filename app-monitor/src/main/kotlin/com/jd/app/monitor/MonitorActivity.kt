@@ -978,9 +978,16 @@ fun MonitorScreen(
                     .align(Alignment.TopCenter)
                     .padding(start = 8.dp, end = STATE_STRIP_END_GAP, top = 8.dp)
             ) {
+                val stripContext = LocalContext.current
                 StateStrip(chips, onTap = {
-                    eventsFilter = com.jd.core.shared.EventFilter.ALARMS
-                    showEventsOverlay = true
+                    when (stripTapTarget(alarmBook)) {
+                        // The alarm screen closes itself once acknowledged (ISSUE-DEC17.7-O251).
+                        StripTap.ALARM_SCREEN -> stripContext.startActivity(Intent(stripContext, AlarmOverlayActivity::class.java))
+                        StripTap.EVENTS -> {
+                            eventsFilter = com.jd.core.shared.EventFilter.ALARMS
+                            showEventsOverlay = true
+                        }
+                    }
                 })
             }
 
