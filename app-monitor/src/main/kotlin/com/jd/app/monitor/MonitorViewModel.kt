@@ -27,6 +27,7 @@ import com.jd.core.shared.RelayConfig
 import com.jd.core.shared.SensorSetupReport
 import com.jd.core.shared.SettingsFileException
 import com.jd.core.shared.settingsFileName
+import com.jd.core.shared.savedFileToast
 import com.jd.core.shared.atUiRate
 import com.jd.core.shared.hasPosition
 import com.jd.core.ui.HudLed
@@ -99,9 +100,7 @@ class MonitorViewModel @Inject constructor(
                 val file = settingsTransfer.export(uri)
                 val counts = "${file.geofence.points.size} home points, ${file.trails.size} trail points"
                 eventLog.record(FILE_SAVED_LEVEL, "Settings exported: $counts" + savedTo.asSuffix())
-                // The toast names the folder only: the full path, and then the file name alone, were cut by the
-                // S21FE's two-line toast (ISSUE-NOV25.11-O141, Nov25.15). The Events line keeps the full path.
-                if (savedTo == null) "Settings exported: $counts" else "Settings saved in Download/GPS-Tracker"
+                if (savedTo == null) "Settings exported: $counts" else savedFileToast("Settings", savedTo)
             } catch (e: Exception) {
                 "Export failed: ${e.userMessage()}".also { eventLog.record(EventLevel.WARNING, it) }
             }
@@ -131,7 +130,9 @@ class MonitorViewModel @Inject constructor(
     fun saveTrails(uri: Uri, savedTo: String? = null) {
         viewModelScope.launch {
             val message = try {
-                ("Trails saved: ${trailTransfer.save(uri).trails.size} points" + savedTo.asSuffix()).also { eventLog.record(FILE_SAVED_LEVEL, it) } // ISSUE-NOV25.12-O142
+                val points = trailTransfer.save(uri).trails.size
+                val event = ("Trails saved: $points points" + savedTo.asSuffix()).also { eventLog.record(FILE_SAVED_LEVEL, it) } // ISSUE-NOV25.12-O142
+                if (savedTo == null) event else savedFileToast("$points trail points", savedTo)
             } catch (e: Exception) {
                 "Trail save failed: ${e.userMessage()}".also { eventLog.record(EventLevel.WARNING, it) }
             }
@@ -718,3 +719,4 @@ class MonitorViewModel @Inject constructor(
         }
     }
 }
+

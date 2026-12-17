@@ -11,6 +11,7 @@ import com.jd.core.shared.EventLevel
 import com.jd.core.shared.FILE_SAVED_LEVEL
 import com.jd.core.shared.SettingsFileException
 import com.jd.core.shared.settingsFileName
+import com.jd.core.shared.savedFileToast
 import com.jd.core.shared.EventLog
 import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.GraphHistory
@@ -76,9 +77,10 @@ class SensorViewModel @Inject constructor(
         viewModelScope.launch {
             val message = try {
                 val file = settingsTransfer.export(uri)
-                ("Settings exported: ID ${file.sensorId}, next sequence ${file.nextSequenceId ?: "unknown"}" +
+                val event = ("Settings exported: ID ${file.sensorId}, next sequence ${file.nextSequenceId ?: "unknown"}" +
                     (savedTo?.let { " to $it" } ?: ""))
                     .also { eventLog.record(FILE_SAVED_LEVEL, it) }
+                if (savedTo == null) event else savedFileToast("Settings", savedTo)
             } catch (e: Exception) {
                 "Export failed: ${e.userMessage()}".also { eventLog.record(EventLevel.WARNING, it) }
             }
