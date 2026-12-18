@@ -55,11 +55,11 @@ import kotlin.math.sqrt
  *   none leaves it unconfirmed ([onSitPeriod]); the period stays open either way. A stand-up (up first) followed by
  *   [SIT_STOOD_UP_EMPTY_MS] without movement ends it, dated to the stand-up; a movement in between means still seated.
  *   Without a stand-up, [SIT_QUIET_END_MS] without movement ends it, dated to the last movement. Inside the period the
- *   occupied movement stays within a fixed envelope: vibration counts only hits over [SIT_JOLT_MAX_MS2], the
- *   accelerometer lift (weak evidence under a cushion: 146 and 48 cm of false lift, Nov26.1) is only noted, and a sit's
+ *   occupied movement stays within a fixed envelope: vibration counts only hits over [SIT_JOLT_MAX_MS2], and a sit's
  *   or stand-up's own vibration alert is dropped (held while the sit check is open). What no seat explains still alarms:
  *   a tilt over the limit, the phone resting further than the seat leans ([seatedRest]) from where it lay before the sit,
- *   and the barometer's lift.
+ *   the barometer's lift and the accelerometer lift: a vehicle loaded onto a truck right after someone climbed on it
+ *   (ISSUE-DEC17.8-O254).
  * - **Seat decoder in charge** ([isSitDecided], ISSUE-DEC1.6-O188): a sit is handed over ([Alert.forDecoder]) instead
  *   of opening the period, and a stand-up ends none; the decoder opens and ends the period ([openSitPeriod],
  *   [endSitPeriod]). The quiet end ([SIT_QUIET_END_MS]) still holds, a guard against a stand-up the decoder missed.
@@ -584,12 +584,6 @@ class MotionSentinel(
                 return null
             }
             val heldSince = liftHeldSinceMs ?: nowMs.also { liftHeldSinceMs = it }
-            if (nowMs - heldSince >= LIFT_HOLD_MS && sitPeriod != null) {
-                onNote("Lift not alarmed inside the sitting period (weak evidence under a seat): about ${(liftHeight * 100).toInt()} cm")
-                liftStartMs = null
-                liftHeldSinceMs = null
-                return null
-            }
             if (nowMs - heldSince >= LIFT_HOLD_MS) {
                 return disarm(nowMs, Alert(Kind.LIFT, "accelerometer, about ${(liftHeight * 100).toInt()} cm up for ${LIFT_HOLD_MS / 1000.0} s"))
             }

@@ -959,15 +959,16 @@ class MotionSentinelTest {
         assertFalse(seat.phone.sentinel.isSeated)
     }
 
+    /** ISSUE-DEC17.8-O254: a vehicle loaded onto a truck right after someone climbed on it. */
     @Test
-    fun insideThePeriodTheAccelerometerLiftIsOnlyNoted() {
+    fun insideThePeriodTheAccelerometerLiftAlarms() {
         val seat = SeatedPhone()
         seat.phone.cushion(0.0, 0.0)
         seat.phone.rest(5_000)
+        assertTrue("The sit opened the period", seat.phone.sentinel.isSeated)
         seat.phone.feed(800) { t -> doubleArrayOf(0.0, 0.0, g + if (t < 400) 2.0 else -2.0) } // 32 cm up, held.
         seat.phone.rest(LIFT_HOLD_MS + 500)
-        assertEquals(listOf(MotionSentinel.Kind.SIT), seat.phone.tiltOrLift.map { it.kind })
-        assertTrue("${seat.notes}", seat.notes.any { it.startsWith("Lift not alarmed inside the sitting period") })
+        assertEquals(listOf(MotionSentinel.Kind.SIT, MotionSentinel.Kind.LIFT), seat.phone.tiltOrLift.map { it.kind })
     }
 
     @Test
