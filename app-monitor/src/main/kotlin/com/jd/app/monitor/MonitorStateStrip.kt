@@ -79,9 +79,10 @@ val AlarmType.chipLabel: String
  * event alarms not yet acknowledged; `SITTING 12m` while an acknowledged sit holds; `MOVING` while the Sensor is heard
  * moving; then the event alarms of the last [RECENT_EVENT_MS], newest first, read from the Events log because an
  * acknowledged event leaves the alarm book. At most [STATE_STRIP_MAX_CHIPS], then `+N`. With both signals just fallen,
- * offline and GPS loss show one `JAMMED?` (ISSUE-DEC1.2-O184), none beside a pending jamming alarm's own.
+ * offline and GPS loss show one `JAMMED?` (ISSUE-DEC1.2-O184), none beside a pending jamming alarm's own. A recent
+ * event alarm raised before [seenAtMs], the strip's last tap that opened Events, is seen and hidden (ISSUE-DEC19.0-O255).
  */
-fun stateChips(book: AlarmBook, events: List<EventEntry>, isMoving: Boolean, nowMs: Long): List<StateChip> {
+fun stateChips(book: AlarmBook, events: List<EventEntry>, isMoving: Boolean, nowMs: Long, seenAtMs: Long = 0L): List<StateChip> {
     val newEvents = book.alarms.filter { it.type.isEvent && !it.isAcknowledged }.sortedBy { it.type.ordinal }
     val sit = book.alarms.firstOrNull { it.type == AlarmType.SIT_ALERT && it.isActive && it.isAcknowledged }
     val shownTypes = newEvents.map { it.type }.toSet() + listOfNotNull(sit?.type)
@@ -94,7 +95,7 @@ fun stateChips(book: AlarmBook, events: List<EventEntry>, isMoving: Boolean, now
         newEvents.forEach { add(StateChip(it.type.chipLabel, ChipStyle.NEW_EVENT)) }
         sit?.let { add(StateChip("SITTING ${(nowMs - it.raisedAtMs).coerceAtLeast(0) / 60_000}m", ChipStyle.SITTING)) }
         if (isMoving) add(StateChip("MOVING", ChipStyle.MOVING))
-        recentEventAlarms(events, nowMs).filter { it !in shownTypes }
+        recentEventAlarms(events, nowMs, seenAtMs).filter { it !in shownTypes }
             .forEach { add(StateChip(it.chipLabel, ChipStyle.RECENT)) }
     }
     return if (all.size <= STATE_STRIP_MAX_CHIPS) all
@@ -110,16 +111,17 @@ enum class StripTap { ALARM_SCREEN, EVENTS }
  */
 fun stripTapTarget(book: AlarmBook): StripTap = if (book.pending.isNotEmpty()) StripTap.ALARM_SCREEN else StripTap.EVENTS
 
-/** The event alarms this Monitor raised in the last [RECENT_EVENT_MS], newest first, each type once. */
-private fun recentEventAlarms(events: List<EventEntry>, nowMs: Long): List<AlarmType> =
+/** The event alarms this Monitor raised in the last [RECENT_EVENT_MS] and after [seenAtMs], newest first, each type once. */
+private fun recentEventAlarms(events: List<EventEntry>, nowMs: Long, seenAtMs: Long): List<AlarmType> =
     events.asSequence()
         .filter { it.source == EventSource.MONITOR && it.level == EventLevel.ALARM && nowMs - it.timestampMs in 0..RECENT_EVENT_MS }
+        .filter { it.timestampMs > seenAtMs }
         .sortedByDescending { it.timestampMs }
         .mapNotNull { event -> event.alarmType()?.takeIf { it.isEvent } }
         .distinct()
         .toList()
 
-/** The strip itself: one row of chips on a dark translucent band; a tap opens the Events list on Alarms. */
+/** The strip itself: one row of chips on a dark translucent band; a tap leads to [stripTapTarget]. */
 @Composable
 fun StateStrip(chips: List<StateChip>, onTap: () -> Unit, modifier: Modifier = Modifier) {
     if (chips.isEmpty()) return

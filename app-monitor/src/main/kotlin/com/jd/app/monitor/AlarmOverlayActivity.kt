@@ -35,8 +35,9 @@ class AlarmOverlayActivity : ComponentActivity() {
             RevolutionTheme {
                 val book by alarmEngine.alarms.collectAsStateWithLifecycle()
                 val trackerId by identityManager.targetId.collectAsStateWithLifecycle(initialValue = null)
+                // Removing its own task brings back whatever was shown before the alarm (ISSUE-DEC19.0-O256).
                 LaunchedEffect(book.pending.isEmpty()) {
-                    if (book.pending.isEmpty()) finish()
+                    if (book.pending.isEmpty()) finishAndRemoveTask()
                 }
                 AlarmAlertScreen(book.pending, trackerId, onAcknowledge = alarmEngine::acknowledge, onSilence = alarmEngine::silence)
             }

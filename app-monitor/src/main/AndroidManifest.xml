@@ -46,11 +46,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Its own task, apart from the map's: once acknowledged it is removed and the screen shown before the alarm
+             comes back (ISSUE-DEC19.0-O256). -->
         <activity
             android:name=".AlarmOverlayActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleInstance"
+            android:taskAffinity=""
             android:showOnLockScreen="true"
             android:theme="@style/Theme.AppCompat.NoActionBar" />
 

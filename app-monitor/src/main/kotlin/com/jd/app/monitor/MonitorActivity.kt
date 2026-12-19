@@ -172,9 +172,6 @@ class MonitorActivity : ComponentActivity() {
 
                 if (pairing == null) {
                     // The stored pairing is not read yet; drawing the pairing screen here would flash it.
-                } else if (trackerId != null && alarmBook.pending.isNotEmpty() && alarmBook.isAlertScreenOn) {
-                    // With the Red alert screen box unchecked, the alarm notification opens it (ISSUE-DEC6.1-O204).
-                    AlarmAlertScreen(alarmBook.pending, trackerId, onAcknowledge = viewModel::acknowledgeAlarms, onSilence = viewModel::silenceSiren)
                 } else if (trackerId == null) {
                     PairingWizard(
                         relayUrl = relayUrl,
@@ -183,7 +180,11 @@ class MonitorActivity : ComponentActivity() {
                         onUpdateRelayUrl = { url -> viewModel.updateRelayUrl(url) },
                         onImportSettings = importSettings
                     )
-                } else Column(Modifier.fillMaxSize()) {
+                } else MapUnderAlarm(
+                    // With the Red alert screen box unchecked, the alarm notification opens it (ISSUE-DEC6.1-O204).
+                    isAlarmShown = alarmBook.pending.isNotEmpty() && alarmBook.isAlertScreenOn,
+                    alarm = { AlarmAlertScreen(alarmBook.pending, trackerId, onAcknowledge = viewModel::acknowledgeAlarms, onSilence = viewModel::silenceSiren) }
+                ) { Column(Modifier.fillMaxSize()) {
                     // Above the map and its overlays, so it never covers an overlay's header (ISSUE-DEC15.4-O243).
                     duplicateSensor?.let { notice ->
                         com.jd.core.ui.DuplicateSensorBanner(
@@ -250,10 +251,20 @@ class MonitorActivity : ComponentActivity() {
                         archiveFolder = archiveFolder?.let(::archiveFolderName),
                         onPickArchiveFolder = { archiveFolderLauncher.launch(null) }
                     )
-                }
+                } }
             }
         }
     }
+}
+
+/**
+ * The red alarm screen while [isAlarmShown], otherwise the map. The map's saved choices (buttons hidden, overlays open)
+ * are kept while the alarm replaces it, so it returns as it was left (ISSUE-DEC19.0-O257).
+ */
+@Composable
+fun MapUnderAlarm(isAlarmShown: Boolean, alarm: @Composable () -> Unit, map: @Composable () -> Unit) {
+    val keeper = rememberSaveableStateHolder()
+    if (isAlarmShown) alarm() else keeper.SaveableStateProvider("map") { map() }
 }
 
 /** The type the file picker gives the exported settings file. */
@@ -970,8 +981,10 @@ fun MonitorScreen(
                     value = System.currentTimeMillis()
                 }
             }
-            val chips = remember(alarmBook, events, remoteHudState.trackerState, remoteHudState.isPeerActive, stripNowMs) {
-                stateChips(alarmBook, events, remoteHudState.isPeerActive && remoteHudState.trackerState == "MOVING", stripNowMs)
+            // The last strip tap that opened Events: the recent chips before it are seen (ISSUE-DEC19.0-O255).
+            var stripSeenAtMs by rememberSaveable { mutableStateOf(0L) }
+            val chips = remember(alarmBook, events, remoteHudState.trackerState, remoteHudState.isPeerActive, stripNowMs, stripSeenAtMs) {
+                stateChips(alarmBook, events, remoteHudState.isPeerActive && remoteHudState.trackerState == "MOVING", stripNowMs, stripSeenAtMs)
             }
             Box(
                 modifier = Modifier
@@ -984,6 +997,7 @@ fun MonitorScreen(
                         // The alarm screen closes itself once acknowledged (ISSUE-DEC17.7-O251).
                         StripTap.ALARM_SCREEN -> stripContext.startActivity(Intent(stripContext, AlarmOverlayActivity::class.java))
                         StripTap.EVENTS -> {
+                            stripSeenAtMs = System.currentTimeMillis()
                             eventsFilter = com.jd.core.shared.EventFilter.ALARMS
                             showEventsOverlay = true
                         }

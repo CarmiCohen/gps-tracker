@@ -76,6 +76,21 @@ class StateChipsTest {
         assertEquals(listOf(StateChip("LIGHT", ChipStyle.RECENT)), stateChips(AlarmBook(), listOf(reworded, stateKind), false, now))
     }
 
+    /** ISSUE-DEC19.0-O255: a tap that opened Events hides the recent chips raised before it, not a later one or a sit. */
+    @Test
+    fun recentChipsSeenByATapAreHiddenALaterOneAndTheSitStay() {
+        val book = AlarmBook(listOf(alarm(AlarmType.SIT_ALERT, raisedAt = now - 4 * 60_000L)))
+        val events = listOf(
+            alarmEvent(AlarmType.LIGHT_ALERT, now - 60_000L),
+            alarmEvent(AlarmType.TILT_ALERT, now - 30_000L),
+            alarmEvent(AlarmType.ACOUSTIC_ALERT, now - 5_000L),
+        )
+        assertEquals(
+            listOf(StateChip("SITTING 4m", ChipStyle.SITTING), StateChip("NOISE", ChipStyle.RECENT)),
+            stateChips(book, events, isMoving = false, nowMs = now, seenAtMs = now - 10_000L)
+        )
+    }
+
     @Test
     fun anEventStillWaitingIsNotRepeatedAsRecent() {
         val book = AlarmBook(listOf(alarm(AlarmType.LIGHT_ALERT, acknowledged = false)))
