@@ -375,5 +375,45 @@ class MonitorEventsTest {
         assertEquals("Settings: Home radius 150 m", radiusChangeEvent(GeofenceConfig(radiusMeters = 0.0), GeofenceConfig(radiusMeters = 150.0))!!.text!!.shown(texts))
     }
 
+    /** ISSUE-NOV25.22-O152: the settings-change event's labels and values are keys, its English unchanged. */
+    @Test
+    fun `a settings change carries its labels and values by key`() {
+        val office = com.jd.core.shared.SeatPlacement(7L, "Office", com.jd.core.shared.SeatType.CAR_SEAT)
+        val changed = settings.copy(
+            globalMute = !settings.globalMute, useCustomVolume = !settings.useCustomVolume, sirenType = "Chimes",
+            tamperSensitivity = 0.1f, seatPlacements = settings.seatPlacements + office, activePlacementId = office.id
+        )
+        val event = settingsChangeEvent(settings, changed)!!
+        assertEquals(UserTextKey.SETTINGS_CHANGED.name, event.text!!.key)
+        assertEquals(event.message, event.text.shown(texts))
+        assertTrue(event.message, "Placement Office (car seat)" in event.message)
+        assertTrue(event.message, "Siren wave Chimes" in event.message)
+        assertTrue(event.message, "Tamper score limit 2 points" in event.message)
+        assertEquals(
+            "An unknown wave as it is", "Settings: Siren wave Bell",
+            settingsChangeEvent(settings, settings.copy(sirenType = "Bell"))!!.text!!.shown(texts)
+        )
+        for (placement in listOf(office, com.jd.core.shared.DEFAULT_SEAT_PLACEMENT, office.copy(name = "car SEAT"))) {
+            assertEquals(placement.label, placement.labelArg.english())
+        }
+        for (sensitivity in listOf(0.0f, 0.1f, 0.5f, 1.0f)) {
+            assertEquals(com.jd.core.shared.tamperLimitLabel(sensitivity), com.jd.core.shared.tamperLimitText(sensitivity).shown(texts))
+        }
+    }
+
+    /** ISSUE-NOV25.22-O152: the alarm screen's line by key, the tracker's ID in its own title pattern, English unchanged. */
+    @Test
+    fun `the alarm screen line names the tracker by key`() {
+        val since = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(0L))
+        for (type in AlarmType.entries) {
+            for (isActive in listOf(true, false)) {
+                val alarm = Alarm(type, raisedAtMs = 0L, isActive = isActive, isAcknowledged = false)
+                val cleared = if (isActive) "" else " (cleared)"
+                assertEquals("${type.title.replaceFirst("Tracker", "Tracker T1")} since $since$cleared", alarm.description("T1", texts))
+                assertEquals("${type.title} since $since$cleared", alarm.description(null, texts))
+            }
+        }
+    }
+
     private val texts = com.jd.core.ui.StringsXmlTexts(listOf(com.jd.core.ui.R.string::class.java), listOf("core-ui"))
 }

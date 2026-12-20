@@ -10,6 +10,7 @@ import com.jd.core.shared.TILT_ALERT_STATUS
 import com.jd.core.shared.TamperEvidence
 import com.jd.core.shared.TamperFinding
 import com.jd.core.shared.VIBRATION_ALERT_STATUS
+import com.jd.core.ui.shown
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -195,6 +196,9 @@ class TamperAlarmTest {
         val events = alarmEvents(AlarmBook(), raised, START_MS)
         assertEquals(listOf("Alarm: Tamper suspected", "Tamper evidence within 3 min: sit, vibration"), events.map { it.message })
         assertEquals(EventLevel.INFO, events[1].level)
+        // ISSUE-NOV25.22-O152: the evidence line by key, shown from strings.xml.
+        val texts = com.jd.core.ui.StringsXmlTexts(listOf(com.jd.core.ui.R.string::class.java), listOf("core-ui"))
+        assertEquals(events[1].message, events[1].text!!.shown(texts))
         assertNull("Switched off: no evidence line", alarmEvents(AlarmBook(), AlarmBook().copy(tamperFinding = finding), START_MS).firstOrNull())
     }
 

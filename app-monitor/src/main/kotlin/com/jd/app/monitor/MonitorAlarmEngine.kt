@@ -15,8 +15,14 @@ import com.jd.core.network.ForensicIdentityManager
 import com.jd.core.network.SignalingClient
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventLog
+import com.jd.core.shared.LIST_SEPARATOR
 import com.jd.core.shared.SystemLogger
+import com.jd.core.shared.UserText
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.userText
+import com.jd.core.ui.display
 import com.jd.core.ui.isNetworkAvailable
+import com.jd.core.ui.texts
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +46,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlin.time.Duration.Companion.seconds
+
+/** One siren episode sounds this long. */
+private val SIREN_EPISODE = 30.seconds
 
 /**
  * Raises the Monitor alarms while a tracker is paired: it keeps the [AlarmBook], sounds the siren for the
@@ -144,9 +153,9 @@ class MonitorAlarmEngine @Inject constructor(
         }
         isEpisodeOver.value = false
         sirenTimeoutJob = watching.launch {
-            delay(30.seconds)
+            delay(SIREN_EPISODE.inWholeMilliseconds)
             isEpisodeOver.value = true
-            eventLog.record(EventLevel.DETAIL, "Siren stopped after 30 s")
+            eventLog.record(EventLevel.DETAIL, userText(UserTextKey.SIREN_STOPPED_AFTER, SIREN_EPISODE.inWholeSeconds))
         }
     }
 
@@ -171,7 +180,7 @@ class MonitorAlarmEngine @Inject constructor(
         if (!_alarms.value.needsSiren || isEpisodeOver.value) return
         sirenTimeoutJob?.cancel()
         isEpisodeOver.value = true
-        eventLog.record(EventLevel.DETAIL, "Siren silenced")
+        eventLog.record(EventLevel.DETAIL, userText(UserTextKey.SIREN_SILENCED))
     }
 
     /** Debug builds only, from adb: the quiet test siren for [minutes], off with 0 (ISSUE-DEC2.13-O195). */
@@ -214,7 +223,7 @@ class MonitorAlarmEngine @Inject constructor(
                 SystemLogger.w("Alarm", "Alarm screen could not open: ${e.message}")
             }
             AlarmScreenStart.NO_ACCESS ->
-                eventLog.record(EventLevel.WARNING, "Alarm screen not opened: 'Appear on top' is off (Phone Setup)")
+                eventLog.record(EventLevel.WARNING, userText(UserTextKey.ALARM_SCREEN_NOT_OPENED))
         }
     }
 
@@ -236,7 +245,7 @@ class MonitorAlarmEngine @Inject constructor(
         val notification = NotificationCompat.Builder(context, MonitorApp.ALARM_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle(context.getString(R.string.alarm_title))
-            .setContentText(book.pending.joinToString { it.type.title })
+            .setContentText(context.texts().let { texts -> book.pending.joinToString(LIST_SEPARATOR) { UserText(it.type.titleKey).display(texts) } })
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

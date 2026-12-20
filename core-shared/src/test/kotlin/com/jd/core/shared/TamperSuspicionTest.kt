@@ -29,7 +29,8 @@ class TamperSuspicionTest {
         assertNull(one.evaluate(0L, limit).second)
         val finding = one.onRow(VIBRATION_ALERT_STATUS, 0, 1_000L).evaluate(1_000L, limit).second
         assertEquals(listOf(TamperEvidence.SIT, TamperEvidence.VIBRATION), finding?.evidence)
-        assertEquals("Tamper evidence within 3 min: sit, vibration", finding?.text)
+        assertEquals("Tamper evidence within 3 min: sit, vibration", finding?.text?.english())
+        assertEquals(UserTextKey.TAMPER_EVIDENCE.name, finding?.text?.key)
     }
 
     @Test

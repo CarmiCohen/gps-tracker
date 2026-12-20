@@ -25,16 +25,49 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jd.core.shared.UserText
+import com.jd.core.shared.UserTextArg
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.userText
 import com.jd.core.ui.StatusRed
+import com.jd.core.ui.Texts
+import com.jd.core.ui.display
+import com.jd.core.ui.rememberTexts
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** "Tracker tilted since 14:03:12", or "... (cleared)" once an event alarm's condition no longer holds. */
-fun Alarm.description(trackerId: String?): String {
+/**
+ * "Tracker T1 tilted since 14:03:12", or "... (cleared)" once an event alarm's condition no longer holds; by key
+ * (ISSUE-NOV25.22-O152), a tracker's title naming its ID in its own pattern.
+ */
+fun Alarm.descriptionText(trackerId: String?): UserText {
     val since = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(raisedAtMs))
-    val tracker = trackerId?.let { " $it" } ?: ""
-    return "${type.title.replaceFirst("Tracker", "Tracker$tracker")} since $since${if (isActive) "" else " (cleared)"}"
+    val named = trackerId?.let { id -> type.namedTitleKey()?.let { userText(it, id) } }
+    val title = named?.let { UserTextArg.of(it) } ?: UserTextArg.of(type.titleKey)
+    return userText(if (isActive) UserTextKey.ALARM_SINCE else UserTextKey.ALARM_SINCE_CLEARED, title, since)
+}
+
+fun Alarm.description(trackerId: String?, texts: Texts): String = descriptionText(trackerId).display(texts)
+
+/** The title with the tracker's ID, for the titles naming the tracker. */
+private fun AlarmType.namedTitleKey(): UserTextKey? = when (this) {
+    AlarmType.TRACKER_FORCED_OFFLINE -> UserTextKey.NAMED_TRACKER_FORCED_OFFLINE
+    AlarmType.TRACKER_OFFLINE -> UserTextKey.NAMED_TRACKER_OFFLINE
+    AlarmType.POWER_DISCONNECTED -> UserTextKey.NAMED_POWER_DISCONNECTED
+    AlarmType.LOW_BATTERY -> UserTextKey.NAMED_LOW_BATTERY
+    AlarmType.HIGH_TEMPERATURE -> UserTextKey.NAMED_HIGH_TEMPERATURE
+    AlarmType.GPS_SIGNAL_LOSS -> UserTextKey.NAMED_GPS_SIGNAL_LOSS
+    AlarmType.JAMMING_SUSPECTED -> UserTextKey.NAMED_JAMMING_SUSPECTED
+    AlarmType.SIT_ALERT -> UserTextKey.NAMED_SIT_ALERT
+    AlarmType.GPS_JUMP -> UserTextKey.NAMED_GPS_JUMP
+    AlarmType.ACOUSTIC_ALERT -> UserTextKey.NAMED_ACOUSTIC_ALERT
+    AlarmType.LIGHT_ALERT -> UserTextKey.NAMED_LIGHT_ALERT
+    AlarmType.TILT_ALERT -> UserTextKey.NAMED_TILT_ALERT
+    AlarmType.LIFT_ALERT -> UserTextKey.NAMED_LIFT_ALERT
+    AlarmType.VIBRATION_ALERT -> UserTextKey.NAMED_VIBRATION_ALERT
+    AlarmType.NOISE_DETECTION_OFF -> UserTextKey.NAMED_NOISE_DETECTION_OFF
+    AlarmType.TAMPER_SUSPECTED, AlarmType.RELAY_DISCONNECTED, AlarmType.LOCAL_INTERNET_OFFLINE, AlarmType.GEOFENCE_BREACH -> null
 }
 
 /**
@@ -43,6 +76,7 @@ fun Alarm.description(trackerId: String?): String {
  */
 @Composable
 fun AlarmAlertScreen(pending: List<Alarm>, trackerId: String?, onAcknowledge: () -> Unit, onSilence: () -> Unit = {}) {
+    val texts = rememberTexts()
     Surface(modifier = Modifier.fillMaxSize(), color = StatusRed) {
         // Centred while it fits, scrolled when it does not.
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -54,7 +88,7 @@ fun AlarmAlertScreen(pending: List<Alarm>, trackerId: String?, onAcknowledge: ()
             Spacer(Modifier.height(24.dp))
             pending.forEach { alarm ->
                 Text(
-                    alarm.description(trackerId),
+                    alarm.description(trackerId, texts),
                     color = Color.White,
                     fontSize = 18.sp,
                     textAlign = TextAlign.Center,

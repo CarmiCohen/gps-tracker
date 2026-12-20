@@ -344,7 +344,7 @@ class MonitorViewModel @Inject constructor(
             if (newId == oldId || ForensicIdentity.monitorIdProblem(newId, identityManager.targetId.first()) != null) return@launch
             identityManager.setSelfId(newId)
             repository.moveLocalTrail(oldId, newId)
-            eventLog.record(EventLevel.INFO, "Monitor ID changed from $oldId to $newId")
+            eventLog.record(EventLevel.INFO, userText(UserTextKey.MONITOR_ID_CHANGED, oldId, newId))
         }
     }
 
@@ -354,12 +354,12 @@ class MonitorViewModel @Inject constructor(
 
     fun addHomePoint(lat: Double, lng: Double) {
         viewModelScope.launch { dataStore.editGeofence { it.withPoint(HomePoint(lat, lng)) } }
-        eventLog.record(EventLevel.DETAIL, "Home point added") // Home Point changes are details (ISSUE-NOV23.4-O139).
+        eventLog.record(EventLevel.DETAIL, userText(UserTextKey.HOME_POINT_ADDED)) // Home Point changes are details (ISSUE-NOV23.4-O139).
     }
 
     fun removeHomePoint(index: Int) {
         viewModelScope.launch { dataStore.editGeofence { it.withoutPoint(index) } }
-        eventLog.record(EventLevel.DETAIL, "Home point ${index + 1} removed")
+        eventLog.record(EventLevel.DETAIL, userText(UserTextKey.HOME_POINT_REMOVED, index + 1))
     }
 
     fun setGeofenceRadius(meters: Double) {
@@ -375,7 +375,7 @@ class MonitorViewModel @Inject constructor(
      */
     fun clearHomePoints() {
         viewModelScope.launch { dataStore.editGeofence { it.cleared() } }
-        eventLog.record(EventLevel.DETAIL, "All home points removed")
+        eventLog.record(EventLevel.DETAIL, userText(UserTextKey.HOME_POINTS_ALL_REMOVED))
     }
 
     /** Resets operational statistics and clears stored trail history (ISSUE-NOV7.1-O35). */
@@ -385,7 +385,7 @@ class MonitorViewModel @Inject constructor(
             _latestTelemetry.value = null
             alarmEngine.acknowledge()
         }
-        eventLog.record(EventLevel.INFO, "Trail history cleared")
+        eventLog.record(EventLevel.INFO, userText(UserTextKey.TRAIL_HISTORY_CLEARED))
     }
 
     /** Triggers full system re-initialization: unpairs target, resets settings & URL to defaults, clears trail (ISSUE-NOV7.1-O35). */
@@ -402,7 +402,7 @@ class MonitorViewModel @Inject constructor(
         }
         graphs.clearSensor()
         graphs.own.clear()
-        eventLog.record(EventLevel.WARNING, "Full re-initialization: unpaired from ${pairing.value?.trackerId}, settings reset")
+        eventLog.record(EventLevel.WARNING, userText(UserTextKey.FULL_REINITIALIZATION, "${pairing.value?.trackerId}"))
     }
 
 
@@ -715,11 +715,11 @@ class MonitorViewModel @Inject constructor(
         viewModelScope.launch {
             identityManager.setTargetId(id)
         }
-        eventLog.record(EventLevel.INFO, "Paired with tracker $id")
+        eventLog.record(EventLevel.INFO, userText(UserTextKey.PAIRED_WITH, id))
     }
 
     fun clearTargetId() {
-        eventLog.record(EventLevel.WARNING, "Unpaired from tracker ${pairing.value?.trackerId}")
+        eventLog.record(EventLevel.WARNING, userText(UserTextKey.UNPAIRED_FROM, "${pairing.value?.trackerId}"))
         graphs.clearSensor() // The next Sensor's samples must not mix with this one's (ISSUE-NOV10.8-O84 part 3).
         viewModelScope.launch {
             identityManager.clearTargetId()

@@ -13,7 +13,7 @@ import com.jd.core.shared.activePlacement
 import com.jd.core.shared.durationText
 import com.jd.core.shared.lightLimitLabel
 import com.jd.core.shared.noiseLimitLabel
-import com.jd.core.shared.tamperLimitLabel
+import com.jd.core.shared.tamperLimitText
 import com.jd.core.shared.tiltLimitLabel
 import com.jd.core.shared.userText
 import com.jd.core.shared.vibrationLimitLabel
@@ -74,7 +74,7 @@ fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<Logg
         }
     val tamper = current.tamperFinding
         ?.takeIf { it != previous.tamperFinding && AlarmType.TAMPER_SUSPECTED in current.conditions }
-        ?.let { LoggedEvent(EventLevel.INFO, it.text) }
+        ?.let { loggedEvent(EventLevel.INFO, it.text) }
     return raised + repeated + listOfNotNull(tamper) + ended + listOfNotNull(trackerLinkEvent(previous.isTrackerOnline, current.isTrackerOnline))
 }
 
@@ -224,11 +224,15 @@ private const val LENGTH_PREFIX = ", for "
 /**
  * One line naming what a save changed in the alert and siren settings, or null when nothing listed changed
  * (ISSUE-DEC4.0-O201): `Settings: Siren off, Tilt Angle Detection Sensor off`, so the Events tell why alarms went
- * silent or loud. The volumes and the traffic plan, saved at each slider step or typed digit, are left out.
+ * silent or loud. The volumes and the traffic plan, saved at each slider step or typed digit, are left out. Labels and
+ * values are keys (ISSUE-NOV25.22-O152); the limits in units and a placement name the user gave stay as they are.
  */
 fun settingsChangeEvent(before: AlertSettings, after: AlertSettings): LoggedEvent? {
-    val changes = SETTING_TEXTS.mapNotNull { (label, text) -> text(after).takeIf { it != text(before) }?.let { "$label $it" } }
-    return changes.takeIf { it.isNotEmpty() }?.let { LoggedEvent(EventLevel.INFO, "$SETTINGS_PREFIX${it.joinToString()}") }
+    val changes = SETTING_TEXTS.mapNotNull { (label, value) ->
+        value(after).takeIf { it != value(before) }?.let { UserTextArg.of(userText(UserTextKey.SETTING_CHANGED, label, it)) }
+    }
+    return changes.takeIf { it.isNotEmpty() }
+        ?.let { loggedEvent(EventLevel.INFO, userText(UserTextKey.SETTINGS_CHANGED, UserTextArg.list(it))) }
 }
 
 /** The home radius set on this Monitor, when it changed (ISSUE-DEC4.0-O201). */
@@ -236,51 +240,59 @@ fun radiusChangeEvent(before: GeofenceConfig, after: GeofenceConfig): LoggedEven
     after.radiusMeters.toInt().takeIf { it != before.radiusMeters.toInt() }
         ?.let { loggedEvent(EventLevel.INFO, userText(UserTextKey.HOME_RADIUS_SET, it)) }
 
-private fun onOff(isOn: Boolean): String = if (isOn) "on" else "off"
+private fun onOff(isOn: Boolean): UserTextArg = UserTextArg.of(if (isOn) UserTextKey.SETTING_ON else UserTextKey.SETTING_OFF)
 
-/** Each listed setting as the Events name it, and its value as text; the labels follow the settings screens. */
-private val SETTING_TEXTS: List<Pair<String, (AlertSettings) -> String>> = listOf(
-    "Siren" to { onOff(!it.globalMute) },
-    "Red alert screen" to { onOff(it.alertScreen) },
-    "Local Internet Offline" to { onOff(it.localInternet) },
-    "Relay Server Disconnected" to { onOff(it.relayConnection) },
-    "Peer Connection Offline" to { onOff(it.serverConnection) },
-    "GNSS Signal Loss" to { onOff(it.signalLoss) },
-    "Jammer / GPS Jump Detection" to { onOff(it.jammerDetection) },
-    "Geofence Boundary Breach" to { onOff(it.distance) },
-    "GPS Telemetry Stall" to { onOff(it.gpsStalling) },
-    "Long Telemetry Time Gap" to { onOff(it.longTimeGap) },
-    "Power Disconnected" to { onOff(it.power) },
-    "Low Battery Level" to { onOff(it.lowBattery) },
-    "Steep Battery Discharge" to { onOff(it.batteryHealth) },
-    "High Device Temperature" to { onOff(it.highTemperature) },
-    "System Storage Space Low" to { onOff(it.systemStorageLow) },
-    "Tamper Suspected" to { onOff(it.tamperSuspicion) },
-    "Tamper score limit" to { tamperLimitLabel(it.tamperSensitivity) },
-    "Sit / Seat Occupied Sensor" to { onOff(it.sitAlert) },
-    "Placement" to { it.activePlacement().label },
-    "Tamper / Vibration Sensor" to { onOff(it.tamperAlert) },
-    "Vibration limit" to { vibrationLimitLabel(it.vibrationSensitivity) },
-    "Tilt Angle Detection Sensor" to { onOff(it.tiltAlert) },
-    "Tilt limit" to { tiltLimitLabel(it.tiltSensitivity) },
-    "Use Microphone" to { onOff(it.useMicrophone) },
-    "Acoustic / Microphone Noise Sensor" to { onOff(it.acousticAlert) },
-    "Noise limit" to { noiseLimitLabel(it.noiseSensitivity) },
-    "Ambient Light Sensor" to { onOff(it.lightAlert) },
-    "Light limit" to { lightLimitLabel(it.lightSensitivity) },
-    "Lift / Height Change Sensor" to { onOff(it.liftAlert) },
-    "Siren wave" to { it.sirenType },
-    "Haptic vibration" to { onOff(it.vibrationEnabled) },
-    "Override Do Not Disturb" to { onOff(it.overrideSilence) },
-    "Maximum volume" to { onOff(it.useMaxVolume) },
-    "Volume" to { if (it.useCustomVolume) "custom" else "system" },
-    "State alarms sound" to { onOff(it.stateStyle.sound) },
-    "State alarms vibration" to { onOff(it.stateStyle.vibrate) },
-    "Event alarms sound" to { onOff(it.eventStyle.sound) },
-    "Event alarms vibration" to { onOff(it.eventStyle.vibrate) }
+private fun asIs(value: String): UserTextArg = UserTextArg.of(value)
+
+/** A siren wave by its key; one this version does not know as it is. */
+private fun sirenWaveArg(type: String): UserTextArg = when (type) {
+    "Siren" -> UserTextArg.of(UserTextKey.SIREN_WAVE_SIREN)
+    "Chimes" -> UserTextArg.of(UserTextKey.SIREN_WAVE_CHIMES)
+    "Pulse" -> UserTextArg.of(UserTextKey.SIREN_WAVE_PULSE)
+    else -> asIs(type)
+}
+
+/** Each listed setting as the Events name it, and its value; the labels follow the settings screens. */
+private val SETTING_TEXTS: List<Pair<UserTextKey, (AlertSettings) -> UserTextArg>> = listOf(
+    UserTextKey.SETTING_SIREN to { onOff(!it.globalMute) },
+    UserTextKey.SETTING_ALERT_SCREEN to { onOff(it.alertScreen) },
+    UserTextKey.SETTING_LOCAL_INTERNET to { onOff(it.localInternet) },
+    UserTextKey.SETTING_RELAY_CONNECTION to { onOff(it.relayConnection) },
+    UserTextKey.SETTING_SERVER_CONNECTION to { onOff(it.serverConnection) },
+    UserTextKey.SETTING_SIGNAL_LOSS to { onOff(it.signalLoss) },
+    UserTextKey.SETTING_JAMMER_DETECTION to { onOff(it.jammerDetection) },
+    UserTextKey.SETTING_DISTANCE to { onOff(it.distance) },
+    UserTextKey.SETTING_GPS_STALLING to { onOff(it.gpsStalling) },
+    UserTextKey.SETTING_LONG_TIME_GAP to { onOff(it.longTimeGap) },
+    UserTextKey.SETTING_POWER to { onOff(it.power) },
+    UserTextKey.SETTING_LOW_BATTERY to { onOff(it.lowBattery) },
+    UserTextKey.SETTING_BATTERY_HEALTH to { onOff(it.batteryHealth) },
+    UserTextKey.SETTING_HIGH_TEMPERATURE to { onOff(it.highTemperature) },
+    UserTextKey.SETTING_SYSTEM_STORAGE_LOW to { onOff(it.systemStorageLow) },
+    UserTextKey.SETTING_TAMPER_SUSPICION to { onOff(it.tamperSuspicion) },
+    UserTextKey.SETTING_TAMPER_LIMIT to { UserTextArg.of(tamperLimitText(it.tamperSensitivity)) },
+    UserTextKey.SETTING_SIT_ALERT to { onOff(it.sitAlert) },
+    UserTextKey.SETTING_PLACEMENT to { it.activePlacement().labelArg },
+    UserTextKey.SETTING_TAMPER_ALERT to { onOff(it.tamperAlert) },
+    UserTextKey.SETTING_VIBRATION_LIMIT to { asIs(vibrationLimitLabel(it.vibrationSensitivity)) },
+    UserTextKey.SETTING_TILT_ALERT to { onOff(it.tiltAlert) },
+    UserTextKey.SETTING_TILT_LIMIT to { asIs(tiltLimitLabel(it.tiltSensitivity)) },
+    UserTextKey.SETTING_USE_MICROPHONE to { onOff(it.useMicrophone) },
+    UserTextKey.SETTING_ACOUSTIC_ALERT to { onOff(it.acousticAlert) },
+    UserTextKey.SETTING_NOISE_LIMIT to { asIs(noiseLimitLabel(it.noiseSensitivity)) },
+    UserTextKey.SETTING_LIGHT_ALERT to { onOff(it.lightAlert) },
+    UserTextKey.SETTING_LIGHT_LIMIT to { asIs(lightLimitLabel(it.lightSensitivity)) },
+    UserTextKey.SETTING_LIFT_ALERT to { onOff(it.liftAlert) },
+    UserTextKey.SETTING_SIREN_WAVE to { sirenWaveArg(it.sirenType) },
+    UserTextKey.SETTING_HAPTIC_VIBRATION to { onOff(it.vibrationEnabled) },
+    UserTextKey.SETTING_OVERRIDE_SILENCE to { onOff(it.overrideSilence) },
+    UserTextKey.SETTING_MAX_VOLUME to { onOff(it.useMaxVolume) },
+    UserTextKey.SETTING_VOLUME to { UserTextArg.of(if (it.useCustomVolume) UserTextKey.VOLUME_CUSTOM else UserTextKey.VOLUME_SYSTEM) },
+    UserTextKey.SETTING_STATE_SOUND to { onOff(it.stateStyle.sound) },
+    UserTextKey.SETTING_STATE_VIBRATION to { onOff(it.stateStyle.vibrate) },
+    UserTextKey.SETTING_EVENT_SOUND to { onOff(it.eventStyle.sound) },
+    UserTextKey.SETTING_EVENT_VIBRATION to { onOff(it.eventStyle.vibrate) }
 )
-
-private const val SETTINGS_PREFIX = "Settings: "
 
 /** This Monitor took a newer shared set of Home Points from the Sensor or another Monitor (ISSUE-NOV22.7-O134). */
 fun sharedHomePointsEvent(config: GeofenceConfig): LoggedEvent =

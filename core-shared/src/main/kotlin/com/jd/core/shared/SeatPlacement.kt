@@ -12,11 +12,22 @@ import kotlinx.serialization.Serializable
 data class SeatPlacement(val id: Long, val name: String, val type: SeatType) {
     /** `Office chair (chair)`, or `Chair` when the name is the type's own label. */
     val label: String get() = if (name.equals(type.label, ignoreCase = true)) name else "$name (${type.label.lowercase()})"
+
+    /** [label] as a text argument (ISSUE-NOV25.22-O152): the type's own name translated, a name the user gave as it is. */
+    val labelArg: UserTextArg get() = when {
+        name == type.label -> UserTextArg.of(type.labelKey)
+        name.equals(type.label, ignoreCase = true) -> UserTextArg.of(name)
+        else -> UserTextArg.of(userText(UserTextKey.SEAT_PLACEMENT_NAMED, name, type.kindKey))
+    }
 }
 
 /** The kind of seat: the fixed sit rule comes from a chair cushion (ISSUE-NOV25.22-O150); a car seat differs most. */
 @Serializable
-enum class SeatType(val label: String) { CHAIR("Chair"), SOFA("Sofa"), CAR_SEAT("Car seat") }
+enum class SeatType(val label: String, val labelKey: UserTextKey, val kindKey: UserTextKey) {
+    CHAIR("Chair", UserTextKey.SEAT_CHAIR, UserTextKey.SEAT_KIND_CHAIR),
+    SOFA("Sofa", UserTextKey.SEAT_SOFA, UserTextKey.SEAT_KIND_SOFA),
+    CAR_SEAT("Car seat", UserTextKey.SEAT_CAR_SEAT, UserTextKey.SEAT_KIND_CAR_SEAT)
+}
 
 /** The only placement until the user adds one: the chair cushion the fixed rule was measured on. */
 val DEFAULT_SEAT_PLACEMENT = SeatPlacement(id = 1L, name = SeatType.CHAIR.label, type = SeatType.CHAIR)

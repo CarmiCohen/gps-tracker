@@ -5,15 +5,15 @@ package com.jd.core.shared
  * its alarm is silent; alerts the Sensor's cool-down held back count once when several are; the Sensor going offline
  * right after other evidence counts most. Home Points and GPS jumps do not count.
  */
-enum class TamperEvidence(val label: String, val points: Int) {
-    SIT("sit", 1),
-    VIBRATION("vibration", 1),
-    TILT("tilt", 1),
-    LIFT("lift", 1),
-    NOISE("noise", 1),
-    LIGHT("light", 1),
-    REPEATS("repeated alerts", 1),
-    OFFLINE("offline right after", 2);
+enum class TamperEvidence(val labelKey: UserTextKey, val points: Int) {
+    SIT(UserTextKey.EVIDENCE_SIT, 1),
+    VIBRATION(UserTextKey.EVIDENCE_VIBRATION, 1),
+    TILT(UserTextKey.EVIDENCE_TILT, 1),
+    LIFT(UserTextKey.EVIDENCE_LIFT, 1),
+    NOISE(UserTextKey.EVIDENCE_NOISE, 1),
+    LIGHT(UserTextKey.EVIDENCE_LIGHT, 1),
+    REPEATS(UserTextKey.EVIDENCE_REPEATS, 1),
+    OFFLINE(UserTextKey.EVIDENCE_OFFLINE, 2);
 
     companion object {
         /** The evidence a telemetry row of [status] gives, or null. */
@@ -44,12 +44,19 @@ fun tamperLimitForSensitivity(sensitivity: Float): Int = when {
     else -> 0
 }
 
-fun tamperLimitLabel(sensitivity: Float): String =
-    tamperLimitForSensitivity(sensitivity).let { if (it == 1) "1 point" else "$it points" }
+fun tamperLimitLabel(sensitivity: Float): String = tamperLimitText(sensitivity).english().orEmpty()
+
+/** The tamper score limit by key (ISSUE-NOV25.22-O152): `1 point`, `2 points`. */
+fun tamperLimitText(sensitivity: Float): UserText =
+    tamperLimitForSensitivity(sensitivity).let {
+        if (it == 1) userText(UserTextKey.TAMPER_LIMIT_ONE_POINT) else userText(UserTextKey.TAMPER_LIMIT_POINTS, it)
+    }
 
 /** What raised or raised again a tamper suspicion, at [atMs] (Monitor time). */
 data class TamperFinding(val atMs: Long, val evidence: List<TamperEvidence>) {
-    val text: String get() = "Tamper evidence within ${TAMPER_WINDOW_MS / 60_000} min: ${evidence.joinToString { it.label }}"
+    /** `Tamper evidence within 3 min: sit, vibration`, by key (ISSUE-NOV25.22-O152). */
+    val text: UserText get() =
+        userText(UserTextKey.TAMPER_EVIDENCE, TAMPER_WINDOW_MS / 60_000, UserTextArg.list(evidence.map { UserTextArg.of(it.labelKey) }))
 }
 
 /**

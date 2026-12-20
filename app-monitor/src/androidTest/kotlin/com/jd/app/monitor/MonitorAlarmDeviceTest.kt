@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jd.core.ui.RevolutionTheme
+import com.jd.core.ui.texts
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -117,9 +118,9 @@ class MonitorAlarmDeviceTest {
         }
 
         composeRule.onNodeWithText("ALARM").assertExists()
-        composeRule.onNodeWithText(pending[0].description("T")).assertExists()
-        assertTrue(pending[0].description("T").startsWith("Tracker T power disconnected since "))
-        assertTrue(pending[1].description("T").endsWith("(cleared)"))
+        composeRule.onNodeWithText(pending[0].description("T", context.texts())).assertExists()
+        assertTrue(pending[0].descriptionText("T").english()!!.startsWith("Tracker T power disconnected since "))
+        assertTrue(pending[1].descriptionText("T").english()!!.endsWith("(cleared)"))
         composeRule.onNodeWithText("ACKNOWLEDGE ALARM").performClick()
         assertEquals(1, acknowledged)
     }
@@ -136,7 +137,7 @@ class MonitorAlarmDeviceTest {
         composeRule.onNodeWithText("SILENCE SIREN").performClick()
         assertEquals(1, silenced)
         assertEquals(0, acknowledged)
-        composeRule.onNodeWithText(pending[0].description("T")).assertExists()
+        composeRule.onNodeWithText(pending[0].description("T", context.texts())).assertExists()
     }
 
     /** ISSUE-DEC1.6-O188: in landscape three alarms squeezed ACKNOWLEDGE into a blank bar; the screen now scrolls. */
