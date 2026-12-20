@@ -62,10 +62,13 @@ class HudLedsTest {
     @Test
     fun everyMotionLabelHasTheWidthOfStationary() {
         // Chapter 232.3: the menu bar keeps the label whole and its icons do not move when the state changes.
-        assertEquals("STATIONARY", motionLabelText("STATIONARY"))
-        assertEquals(" »MOVING« ", motionLabelText("MOVING"))
-        assertEquals("    --    ", motionLabelText(NO_VALUE))
-        listOf("STATIONARY", "MOVING", "PARKING", NO_VALUE).forEach { assertEquals(MOTION_LABEL_CHARS, motionLabelText(it).length) }
+        // The words from strings.xml (ISSUE-NOV25.22-O152).
+        val texts = StringsXmlTexts(listOf(R.string::class.java), listOf("core-ui"))
+        assertEquals("STATIONARY", motionLabelText("STATIONARY", texts))
+        assertEquals(" »MOVING« ", motionLabelText("MOVING", texts))
+        assertEquals(" PARKING  ", motionLabelText("PARKING", texts))
+        assertEquals("    --    ", motionLabelText(NO_VALUE, texts))
+        listOf("STATIONARY", "MOVING", "PARKING", NO_VALUE).forEach { assertEquals(MOTION_LABEL_CHARS, motionLabelText(it, texts).length) }
     }
 
     @Test

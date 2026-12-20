@@ -22,6 +22,8 @@ import org.junit.Test
  */
 class JammingAlarmTest {
 
+    private val texts = com.jd.core.ui.StringsXmlTexts(listOf(R.string::class.java), listOf("app-monitor"))
+
     private fun reading(status: String = "VALID", atMs: Long = 1_000L, cn0: Float? = null, cell: Int? = null, noService: Boolean = false) =
         TrackerReading(atMs, atMs, 80, true, 30f, 32.0, 34.0, 5f, status, gnssCn0DbHz = cn0, cellDbm = cell, isCellNoService = noService)
 
@@ -31,7 +33,7 @@ class JammingAlarmTest {
         assertEquals(setOf(AlarmType.JAMMING_SUSPECTED), holding)
         assertEquals(AlarmType.JAMMING_SUSPECTED, violationAlarm(JAMMING_ALERT_STATUS))
         assertTrue(AlarmType.JAMMING_SUSPECTED.isEvent)
-        assertEquals("JAMMED?", AlarmType.JAMMING_SUSPECTED.chipLabel)
+        assertEquals("JAMMED?", texts.get(AlarmType.JAMMING_SUSPECTED.chipLabel))
         assertTrue(AlertSettings().allows(AlarmType.JAMMING_SUSPECTED))
         assertFalse(AlertSettings(jammerDetection = false).allows(AlarmType.JAMMING_SUSPECTED))
     }
@@ -61,17 +63,17 @@ class JammingAlarmTest {
         )
         assertEquals(
             listOf(StateChip("JAMMED?", ChipStyle.ALARM), StateChip("POWER OFF", ChipStyle.ALARM)),
-            stateChips(book, emptyList(), isMoving = false, nowMs = 1_000L)
+            stateChips(book, emptyList(), isMoving = false, nowMs = 1_000L, texts = texts)
         )
         assertEquals(
             listOf("OFFLINE", "POWER OFF", "NO GPS"),
-            stateChips(book.copy(isJammingSuspected = false), emptyList(), false, 1_000L).map { it.label }
+            stateChips(book.copy(isJammingSuspected = false), emptyList(), false, 1_000L, texts).map { it.label }
         )
         // Beside the Sensor's own jamming alarm, one JAMMED? only.
         val withAlarm = book.copy(alarms = book.alarms + Alarm(AlarmType.JAMMING_SUSPECTED, 0L, isActive = true, isAcknowledged = false))
         assertEquals(
             listOf("POWER OFF", "JAMMED?"),
-            stateChips(withAlarm, emptyList(), isMoving = false, nowMs = 1_000L).map { it.label }
+            stateChips(withAlarm, emptyList(), isMoving = false, nowMs = 1_000L, texts = texts).map { it.label }
         )
     }
 

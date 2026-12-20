@@ -31,14 +31,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** The clear confirmation's text (ISSUE-DEC9.6-O221). */
-const val SEAT_CLEAR_NOTE =
-    "The Sensor deletes every example taught or judged for this seat, as after re-recording it. The model in use stays; " +
-        "the next retrain uses the recorded takes only. This cannot be undone."
-
-/** Under the answers when none came: a Sensor before Dec9.1 does not answer. */
-const val SEAT_TEACH_NO_ANSWER = "No answer yet: the Sensor answers about 10 s after a tap; none at all means it is offline or older than Dec9.1."
-
 /** A tap as the page lists it: [sent] null while sending. */
 private data class SentTap(val atMs: Long, val label: MotionLabel, val sent: Boolean?)
 
@@ -99,7 +91,7 @@ fun SeatTeachOverlay(
         AlertDialog(
             onDismissRequest = { confirmingClear = false },
             title = { Text(stringResource(R.string.teach_clear_title)) },
-            text = { Text(SEAT_CLEAR_NOTE) },
+            text = { Text(stringResource(R.string.teach_clear_note)) },
             confirmButton = {
                 Button(
                     onClick = { confirmingClear = false; command(SeatRetraining.CLEAR) },
@@ -123,7 +115,7 @@ fun SeatTeachOverlay(
             Text(stringResource(R.string.teach_seat_now), color = BrandGold, fontWeight = FontWeight.Bold)
             SeatTeach.QUIET.forEach { TeachButton(it, tap) }
             // ISSUE-DEC10.2-O230: the answer to a tap in sight of the buttons; the full list stays below.
-            val latest = seatTeachLatestAnswer(answers, tapped = taps.isNotEmpty())
+            val latest = seatTeachLatestAnswer(answers, tapped = taps.isNotEmpty(), rememberTexts())
             Text(latest, color = if (answers.isEmpty()) Slate500 else StatusGreen, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.teach_learning), color = BrandGold, fontWeight = FontWeight.Bold)
@@ -134,7 +126,7 @@ fun SeatTeachOverlay(
             commandState?.let { Text(it, color = if (it == notSent) StatusRed else Slate500, fontSize = 12.sp) }
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.teach_answers), color = BrandGold, fontWeight = FontWeight.Bold)
-            if (answers.isEmpty()) Text(if (taps.isEmpty()) stringResource(R.string.teach_none_yet) else SEAT_TEACH_NO_ANSWER, color = Slate500, fontSize = 12.sp)
+            if (answers.isEmpty()) Text(stringResource(if (taps.isEmpty()) R.string.teach_none_yet else R.string.teach_no_answer), color = Slate500, fontSize = 12.sp)
             answers.forEach { answer ->
                 Text("${clock(answer.timestampMs)}  ${answer.message}", color = StatusGreen, fontSize = 12.sp)
                 if (onVerdict != null && answer.seatTeachLabel() != null) RemoveExample(answer, feedback, onVerdict)
@@ -168,9 +160,12 @@ private fun CommandButton(text: String, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) { Text(text, color = BrandGold) }
 }
 
-/** The line under the teach buttons: the newest of [answers] (newest first), else what to expect. */
-internal fun seatTeachLatestAnswer(answers: List<EventEntry>, tapped: Boolean): String =
-    answers.firstOrNull()?.let { "Latest answer: ${clock(it.timestampMs)}  ${it.message}" }
-        ?: if (tapped) SEAT_TEACH_NO_ANSWER else "Latest answer: none yet."
+/**
+ * The line under the teach buttons: the newest of [answers] (newest first), else what to expect; a Sensor before
+ * Dec9.1 does not answer.
+ */
+internal fun seatTeachLatestAnswer(answers: List<EventEntry>, tapped: Boolean, texts: Texts): String =
+    answers.firstOrNull()?.let { texts.get(R.string.teach_latest_answer, clock(it.timestampMs), it.message) }
+        ?: texts.get(if (tapped) R.string.teach_no_answer else R.string.teach_latest_none)
 
 private fun clock(ms: Long): String = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(ms))

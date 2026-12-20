@@ -15,6 +15,7 @@ import com.jd.core.shared.EventSource
 import com.jd.core.ui.HudState
 import com.jd.core.ui.RevolutionTheme
 import com.jd.core.ui.batteryQuestionStep
+import com.jd.core.ui.texts
 import com.jd.core.ui.isXiaomi
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -97,7 +98,7 @@ class SetupNavigationTest {
             )
             else -> listOf(
                 "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap 'Permissions', then 'Location'.",
-                batteryQuestionStep(Build.VERSION.SDK_INT).trimEnd(),
+                batteryQuestionStep(Build.VERSION.SDK_INT, androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.texts()).trimEnd(),
                 "1. Turn on the top switch 'Allow notifications'.",
                 "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed."
             )

@@ -39,6 +39,7 @@ import com.jd.core.ui.peerLed
 import com.jd.core.ui.relayLinkUp
 import com.jd.core.ui.remoteGpsLed
 import com.jd.core.ui.getAppVersionName
+import com.jd.core.ui.texts
 import com.jd.core.ui.metersPerSecondToKmh
 import com.jd.core.ui.motionState
 import com.jd.core.shared.MovementTracker
@@ -583,14 +584,14 @@ class MonitorViewModel @Inject constructor(
         uiTelemetry,
         _ticker
     ) { storedTs, latest, now ->
-        sensorMarkerLook(listOfNotNull(storedTs, latest?.timestamp).maxOrNull(), now)
+        sensorMarkerLook(listOfNotNull(storedTs, latest?.timestamp).maxOrNull(), now, context.texts())
     }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MarkerLook())
 
     /** This phone's dot, by the age of its last satellite fix, the GPS LED's rule (ISSUE-DEC13.1-O233). */
     val localMarkerLook: StateFlow<MarkerLook> = combine(lastSatelliteFixMs, _ticker) { fixMs, now ->
-        monitorMarkerLook(fixMs?.let { (now - it).coerceAtLeast(0L) })
+        monitorMarkerLook(fixMs?.let { (now - it).coerceAtLeast(0L) }, context.texts())
     }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MarkerLook())

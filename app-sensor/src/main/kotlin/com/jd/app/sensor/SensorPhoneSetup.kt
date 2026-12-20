@@ -29,7 +29,8 @@ import com.jd.core.shared.SensorSetupReport
 import com.jd.core.ui.BrandGold
 import com.jd.core.ui.appInfoPermissionsRow
 import com.jd.core.ui.batterySteps
-import com.jd.core.ui.MIUI_AUTOSTART_STEPS
+import com.jd.core.ui.Texts
+import com.jd.core.ui.rememberTexts
 import com.jd.core.ui.isXiaomi
 import com.jd.core.ui.keepWhenUnusedSteps
 import com.jd.core.ui.notificationSteps
@@ -182,8 +183,8 @@ internal fun rememberSensorSetupStatus(): State<SensorSetupStatus> = rememberLiv
  * Each item's steps on the page its button opens, as this phone's maker and Android version name them
  * (ISSUE-NOV25.25-O159; MIUI's pages read on the Redmi Note 9, ISSUE-DEC13.5-O237 F5).
  */
-internal fun sensorSetupSteps(item: SensorSetupItem, sdkInt: Int, manufacturer: String): String {
-    val permissionsRow = appInfoPermissionsRow(manufacturer)
+internal fun sensorSetupSteps(item: SensorSetupItem, sdkInt: Int, manufacturer: String, texts: Texts): String {
+    val permissionsRow = appInfoPermissionsRow(manufacturer, texts)
     return when (item) {
         SensorSetupItem.PRECISE_LOCATION ->
             "Tracking needs precise location. On the App info page:\n" +
@@ -203,17 +204,17 @@ internal fun sensorSetupSteps(item: SensorSetupItem, sdkInt: Int, manufacturer: 
                 "If Android no longer asks (refused twice), App info opens: tap '$permissionsRow', 'Microphone', then 'Allow only while using the app'."
         SensorSetupItem.NOTIFICATIONS ->
             "Android shows the running Sensor as a notification; after a reboot, a tap on it lets the Sensor take location and the microphone. The 'GPS Sensor' notification page opens:\n" +
-                notificationSteps(manufacturer).trimEnd()
+                notificationSteps(manufacturer, texts).trimEnd()
         SensorSetupItem.BATTERY_UNRESTRICTED ->
-            "Keeps Android from putting the Sensor to sleep in the background.\n" + batterySteps(sdkInt, manufacturer).trimEnd()
+            "Keeps Android from putting the Sensor to sleep in the background.\n" + batterySteps(sdkInt, manufacturer, texts).trimEnd()
         SensorSetupItem.KEEP_WHEN_UNUSED ->
             "The Sensor is rarely opened; Android would stop it after a few months. On the App info page:\n" +
-                keepWhenUnusedSteps(manufacturer) +
+                keepWhenUnusedSteps(manufacturer, texts) +
                 "With Notification Access on (the item below), Android keeps the Sensor itself and greys out this switch; this item is then done."
-        SensorSetupItem.SAMSUNG_NEVER_SLEEPING -> samsungNeverSleepingSteps("GPS Sensor")
+        SensorSetupItem.SAMSUNG_NEVER_SLEEPING -> samsungNeverSleepingSteps(texts.get(com.jd.core.ui.R.string.setup_app_name_sensor), texts)
         SensorSetupItem.XIAOMI_AUTOSTART ->
             "Without it MIUI does not let the Sensor start on its own: after the phone restarts, it stays off until it is opened (with Notification Access on, Android keeps it ready and it starts anyway). On the App info page:\n" +
-                MIUI_AUTOSTART_STEPS
+                texts.get(com.jd.core.ui.R.string.setup_autostart_steps)
         SensorSetupItem.NOTIFICATION_ACCESS ->
             "Lets the Sensor tell a silent notification's vibration from a knock at the highest sensitivity settings. Only the fact that a notification vibrates is used; its content is not read.\n" +
                 if (isXiaomi(manufacturer)) {
@@ -242,6 +243,7 @@ internal fun SensorPhoneSetupOverlay(
     val context = LocalContext.current
     val status by rememberSensorSetupStatus()
     val items = remember { sensorSetupItems(usesCameraCheck = phoneUsesCameraLightCheck(context)) }
+    val texts = rememberTexts()
 
     fun open(intent: Intent) = context.startActivity(intent)
     fun appInfo() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
@@ -277,7 +279,7 @@ internal fun SensorPhoneSetupOverlay(
             items.forEachIndexed { index, item ->
                 val number = index + 1
                 val granted = status.isGranted(item)
-                val steps = sensorSetupSteps(item, Build.VERSION.SDK_INT, Build.MANUFACTURER)
+                val steps = sensorSetupSteps(item, Build.VERSION.SDK_INT, Build.MANUFACTURER, texts)
                 when (item) {
                     SensorSetupItem.PRECISE_LOCATION, SensorSetupItem.KEEP_WHEN_UNUSED, SensorSetupItem.XIAOMI_AUTOSTART ->
                         SetupStatusItem("$number. ${item.label}", granted, steps, "Open App Info") { open(appInfo()) }

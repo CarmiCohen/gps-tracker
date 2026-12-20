@@ -26,7 +26,9 @@ import androidx.compose.ui.unit.sp
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
+import androidx.annotation.StringRes
 import com.jd.core.ui.CappedFontScale
+import com.jd.core.ui.Texts
 
 /** How a chip of the map's state strip is drawn (ISSUE-DEC1.2-O185). */
 enum class ChipStyle { ALARM, NEW_EVENT, SITTING, MOVING, RECENT, MORE }
@@ -44,34 +46,32 @@ const val STATE_STRIP_TAG = "state_strip"
 /** The strip's gap from the map's right edge, past the 44 dp settings toggle and its 12 dp margin. */
 val STATE_STRIP_END_GAP = 64.dp
 
-/** The chip of a jamming suspicion, also of a silence or GPS loss right after both signals fell (ISSUE-DEC1.2-O184). */
-const val JAMMED_CHIP = "JAMMED?"
-
-/** The alarms a jammer explains: their chip reads [JAMMED_CHIP] while [AlarmBook.isJammingSuspected]. */
+/** The alarms a jammer explains: their chip reads `JAMMED?` while [AlarmBook.isJammingSuspected] (ISSUE-DEC1.2-O184). */
 private val JAMMABLE = setOf(AlarmType.TRACKER_OFFLINE, AlarmType.TRACKER_FORCED_OFFLINE, AlarmType.GPS_SIGNAL_LOSS)
 
 /** The chip's short word for an alarm type. */
-val AlarmType.chipLabel: String
+@get:StringRes
+val AlarmType.chipLabel: Int
     get() = when (this) {
-        AlarmType.TRACKER_FORCED_OFFLINE -> "FORCED OFF"
-        AlarmType.TAMPER_SUSPECTED -> "TAMPER"
-        AlarmType.TRACKER_OFFLINE -> "OFFLINE"
-        AlarmType.POWER_DISCONNECTED -> "POWER OFF"
-        AlarmType.LOW_BATTERY -> "BATT LOW"
-        AlarmType.HIGH_TEMPERATURE -> "HOT"
-        AlarmType.RELAY_DISCONNECTED -> "RELAY OFF"
-        AlarmType.LOCAL_INTERNET_OFFLINE -> "NO NET"
-        AlarmType.GPS_SIGNAL_LOSS -> "NO GPS"
-        AlarmType.JAMMING_SUSPECTED -> JAMMED_CHIP
-        AlarmType.SIT_ALERT -> "SIT"
-        AlarmType.GPS_JUMP -> "JUMP"
-        AlarmType.GEOFENCE_BREACH -> "FENCE"
-        AlarmType.ACOUSTIC_ALERT -> "NOISE"
-        AlarmType.LIGHT_ALERT -> "LIGHT"
-        AlarmType.TILT_ALERT -> "TILT"
-        AlarmType.LIFT_ALERT -> "LIFT"
-        AlarmType.VIBRATION_ALERT -> "VIBRATION"
-        AlarmType.NOISE_DETECTION_OFF -> "MIC OFF"
+        AlarmType.TRACKER_FORCED_OFFLINE -> R.string.chip_forced_off
+        AlarmType.TAMPER_SUSPECTED -> R.string.chip_tamper
+        AlarmType.TRACKER_OFFLINE -> R.string.chip_offline
+        AlarmType.POWER_DISCONNECTED -> R.string.chip_power_off
+        AlarmType.LOW_BATTERY -> R.string.chip_batt_low
+        AlarmType.HIGH_TEMPERATURE -> R.string.chip_hot
+        AlarmType.RELAY_DISCONNECTED -> R.string.chip_relay_off
+        AlarmType.LOCAL_INTERNET_OFFLINE -> R.string.chip_no_net
+        AlarmType.GPS_SIGNAL_LOSS -> R.string.chip_no_gps
+        AlarmType.JAMMING_SUSPECTED -> R.string.chip_jammed
+        AlarmType.SIT_ALERT -> R.string.chip_sit
+        AlarmType.GPS_JUMP -> R.string.chip_jump
+        AlarmType.GEOFENCE_BREACH -> R.string.chip_fence
+        AlarmType.ACOUSTIC_ALERT -> R.string.chip_noise
+        AlarmType.LIGHT_ALERT -> R.string.chip_light
+        AlarmType.TILT_ALERT -> R.string.chip_tilt
+        AlarmType.LIFT_ALERT -> R.string.chip_lift
+        AlarmType.VIBRATION_ALERT -> R.string.chip_vibration
+        AlarmType.NOISE_DETECTION_OFF -> R.string.chip_mic_off
     }
 
 /**
@@ -82,21 +82,21 @@ val AlarmType.chipLabel: String
  * offline and GPS loss show one `JAMMED?` (ISSUE-DEC1.2-O184), none beside a pending jamming alarm's own. A recent
  * event alarm raised before [seenAtMs], the strip's last tap that opened Events, is seen and hidden (ISSUE-DEC19.0-O255).
  */
-fun stateChips(book: AlarmBook, events: List<EventEntry>, isMoving: Boolean, nowMs: Long, seenAtMs: Long = 0L): List<StateChip> {
+fun stateChips(book: AlarmBook, events: List<EventEntry>, isMoving: Boolean, nowMs: Long, texts: Texts, seenAtMs: Long = 0L): List<StateChip> {
     val newEvents = book.alarms.filter { it.type.isEvent && !it.isAcknowledged }.sortedBy { it.type.ordinal }
     val sit = book.alarms.firstOrNull { it.type == AlarmType.SIT_ALERT && it.isActive && it.isAcknowledged }
     val shownTypes = newEvents.map { it.type }.toSet() + listOfNotNull(sit?.type)
     val all = buildList {
         val stateLabels = book.alarms.filter { !it.type.isEvent && it.isActive }.sortedBy { it.type.ordinal }
-            .map { if (book.isJammingSuspected && it.type in JAMMABLE) JAMMED_CHIP else it.type.chipLabel }
+            .map { if (book.isJammingSuspected && it.type in JAMMABLE) AlarmType.JAMMING_SUSPECTED.chipLabel else it.type.chipLabel }
         val alreadyJammed = newEvents.any { it.type == AlarmType.JAMMING_SUSPECTED }
-        stateLabels.distinct().filter { !(alreadyJammed && it == JAMMED_CHIP) }
-            .forEach { add(StateChip(it, ChipStyle.ALARM)) }
-        newEvents.forEach { add(StateChip(it.type.chipLabel, ChipStyle.NEW_EVENT)) }
-        sit?.let { add(StateChip("SITTING ${(nowMs - it.raisedAtMs).coerceAtLeast(0) / 60_000}m", ChipStyle.SITTING)) }
-        if (isMoving) add(StateChip("MOVING", ChipStyle.MOVING))
+        stateLabels.distinct().filter { !(alreadyJammed && it == AlarmType.JAMMING_SUSPECTED.chipLabel) }
+            .forEach { add(StateChip(texts.get(it), ChipStyle.ALARM)) }
+        newEvents.forEach { add(StateChip(texts.get(it.type.chipLabel), ChipStyle.NEW_EVENT)) }
+        sit?.let { add(StateChip(texts.get(R.string.chip_sitting, (nowMs - it.raisedAtMs).coerceAtLeast(0) / 60_000), ChipStyle.SITTING)) }
+        if (isMoving) add(StateChip(texts.get(R.string.chip_moving), ChipStyle.MOVING))
         recentEventAlarms(events, nowMs, seenAtMs).filter { it !in shownTypes }
-            .forEach { add(StateChip(it.chipLabel, ChipStyle.RECENT)) }
+            .forEach { add(StateChip(texts.get(it.chipLabel), ChipStyle.RECENT)) }
     }
     return if (all.size <= STATE_STRIP_MAX_CHIPS) all
     else all.take(STATE_STRIP_MAX_CHIPS) + StateChip("+${all.size - STATE_STRIP_MAX_CHIPS}", ChipStyle.MORE)

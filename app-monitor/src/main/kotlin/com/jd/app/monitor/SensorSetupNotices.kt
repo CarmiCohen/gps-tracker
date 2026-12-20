@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import com.jd.core.ui.texts
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -80,7 +81,7 @@ class SensorSetupReports @Inject constructor(
             "Sensor setup report from ${report.trackerId} by $road: missing ${report.missing}, faults ${report.faults}, " +
                 "behaviour rev ${report.behaviourRevision}"
         )
-        val warnings = sensorSetupWarnings(report, dataStore.alertSettings.first())
+        val warnings = sensorSetupWarnings(report, dataStore.alertSettings.first(), context.texts())
         val notified = dataStore.notifiedSetupWarnings.first()
         when (setupNotice(warnings, notified)) {
             SetupNotice.SHOW -> showNotification(warnings)
@@ -113,7 +114,7 @@ class SensorSetupReports @Inject constructor(
         val notification = NotificationCompat.Builder(context, MonitorApp.SETUP_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_warning)
             .setContentTitle(context.getString(R.string.sensor_setup_title))
-            .setContentText(sensorSetupLineText(warnings.size))
+            .setContentText(sensorSetupLineText(warnings.size, context.texts()))
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setAutoCancel(true)

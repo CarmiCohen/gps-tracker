@@ -23,6 +23,9 @@ import org.junit.Test
 /** ISSUE-DEC7.5-O210: each Phone Setup item's live status, and the buttons that must open a page that can grant it. */
 class SetupStatusTest {
 
+    // The steps' words from strings.xml (ISSUE-NOV25.22-O152).
+    private val texts = StringsXmlTexts(listOf(R.string::class.java), listOf("core-ui"))
+
     private val allGranted = MonitorSetupStatus(
         location = true, batteryUnrestricted = true, keptWhenUnused = true, notifications = true,
         dndAccess = true, fullScreenIntent = true, overlay = true,
@@ -69,16 +72,16 @@ class SetupStatusTest {
     /** Samsung's lists switch on each row; Android's own lists (the Redmi's) open the app's page with its switch. */
     @Test
     fun dndAndOverlayStepsFollowTheMakersList() {
-        assertTrue(dndAccessSteps("samsung").contains("2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears."))
-        assertTrue(overlaySteps("samsung").contains("The 'Appear on top' list opens"))
-        assertTrue(dndAccessSteps("Xiaomi").contains("1. Scroll to 'GPS Monitor' and tap it.\n2. Turn on the switch 'Allow Do Not Disturb'"))
-        assertTrue(overlaySteps("Xiaomi").contains("The 'Display over other apps' list opens"))
-        assertTrue(overlaySteps("Xiaomi").contains("2. Turn on the switch 'Allow display over other apps'."))
+        assertTrue(dndAccessSteps("samsung", texts).contains("2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears."))
+        assertTrue(overlaySteps("samsung", texts).contains("The 'Appear on top' list opens"))
+        assertTrue(dndAccessSteps("Xiaomi", texts).contains("1. Scroll to 'GPS Monitor' and tap it.\n2. Turn on the switch 'Allow Do Not Disturb'"))
+        assertTrue(overlaySteps("Xiaomi", texts).contains("The 'Display over other apps' list opens"))
+        assertTrue(overlaySteps("Xiaomi", texts).contains("2. Turn on the switch 'Allow display over other apps'."))
     }
 
     @Test
     fun miuiOtherPermissionStepsNameTheRowAndMiuisAllowChoice() {
-        val steps = miuiOtherPermissionSteps("Show on Lock screen")
+        val steps = miuiOtherPermissionSteps(texts.get(R.string.setup_miui_row_lock_screen), texts)
         assertTrue(steps.contains("the 'Other permissions' page opens"))
         assertTrue(steps.contains("2. Tap 'Show on Lock screen', then 'Always allow' in the question."))
     }
@@ -121,20 +124,21 @@ class SetupStatusTest {
     /** ISSUE-DEC13.5-O237: the Samsung steps quote One UI's own English names, the same on both apps' pages. */
     @Test
     fun samsungStepsQuoteOneUiNames() {
-        val steps = samsungNeverSleepingSteps("GPS Sensor")
+        val steps = samsungNeverSleepingSteps("GPS Sensor", texts)
         assertTrue(steps.contains("2. Tap 'Never auto sleeping apps', then the '+' at the top of the screen."))
         assertTrue(steps.contains("3. Tick 'GPS Sensor' in the list"))
         assertTrue(steps.contains("If 'GPS Sensor' is listed"))
-        assertTrue(KEEP_WHEN_UNUSED_ROW_STEP.contains("on Samsung 'Manage app if unused'"))
-        assertFalse(KEEP_WHEN_UNUSED_ROW_STEP.contains("Remove permissions if app is unused"))
+        val keep = keepWhenUnusedSteps("samsung", texts)
+        assertTrue(keep.contains("on Samsung 'Manage app if unused'"))
+        assertFalse(keep.contains("Remove permissions if app is unused"))
         assertEquals("Samsung 'Never auto sleeping apps'", com.jd.core.shared.SensorSetupItem.SAMSUNG_NEVER_SLEEPING.label)
     }
 
     /** ISSUE-DEC13.5-O237: the battery question as Android names it, read on the A15 (API 35) and the S21FE (API 36). */
     @Test
     fun batteryStepQuotesTheQuestionOfThePhonesAndroid() {
-        assertEquals("1. Tap the button; a question 'Let app always run in background?' opens.\n", batteryQuestionStep(35))
-        assertEquals("1. Tap the button; a question 'Stop optimizing battery usage?' opens.\n", batteryQuestionStep(36))
+        assertEquals("1. Tap the button; a question 'Let app always run in background?' opens.\n", batteryQuestionStep(35, texts))
+        assertEquals("1. Tap the button; a question 'Stop optimizing battery usage?' opens.\n", batteryQuestionStep(36, texts))
     }
 
     /** ISSUE-DEC13.5-O237 F5: MIUI's own pages, read on the Redmi Note 9 (MIUI 13, Android 12). */
@@ -149,21 +153,25 @@ class SetupStatusTest {
 
     @Test
     fun xiaomiStepsNameMiuisPages() {
-        assertEquals("App permissions", appInfoPermissionsRow("Xiaomi"))
-        assertTrue(batterySteps(31, "Xiaomi").contains("2. Tap 'No restrictions'."))
-        assertFalse(batterySteps(31, "Xiaomi").contains("'Allow'"))
-        assertTrue(keepWhenUnusedSteps("Xiaomi").contains("1. Tap 'App permissions' and scroll to the bottom ('Unused apps')."))
-        assertTrue(keepWhenUnusedSteps("Xiaomi").contains("2. Turn off the switch 'Remove permissions and free up space'."))
-        assertTrue(notificationSteps("Xiaomi").contains("1. Turn on the top switch 'Show notifications'."))
-        assertTrue(notificationSteps("Xiaomi").contains("under 'Notification categories', tap each category"))
+        assertEquals("App permissions", appInfoPermissionsRow("Xiaomi", texts))
+        assertTrue(batterySteps(31, "Xiaomi", texts).contains("2. Tap 'No restrictions'."))
+        assertFalse(batterySteps(31, "Xiaomi", texts).contains("'Allow'"))
+        assertTrue(keepWhenUnusedSteps("Xiaomi", texts).contains("1. Tap 'App permissions' and scroll to the bottom ('Unused apps')."))
+        assertTrue(keepWhenUnusedSteps("Xiaomi", texts).contains("2. Turn off the switch 'Remove permissions and free up space'."))
+        assertTrue(notificationSteps("Xiaomi", texts).contains("1. Turn on the top switch 'Show notifications'."))
+        assertTrue(notificationSteps("Xiaomi", texts).contains("under 'Notification categories', tap each category"))
     }
 
     @Test
     fun otherMakersKeepAndroidsAndSamsungsSteps() {
-        assertEquals("Permissions", appInfoPermissionsRow("samsung"))
-        assertEquals(batteryQuestionStep(35) + "2. Tap 'Allow'.\n", batterySteps(35, "samsung"))
-        assertTrue(keepWhenUnusedSteps("samsung").startsWith(KEEP_WHEN_UNUSED_ROW_STEP + "2. Turn its switch off."))
-        assertTrue(notificationSteps("samsung").contains("1. Turn on the top switch 'Allow notifications'."))
+        assertEquals("Permissions", appInfoPermissionsRow("samsung", texts))
+        assertEquals(batteryQuestionStep(35, texts) + "2. Tap 'Allow'.\n", batterySteps(35, "samsung", texts))
+        assertEquals(
+            "1. Find the row 'Pause app activity if unused' (on Samsung 'Manage app if unused', in the first group of rows).\n" +
+                "2. Turn its switch off.\n3. Press Back to return here.\n",
+            keepWhenUnusedSteps("samsung", texts)
+        )
+        assertTrue(notificationSteps("samsung", texts).contains("1. Turn on the top switch 'Allow notifications'."))
     }
 
     /** MIUI's app-ops: allowed is on, ignored is off (`MIUIOP(10008): ignore` on the Redmi), anything else unreadable. */

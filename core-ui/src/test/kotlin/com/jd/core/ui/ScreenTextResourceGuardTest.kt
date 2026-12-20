@@ -27,14 +27,12 @@ class ScreenTextResourceGuardTest {
     /** Units and symbols that stay as they are in every language. */
     private val allowed = setOf("%.1f dB-Hz")
 
-    /** Text builders their unit tests check word by word; they move with the rest of O152 step 3a. */
-    private val notYetMoved = setOf("MarkerFreshness.kt")
 
     /** An animation's debug label, such as `MovingAlpha`: never shown. */
     private val animationLabel = Regex("[A-Z][a-z]+[A-Z][A-Za-z]*")
 
     private fun sources(module: String) =
-        File("../$module/src/main/kotlin").walkTopDown().filter { it.extension == "kt" && it.name !in notYetMoved }.toList()
+        File("../$module/src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.toList()
 
     /** The English words of a line's screen literals; string templates and animation labels do not count. */
     private fun englishLiterals(line: String): List<String> {

@@ -3,13 +3,15 @@ package com.jd.app.monitor
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
+import com.jd.core.ui.StringsXmlTexts
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** ISSUE-DEC1.2-O185: the map's state chips, their order, cap and expiry. */
+/** ISSUE-DEC1.2-O185: the map's state chips, their order, cap and expiry; words from strings.xml (ISSUE-NOV25.22-O152). */
 class StateChipsTest {
 
     private val now = 10_000_000L
+    private val texts = StringsXmlTexts(listOf(R.string::class.java), listOf("app-monitor"))
 
     private fun alarm(type: AlarmType, active: Boolean = true, acknowledged: Boolean = true, raisedAt: Long = now) =
         Alarm(type, raisedAt, active, acknowledged)
@@ -24,7 +26,7 @@ class StateChipsTest {
             alarm(AlarmType.TILT_ALERT, acknowledged = false),
             alarm(AlarmType.TRACKER_FORCED_OFFLINE),
         ))
-        val chips = stateChips(book, emptyList(), isMoving = true, nowMs = now)
+        val chips = stateChips(book, emptyList(), isMoving = true, nowMs = now, texts = texts)
         assertEquals(
             listOf(
                 StateChip("FORCED OFF", ChipStyle.ALARM),
@@ -42,14 +44,14 @@ class StateChipsTest {
         val sitDown = alarmEvent(AlarmType.SIT_ALERT, now - 12 * 60_000L)
         assertEquals(
             listOf(StateChip("SITTING 12m", ChipStyle.SITTING), StateChip("MOVING", ChipStyle.MOVING)),
-            stateChips(book, listOf(sitDown), isMoving = true, nowMs = now)
+            stateChips(book, listOf(sitDown), isMoving = true, nowMs = now, texts = texts)
         )
     }
 
     @Test
     fun anUnacknowledgedSitIsANewEventNotSitting() {
         val book = AlarmBook(listOf(alarm(AlarmType.SIT_ALERT, acknowledged = false)))
-        assertEquals(listOf(StateChip("SIT", ChipStyle.NEW_EVENT)), stateChips(book, emptyList(), false, now))
+        assertEquals(listOf(StateChip("SIT", ChipStyle.NEW_EVENT)), stateChips(book, emptyList(), false, now, texts))
     }
 
     @Test
@@ -64,7 +66,7 @@ class StateChipsTest {
         )
         assertEquals(
             listOf(StateChip("LIGHT", ChipStyle.RECENT), StateChip("NOISE", ChipStyle.RECENT)),
-            stateChips(AlarmBook(), events, isMoving = false, nowMs = now)
+            stateChips(AlarmBook(), events, isMoving = false, nowMs = now, texts = texts)
         )
     }
 
@@ -73,7 +75,7 @@ class StateChipsTest {
         val reworded = alarmEvent(AlarmType.LIGHT_ALERT, now - 1_000L)
             .copy(message = "Alarm: An older wording", kind = AlarmType.LIGHT_ALERT.name)
         val stateKind = alarmEvent(AlarmType.LOW_BATTERY, now - 1_000L).copy(kind = AlarmType.LOW_BATTERY.name)
-        assertEquals(listOf(StateChip("LIGHT", ChipStyle.RECENT)), stateChips(AlarmBook(), listOf(reworded, stateKind), false, now))
+        assertEquals(listOf(StateChip("LIGHT", ChipStyle.RECENT)), stateChips(AlarmBook(), listOf(reworded, stateKind), false, now, texts))
     }
 
     /** ISSUE-DEC19.0-O255: a tap that opened Events hides the recent chips raised before it, not a later one or a sit. */
@@ -87,7 +89,7 @@ class StateChipsTest {
         )
         assertEquals(
             listOf(StateChip("SITTING 4m", ChipStyle.SITTING), StateChip("NOISE", ChipStyle.RECENT)),
-            stateChips(book, events, isMoving = false, nowMs = now, seenAtMs = now - 10_000L)
+            stateChips(book, events, isMoving = false, nowMs = now, texts = texts, seenAtMs = now - 10_000L)
         )
     }
 
@@ -95,19 +97,19 @@ class StateChipsTest {
     fun anEventStillWaitingIsNotRepeatedAsRecent() {
         val book = AlarmBook(listOf(alarm(AlarmType.LIGHT_ALERT, acknowledged = false)))
         val events = listOf(alarmEvent(AlarmType.LIGHT_ALERT, now - 1_000L))
-        assertEquals(listOf(StateChip("LIGHT", ChipStyle.NEW_EVENT)), stateChips(book, events, false, now))
+        assertEquals(listOf(StateChip("LIGHT", ChipStyle.NEW_EVENT)), stateChips(book, events, false, now, texts))
     }
 
     @Test
     fun aClearedStateAlarmAndAStillSensorShowNothing() {
         val book = AlarmBook(listOf(alarm(AlarmType.LOW_BATTERY, active = false)))
-        assertEquals(emptyList<StateChip>(), stateChips(book, emptyList(), isMoving = false, nowMs = now))
+        assertEquals(emptyList<StateChip>(), stateChips(book, emptyList(), isMoving = false, nowMs = now, texts = texts))
     }
 
     @Test
     fun exactlyThreeChipsNeedNoCount() {
         val book = AlarmBook(listOf(alarm(AlarmType.TRACKER_OFFLINE), alarm(AlarmType.LOW_BATTERY)))
-        assertEquals(3, stateChips(book, emptyList(), isMoving = true, nowMs = now).size)
+        assertEquals(3, stateChips(book, emptyList(), isMoving = true, nowMs = now, texts = texts).size)
     }
 
     /** ISSUE-DEC17.7-O251: an alarm still waiting is acknowledged from the strip, in the app. */

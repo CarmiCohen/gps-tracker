@@ -518,7 +518,10 @@ fun MonitorScreen(
     var isBreachesVisible by rememberSaveable { mutableStateOf(true) }
     var showSetupDialog by rememberSaveable { mutableStateOf(false) }
     // What the Sensor phone lacks, as the Sensor reports it (ISSUE-NOV10.8-O83 part 2).
-    val setupWarnings = remember(sensorSetup, alertSettings.useMicrophone, alertSettings.lightAlert) { sensorSetupWarnings(sensorSetup, alertSettings) }
+    val setupTexts = com.jd.core.ui.rememberTexts()
+    val setupWarnings = remember(sensorSetup, alertSettings.useMicrophone, alertSettings.lightAlert, setupTexts) {
+        sensorSetupWarnings(sensorSetup, alertSettings, setupTexts)
+    }
     var showSetupWarnings by rememberSaveable { mutableStateOf(false) }
     var showAlertsOverlay by rememberSaveable { mutableStateOf(false) }
     // The after-drive question's SEAT PLACEMENT opens that screen alone (ISSUE-NOV26.0-O163 part 1).
@@ -986,8 +989,9 @@ fun MonitorScreen(
             }
             // The last strip tap that opened Events: the recent chips before it are seen (ISSUE-DEC19.0-O255).
             var stripSeenAtMs by rememberSaveable { mutableStateOf(0L) }
-            val chips = remember(alarmBook, events, remoteHudState.trackerState, remoteHudState.isPeerActive, stripNowMs, stripSeenAtMs) {
-                stateChips(alarmBook, events, remoteHudState.isPeerActive && remoteHudState.trackerState == "MOVING", stripNowMs, stripSeenAtMs)
+            val texts = com.jd.core.ui.rememberTexts()
+            val chips = remember(alarmBook, events, remoteHudState.trackerState, remoteHudState.isPeerActive, stripNowMs, stripSeenAtMs, texts) {
+                stateChips(alarmBook, events, remoteHudState.isPeerActive && remoteHudState.trackerState == "MOVING", stripNowMs, texts, stripSeenAtMs)
             }
             Box(
                 modifier = Modifier
@@ -1218,8 +1222,8 @@ fun MonitorScreen(
                     }
                     Text(stringResource(R.string.setup_app_version, getAppVersionName(LocalContext.current)))
                     // The relay state is on the Info screen and the SRV LED only (SIMP-NOV15.5-S1).
-                    Text(sensorSetupStatusText(sensorSetup, setupWarnings.size))
-                    Text(sensorBehaviourStatusText(sensorSetup, alertSettings.sensorRevision))
+                    Text(sensorSetupStatusText(sensorSetup, setupWarnings.size, com.jd.core.ui.rememberTexts()))
+                    Text(sensorBehaviourStatusText(sensorSetup, alertSettings.sensorRevision, com.jd.core.ui.rememberTexts()))
 
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(

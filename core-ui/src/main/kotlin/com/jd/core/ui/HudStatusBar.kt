@@ -248,7 +248,7 @@ fun SensorMotionLabel(trackerState: String, active: Boolean, modifier: Modifier 
         label = "MovingAlpha"
     )
     Text(
-        text = motionLabelText(trackerState),
+        text = motionLabelText(trackerState, rememberTexts()),
         color = if (!active) Color.Gray else if (isMoving) SensorGreen.copy(alpha = movingAlpha) else SensorGreen,
         fontSize = 10.sp,
         fontWeight = FontWeight.Bold,
@@ -265,10 +265,15 @@ const val MOTION_LABEL_CHARS = 10
 /**
  * The label's text, MOVING between guillemets, centered in [MOTION_LABEL_CHARS] monospace characters: the menu bar
  * gives it its whole width (on the narrow S21FE it was cut to `STATION`, Nov19.5) and the icons beside it do not move
- * when the state changes.
+ * when the state changes. [trackerState] is the Sensor's state key; the word shown is this language's.
  */
-fun motionLabelText(trackerState: String): String {
-    val text = if (trackerState == "MOVING") "»$trackerState«" else trackerState
+fun motionLabelText(trackerState: String, texts: Texts): String {
+    val text = when (trackerState) {
+        "MOVING" -> texts.get(R.string.motion_moving)
+        "STATIONARY" -> texts.get(R.string.motion_stationary)
+        "PARKING" -> texts.get(R.string.motion_parking)
+        else -> trackerState
+    }
     val pad = (MOTION_LABEL_CHARS - text.length).coerceAtLeast(0)
     return " ".repeat(pad / 2) + text + " ".repeat(pad - pad / 2)
 }

@@ -45,6 +45,8 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    // ISSUE-NOV25.22-O152: the unit tests read the screen texts from strings.xml (StringsXmlTexts).
+    sourceSets.getByName("test").kotlin.directories.add("../core-ui/src/testShared/kotlin")
 }
 
 dependencies {

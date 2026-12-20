@@ -43,6 +43,7 @@ class SeatTeachScreensTest {
     private val sent = mutableListOf<SeatTeachRequest>()
     private val verdicts = mutableListOf<SeatVerdictRequest>()
     private var online = true
+    private val texts = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.texts()
 
     private val teach: (SeatTeachRequest, (Boolean) -> Unit) -> Unit = { request, done -> sent += request; done(online) }
     private val verdict: SeatVerdictSender = { request, done -> verdicts += request; done(online) }
@@ -66,7 +67,7 @@ class SeatTeachScreensTest {
         assertEquals(PLACEMENT.id, tap.placementId)
         assertEquals(tap.tapMs, tap.sentMs)
         composeRule.onNodeWithText("Sit down, sent", substring = true).assertExists()
-        composeRule.onAllNodesWithText(SEAT_TEACH_NO_ANSWER).assertCountEquals(2)
+        composeRule.onAllNodesWithText(texts.get(R.string.teach_no_answer)).assertCountEquals(2)
 
         online = false
         composeRule.onNodeWithText(SeatTeach.buttonText(MotionLabel.EMPTY)).performScrollTo().performClick()
@@ -95,7 +96,7 @@ class SeatTeachScreensTest {
         assertEquals(SeatTeachRequest.command(PLACEMENT.id, SeatRetraining.UNDO), sent.last())
 
         composeRule.onNodeWithText("Clear all taught examples").performScrollTo().performClick()
-        composeRule.onNodeWithText(SEAT_CLEAR_NOTE).assertExists()
+        composeRule.onNodeWithText(texts.get(R.string.teach_clear_note)).assertExists()
         composeRule.onNodeWithText("Cancel").performClick()
         assertEquals(SeatRetraining.UNDO, sent.last { it.command != null }.command)
 
@@ -132,7 +133,7 @@ class SeatTeachScreensTest {
     fun aSpanEventIsConfirmedOrCorrectedWithTheLabelPicked() {
         val span = event("s1", System.currentTimeMillis(), "Seat decoder: sit", seatSpanKind(MotionLabel.SIT))
         composeRule.setContent { RevolutionTheme { SeatEventActions(span, SeatFeedback(listOf(span)), verdict) } }
-        composeRule.onNodeWithText(SEAT_VERDICT_NOTE).assertExists()
+        composeRule.onNodeWithText(texts.get(R.string.verdict_note)).assertExists()
 
         composeRule.onNodeWithText("Right").performClick()
         assertEquals(SeatVerdictRequest.judge("s1", MotionLabel.SIT), verdicts.last())

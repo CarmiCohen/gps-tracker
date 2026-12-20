@@ -18,9 +18,6 @@ import com.jd.core.shared.seatSpanLabel
 /** Sends a verdict or removal; the callback tells whether it went out (false: unpaired or offline). */
 typealias SeatVerdictSender = (SeatVerdictRequest, (Boolean) -> Unit) -> Unit
 
-/** Under a seat decoder event's buttons (ISSUE-DEC1.6-O188). */
-const val SEAT_VERDICT_NOTE = "Right or wrong, the Sensor keeps this movement as an example for the seat's next retrain."
-
 /**
  * The seat feedback of an event's details (ISSUE-DEC1.6-O188): a seat decoder's span gets Right and Wrong (pick the
  * right label), an answer that keeps an example gets Remove; [feedback] tells what the Sensor already answered.
@@ -49,7 +46,7 @@ private fun SpanVerdict(event: EventEntry, label: MotionLabel, feedback: SeatFee
         }
     }
     Column {
-        Text(SEAT_VERDICT_NOTE, color = Slate500, fontSize = 11.sp)
+        Text(stringResource(R.string.verdict_note), color = Slate500, fontSize = 11.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { send(label) }) { Text(stringResource(R.string.verdict_right), color = StatusGreen) }
             Box {

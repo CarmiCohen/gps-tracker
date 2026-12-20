@@ -9,6 +9,8 @@
 android {
     namespace = "com.jd.app.sensor"
     compileSdk = 35
+    // ISSUE-NOV25.22-O152: the unit tests read core-ui's step texts from strings.xml (StringsXmlTexts).
+    sourceSets.getByName("test").kotlin.directories.add("../core-ui/src/testShared/kotlin")
 
     defaultConfig {
         applicationId = "com.jd.app.sensor"

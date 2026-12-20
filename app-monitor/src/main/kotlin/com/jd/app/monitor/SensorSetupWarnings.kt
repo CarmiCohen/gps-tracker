@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.SensorSetupItem
 import com.jd.core.shared.SensorSetupReport
+import com.jd.core.ui.Texts
 
 /**
  * What the Monitor user must fix on the Sensor phone, one line each, from the Sensor's setup [report]
@@ -33,34 +34,36 @@ import com.jd.core.shared.SensorSetupReport
  * microphone` is off here: the Sensor keeps its microphone closed then (ISSUE-NOV25.9-O140). Likewise a missing light
  * sensor while the light alarm is (ISSUE-NOV22.4-O130).
  */
-fun sensorSetupWarnings(report: SensorSetupReport?, settings: AlertSettings): List<String> {
+fun sensorSetupWarnings(report: SensorSetupReport?, settings: AlertSettings, texts: Texts): List<String> {
     report ?: return emptyList()
     val isNoiseOn = settings.useMicrophone
-    return report.missing.filter { isNoiseOn || it != SensorSetupItem.MICROPHONE }.map { "${it.label}: missing" } +
+    return report.missing.filter { isNoiseOn || it != SensorSetupItem.MICROPHONE }.map { texts.get(R.string.sensor_setup_item_missing, it.label) } +
         report.faults.filter { (isNoiseOn || !it.isMicrophone) && (settings.lightAlert || !it.isLight) }.map { it.text }
 }
 
 /** The warning line under the Monitor's status lines. */
-fun sensorSetupLineText(warningCount: Int): String =
-    if (warningCount == 1) "SENSOR PHONE: 1 ITEM NEEDS ATTENTION" else "SENSOR PHONE: $warningCount ITEMS NEED ATTENTION"
+fun sensorSetupLineText(warningCount: Int, texts: Texts): String =
+    if (warningCount == 1) texts.get(R.string.sensor_setup_line_one) else texts.get(R.string.sensor_setup_line_many, warningCount)
 
 /** The Sensor phone line of the Monitor Setup dialog. */
-fun sensorSetupStatusText(report: SensorSetupReport?, warningCount: Int): String = "Sensor phone setup: " + when {
-    report == null -> "not reported yet"
-    warningCount == 0 -> "complete"
-    else -> "$warningCount to fix"
+fun sensorSetupStatusText(report: SensorSetupReport?, warningCount: Int, texts: Texts): String = when {
+    report == null -> texts.get(R.string.sensor_setup_status_unreported)
+    warningCount == 0 -> texts.get(R.string.sensor_setup_status_complete)
+    else -> texts.get(R.string.sensor_setup_status_to_fix, warningCount)
 }
 
 /**
  * The detection settings line of the Monitor Setup dialog (ISSUE-NOV15.2-O97): whether the Sensor applies the
  * revision this Monitor holds ([AlertSettings.sensorRevision]).
  */
-fun sensorBehaviourStatusText(report: SensorSetupReport?, sensorRevision: Long): String = "Sensor detection settings: " + when {
-    report == null -> "not reported yet"
-    report.behaviourRevision == sensorRevision -> "applied"
-    report.behaviourRevision > sensorRevision -> "newer ones from another Monitor are in use"
-    else -> "not applied yet"
-}
+fun sensorBehaviourStatusText(report: SensorSetupReport?, sensorRevision: Long, texts: Texts): String = texts.get(
+    when {
+        report == null -> R.string.sensor_behaviour_unreported
+        report.behaviourRevision == sensorRevision -> R.string.sensor_behaviour_applied
+        report.behaviourRevision > sensorRevision -> R.string.sensor_behaviour_newer
+        else -> R.string.sensor_behaviour_not_applied
+    }
+)
 
 /** Shown under the status lines while the Sensor phone lacks something; a tap lists what. */
 @Composable
@@ -73,7 +76,7 @@ fun SensorSetupWarningLine(warningCount: Int, onClick: () -> Unit) {
             Icon(Icons.Default.Warning, contentDescription = null, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(6.dp))
             Text(
-                text = sensorSetupLineText(warningCount),
+                text = sensorSetupLineText(warningCount, com.jd.core.ui.rememberTexts()),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,

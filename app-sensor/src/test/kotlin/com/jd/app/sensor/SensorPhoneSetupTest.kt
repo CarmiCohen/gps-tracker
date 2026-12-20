@@ -11,6 +11,9 @@ import org.junit.Test
 /** Chapter 185 (ISSUE-NOV10.8-O81): the Sensor's Phone Setup lists only what the Sensor needs, for this phone. */
 class SensorPhoneSetupTest {
 
+    // The shared steps come from core-ui's strings.xml (ISSUE-NOV25.22-O152).
+    private val texts = com.jd.core.ui.StringsXmlTexts(listOf(com.jd.core.ui.R.string::class.java), listOf("core-ui"))
+
     private val allGranted = SensorSetupStatus(
         preciseLocation = true,
         backgroundLocation = true,
@@ -86,7 +89,7 @@ class SensorPhoneSetupTest {
     /** Each step names MIUI's own page, as read on the Redmi Note 9 (MIUI 13). */
     @Test
     fun xiaomiStepsNameMiuisPages() {
-        fun steps(item: SensorSetupItem) = sensorSetupSteps(item, Build.VERSION_CODES.S, "Xiaomi")
+        fun steps(item: SensorSetupItem) = sensorSetupSteps(item, Build.VERSION_CODES.S, "Xiaomi", texts)
         assertTrue(steps(SensorSetupItem.PRECISE_LOCATION).contains("1. Tap 'App permissions', then 'Location'."))
         assertTrue(steps(SensorSetupItem.BACKGROUND_LOCATION).contains("tap 'App permissions', then 'Location'"))
         assertTrue(steps(SensorSetupItem.MICROPHONE).contains("tap 'App permissions', 'Microphone'"))
@@ -99,7 +102,7 @@ class SensorPhoneSetupTest {
 
     @Test
     fun samsungStepsAreUnchanged() {
-        fun steps(item: SensorSetupItem) = sensorSetupSteps(item, Build.VERSION_CODES.VANILLA_ICE_CREAM, "samsung")
+        fun steps(item: SensorSetupItem) = sensorSetupSteps(item, Build.VERSION_CODES.VANILLA_ICE_CREAM, "samsung", texts)
         assertTrue(steps(SensorSetupItem.PRECISE_LOCATION).contains("1. Tap 'Permissions', then 'Location'."))
         assertTrue(steps(SensorSetupItem.BATTERY_UNRESTRICTED).endsWith("2. Tap 'Allow'."))
         assertTrue(steps(SensorSetupItem.KEEP_WHEN_UNUSED).contains("2. Turn its switch off."))

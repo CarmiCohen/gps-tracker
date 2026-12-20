@@ -4,22 +4,27 @@ import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.SensorFault
 import com.jd.core.shared.SensorSetupItem
 import com.jd.core.shared.SensorSetupReport
+import com.jd.core.ui.StringsXmlTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * Chapter 189 (ISSUE-NOV10.8-O83 part 2, ISSUE-NOV15.2-O97): the Monitor warns about what the Sensor phone lacks, as
- * the Sensor reports it, and shows whether the Sensor applies this Monitor's detection settings.
+ * the Sensor reports it, and shows whether the Sensor applies this Monitor's detection settings; the words from
+ * strings.xml (ISSUE-NOV25.22-O152).
  */
 class SensorSetupWarningsTest {
 
     private val settings = AlertSettings(sensorRevision = 10L)
+    private val texts = StringsXmlTexts(listOf(R.string::class.java), listOf("app-monitor"))
+
+    private fun warnings(report: SensorSetupReport?, settings: AlertSettings = this.settings) = sensorSetupWarnings(report, settings, texts)
 
     @Test
     fun `no report and a complete report give no warning`() {
-        assertTrue(sensorSetupWarnings(null, settings).isEmpty())
-        assertTrue(sensorSetupWarnings(SensorSetupReport(trackerId = "T"), settings).isEmpty())
+        assertTrue(warnings(null).isEmpty())
+        assertTrue(warnings(SensorSetupReport(trackerId = "T")).isEmpty())
     }
 
     @Test
@@ -35,7 +40,7 @@ class SensorSetupWarningsTest {
                 "Battery 'Unrestricted': missing",
                 "Location is off since the Sensor phone restarted: tap its notification or open the Sensor app"
             ),
-            sensorSetupWarnings(report, settings)
+            warnings(report)
         )
     }
 
@@ -47,14 +52,14 @@ class SensorSetupWarningsTest {
             missing = listOf(SensorSetupItem.MICROPHONE, SensorSetupItem.NOTIFICATIONS),
             faults = listOf(SensorFault.MICROPHONE_SILENCED, SensorFault.LOCATION_NEEDS_TAP)
         )
-        assertEquals(4, sensorSetupWarnings(report, settings).size)
+        assertEquals(4, warnings(report).size)
         assertEquals(
             listOf("Notifications: missing", SensorFault.LOCATION_NEEDS_TAP.text),
-            sensorSetupWarnings(report, settings.copy(useMicrophone = false))
+            warnings(report, settings.copy(useMicrophone = false))
         )
-        assertEquals("A silent noise alarm still listens", 4, sensorSetupWarnings(report, settings.copy(acousticAlert = false)).size)
+        assertEquals("A silent noise alarm still listens", 4, warnings(report, settings.copy(acousticAlert = false)).size)
         SensorFault.entries.filter { it.isMicrophone }.forEach { fault ->
-            assertTrue("$fault", sensorSetupWarnings(SensorSetupReport(faults = listOf(fault)), settings.copy(useMicrophone = false)).isEmpty())
+            assertTrue("$fault", warnings(SensorSetupReport(faults = listOf(fault)), settings.copy(useMicrophone = false)).isEmpty())
         }
     }
 
@@ -62,32 +67,32 @@ class SensorSetupWarningsTest {
     @Test
     fun `a missing light sensor is a warning only while light detection is switched on`() {
         val report = SensorSetupReport(trackerId = "T", faults = listOf(SensorFault.NO_LIGHT_SENSOR))
-        assertEquals(listOf("The Sensor phone has no light sensor"), sensorSetupWarnings(report, settings))
-        assertTrue(sensorSetupWarnings(report, settings.copy(lightAlert = false)).isEmpty())
-        assertEquals("Noise off does not hide it", 1, sensorSetupWarnings(report, settings.copy(useMicrophone = false)).size)
+        assertEquals(listOf("The Sensor phone has no light sensor"), warnings(report))
+        assertTrue(warnings(report, settings.copy(lightAlert = false)).isEmpty())
+        assertEquals("Noise off does not hide it", 1, warnings(report, settings.copy(useMicrophone = false)).size)
     }
 
     @Test
     fun `the warning line counts the items`() {
-        assertEquals("SENSOR PHONE: 1 ITEM NEEDS ATTENTION", sensorSetupLineText(1))
-        assertEquals("SENSOR PHONE: 3 ITEMS NEED ATTENTION", sensorSetupLineText(3))
+        assertEquals("SENSOR PHONE: 1 ITEM NEEDS ATTENTION", sensorSetupLineText(1, texts))
+        assertEquals("SENSOR PHONE: 3 ITEMS NEED ATTENTION", sensorSetupLineText(3, texts))
     }
 
     @Test
     fun `the setup line of the info dialog`() {
-        assertEquals("Sensor phone setup: not reported yet", sensorSetupStatusText(null, 0))
-        assertEquals("Sensor phone setup: complete", sensorSetupStatusText(SensorSetupReport(trackerId = "T"), 0))
-        assertEquals("Sensor phone setup: 2 to fix", sensorSetupStatusText(SensorSetupReport(trackerId = "T"), 2))
+        assertEquals("Sensor phone setup: not reported yet", sensorSetupStatusText(null, 0, texts))
+        assertEquals("Sensor phone setup: complete", sensorSetupStatusText(SensorSetupReport(trackerId = "T"), 0, texts))
+        assertEquals("Sensor phone setup: 2 to fix", sensorSetupStatusText(SensorSetupReport(trackerId = "T"), 2, texts))
     }
 
     @Test
     fun `the detection settings line tells whether the Sensor applies this Monitor's revision`() {
-        assertEquals("Sensor detection settings: not reported yet", sensorBehaviourStatusText(null, 10L))
-        assertEquals("Sensor detection settings: applied", sensorBehaviourStatusText(SensorSetupReport(behaviourRevision = 10L), 10L))
-        assertEquals("Sensor detection settings: not applied yet", sensorBehaviourStatusText(SensorSetupReport(behaviourRevision = 9L), 10L))
+        assertEquals("Sensor detection settings: not reported yet", sensorBehaviourStatusText(null, 10L, texts))
+        assertEquals("Sensor detection settings: applied", sensorBehaviourStatusText(SensorSetupReport(behaviourRevision = 10L), 10L, texts))
+        assertEquals("Sensor detection settings: not applied yet", sensorBehaviourStatusText(SensorSetupReport(behaviourRevision = 9L), 10L, texts))
         assertEquals(
             "Sensor detection settings: newer ones from another Monitor are in use",
-            sensorBehaviourStatusText(SensorSetupReport(behaviourRevision = 11L), 10L)
+            sensorBehaviourStatusText(SensorSetupReport(behaviourRevision = 11L), 10L, texts)
         )
     }
 }

@@ -21,6 +21,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // ISSUE-NOV25.22-O152: the unit tests read the screen texts from strings.xml (StringsXmlTexts), app-monitor's too.
+    sourceSets.getByName("test").kotlin.directories.add("src/testShared/kotlin")
 }
 
 dependencies {

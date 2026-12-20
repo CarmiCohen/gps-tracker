@@ -52,49 +52,30 @@ fun permissionNeedsAppInfo(granted: Boolean, showRationale: Boolean): Boolean = 
 fun notificationsFullyOn(appEnabled: Boolean, categoryImportances: List<Int>): Boolean =
     appEnabled && categoryImportances.none { it == NotificationManager.IMPORTANCE_NONE }
 
-/** Step 1 of both apps' Keep When Unused item: the App info row as Android and Samsung name it (ISSUE-DEC13.5-O237). */
-const val KEEP_WHEN_UNUSED_ROW_STEP =
-    "1. Find the row 'Pause app activity if unused' (on Samsung '$SAMSUNG_UNUSED_APP_ROW', in the first group of rows).\n"
-
 /** Xiaomi's phones (Xiaomi, Redmi, POCO) run MIUI, whose own pages differ from Android's (ISSUE-DEC13.5-O237 F5). */
 fun isXiaomi(manufacturer: String): Boolean = manufacturer.lowercase() in setOf("xiaomi", "redmi", "poco")
 
 /** The App info row that lists the app's permissions: MIUI's own App info calls it 'App permissions'. */
-fun appInfoPermissionsRow(manufacturer: String): String = if (isXiaomi(manufacturer)) "App permissions" else "Permissions"
+fun appInfoPermissionsRow(manufacturer: String, texts: Texts): String =
+    texts.get(if (isXiaomi(manufacturer)) R.string.setup_row_app_permissions else R.string.setup_row_permissions)
 
 /**
- * Both apps' Keep When Unused steps from App info. MIUI's App info has no such row: the switch is at the bottom of its
- * 'App permissions' page, under 'Unused apps', named as Android 12 names it.
+ * Both apps' Keep When Unused steps from App info, its row as Android and Samsung name it (ISSUE-DEC13.5-O237). MIUI's
+ * App info has no such row: the switch is at the bottom of its 'App permissions' page, under 'Unused apps', named as
+ * Android 12 names it.
  */
-fun keepWhenUnusedSteps(manufacturer: String): String =
-    if (isXiaomi(manufacturer)) {
-        "1. Tap 'App permissions' and scroll to the bottom ('Unused apps').\n" +
-            "2. Turn off the switch 'Remove permissions and free up space'.\n" +
-            "3. Press Back until you return here.\n"
-    } else {
-        KEEP_WHEN_UNUSED_ROW_STEP + "2. Turn its switch off.\n" + "3. Press Back to return here.\n"
-    }
+fun keepWhenUnusedSteps(manufacturer: String, texts: Texts): String =
+    if (isXiaomi(manufacturer)) texts.get(R.string.setup_keep_steps_miui)
+    else texts.get(R.string.setup_keep_steps, SAMSUNG_UNUSED_APP_ROW)
 
 /** Both apps' Battery Unrestricted steps: MIUI answers the battery request with its own battery saver choices. */
-fun batterySteps(sdkInt: Int, manufacturer: String): String =
-    if (isXiaomi(manufacturer)) {
-        "1. Tap the button; MIUI's battery saver page for the app opens.\n" +
-            "2. Tap 'No restrictions'.\n"
-    } else {
-        batteryQuestionStep(sdkInt) + "2. Tap 'Allow'.\n"
-    }
+fun batterySteps(sdkInt: Int, manufacturer: String, texts: Texts): String =
+    if (isXiaomi(manufacturer)) texts.get(R.string.setup_battery_steps_miui)
+    else batteryQuestionStep(sdkInt, texts) + texts.get(R.string.setup_battery_allow_step)
 
 /** Both apps' Notifications steps on the app's notification page; MIUI lists the categories, each on a page of its own. */
-fun notificationSteps(manufacturer: String): String =
-    if (isXiaomi(manufacturer)) {
-        "1. Turn on the top switch 'Show notifications'.\n" +
-            "2. At the bottom, under 'Notification categories', tap each category, turn on its top switch 'Show notifications' and press Back.\n" +
-            "3. Press Back until you return here.\n"
-    } else {
-        "1. Turn on the top switch 'Allow notifications'.\n" +
-            "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed.\n" +
-            "3. Press Back until you return here.\n"
-    }
+fun notificationSteps(manufacturer: String, texts: Texts): String =
+    texts.get(if (isXiaomi(manufacturer)) R.string.setup_notification_steps_miui else R.string.setup_notification_steps)
 
 /** MIUI's own app-ops (`MIUIOP(n)` in `cmd appops get`), not part of Android's API: Autostart. */
 const val MIUI_OP_AUTO_START = 10008
@@ -128,36 +109,22 @@ fun readMiuiAppOp(context: Context, op: Int): Boolean? = miuiAppOpOn(
 /** Whether MIUI lets this app start on its own (after a reboot, its boot broadcast is dropped without it). */
 fun readMiuiAutostart(context: Context): Boolean? = readMiuiAppOp(context, MIUI_OP_AUTO_START)
 
-/** Both apps' Autostart steps on MIUI's App info page, whose top switch it is. */
-const val MIUI_AUTOSTART_STEPS =
-    "1. Turn on the switch 'Autostart', and tap 'OK' in the question about battery and memory.\n" +
-        "2. Press Back to return here.\n" +
-        "If MIUI does not let the app read it, this item shows 'Check yourself'."
-
 /**
  * Steps for one row of MIUI's 'Other permissions' page (its button opens that page); each row asks in a question.
  * Where MIUI's page cannot be opened, App info opens and the page is its row 'Other permissions'.
  */
-fun miuiOtherPermissionSteps(row: String): String =
-    "1. Tap the button; the 'Other permissions' page opens (if App info opens instead, tap 'Other permissions').\n" +
-        "2. Tap '$row', then 'Always allow' in the question.\n" +
-        "3. Press Back to return here."
+fun miuiOtherPermissionSteps(row: String, texts: Texts): String = texts.get(R.string.setup_miui_other_steps, row)
 
-/** Both apps' steps for Samsung's sleeping-apps lists, from the Samsung Battery page, for the app named [appName]. */
-fun samsungNeverSleepingSteps(appName: String): String =
-    "Samsung puts apps to sleep on its own. Android does not let the app read these lists, so this item always shows 'Check yourself'. The Samsung Battery page opens:\n" +
-        "1. Scroll down and tap 'Background usage limits'.\n" +
-        "2. Tap '$SAMSUNG_NEVER_SLEEPING_LIST', then the '+' at the top of the screen.\n" +
-        // ISSUE-NOV29.36-O178: One UI leaves an Unrestricted app out of this list.
-        "3. Tick '$appName' in the list and tap 'Add'. If it is not listed, it is already Unrestricted (the battery item), which keeps it awake too.\n" +
-        "4. Press Back, open 'Sleeping apps' and then 'Deep sleeping apps'. If '$appName' is listed, tap the three dots at the top, tap 'Remove' and select it.\n" +
-        "5. Press Back until you return here."
+/**
+ * Both apps' steps for Samsung's sleeping-apps lists, from the Samsung Battery page, for the app named [appName]; One UI
+ * leaves an Unrestricted app out of this list (ISSUE-NOV29.36-O178).
+ */
+fun samsungNeverSleepingSteps(appName: String, texts: Texts): String =
+    texts.get(R.string.setup_samsung_steps, SAMSUNG_NEVER_SLEEPING_LIST, appName)
 
 /** Step 1 of both apps' Battery Unrestricted item: Android 16 renamed the question (ISSUE-DEC13.5-O237). */
-fun batteryQuestionStep(sdkInt: Int): String {
-    val question = if (sdkInt >= 36) "Stop optimizing battery usage?" else "Let app always run in background?"
-    return "1. Tap the button; a question '$question' opens.\n"
-}
+fun batteryQuestionStep(sdkInt: Int, texts: Texts): String =
+    texts.get(R.string.setup_battery_question_step, texts.get(if (sdkInt >= 36) R.string.setup_battery_question_36 else R.string.setup_battery_question))
 
 fun readNotificationsFullyOn(context: Context): Boolean {
     val manager = NotificationManagerCompat.from(context)
