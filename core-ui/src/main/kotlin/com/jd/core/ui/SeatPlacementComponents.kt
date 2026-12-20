@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -30,16 +31,6 @@ import com.jd.core.shared.withActivePlacement
 import com.jd.core.shared.withPlacementAdded
 import com.jd.core.shared.withPlacementDeleted
 import com.jd.core.shared.withPlacementEdited
-
-/** The SEAT PLACEMENT screen's title (ISSUE-NOV26.0-O163). */
-const val SEAT_PLACEMENT_TITLE = "SEAT PLACEMENT"
-
-/** Under the title: the placement follows where the phone is hidden, never the map (user 2026-11-26). */
-const val SEAT_PLACEMENT_NOTE =
-    "Choose where the Sensor phone is hidden now. A car parked at home still uses its car seat placement. Sent to the Sensor."
-
-/** The line under `Sit / Seat Occupied Sensor` that opens the screen. */
-fun placementLinkText(settings: AlertSettings): String = "Placement: ${settings.activePlacement().label} ›"
 
 /**
  * The Monitor's seat placements (ISSUE-NOV26.0-O163 part 1): tap one to make it active; add, edit or delete. The last
@@ -70,9 +61,10 @@ fun SeatPlacementOverlay(
 
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900) {
         Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-            OverlayHeader(title = SEAT_PLACEMENT_TITLE, color = MonitorPurple, onClose = onClose)
+            OverlayHeader(title = stringResource(R.string.placement_title), color = MonitorPurple, onClose = onClose)
             Spacer(Modifier.height(8.dp))
-            Text(SEAT_PLACEMENT_NOTE, color = Slate500, fontSize = 11.sp)
+            // The placement follows where the phone is hidden, never the map.
+            Text(stringResource(R.string.placement_note), color = Slate500, fontSize = 11.sp)
             Spacer(Modifier.height(12.dp))
             settings.seatPlacements.forEach { placement ->
                 PlacementRow(
@@ -91,7 +83,7 @@ fun SeatPlacementOverlay(
                 onClick = { editingId = 0L },
                 colors = ButtonDefaults.buttonColors(containerColor = MonitorPurple),
                 modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) { Text("ADD PLACEMENT") }
+            ) { Text(stringResource(R.string.placement_add_button)) }
             Spacer(Modifier.height(32.dp))
         }
     }
@@ -117,11 +109,11 @@ fun SeatPlacementOverlay(
         if (placement == null) SideEffect { pendingDeleteId = null }
         else AlertDialog(
             onDismissRequest = { pendingDeleteId = null },
-            title = { Text("Delete ${placement.name}?") },
+            title = { Text(stringResource(R.string.placement_delete_title, placement.name)) },
             text = {
                 Text(
-                    if (placement.id == active.id) "It is in use: ${settings.seatPlacements.first { it.id != id }.name} becomes active."
-                    else "It is not in use."
+                    if (placement.id == active.id) stringResource(R.string.placement_delete_in_use, settings.seatPlacements.first { it.id != id }.name)
+                    else stringResource(R.string.placement_delete_not_in_use)
                 )
             },
             confirmButton = {
@@ -131,9 +123,9 @@ fun SeatPlacementOverlay(
                         onUpdateAlertSettings(settings.withPlacementDeleted(id))
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = StatusRed)
-                ) { Text("Delete") }
+                ) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = { pendingDeleteId = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { pendingDeleteId = null }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 }
@@ -168,15 +160,15 @@ private fun PlacementRow(
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Text(
-                placement.type.label + if (isActive) ", in use" else "",
+                if (isActive) stringResource(R.string.placement_type_in_use, placement.type.label) else placement.type.label,
                 color = Slate500, fontSize = 11.sp
             )
         }
         // One action per line: four in a row do not fit the S21FE's large font (ISSUE-NOV25.11-O141).
         Column(horizontalAlignment = Alignment.End) {
-            onTeach?.let { TextButton(onClick = it) { Text("TEACH", color = StatusGreen, fontSize = 12.sp) } }
-            TextButton(onClick = onEdit) { Text("EDIT", color = BrandGold, fontSize = 12.sp) }
-            if (canDelete) TextButton(onClick = onDelete) { Text("DELETE", color = StatusRed, fontSize = 12.sp) }
+            onTeach?.let { TextButton(onClick = it) { Text(stringResource(R.string.placement_teach), color = StatusGreen, fontSize = 12.sp) } }
+            TextButton(onClick = onEdit) { Text(stringResource(R.string.placement_edit), color = BrandGold, fontSize = 12.sp) }
+            if (canDelete) TextButton(onClick = onDelete) { Text(stringResource(R.string.placement_delete), color = StatusRed, fontSize = 12.sp) }
         }
     }
 }
@@ -194,14 +186,14 @@ private fun PlacementEditDialog(
     val error = seatPlacementNameError(name, placements, exceptId = existing?.id)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Add placement" else "Edit placement") },
+        title = { Text(stringResource(if (existing == null) R.string.placement_add_title else R.string.placement_edit_title)) },
         text = {
             // Scrolls: in landscape the S21FE's large font cut the type list after Bed (ISSUE-NOV26.29-O165).
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name, for example Driver's seat") },
+                    label = { Text(stringResource(R.string.placement_name_label)) },
                     singleLine = true,
                     isError = error != null && name.isNotEmpty(),
                     supportingText = { if (error != null && name.isNotEmpty()) Text(error) }
@@ -220,17 +212,11 @@ private fun PlacementEditDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(name, type) }, enabled = error == null) { Text("Save") }
+            Button(onClick = { onSave(name, type) }, enabled = error == null) { Text(stringResource(R.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }
-
-/** The after-drive question's button that keeps the placement in use. */
-const val DRIVE_QUESTION_KEEP = "KEEP"
-
-/** ...and the one that opens the SEAT PLACEMENT screen, to add a car seat or choose another. */
-const val DRIVE_QUESTION_OPEN = "SEAT PLACEMENT"
 
 /**
  * The Monitor's question after the Sensor was driven and parked (ISSUE-NOV26.0-O163 part 1): one button per car seat
@@ -258,11 +244,11 @@ fun DriveQuestionDialog(
                         onClick = { onChoose(placement) },
                         colors = ButtonDefaults.buttonColors(containerColor = MonitorPurple),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Use ${placement.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    ) { Text(stringResource(R.string.drive_question_use, placement.name), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onOpenPlacements) { Text(DRIVE_QUESTION_OPEN) } },
-        dismissButton = { TextButton(onClick = onKeep) { Text(DRIVE_QUESTION_KEEP) } }
+        confirmButton = { TextButton(onClick = onOpenPlacements) { Text(stringResource(R.string.placement_title)) } },
+        dismissButton = { TextButton(onClick = onKeep) { Text(stringResource(R.string.drive_question_keep)) } }
     )
 }

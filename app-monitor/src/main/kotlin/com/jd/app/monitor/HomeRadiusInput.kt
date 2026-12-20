@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -64,7 +65,7 @@ fun HomeRadiusEditor(
         // is narrow, and on one line they broke their words.
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
             Text(
-                "RADIUS: ${radiusMeters.roundToInt()} m",
+                stringResource(R.string.radius_value, radiusMeters.roundToInt()),
                 fontWeight = FontWeight.Bold,
                 color = com.jd.core.ui.SensorGreen,
                 fontSize = 13.sp,
@@ -75,7 +76,7 @@ fun HomeRadiusEditor(
                     value = text,
                     onValueChange = { text = it },
                     singleLine = true,
-                    label = { Text("Metres") },
+                    label = { Text(stringResource(R.string.radius_metres)) },
                     isError = parsed == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { store() }),
@@ -83,9 +84,9 @@ fun HomeRadiusEditor(
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(8.dp))
-                TextButton(onClick = store, enabled = parsed != null) { Text("SET") }
+                TextButton(onClick = store, enabled = parsed != null) { Text(stringResource(R.string.radius_set)) }
             }
-            TextButton(onClick = onDone, modifier = Modifier.align(Alignment.End)) { Text("DONE") }
+            TextButton(onClick = onDone, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.home_edit_done)) }
         }
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -59,11 +60,11 @@ fun CleanSetupOverlay(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            OverlayHeader(title = "MAINTENANCE & CLEAN SETUP", color = Rose500, onClose = onClose)
+            OverlayHeader(title = stringResource(R.string.clean_title), color = Rose500, onClose = onClose)
 
             if (onExportSettings != null && onImportSettings != null) {
                 Spacer(Modifier.height(16.dp))
-                SetupGroupHeader("SETTINGS FILE (KEEPS THE SETUP ACROSS A REINSTALL)", BrandGold)
+                SetupGroupHeader(stringResource(R.string.clean_settings_file), BrandGold)
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = onExportSettings,
@@ -71,7 +72,7 @@ fun CleanSetupOverlay(
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Export Settings to File", fontSize = 13.sp)
+                    Text(stringResource(R.string.clean_export), fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(
@@ -80,12 +81,12 @@ fun CleanSetupOverlay(
                 ) {
                     Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
                     Spacer(Modifier.width(8.dp))
-                    Text("Import Settings from File", color = Color.White, fontSize = 13.sp)
+                    Text(stringResource(R.string.clean_import), color = Color.White, fontSize = 13.sp)
                 }
             }
 
             Spacer(Modifier.height(16.dp))
-            SetupGroupHeader("SYSTEM MAINTENANCE ACTIONS", Rose500)
+            SetupGroupHeader(stringResource(R.string.clean_maintenance), Rose500)
             Spacer(Modifier.height(12.dp))
 
             if (onClearHomePoints != null) {
@@ -99,7 +100,7 @@ fun CleanSetupOverlay(
                 ) {
                     Icon(Icons.Default.Delete, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Clear Home Points & Geofence", fontSize = 13.sp)
+                    Text(stringResource(R.string.clean_clear_home_points), fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -114,7 +115,7 @@ fun CleanSetupOverlay(
             ) {
                 Icon(Icons.Default.Refresh, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Reset Operational Statistics", fontSize = 13.sp)
+                Text(stringResource(R.string.clean_reset_stats), fontSize = 13.sp)
             }
 
             Spacer(Modifier.height(16.dp))
@@ -129,7 +130,7 @@ fun CleanSetupOverlay(
             ) {
                 Icon(Icons.Default.Warning, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Trigger Full System Re-Initialization", fontSize = 13.sp)
+                Text(stringResource(R.string.clean_full_init), fontSize = 13.sp)
             }
 
             Spacer(Modifier.height(32.dp))
@@ -300,11 +301,11 @@ fun PhoneSetupOverlay(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             OverlayHeader(
-                title = "Phone Setup",
+                title = stringResource(R.string.phone_setup_title),
                 color = BrandGold,
                 onClose = onClose,
                 fontSize = 22.sp,
-                subtitle = "Detected Device: $manufacturer $model"
+                subtitle = stringResource(R.string.phone_setup_device, manufacturer, model)
             )
 
             Spacer(Modifier.height(16.dp))
@@ -317,105 +318,96 @@ fun PhoneSetupOverlay(
                 when (item) {
                     MonitorSetupItem.LOCATION -> SetupStatusItem(
                         granted = granted,
-                        title = "$n. Location",
+                        title = stringResource(R.string.setup_location_title, n),
                         // All the time: the session started after a reboot records the own trail with the app closed (ISSUE-NOV29.36-O176).
-                        description = "For this phone's own trail, also after a reboot while the Monitor stays closed.\n" +
-                            "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap '${appInfoPermissionsRow(Build.MANUFACTURER)}', then 'Location'.\n" +
-                            "2. Choose 'Allow all the time'.\n" +
-                            "3. Turn on 'Use precise location'.\n" +
-                            "4. Press Back until you return here.",
-                        buttonText = "Allow All the Time",
+                        description = stringResource(R.string.setup_location_text, appInfoPermissionsRow(Build.MANUFACTURER)),
+                        buttonText = stringResource(R.string.setup_location_button),
                         onClick = onOpenLocationSettings
                     )
                     MonitorSetupItem.BATTERY_UNRESTRICTED -> SetupStatusItem(
                         granted = granted,
-                        title = "$n. Battery Unrestricted",
-                        description = "Keeps Android from putting the Monitor to sleep in the background.\n" +
+                        title = stringResource(R.string.setup_battery_title, n),
+                        description = stringResource(R.string.setup_battery_text) + "\n" +
                             batterySteps(Build.VERSION.SDK_INT, Build.MANUFACTURER).trimEnd(),
-                        buttonText = "Allow Unrestricted",
+                        buttonText = stringResource(R.string.setup_battery_button),
                         onClick = onOpenBatterySettings
                     )
                     // O177: a Monitor left unopened for months would otherwise lose its permissions or be put to sleep.
                     MonitorSetupItem.KEEP_WHEN_UNUSED -> SetupStatusItem(
                         granted = granted,
-                        title = "$n. Keep the Monitor When Unused",
-                        description = "If the Monitor is not opened for a few months, Android would remove its permissions. On the App info page:\n" +
+                        title = stringResource(R.string.setup_keep_title, n),
+                        description = stringResource(R.string.setup_keep_text) + "\n" +
                             keepWhenUnusedSteps(Build.MANUFACTURER).trimEnd(),
-                        buttonText = "Open App Info",
+                        buttonText = stringResource(R.string.setup_open_app_info),
                         onClick = { onOpenAppInfo?.invoke() }
                     )
                     MonitorSetupItem.SAMSUNG_NEVER_SLEEPING -> SetupStatusItem(
                         granted = granted,
-                        title = "$n. Samsung '$SAMSUNG_NEVER_SLEEPING_LIST'",
+                        title = stringResource(R.string.setup_samsung_title, n, SAMSUNG_NEVER_SLEEPING_LIST),
                         description = samsungNeverSleepingSteps("GPS Monitor"),
-                        buttonText = "Open Samsung Battery",
+                        buttonText = stringResource(R.string.setup_samsung_button),
                         onClick = { onOpenSamsungBattery?.invoke() }
                     )
                     MonitorSetupItem.XIAOMI_AUTOSTART -> SetupStatusItem(
                         granted = granted,
-                        title = "$n. Xiaomi 'Autostart'",
-                        description = "Without it MIUI does not let the Monitor start on its own: after the phone restarts, its relay link and alarms stay off until it is opened. On the App info page:\n" +
+                        title = stringResource(R.string.setup_autostart_title, n),
+                        description = stringResource(R.string.setup_autostart_text) + "\n" +
                             MIUI_AUTOSTART_STEPS,
-                        buttonText = "Open App Info",
+                        buttonText = stringResource(R.string.setup_open_app_info),
                         onClick = { onOpenAppInfo?.invoke() }
                     )
                     MonitorSetupItem.NOTIFICATIONS -> SetupStatusItem(
                         granted = granted,
-                        title = "$n. Notifications",
-                        description = "Shows the running session and the alarms. The 'GPS Monitor' notification page opens:\n" +
+                        title = stringResource(R.string.setup_notifications_title, n),
+                        description = stringResource(R.string.setup_notifications_text) + "\n" +
                             notificationSteps(Build.MANUFACTURER).trimEnd(),
-                        buttonText = "Open Notification Settings",
+                        buttonText = stringResource(R.string.setup_notifications_button),
                         onClick = onOpenNotificationSettings
                     )
                     MonitorSetupItem.DND_ACCESS -> SetupStatusItem(
                         granted = granted,
-                        title = "$n. Do Not Disturb Access",
-                        description = "Lets the siren sound in Do not disturb mode. " + dndAccessSteps(Build.MANUFACTURER),
-                        buttonText = "Open Do Not Disturb Access",
+                        title = stringResource(R.string.setup_dnd_title, n),
+                        description = stringResource(R.string.setup_dnd_text) + " " + dndAccessSteps(Build.MANUFACTURER),
+                        buttonText = stringResource(R.string.setup_dnd_button),
                         onClick = onOpenDndSettings
                     )
                     MonitorSetupItem.FULL_SCREEN_INTENT -> SetupStatusItem(
                         granted = granted,
-                        title = "$n. Full-Screen Alarms",
-                        description = "Lets an alarm open its screen over the lock screen. The 'Full screen notifications' page opens:\n" +
-                            "1. Turn on the switch 'Allow permission' under the GPS Monitor name.\n" +
-                            "2. Press Back to return here.",
-                        buttonText = "Open Full-Screen Setting",
+                        title = stringResource(R.string.setup_full_screen_title, n),
+                        description = stringResource(R.string.setup_full_screen_text),
+                        buttonText = stringResource(R.string.setup_full_screen_button),
                         onClick = onOpenFullScreenIntentSettings
                     )
                     // O191: on a phone in use, Android opens the alarm screen only for an app allowed to appear on top.
                     MonitorSetupItem.OVERLAY -> SetupStatusItem(
                         granted = granted,
-                        title = "$n. Appear on Top",
-                        description = "Lets an alarm open its screen while you use another app. " + overlaySteps(Build.MANUFACTURER),
-                        buttonText = "Open Appear on Top",
+                        title = stringResource(R.string.setup_overlay_title, n),
+                        description = stringResource(R.string.setup_overlay_text) + " " + overlaySteps(Build.MANUFACTURER),
+                        buttonText = stringResource(R.string.setup_overlay_button),
                         onClick = { onOpenOverlaySettings?.invoke() }
                     )
                     // O237 F6: MIUI drops a background app's screen start, and keeps it off the lock screen, without its own switches.
                     MonitorSetupItem.XIAOMI_BACKGROUND_POPUP -> SetupStatusItem(
                         granted = granted,
-                        title = "$n. Xiaomi Pop-Up Windows",
-                        description = "MIUI lets an alarm open its screen while the Monitor runs in the background only with this switch, even with Appear on top.\n" +
+                        title = stringResource(R.string.setup_popup_title, n),
+                        description = stringResource(R.string.setup_popup_text) + "\n" +
                             miuiOtherPermissionSteps("Display pop-up windows while running in the background"),
-                        buttonText = "Open Other Permissions",
+                        buttonText = stringResource(R.string.setup_other_permissions_button),
                         onClick = { onOpenMiuiOtherPermissions?.invoke() }
                     )
                     MonitorSetupItem.XIAOMI_LOCK_SCREEN -> SetupStatusItem(
                         granted = granted,
-                        title = "$n. Xiaomi Lock Screen",
-                        description = "MIUI lets an alarm open its screen over the lock screen only with this switch.\n" +
+                        title = stringResource(R.string.setup_lock_screen_title, n),
+                        description = stringResource(R.string.setup_lock_screen_text) + "\n" +
                             miuiOtherPermissionSteps("Show on Lock screen"),
-                        buttonText = "Open Other Permissions",
+                        buttonText = stringResource(R.string.setup_other_permissions_button),
                         onClick = { onOpenMiuiOtherPermissions?.invoke() }
                     )
                     MonitorSetupItem.HOME_POINTS -> SetupStatusItem(
                         granted = granted,
-                        title = "$n. Home Points & Geofence Definition",
-                        description = "Define secure zones on the map; done with at least one point. Current defined home points: $homePointsCount.\n" +
-                            "1. Tap the button; the map opens in home-point editing.\n" +
-                            "2. Tap the map to add a point, or tap a point to remove it.\n" +
-                            "3. Tap DONE when finished.",
-                        buttonText = "Open Map",
+                        title = stringResource(R.string.setup_home_points_title, n),
+                        description = stringResource(R.string.setup_home_points_text, homePointsCount),
+                        buttonText = stringResource(R.string.setup_home_points_button),
                         onClick = {
                             onClose()
                             onOpenMap?.invoke()
@@ -439,15 +431,10 @@ fun PhoneSetupOverlay(
 fun ImportSettingsDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Import Settings?") },
-        text = {
-            Text(
-                "The file's settings and pairing replace this phone's. Import only a file exported from this app; " +
-                    "imported on another phone, it makes that phone a copy of this one."
-            )
-        },
-        confirmButton = { Button(onClick = onConfirm) { Text("Choose File") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        title = { Text(stringResource(R.string.import_title)) },
+        text = { Text(stringResource(R.string.import_text)) },
+        confirmButton = { Button(onClick = onConfirm) { Text(stringResource(R.string.import_choose_file)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }
 

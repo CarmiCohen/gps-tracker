@@ -69,8 +69,8 @@ fun createMonitorNotificationChannels(context: Context) {
     val manager = context.getSystemService(NotificationManager::class.java)
     manager.deleteNotificationChannel(MonitorApp.LEGACY_CHANNEL_ID)
     manager.createNotificationChannel(
-        NotificationChannel(MonitorApp.ALARM_CHANNEL_ID, "Tracker Alarms", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Full-screen alarms about the paired tracker. The app plays the siren itself."
+        NotificationChannel(MonitorApp.ALARM_CHANNEL_ID, context.getString(R.string.channel_alarms), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = context.getString(R.string.channel_alarms_text)
             setBypassDnd(true)
             enableLights(true)
             enableVibration(false)
@@ -79,18 +79,18 @@ fun createMonitorNotificationChannels(context: Context) {
         }
     )
     manager.createNotificationChannel(
-        NotificationChannel(MonitorApp.SESSION_CHANNEL_ID, "Tracking Session", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "Shown while the Monitor receives a paired tracker."
+        NotificationChannel(MonitorApp.SESSION_CHANNEL_ID, context.getString(R.string.channel_session), NotificationManager.IMPORTANCE_LOW).apply {
+            description = context.getString(R.string.channel_session_text)
         }
     )
     manager.createNotificationChannel(
-        NotificationChannel(MonitorApp.SETUP_CHANNEL_ID, "Sensor Phone Warnings", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "What the Sensor phone lacks, such as a permission taken back. No siren."
+        NotificationChannel(MonitorApp.SETUP_CHANNEL_ID, context.getString(R.string.channel_setup), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = context.getString(R.string.channel_setup_text)
         }
     )
     manager.createNotificationChannel(
-        NotificationChannel(MonitorApp.DUPLICATE_CHANNEL_ID, "Two Sensor phones", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Two phones are connected under the followed Sensor's ID: their rows mix. No siren."
+        NotificationChannel(MonitorApp.DUPLICATE_CHANNEL_ID, context.getString(R.string.channel_duplicate), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = context.getString(R.string.channel_duplicate_text)
             enableVibration(true)
         }
     )
@@ -113,8 +113,8 @@ fun buildSessionNotification(context: Context): Notification {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
     return NotificationCompat.Builder(context, MonitorApp.SESSION_CHANNEL_ID)
-        .setContentTitle("Active Tracking Session")
-        .setContentText("Monitoring remote sensor traces...")
+        .setContentTitle(context.getString(R.string.session_title))
+        .setContentText(context.getString(R.string.session_text))
         .setSmallIcon(android.R.drawable.ic_menu_mylocation)
         .setPriority(NotificationCompat.PRIORITY_LOW)
         .setContentIntent(open)

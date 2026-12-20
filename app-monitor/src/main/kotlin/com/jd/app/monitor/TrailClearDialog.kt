@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
@@ -48,24 +49,24 @@ fun TrailClearDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Clear the trails?") },
+        title = { Text(stringResource(R.string.trail_clear_title)) },
         text = {
             // Scrolls: seven choices do not fit a landscape screen or a large font.
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Keep the last", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.trail_clear_keep), style = MaterialTheme.typography.titleSmall)
                 Column(Modifier.selectableGroup()) {
                     TrailKeep.entries.forEach { option -> ChoiceRow(option.label, option == keep) { keep = option } }
                 }
-                Text("Trails to clear", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                Text(stringResource(R.string.trail_clear_scope), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                 Column(Modifier.selectableGroup()) {
                     TrailScope.entries.forEach { option -> ChoiceRow(option.label, option == scope) { scope = option } }
                 }
                 Text(
-                    count?.text ?: "Counting rows...",
+                    count?.text ?: stringResource(R.string.trail_clear_counting),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(top = 8.dp).testTag(TRAIL_CLEAR_COUNT_TAG)
                 )
-                Text("SAVE the trails first to keep a copy.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.trail_clear_save_first), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
@@ -73,9 +74,9 @@ fun TrailClearDialog(
                 onClick = { onClear(choice) },
                 enabled = (count?.deleted ?: 0) > 0,
                 colors = ButtonDefaults.buttonColors(containerColor = com.jd.core.ui.StatusRed)
-            ) { Text("Clear") }
+            ) { Text(stringResource(com.jd.core.ui.R.string.clear)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(com.jd.core.ui.R.string.cancel)) } }
     )
 }
 

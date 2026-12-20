@@ -2,6 +2,7 @@ package com.jd.app.monitor
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jd.core.shared.InfoScreenState
 import com.jd.core.shared.LinkStats
@@ -22,7 +23,7 @@ import com.jd.core.ui.DeviceInfoOverlay
 @Composable
 fun MonitorInfoScreen(viewModel: MonitorViewModel, onClose: () -> Unit) {
     val state by viewModel.infoScreen.collectAsStateWithLifecycle()
-    DeviceInfoOverlay(title = "INFO", state = state, onClose = onClose, onSatelliteListShown = viewModel::setSatelliteListOpen)
+    DeviceInfoOverlay(title = stringResource(R.string.info_title), state = state, onClose = onClose, onSatelliteListShown = viewModel::setSatelliteListOpen)
 }
 
 /** The Monitor's Graphs screen (ISSUE-NOV10.8-O84 part 3); open, it asks the Sensor for its newer samples. */
@@ -31,7 +32,7 @@ fun MonitorGraphsScreen(viewModel: MonitorViewModel, onClose: () -> Unit) {
     val state by viewModel.graphScreen.collectAsStateWithLifecycle()
     val period by viewModel.graphPeriod.collectAsStateWithLifecycle()
     com.jd.core.ui.GraphsOverlay(
-        title = "GRAPHS",
+        title = stringResource(R.string.graphs_title),
         state = state,
         period = period,
         onPeriod = viewModel::setGraphPeriod,

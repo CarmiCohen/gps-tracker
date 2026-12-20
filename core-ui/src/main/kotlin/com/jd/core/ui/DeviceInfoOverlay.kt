@@ -63,7 +63,7 @@ fun DeviceInfoOverlay(title: String, state: InfoScreenState, onClose: () -> Unit
 @Composable
 private fun SectionTitle(section: InfoSection) {
     Text(
-        section.title + if (section.isStale) " (OLD)" else "",
+        if (section.isStale) androidx.compose.ui.res.stringResource(R.string.info_section_old, section.title) else section.title,
         color = if (section.isStale) Slate500 else MonitorPurple,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
@@ -102,13 +102,18 @@ private fun SatelliteListDialog(satellites: List<SatelliteReading>, isPending: B
     val sorted = remember(satellites) { satellites.sortedWith(compareByDescending<SatelliteReading> { it.usedInFix }.thenByDescending { it.cn0DbHz }) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(if (isPending) "Satellites" else "Satellites: ${satellites.count { it.usedInFix }} used / ${satellites.size} in view") },
+        title = {
+            Text(
+                if (isPending) androidx.compose.ui.res.stringResource(R.string.satellites_title)
+                else androidx.compose.ui.res.stringResource(R.string.satellites_count, satellites.count { it.usedInFix }, satellites.size)
+            )
+        },
         text = {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 if (isPending) {
-                    Text("Waiting for the Sensor's satellite list...")
+                    Text(androidx.compose.ui.res.stringResource(R.string.satellites_waiting))
                 } else if (sorted.isEmpty()) {
-                    Text("No satellite in view")
+                    Text(androidx.compose.ui.res.stringResource(R.string.satellites_none))
                 } else {
                     LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
                         items(sorted, key = { "${it.constellation}_${it.svid}" }) { sat ->
@@ -117,7 +122,7 @@ private fun SatelliteListDialog(satellites: List<SatelliteReading>, isPending: B
                                 Text(constellationName(sat.constellation), fontSize = 12.sp, modifier = Modifier.weight(1f))
                                 Text("%.1f dB-Hz".format(Locale.US, sat.cn0DbHz), fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.width(88.dp))
                                 Text(
-                                    if (sat.usedInFix) "used" else "",
+                                    if (sat.usedInFix) androidx.compose.ui.res.stringResource(R.string.satellites_used) else "",
                                     color = StatusGreen,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
@@ -129,7 +134,7 @@ private fun SatelliteListDialog(satellites: List<SatelliteReading>, isPending: B
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Close") } }
+        confirmButton = { TextButton(onClick = onClose) { Text(androidx.compose.ui.res.stringResource(R.string.close)) } }
     )
 }
 

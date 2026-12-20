@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -189,7 +190,7 @@ class MonitorActivity : ComponentActivity() {
                     duplicateSensor?.let { notice ->
                         com.jd.core.ui.DuplicateSensorBanner(
                             notice = notice,
-                            detail = "Their rows mix on this map. On the other Sensor phone: Setup, Settings, Manual Device ID Setup."
+                            detail = stringResource(R.string.duplicate_sensor_detail)
                         )
                     }
                     MonitorScreen(
@@ -342,8 +343,8 @@ fun PairingWizard(
     }
     val pairingProblem = when {
         text.isEmpty() -> null
-        !ForensicIdentity.isValid(text) -> "Device ID cannot be blank"
-        ForensicIdentity.monitorIdProblem(monitorId, text) != null -> "This Monitor's own ID is $monitorId: the Tracker ID must differ"
+        !ForensicIdentity.isValid(text) -> stringResource(R.string.pairing_id_blank)
+        ForensicIdentity.monitorIdProblem(monitorId, text) != null -> stringResource(R.string.pairing_id_is_own, monitorId)
         else -> null
     }
     var relayUrlInput by rememberSaveable(relayUrl) { mutableStateOf(relayUrl) }
@@ -359,13 +360,13 @@ fun PairingWizard(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("Welcome to Watcher", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.pairing_welcome), style = MaterialTheme.typography.headlineMedium)
         Spacer(modifier = Modifier.height(16.dp))
         
         TextField(
             value = text,
             onValueChange = { text = it },
-            label = { Text("Enter Tracker ID") },
+            label = { Text(stringResource(R.string.pairing_enter_id)) },
             isError = pairingProblem != null,
             supportingText = { pairingProblem?.let { Text(it) } },
             modifier = Modifier.fillMaxWidth()
@@ -376,13 +377,13 @@ fun PairingWizard(
             enabled = pairingProblem == null && text.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
         ) {
-            Text("Pair Device")
+            Text(stringResource(R.string.pairing_pair))
         }
 
         Spacer(modifier = Modifier.height(16.dp))
         
         TextButton(onClick = { showRelayConfig = !showRelayConfig }) {
-            Text(if (showRelayConfig) "Hide Relay Settings" else "Relay URL: $relayUrl")
+            Text(if (showRelayConfig) stringResource(R.string.pairing_hide_relay) else stringResource(R.string.relay_url_value, relayUrl))
         }
 
         if (showRelayConfig) {
@@ -390,7 +391,7 @@ fun PairingWizard(
                 TextField(
                     value = relayUrlInput,
                     onValueChange = { relayUrlInput = it },
-                    label = { Text("Relay Server URL") },
+                    label = { Text(stringResource(R.string.pairing_relay_label)) },
                     isError = !isRelayUrlValid,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -403,7 +404,7 @@ fun PairingWizard(
                         enabled = isRelayUrlValid,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Save URL")
+                        Text(stringResource(R.string.pairing_save_url))
                     }
                     OutlinedButton(
                         onClick = {
@@ -413,7 +414,7 @@ fun PairingWizard(
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Reset Default")
+                        Text(stringResource(R.string.pairing_reset_default))
                     }
                 }
             }
@@ -423,11 +424,11 @@ fun PairingWizard(
             onClick = { confirmImport = true },
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
         ) {
-            Text("Import Settings from File")
+            Text(stringResource(com.jd.core.ui.R.string.clean_import))
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        Text(text = "Version: ${getAppVersionName(LocalContext.current)}", fontSize = 12.sp, color = Color.Gray)
+        Text(text = stringResource(R.string.pairing_version, getAppVersionName(LocalContext.current)), fontSize = 12.sp, color = Color.Gray)
     }
     }
     }
@@ -574,8 +575,8 @@ fun MonitorScreen(
     pendingHomeRemoval?.let { index ->
         AlertDialog(
             onDismissRequest = { pendingHomeRemoval = null },
-            title = { Text("Remove Home Point ${index + 1}?") },
-            text = { Text("The tracker stops treating this area as home once it receives the change.") },
+            title = { Text(stringResource(R.string.home_remove_title, index + 1)) },
+            text = { Text(stringResource(R.string.home_remove_text)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -583,9 +584,9 @@ fun MonitorScreen(
                         onRemoveHomePoint(index)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = com.jd.core.ui.StatusRed)
-                ) { Text("Remove") }
+                ) { Text(stringResource(com.jd.core.ui.R.string.remove)) }
             },
-            dismissButton = { TextButton(onClick = { pendingHomeRemoval = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { pendingHomeRemoval = null }) { Text(stringResource(com.jd.core.ui.R.string.cancel)) } }
         )
     }
 
@@ -598,8 +599,8 @@ fun MonitorScreen(
     pendingUnpair?.let { action ->
         AlertDialog(
             onDismissRequest = { pendingUnpair = null },
-            title = { Text("Unpair from tracker $trackerId?") },
-            text = { Text(action.consequence) },
+            title = { Text(stringResource(R.string.unpair_title, trackerId)) },
+            text = { Text(stringResource(action.consequence)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -611,12 +612,12 @@ fun MonitorScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = com.jd.core.ui.StatusRed)
                 ) {
-                    Text(action.confirmLabel)
+                    Text(stringResource(action.confirmLabel))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingUnpair = null }) {
-                    Text("Cancel")
+                    Text(stringResource(com.jd.core.ui.R.string.cancel))
                 }
             }
         )
@@ -853,7 +854,7 @@ fun MonitorScreen(
                 position = center
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                 icon = homeMarkerIcon(context)
-                title = "Home ${index + 1}"
+                title = context.getString(R.string.marker_home, index + 1)
                 setOnMarkerClickListener { marker, _ ->
                     if (isEditingHome) pendingHomeRemoval = index else marker.showInfoWindow()
                     true
@@ -868,7 +869,7 @@ fun MonitorScreen(
                 position = GeoPoint(breach.lat, breach.lng)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                 icon = breachMarkerIcon(context)
-                title = "Geofence breach"
+                title = context.getString(R.string.marker_breach)
                 snippet = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(breach.timestamp))
             })
         }
@@ -878,7 +879,7 @@ fun MonitorScreen(
                 position = GeoPoint(reminder.row.lat, reminder.row.lng)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                 icon = reminderMarkerIcon(context)
-                title = "Still outside the home area"
+                title = context.getString(R.string.marker_still_outside)
                 snippet = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(reminder.atMs))
             })
         }
@@ -890,9 +891,11 @@ fun MonitorScreen(
                 position = GeoPoint(jump.lat, jump.lng)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                 icon = jumpMarkerIcon(context)
-                title = "GPS jump (${jump.status})"
-                snippet = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(jump.timestamp)) +
-                    ", ±${jump.accuracy.toInt()} m"
+                title = context.getString(R.string.marker_jump, jump.status)
+                snippet = context.getString(
+                    R.string.marker_jump_snippet,
+                    java.text.DateFormat.getDateTimeInstance().format(java.util.Date(jump.timestamp)), jump.accuracy.toInt()
+                )
             })
         }
 
@@ -908,7 +911,7 @@ fun MonitorScreen(
             val localMarker = Marker(mapView).apply {
                 position = GeoPoint(pos.lat, pos.lng)
                 placeDeviceIcon(deviceMarkerIcon(context, MONITOR_MARKER_COLOR, localMarkerLook))
-                title = "Local Device"
+                title = context.getString(R.string.marker_local)
             }
             mapView.overlays.add(localMarker)
         }
@@ -927,7 +930,7 @@ fun MonitorScreen(
             val marker = Marker(mapView).apply {
                 position = GeoPoint(latest.lat, latest.lng)
                 placeDeviceIcon(deviceMarkerIcon(context, SENSOR_MARKER_COLOR, sensorMarkerLook))
-                title = "Tracker Location"
+                title = context.getString(R.string.marker_tracker)
             }
             mapView.overlays.add(marker)
         }
@@ -1012,7 +1015,7 @@ fun MonitorScreen(
                 }
             } else if (sensorPosition == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Waiting for Telemetry...", color = Color.Gray, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.map_waiting), color = Color.Gray, fontWeight = FontWeight.Medium)
                 }
             }
 
@@ -1032,46 +1035,46 @@ fun MonitorScreen(
             if (isMapButtonsVisible) {
                 val mapButton: @Composable (MapButton) -> Unit = { button ->
                     when (button) {
-                        MapButton.ZOOM_IN -> MapToolButton(label = "IN", symbol = "+", onClick = { mapView.controller.zoomIn() }, color = com.jd.core.ui.MapToolBrown)
-                        MapButton.ZOOM_OUT -> MapToolButton(label = "OUT", symbol = "-", onClick = { mapView.controller.zoomOut() }, color = com.jd.core.ui.MapToolBrown)
-                        MapButton.SENSOR -> MapToolButton(icon = Icons.Default.Place, label = "SENSOR", onClick = {
+                        MapButton.ZOOM_IN -> MapToolButton(label = stringResource(R.string.map_in), symbol = "+", onClick = { mapView.controller.zoomIn() }, color = com.jd.core.ui.MapToolBrown)
+                        MapButton.ZOOM_OUT -> MapToolButton(label = stringResource(R.string.map_out), symbol = "-", onClick = { mapView.controller.zoomOut() }, color = com.jd.core.ui.MapToolBrown)
+                        MapButton.SENSOR -> MapToolButton(icon = Icons.Default.Place, label = stringResource(R.string.map_sensor), onClick = {
                             followMode = MapFollowMode.TRACKER
                             sensorPosition?.let { mapView.controller.setCenter(GeoPoint(it.lat, it.lng)) }
                         }, color = com.jd.core.ui.SensorGreen, selected = followMode == MapFollowMode.TRACKER)
-                        MapButton.LOCAL -> MapToolButton(icon = Icons.Default.Person, label = "LOCAL", onClick = {
+                        MapButton.LOCAL -> MapToolButton(icon = Icons.Default.Person, label = stringResource(R.string.map_local), onClick = {
                             followMode = MapFollowMode.VIEWER
                             localPosition?.let { mapView.controller.setCenter(GeoPoint(it.lat, it.lng)) }
                         }, color = com.jd.core.ui.MonitorPurple, selected = followMode == MapFollowMode.VIEWER)
                         MapButton.HOME -> MapToolButton(
                             icon = Icons.Default.Home,
-                            label = "HOME",
+                            label = stringResource(R.string.map_home),
                             onClick = { isEditingHome = !isEditingHome; isEditingRadius = false },
                             color = com.jd.core.ui.SensorGreen,
                             selected = isEditingHome
                         )
                         MapButton.RADIUS -> MapToolButton(
-                            label = "RADIUS",
+                            label = stringResource(R.string.map_radius),
                             symbol = "↔",
                             onClick = { isEditingRadius = !isEditingRadius; isEditingHome = false },
                             color = com.jd.core.ui.SensorGreen,
                             selected = isEditingRadius
                         )
                         MapButton.FENCE -> MapToolButton(
-                            label = "FENCE",
+                            label = stringResource(R.string.map_fence),
                             symbol = "◯",
                             onClick = { isFenceVisible = !isFenceVisible },
                             color = com.jd.core.ui.SensorGreen,
                             selected = isFenceVisible
                         )
                         MapButton.JUMPS -> MapToolButton(
-                            label = "JUMPS",
+                            label = stringResource(R.string.map_jumps),
                             symbol = "□",
                             onClick = { isJumpsVisible = !isJumpsVisible },
                             color = Color.Magenta,
                             selected = isJumpsVisible
                         )
                         MapButton.OUTS -> MapToolButton(
-                            label = "OUTS",
+                            label = stringResource(R.string.map_outs),
                             symbol = "●",
                             onClick = { isBreachesVisible = !isBreachesVisible },
                             color = Color.Red,
@@ -1086,15 +1089,15 @@ fun MonitorScreen(
                             selected = mapSpan.isActive
                         )
                         MapButton.DAYS -> MapToolButton(
-                            label = "DAYS",
+                            label = stringResource(R.string.map_days),
                             symbol = "▦",
                             onClick = onViewDays,
                             color = Color(VIEW_DAY_COLORS[0]),
                             selected = isViewingDays
                         )
-                        MapButton.LOAD -> MapToolButton(icon = TrailLoadIcon, label = "LOAD", onClick = onLoadTrails, color = com.jd.core.ui.SensorGreen)
-                        MapButton.SAVE -> MapToolButton(icon = TrailSaveIcon, label = "SAVE", onClick = onSaveTrails, color = Color(0xFF6366F1))
-                        MapButton.CLEAR -> MapToolButton(icon = Icons.Default.Delete, label = "CLEAR", onClick = { isClearTrailsPending = true }, color = com.jd.core.ui.Rose500)
+                        MapButton.LOAD -> MapToolButton(icon = TrailLoadIcon, label = stringResource(R.string.map_load), onClick = onLoadTrails, color = com.jd.core.ui.SensorGreen)
+                        MapButton.SAVE -> MapToolButton(icon = TrailSaveIcon, label = stringResource(R.string.map_save), onClick = onSaveTrails, color = Color(0xFF6366F1))
+                        MapButton.CLEAR -> MapToolButton(icon = Icons.Default.Delete, label = stringResource(R.string.map_clear), onClick = { isClearTrailsPending = true }, color = com.jd.core.ui.Rose500)
                     }
                 }
                 // Zoom and centering at the start edge's middle; the home area, markers and trails at the bottom,
@@ -1142,7 +1145,7 @@ fun MonitorScreen(
                 relayUrlInput = relayUrl
                 monitorIdInput = monitorId
             },
-            title = { Text("Monitor Setup") }, // The detailed Info has its own screen (ISSUE-NOV10.8-O84 part 2).
+            title = { Text(stringResource(R.string.setup_title)) }, // The detailed Info has its own screen (ISSUE-NOV10.8-O84 part 2).
             text = {
                 // Scrolls: on a small or large-font screen the dialog is taller than its room and clipped the last
                 // button, UNPAIR (ISSUE-NOV18.9-O118).
@@ -1158,9 +1161,9 @@ fun MonitorScreen(
                             SetupEditField(
                                 value = monitorIdInput,
                                 onValueChange = { monitorIdInput = it },
-                                label = "Edit Monitor ID",
+                                label = stringResource(R.string.setup_edit_monitor_id),
                                 problem = problem,
-                                saveLabel = "Save ID",
+                                saveLabel = stringResource(R.string.setup_save_id),
                                 onCancel = {
                                     monitorIdInput = monitorId
                                     isEditingMonitorId = false
@@ -1171,13 +1174,13 @@ fun MonitorScreen(
                                 }
                             )
                         } else {
-                            SetupIdentityRow("Monitor ID: $monitorId", "EDIT") {
+                            SetupIdentityRow(stringResource(R.string.setup_monitor_id, monitorId), stringResource(R.string.setup_edit)) {
                                 monitorIdInput = monitorId
                                 isEditingMonitorId = true
                             }
                         }
                         // Unpairing asks first (ISSUE-NOV5.2-O15).
-                        SetupIdentityRow("Sensor ID: $trackerId", "UNPAIR", actionColor = com.jd.core.ui.StatusRed) {
+                        SetupIdentityRow(stringResource(R.string.setup_sensor_id, trackerId), stringResource(R.string.setup_unpair), actionColor = com.jd.core.ui.StatusRed) {
                             showSetupDialog = false
                             requestUnpair()
                         }
@@ -1185,9 +1188,9 @@ fun MonitorScreen(
                             SetupEditField(
                                 value = relayUrlInput,
                                 onValueChange = { relayUrlInput = it },
-                                label = "Edit Relay URL",
-                                problem = if (RelayConfig.isValid(relayUrlInput)) null else "Not a valid relay URL",
-                                saveLabel = "Save",
+                                label = stringResource(R.string.setup_edit_relay_url),
+                                problem = if (RelayConfig.isValid(relayUrlInput)) null else stringResource(R.string.setup_relay_url_invalid),
+                                saveLabel = stringResource(com.jd.core.ui.R.string.save),
                                 onCancel = {
                                     relayUrlInput = relayUrl
                                     isEditingRelayUrl = false
@@ -1198,7 +1201,7 @@ fun MonitorScreen(
                                 }
                             )
                         } else {
-                            SetupIdentityRow("Relay URL: $relayUrl", "EDIT") {
+                            SetupIdentityRow(stringResource(R.string.relay_url_value, relayUrl), stringResource(R.string.setup_edit)) {
                                 relayUrlInput = relayUrl
                                 isEditingRelayUrl = true
                             }
@@ -1206,11 +1209,14 @@ fun MonitorScreen(
                     }
                     // The daily trail archive saves nothing until its folder is picked (ISSUE-NOV25.22-O145).
                     SetupIdentityGroup {
-                        SetupIdentityRow("Daily trails: ${archiveFolder ?: "not saved"}", if (archiveFolder == null) "CHOOSE" else "CHANGE") {
+                        SetupIdentityRow(
+                            stringResource(R.string.setup_daily_trails, archiveFolder ?: stringResource(R.string.setup_daily_trails_not_saved)),
+                            stringResource(if (archiveFolder == null) R.string.setup_choose else R.string.setup_change)
+                        ) {
                             onPickArchiveFolder()
                         }
                     }
-                    Text("App Version: ${getAppVersionName(LocalContext.current)}")
+                    Text(stringResource(R.string.setup_app_version, getAppVersionName(LocalContext.current)))
                     // The relay state is on the Info screen and the SRV LED only (SIMP-NOV15.5-S1).
                     Text(sensorSetupStatusText(sensorSetup, setupWarnings.size))
                     Text(sensorBehaviourStatusText(sensorSetup, alertSettings.sensorRevision))
@@ -1227,7 +1233,7 @@ fun MonitorScreen(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("ALERTS", fontSize = 10.sp)
+                            Text(stringResource(R.string.setup_alerts), fontSize = 10.sp)
                         }
                         Button(
                             onClick = {
@@ -1236,7 +1242,7 @@ fun MonitorScreen(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("SIREN", fontSize = 10.sp)
+                            Text(stringResource(R.string.setup_siren), fontSize = 10.sp)
                         }
                     }
                     Row(
@@ -1250,7 +1256,7 @@ fun MonitorScreen(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("PHONE", fontSize = 10.sp)
+                            Text(stringResource(R.string.setup_phone), fontSize = 10.sp)
                         }
                         Button(
                             onClick = {
@@ -1260,7 +1266,7 @@ fun MonitorScreen(
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = com.jd.core.ui.StatusRed)
                         ) {
-                            Text("MAINTENANCE", fontSize = 10.sp)
+                            Text(stringResource(R.string.setup_maintenance), fontSize = 10.sp)
                         }
                     }
                 }
@@ -1331,7 +1337,7 @@ private fun SetupEditField(
         modifier = Modifier.fillMaxWidth()
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = onCancel) { Text("Cancel") }
+        TextButton(onClick = onCancel) { Text(stringResource(com.jd.core.ui.R.string.cancel)) }
         Button(onClick = onSave, enabled = problem == null) { Text(saveLabel) }
     }
 }
@@ -1358,10 +1364,10 @@ fun MonitorMenuBar(
         ) {
             // Every icon gets an equal share of the width beside the label, all of it tappable (Nov19.5, user request).
             val share = Modifier.weight(1f)
-            com.jd.core.ui.MenuBarIcon(Icons.Default.Build, "Setup", com.jd.core.ui.MonitorPurple, onSetup, share)
-            com.jd.core.ui.MenuBarIcon(Icons.AutoMirrored.Filled.List, "Events", com.jd.core.ui.BrandGold, onEvents, share)
-            com.jd.core.ui.MenuBarIcon(Icons.Default.Info, "Info", com.jd.core.ui.InfoBlue, onInfo, share)
-            com.jd.core.ui.MenuBarIcon(com.jd.core.ui.GraphsIcon, "Graphs", com.jd.core.ui.GraphsBrown, onGraphs, share)
+            com.jd.core.ui.MenuBarIcon(Icons.Default.Build, stringResource(R.string.menu_setup), com.jd.core.ui.MonitorPurple, onSetup, share)
+            com.jd.core.ui.MenuBarIcon(Icons.AutoMirrored.Filled.List, stringResource(R.string.menu_events), com.jd.core.ui.BrandGold, onEvents, share)
+            com.jd.core.ui.MenuBarIcon(Icons.Default.Info, stringResource(R.string.menu_info), com.jd.core.ui.InfoBlue, onInfo, share)
+            com.jd.core.ui.MenuBarIcon(com.jd.core.ui.GraphsIcon, stringResource(R.string.menu_graphs), com.jd.core.ui.GraphsBrown, onGraphs, share)
             // MOVING is a chip of the map's state strip (ISSUE-DEC1.2-O185).
         }
     }
@@ -1383,7 +1389,7 @@ fun MapSettingsToggle(isMapButtonsVisible: Boolean, onToggle: () -> Unit, modifi
     ) {
         Icon(
             imageVector = if (isMapButtonsVisible) Icons.Default.Close else Icons.Default.Settings,
-            contentDescription = "Toggle Map Controls",
+            contentDescription = stringResource(R.string.map_toggle_controls),
             tint = contentColor,
             modifier = Modifier.size(26.dp)
         )
@@ -1483,15 +1489,15 @@ fun HomePointEditor(
                 }
             ) {
                 Text(
-                    "HOME: ${geofence.points.size}",
+                    stringResource(R.string.home_edit_count, geofence.points.size),
                     fontWeight = FontWeight.Bold,
                     color = com.jd.core.ui.SensorGreen,
                     fontSize = 13.sp,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onDone) { Text("DONE") }
+                TextButton(onClick = onDone) { Text(stringResource(R.string.home_edit_done)) }
             }
-            Text("Tap the map to add; tap a home or its X to remove", fontSize = 11.sp, color = Color.LightGray)
+            Text(stringResource(R.string.home_edit_hint), fontSize = 11.sp, color = Color.LightGray)
             // At most about three rows high, scrolling beyond, so the map above stays free for tapping.
             Column(
                 modifier = Modifier
@@ -1512,7 +1518,7 @@ fun HomePointEditor(
                         IconButton(onClick = { onRemovePoint(index) }, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 Icons.Default.Close,
-                                contentDescription = "Remove Home Point ${index + 1}",
+                                contentDescription = stringResource(R.string.home_remove_point, index + 1),
                                 tint = com.jd.core.ui.StatusRed
                             )
                         }
@@ -1658,13 +1664,7 @@ internal fun homeMarkerIcon(context: android.content.Context): android.graphics.
 
 
 /** A Monitor action that unpairs the tracker, and what its confirmation dialog tells the user before it runs. */
-internal enum class UnpairAction(val consequence: String, val confirmLabel: String) {
-    UNPAIR(
-        consequence = "The Monitor stops receiving this tracker until you pair again. Stored trails are kept.",
-        confirmLabel = "Unpair"
-    ),
-    FULL_REINITIALIZATION(
-        consequence = "Full re-initialization unpairs this tracker, restores every alert setting, the siren, and the relay URL to their defaults, and deletes all stored trails.",
-        confirmLabel = "Re-initialize"
-    )
+internal enum class UnpairAction(val consequence: Int, val confirmLabel: Int) {
+    UNPAIR(consequence = R.string.unpair_text, confirmLabel = R.string.unpair_button),
+    FULL_REINITIALIZATION(consequence = R.string.reinit_text, confirmLabel = R.string.reinit_button)
 }

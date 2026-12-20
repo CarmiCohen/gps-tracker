@@ -79,7 +79,7 @@ fun SensorSetupWarningLine(warningCount: Int, onClick: () -> Unit) {
                 maxLines = 1,
                 modifier = Modifier.weight(1f)
             )
-            Text("DETAILS", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(androidx.compose.ui.res.stringResource(R.string.sensor_setup_details), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -89,14 +89,14 @@ fun SensorSetupWarningLine(warningCount: Int, onClick: () -> Unit) {
 fun SensorSetupWarningDialog(warnings: List<String>, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Sensor Phone Needs Attention") },
+        title = { Text(androidx.compose.ui.res.stringResource(R.string.sensor_setup_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 warnings.forEach { Text("- $it") }
-                Text("Fix these on the Sensor phone: open the Sensor app, then PHONE SETUP.", fontWeight = FontWeight.Bold)
+                Text(androidx.compose.ui.res.stringResource(R.string.sensor_setup_fix), fontWeight = FontWeight.Bold)
             }
         },
-        confirmButton = { Button(onClick = onClose) { Text("Close") } }
+        confirmButton = { Button(onClick = onClose) { Text(androidx.compose.ui.res.stringResource(com.jd.core.ui.R.string.close)) } }
     )
 }
 

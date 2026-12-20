@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Monitor's texts (ISSUE-NOV25.22-O152); the shared screens' texts are in core-ui. -->
+<resources>
+    <!-- Pairing -->
+    <string name="pairing_welcome">Welcome to Watcher</string>
+    <string name="pairing_enter_id">Enter Tracker ID</string>
+    <string name="pairing_id_blank">Device ID cannot be blank</string>
+    <string name="pairing_id_is_own">This Monitor\'s own ID is %1$s: the Tracker ID must differ</string>
+    <string name="pairing_pair">Pair Device</string>
+    <string name="pairing_hide_relay">Hide Relay Settings</string>
+    <string name="relay_url_value">Relay URL: %1$s</string>
+    <string name="pairing_relay_label">Relay Server URL</string>
+    <string name="pairing_save_url">Save URL</string>
+    <string name="pairing_reset_default">Reset Default</string>
+    <string name="pairing_version">Version: %1$s</string>
+    <string name="duplicate_sensor_detail">Their rows mix on this map. On the other Sensor phone: Setup, Settings, Manual Device ID Setup.</string>
+
+    <!-- Home points -->
+    <string name="home_remove_title">Remove Home Point %1$d?</string>
+    <string name="home_remove_text">The tracker stops treating this area as home once it receives the change.</string>
+    <string name="home_remove_point">Remove Home Point %1$d</string>
+    <string name="home_edit_count">HOME: %1$d</string>
+    <string name="home_edit_done">DONE</string>
+    <string name="home_edit_hint">Tap the map to add; tap a home or its X to remove</string>
+
+    <!-- Unpairing -->
+    <string name="unpair_title">Unpair from tracker %1$s?</string>
+    <string name="unpair_text">The Monitor stops receiving this tracker until you pair again. Stored trails are kept.</string>
+    <string name="unpair_button">Unpair</string>
+    <string name="reinit_text">Full re-initialization unpairs this tracker, restores every alert setting, the siren, and the relay URL to their defaults, and deletes all stored trails.</string>
+    <string name="reinit_button">Re-initialize</string>
+
+    <!-- Map -->
+    <string name="marker_home">Home %1$d</string>
+    <string name="marker_breach">Geofence breach</string>
+    <string name="marker_still_outside">Still outside the home area</string>
+    <string name="marker_jump">GPS jump (%1$s)</string>
+    <string name="marker_jump_snippet">%1$s, ±%2$d m</string>
+    <string name="marker_local">Local Device</string>
+    <string name="marker_tracker">Tracker Location</string>
+    <string name="map_waiting">Waiting for Telemetry...</string>
+    <string name="map_toggle_controls">Toggle Map Controls</string>
+    <string name="map_in">IN</string>
+    <string name="map_out">OUT</string>
+    <string name="map_sensor">SENSOR</string>
+    <string name="map_local">LOCAL</string>
+    <string name="map_home">HOME</string>
+    <string name="map_radius">RADIUS</string>
+    <string name="map_fence">FENCE</string>
+    <string name="map_jumps">JUMPS</string>
+    <string name="map_outs">OUTS</string>
+    <string name="map_days">DAYS</string>
+    <string name="map_load">LOAD</string>
+    <string name="map_save">SAVE</string>
+    <string name="map_clear">CLEAR</string>
+
+    <!-- Menu bar -->
+    <string name="menu_setup">Setup</string>
+    <string name="menu_events">Events</string>
+    <string name="menu_info">Info</string>
+    <string name="menu_graphs">Graphs</string>
+
+    <!-- Setup dialog -->
+    <string name="setup_title">Monitor Setup</string>
+    <string name="setup_edit_monitor_id">Edit Monitor ID</string>
+    <string name="setup_save_id">Save ID</string>
+    <string name="setup_monitor_id">Monitor ID: %1$s</string>
+    <string name="setup_sensor_id">Sensor ID: %1$s</string>
+    <string name="setup_edit">EDIT</string>
+    <string name="setup_unpair">UNPAIR</string>
+    <string name="setup_edit_relay_url">Edit Relay URL</string>
+    <string name="setup_relay_url_invalid">Not a valid relay URL</string>
+    <string name="setup_daily_trails">Daily trails: %1$s</string>
+    <string name="setup_daily_trails_not_saved">not saved</string>
+    <string name="setup_choose">CHOOSE</string>
+    <string name="setup_change">CHANGE</string>
+    <string name="setup_app_version">App Version: %1$s</string>
+    <string name="setup_alerts">ALERTS</string>
+    <string name="setup_siren">SIREN</string>
+    <string name="setup_phone">PHONE</string>
+    <string name="setup_maintenance">MAINTENANCE</string>
+
+    <!-- Trail dialogs -->
+    <string name="trail_clear_title">Clear the trails?</string>
+    <string name="trail_clear_keep">Keep the last</string>
+    <string name="trail_clear_scope">Trails to clear</string>
+    <string name="trail_clear_counting">Counting rows...</string>
+    <string name="trail_clear_save_first">SAVE the trails first to keep a copy.</string>
+    <string name="span_title">Trail span</string>
+    <string name="span_draw_last">Draw the last</string>
+    <string name="span_all">All</string>
+    <string name="span_hours">Hours</string>
+    <string name="span_days">Days</string>
+    <string name="span_enter_range">Enter 1 to %1$d</string>
+    <string name="span_trails_to_show">Trails to show</string>
+    <string name="span_sensor_trail">The Sensor\'s trail</string>
+    <string name="span_own_trail">This phone\'s trail</string>
+    <string name="span_nothing">Nothing to draw</string>
+    <string name="span_display_only">Display only: no row is deleted.</string>
+    <string name="span_done">Done</string>
+    <string name="days_viewing">Viewing: </string>
+    <string name="days_add">ADD</string>
+    <string name="days_close">CLOSE</string>
+
+    <!-- Home radius -->
+    <string name="radius_value">RADIUS: %1$d m</string>
+    <string name="radius_metres">Metres</string>
+    <string name="radius_set">SET</string>
+
+    <!-- Alarm screen and notifications -->
+    <string name="alarm_title">ALARM</string>
+    <string name="alarm_silence">SILENCE SIREN</string>
+    <string name="alarm_acknowledge">ACKNOWLEDGE ALARM</string>
+    <string name="channel_alarms">Tracker Alarms</string>
+    <string name="channel_alarms_text">Full-screen alarms about the paired tracker. The app plays the siren itself.</string>
+    <string name="channel_session">Tracking Session</string>
+    <string name="channel_session_text">Shown while the Monitor receives a paired tracker.</string>
+    <string name="channel_setup">Sensor Phone Warnings</string>
+    <string name="channel_setup_text">What the Sensor phone lacks, such as a permission taken back. No siren.</string>
+    <string name="channel_duplicate">Two Sensor phones</string>
+    <string name="channel_duplicate_text">Two phones are connected under the followed Sensor\'s ID: their rows mix. No siren.</string>
+    <string name="session_title">Active Tracking Session</string>
+    <string name="session_text">Monitoring remote sensor traces...</string>
+    <string name="duplicate_title">%1$d Sensor phones use the ID \'%2$s\'</string>
+    <string name="sensor_setup_title">Sensor phone needs attention</string>
+    <string name="sensor_setup_dialog_title">Sensor Phone Needs Attention</string>
+    <string name="sensor_setup_details">DETAILS</string>
+    <string name="sensor_setup_fix">Fix these on the Sensor phone: open the Sensor app, then PHONE SETUP.</string>
+
+    <!-- Screen titles -->
+    <string name="info_title">INFO</string>
+    <string name="graphs_title">GRAPHS</string>
+</resources>

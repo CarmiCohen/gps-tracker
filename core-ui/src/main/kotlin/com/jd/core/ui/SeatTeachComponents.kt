@@ -7,6 +7,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,16 +30,6 @@ import kotlinx.coroutines.flow.map
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-/** Under the teach page's title (ISSUE-DEC1.6-O188). */
-val SEAT_TEACH_NOTE =
-    "Tap what happens at the seat as it happens. The Sensor takes the movement nearest the tap (within ${SeatTeach.SNAP_MS / 1000} s) " +
-        "as an example for this seat. Sit and vibration alarms are held while this page is open."
-
-/** Above the retrain buttons (ISSUE-DEC1.6-O188). */
-const val SEAT_RETRAIN_NOTE =
-    "Retrain teaches the seat's model the examples tapped so far. The Sensor uses the new model only if it finds the " +
-        "recorded sits and stand-ups at least as well as the model in use; undo goes back to the model before."
 
 /** The clear confirmation's text (ISSUE-DEC9.6-O221). */
 const val SEAT_CLEAR_NOTE =
@@ -90,11 +82,14 @@ fun SeatTeachOverlay(
         }
     }
 
+    val context = LocalContext.current
+    val notSent = stringResource(R.string.teach_not_sent)
     var commandState by remember { mutableStateOf<String?>(null) }
     val command: (String) -> Unit = { name ->
-        commandState = "${name.replaceFirstChar { it.uppercase() }}: sending"
+        val shown = name.replaceFirstChar { it.uppercase() }
+        commandState = context.getString(R.string.teach_command_sending, shown)
         onTeach(SeatTeachRequest.command(placement.id, name)) { ok ->
-            commandState = if (ok) "${name.replaceFirstChar { it.uppercase() }}: sent; the answer comes below" else "not sent: offline"
+            commandState = if (ok) context.getString(R.string.teach_command_sent, shown) else notSent
         }
     }
 
@@ -103,52 +98,52 @@ fun SeatTeachOverlay(
     if (confirmingClear) {
         AlertDialog(
             onDismissRequest = { confirmingClear = false },
-            title = { Text("Clear all taught examples?") },
+            title = { Text(stringResource(R.string.teach_clear_title)) },
             text = { Text(SEAT_CLEAR_NOTE) },
             confirmButton = {
                 Button(
                     onClick = { confirmingClear = false; command(SeatRetraining.CLEAR) },
                     colors = ButtonDefaults.buttonColors(containerColor = StatusRed)
-                ) { Text("Clear") }
+                ) { Text(stringResource(R.string.clear)) }
             },
-            dismissButton = { TextButton(onClick = { confirmingClear = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirmingClear = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900) {
         Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-            OverlayHeader(title = "TEACH: ${placement.name}", color = MonitorPurple, onClose = onClose)
+            OverlayHeader(title = stringResource(R.string.teach_title, placement.name), color = MonitorPurple, onClose = onClose)
             Spacer(Modifier.height(8.dp))
-            Text(SEAT_TEACH_NOTE, color = Slate500, fontSize = 11.sp)
+            Text(stringResource(R.string.teach_note, (SeatTeach.SNAP_MS / 1000).toInt()), color = Slate500, fontSize = 11.sp)
             Spacer(Modifier.height(12.dp))
-            Text("Movements", color = BrandGold, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.teach_movements), color = BrandGold, fontWeight = FontWeight.Bold)
             // One button per line: the S21FE's large font (ISSUE-NOV25.11-O141).
             SeatTeach.MOVEMENTS.forEach { TeachButton(it, tap) }
             Spacer(Modifier.height(8.dp))
-            Text("The seat now", color = BrandGold, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.teach_seat_now), color = BrandGold, fontWeight = FontWeight.Bold)
             SeatTeach.QUIET.forEach { TeachButton(it, tap) }
             // ISSUE-DEC10.2-O230: the answer to a tap in sight of the buttons; the full list stays below.
             val latest = seatTeachLatestAnswer(answers, tapped = taps.isNotEmpty())
             Text(latest, color = if (answers.isEmpty()) Slate500 else StatusGreen, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
-            Text("Learning", color = BrandGold, fontWeight = FontWeight.Bold)
-            Text(SEAT_RETRAIN_NOTE, color = Slate500, fontSize = 11.sp)
-            CommandButton("Retrain from the taught examples") { command(SeatRetraining.RETRAIN) }
-            CommandButton("Undo the last retrain") { command(SeatRetraining.UNDO) }
-            CommandButton("Clear all taught examples") { confirmingClear = true }
-            commandState?.let { Text(it, color = if (it.startsWith("not sent")) StatusRed else Slate500, fontSize = 12.sp) }
+            Text(stringResource(R.string.teach_learning), color = BrandGold, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.teach_retrain_note), color = Slate500, fontSize = 11.sp)
+            CommandButton(stringResource(R.string.teach_retrain)) { command(SeatRetraining.RETRAIN) }
+            CommandButton(stringResource(R.string.teach_undo)) { command(SeatRetraining.UNDO) }
+            CommandButton(stringResource(R.string.teach_clear)) { confirmingClear = true }
+            commandState?.let { Text(it, color = if (it == notSent) StatusRed else Slate500, fontSize = 12.sp) }
             Spacer(Modifier.height(12.dp))
-            Text("Sensor's answers", color = BrandGold, fontWeight = FontWeight.Bold)
-            if (answers.isEmpty()) Text(if (taps.isEmpty()) "None yet." else SEAT_TEACH_NO_ANSWER, color = Slate500, fontSize = 12.sp)
+            Text(stringResource(R.string.teach_answers), color = BrandGold, fontWeight = FontWeight.Bold)
+            if (answers.isEmpty()) Text(if (taps.isEmpty()) stringResource(R.string.teach_none_yet) else SEAT_TEACH_NO_ANSWER, color = Slate500, fontSize = 12.sp)
             answers.forEach { answer ->
                 Text("${clock(answer.timestampMs)}  ${answer.message}", color = StatusGreen, fontSize = 12.sp)
                 if (onVerdict != null && answer.seatTeachLabel() != null) RemoveExample(answer, feedback, onVerdict)
             }
             Spacer(Modifier.height(12.dp))
-            Text("Taps", color = BrandGold, fontWeight = FontWeight.Bold)
-            if (taps.isEmpty()) Text("None yet.", color = Slate500, fontSize = 12.sp)
+            Text(stringResource(R.string.teach_taps), color = BrandGold, fontWeight = FontWeight.Bold)
+            if (taps.isEmpty()) Text(stringResource(R.string.teach_none_yet), color = Slate500, fontSize = 12.sp)
             taps.forEach { t ->
-                val state = when (t.sent) { null -> "sending"; true -> "sent"; false -> "not sent: offline" }
+                val state = when (t.sent) { null -> stringResource(R.string.teach_sending); true -> stringResource(R.string.teach_sent); false -> notSent }
                 Text(
                     "${clock(t.atMs)}  ${SeatTeach.buttonText(t.label)}, $state",
                     color = if (t.sent == false) StatusRed else Slate500, fontSize = 12.sp

@@ -221,9 +221,9 @@ fun SetupStatusItem(
     onClick: () -> Unit
 ) {
     val (statusText, statusColor, icon) = when (granted) {
-        true -> Triple("Done", StatusGreen, Icons.Default.CheckCircle)
-        false -> Triple("Missing", BrandGold, Icons.Default.Warning)
-        null -> Triple("Check yourself", Slate500, Icons.Default.Info)
+        true -> Triple(androidx.compose.ui.res.stringResource(R.string.setup_status_done), StatusGreen, Icons.Default.CheckCircle)
+        false -> Triple(androidx.compose.ui.res.stringResource(R.string.setup_status_missing), BrandGold, Icons.Default.Warning)
+        null -> Triple(androidx.compose.ui.res.stringResource(R.string.setup_status_check), Slate500, Icons.Default.Info)
     }
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

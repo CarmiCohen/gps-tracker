@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -52,28 +53,28 @@ fun MapSpanDialog(choice: MapSpanChoice, onChoice: (MapSpanChoice) -> Unit, onDi
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Trail span") },
+        title = { Text(stringResource(R.string.span_title)) },
         text = {
             // Scrolls: the choices do not fit a landscape screen or a large font.
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Draw the last", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.span_draw_last), style = MaterialTheme.typography.titleSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = count,
                         onValueChange = { text -> apply(text.filter { it.isDigit() }.take(3), days) },
                         modifier = Modifier.width(96.dp).testTag("spanCount"),
                         singleLine = true,
-                        placeholder = { Text("All") },
+                        placeholder = { Text(stringResource(R.string.span_all)) },
                         isError = count.isNotEmpty() && entered == null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
-                    FilterChip(selected = !days, onClick = { apply(count, false) }, label = { Text("Hours") },
+                    FilterChip(selected = !days, onClick = { apply(count, false) }, label = { Text(stringResource(R.string.span_hours)) },
                         modifier = Modifier.padding(start = 8.dp))
-                    FilterChip(selected = days, onClick = { apply(count, true) }, label = { Text("Days") },
+                    FilterChip(selected = days, onClick = { apply(count, true) }, label = { Text(stringResource(R.string.span_days)) },
                         modifier = Modifier.padding(start = 8.dp))
                 }
                 if (count.isNotEmpty() && entered == null) {
-                    Text("Enter 1 to $MAP_SPAN_MAX_COUNT", style = MaterialTheme.typography.bodySmall,
+                    Text(stringResource(R.string.span_enter_range, MAP_SPAN_MAX_COUNT), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -82,22 +83,22 @@ fun MapSpanDialog(choice: MapSpanChoice, onChoice: (MapSpanChoice) -> Unit, onDi
                             apply(if (hours % 24 == 0) (hours / 24).toString() else hours.toString(), hours % 24 == 0)
                         })
                     }
-                    FilterChip(selected = choice.spanHours == null, label = { Text("All") }, onClick = {
+                    FilterChip(selected = choice.spanHours == null, label = { Text(stringResource(R.string.span_all)) }, onClick = {
                         count = ""
                         onChoice(choice.copy(spanHours = null))
                     })
                 }
-                Text("Trails to show", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-                CheckRow("The Sensor's trail", choice.showSensor) { onChoice(choice.copy(showSensor = it)) }
-                CheckRow("This phone's trail", choice.showOwn) { onChoice(choice.copy(showOwn = it)) }
+                Text(stringResource(R.string.span_trails_to_show), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                CheckRow(stringResource(R.string.span_sensor_trail), choice.showSensor) { onChoice(choice.copy(showSensor = it)) }
+                CheckRow(stringResource(R.string.span_own_trail), choice.showOwn) { onChoice(choice.copy(showOwn = it)) }
                 if (!choice.showSensor && !choice.showOwn) {
-                    Text("Nothing to draw", style = MaterialTheme.typography.bodySmall,
+                    Text(stringResource(R.string.span_nothing), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error)
                 }
-                Text("Display only: no row is deleted.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.span_display_only), style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.span_done)) } }
     )
 }
 

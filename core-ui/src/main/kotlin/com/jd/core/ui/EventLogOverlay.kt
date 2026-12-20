@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -93,8 +95,8 @@ fun EventLogOverlay(
     if (isConfirmingClear) {
         AlertDialog(
             onDismissRequest = { isConfirmingClear = false },
-            title = { Text("Clear all events?") },
-            text = { Text("Every event of the last 7 days on this phone is deleted. This cannot be undone.") },
+            title = { Text(stringResource(R.string.events_clear_title)) },
+            text = { Text(stringResource(R.string.events_clear_text)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -103,9 +105,9 @@ fun EventLogOverlay(
                         onClear()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = StatusRed)
-                ) { Text("Clear") }
+                ) { Text(stringResource(R.string.clear)) }
             },
-            dismissButton = { TextButton(onClick = { isConfirmingClear = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { isConfirmingClear = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 
@@ -116,27 +118,27 @@ fun EventLogOverlay(
             val isLandscape = maxWidth > maxHeight
             val actions: @Composable RowScope.() -> Unit = {
                 IconButton(onClick = { shareEvents(context, listed.reversed(), period) }, enabled = listed.isNotEmpty()) {
-                    Icon(Icons.Default.Share, contentDescription = "Export", tint = if (listed.isNotEmpty()) Color.White else Slate500)
+                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.events_export), tint = if (listed.isNotEmpty()) Color.White else Slate500)
                 }
                 IconButton(onClick = { isConfirmingClear = true }, enabled = events.isNotEmpty()) {
-                    Icon(Icons.Default.Delete, contentDescription = "Clear", tint = if (events.isNotEmpty()) Rose500 else Slate500)
+                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.clear), tint = if (events.isNotEmpty()) Rose500 else Slate500)
                 }
             }
             // Composed before the details, so Back closes the details first, then the list (ISSUE-NOV25.22-O151).
             val header = @Composable { headerActions: @Composable RowScope.() -> Unit ->
                 OverlayHeader(
-                    title = "EVENTS",
+                    title = stringResource(R.string.events_title),
                     color = MonitorPurple,
                     onClose = onClose,
                     fontSize = 18.sp,
-                    subtitle = eventCountText(listed.size),
+                    subtitle = pluralStringResource(R.plurals.events_count, listed.size, listed.size),
                     actions = headerActions
                 )
             }
             val list = @Composable { modifier: Modifier ->
                 Box(modifier = modifier) {
                     if (listed.isEmpty()) {
-                        Text("No ${if (filter == EventFilter.ALARMS) "alarms" else "events"} in the last ${period.label}", color = Slate500, modifier = Modifier.align(Alignment.Center))
+                        Text(stringResource(if (filter == EventFilter.ALARMS) R.string.events_none_alarms else R.string.events_none, period.label), color = Slate500, modifier = Modifier.align(Alignment.Center))
                     } else {
                         val timeFormat = remember(period) { SimpleDateFormat(if (period.durationMs > DAY_MS) "dd/MM HH:mm" else "HH:mm:ss", Locale.getDefault()) }
                         LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -301,12 +303,12 @@ private fun EventDetail(event: EventEntry, onClose: () -> Unit, onShowGraphs: ()
                 fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace
             )
-            Text("${event.source.label} phone - ${event.level.name}", color = levelColor(event.level), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.events_source_level, event.source.label, event.level.name), color = levelColor(event.level), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(event.message, fontSize = 13.sp)
             TextButton(onClick = onShowGraphs, contentPadding = PaddingValues(horizontal = 0.dp)) {
                 Icon(GraphsIcon, contentDescription = null, tint = MonitorPurple, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Graphs at this time", color = MonitorPurple, fontSize = 12.sp)
+                Text(stringResource(R.string.events_graphs_at_time), color = MonitorPurple, fontSize = 12.sp)
             }
             actions()
         }
@@ -340,8 +342,6 @@ internal fun EventChip(label: String, isOn: Boolean, modifier: Modifier = Modifi
     }
 }
 
-fun eventCountText(count: Int): String = if (count == 1) "1 event" else "$count events"
-
 private fun levelColor(level: EventLevel): Color = when (level) {
     EventLevel.ALARM -> Rose500
     EventLevel.WARNING -> BrandGold
@@ -368,13 +368,13 @@ private fun shareEvents(context: Context, events: List<EventEntry>, period: View
         val send = Intent(Intent.ACTION_SEND)
             .setType("text/plain")
             .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_SUBJECT, "Events of the last ${period.label}")
+            .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.events_export_subject, period.label))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        context.startActivity(Intent.createChooser(send, "Export events"))
+        context.startActivity(Intent.createChooser(send, context.getString(R.string.events_export_chooser)))
     } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, "No app can receive the events file", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, R.string.events_export_no_app, Toast.LENGTH_LONG).show()
     } catch (e: Exception) {
-        Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(R.string.events_export_failed, e.message), Toast.LENGTH_LONG).show()
     }
 }
 

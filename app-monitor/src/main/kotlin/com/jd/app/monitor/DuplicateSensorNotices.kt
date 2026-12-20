@@ -87,7 +87,7 @@ private fun notifyDuplicate(context: Context, notice: DuplicateSensorNotice) {
     val message = duplicateSensorMessage(notice)
     val notification = NotificationCompat.Builder(context, MonitorApp.DUPLICATE_CHANNEL_ID)
         .setSmallIcon(android.R.drawable.stat_sys_warning)
-        .setContentTitle("${notice.phones} Sensor phones use the ID '${notice.sensorId}'")
+        .setContentTitle(context.getString(R.string.duplicate_title, notice.phones, notice.sensorId))
         .setContentText(message)
         .setStyle(NotificationCompat.BigTextStyle().bigText(message))
         .setCategory(NotificationCompat.CATEGORY_ERROR)

@@ -109,10 +109,10 @@ class SensorSetupReports @Inject constructor(
             context, SENSOR_SETUP_NOTIFICATION_ID, monitorOpenIntent(context),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val text = warnings.joinToString("\n") { "- $it" } + "\nFix these on the Sensor phone: open the Sensor app, then PHONE SETUP."
+        val text = warnings.joinToString("\n") { "- $it" } + "\n" + context.getString(R.string.sensor_setup_fix)
         val notification = NotificationCompat.Builder(context, MonitorApp.SETUP_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_warning)
-            .setContentTitle("Sensor phone needs attention")
+            .setContentTitle(context.getString(R.string.sensor_setup_title))
             .setContentText(sensorSetupLineText(warnings.size))
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setCategory(NotificationCompat.CATEGORY_STATUS)

@@ -10,12 +10,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jd.core.shared.AlarmStyle
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.TrafficPlan
+import com.jd.core.shared.activePlacement
 import com.jd.core.shared.lightLimitLabel
 import com.jd.core.shared.noiseLimitLabel
 import com.jd.core.shared.tamperLimitLabel
@@ -25,25 +27,6 @@ import com.jd.core.shared.vibrationLimitLabel
 /**
  * Revived Alarming & Alert Setup Overlays (R747 Locality Authority & R872 Stealth)
  */
-
-/**
- * Under the Sensor's switches on the Monitor: they and the sliders are sent to the Sensor (ISSUE-NOV10.8-O83); every
- * sensor is always used (ISSUE-NOV25.9-O140), and a switched-off one is inhibited here (ISSUE-DEC6.1-O205).
- */
-const val SENSOR_SETTINGS_SENT_NOTE =
-    "Sent to the Sensor: every sensor is always used; a switched-off one raises no alarm here (only an Events line) but counts for Tamper Suspected. The sliders set the limits."
-
-/** Under the relay traffic meter's heading (ISSUE-NOV27.1-O166). */
-const val TRAFFIC_PLAN_NOTE =
-    "Sent to the Sensor, which keeps the month: a WARNING event and an ALARM event when the relay's traffic reaches these shares of the host's monthly limit."
-
-/** Under the Siren and Red alert screen boxes (ISSUE-DEC6.1-O204, O205). */
-const val MASTER_CONTROLS_NOTE =
-    "Siren: the siren sounds for alarms. Red alert screen: alarms pop up full-screen; otherwise only the notification shows them. A switch below turned off inhibits its alarm: no siren, no red alert, only an Events line."
-
-/** Under the Tamper Suspected switch (ISSUE-NOV25.9-O140). */
-const val TAMPER_SCORE_NOTE =
-    "Within 3 min each sensor kind scores 1 point, repeated alerts 1, the Sensor going offline right after them 2. One siren per incident, again only when it grows."
 
 /** The Monitor's Alerts & Sensors page; the Sensor shows its part read-only (ISSUE-NOV10.8-O83). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,14 +66,14 @@ fun AlertManagementOverlay(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            OverlayHeader(title = "ALERTS & SENSORS SETUP", color = MonitorPurple, onClose = onClose)
+            OverlayHeader(title = stringResource(R.string.alerts_title), color = MonitorPurple, onClose = onClose)
             // Quick Batch Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("BULK CONTROLS", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+                Text(stringResource(R.string.alerts_bulk_controls), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
@@ -107,7 +90,7 @@ fun AlertManagementOverlay(
                         },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
-                        Text("ALL ON", fontSize = 11.sp)
+                        Text(stringResource(R.string.alerts_all_on), fontSize = 11.sp)
                     }
                     OutlinedButton(
                         onClick = {
@@ -124,151 +107,151 @@ fun AlertManagementOverlay(
                         },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
-                        Text("RESET ALL", fontSize = 11.sp, color = StatusRed)
+                        Text(stringResource(R.string.alerts_reset_all), fontSize = 11.sp, color = StatusRed)
                     }
                 }
             }
             // Siren and pop-up apart: either may be off while every alarm is still raised (ISSUE-DEC6.1-O204).
-            Text("MASTER CONTROLS", color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmCheckbox("Siren", !draftAlertSettings.globalMute) {
+            Text(stringResource(R.string.alerts_master_controls), color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            AlarmCheckbox(stringResource(R.string.alerts_siren), !draftAlertSettings.globalMute) {
                 onUpdateAlertSettings(draftAlertSettings.copy(globalMute = !it))
             }
-            AlarmCheckbox("Red alert screen", draftAlertSettings.alertScreen) {
+            AlarmCheckbox(stringResource(R.string.alerts_red_alert_screen), draftAlertSettings.alertScreen) {
                 onUpdateAlertSettings(draftAlertSettings.copy(alertScreen = it))
             }
             Text(
-                MASTER_CONTROLS_NOTE,
+                stringResource(R.string.alerts_master_note),
                 color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp)
             )
             // Section 1: Communication & Link
-            Text("COMMUNICATION & LINK ALARMS", color = StatusRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmToggle("Local Internet Offline", draftAlertSettings.localInternet) {
+            Text(stringResource(R.string.alerts_heading_link), color = StatusRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            AlarmToggle(stringResource(R.string.alerts_local_internet), draftAlertSettings.localInternet) {
                 onUpdateAlertSettings(draftAlertSettings.copy(localInternet = it))
             }
-            AlarmToggle("Relay Server Disconnected", draftAlertSettings.relayConnection) {
+            AlarmToggle(stringResource(R.string.alerts_relay_connection), draftAlertSettings.relayConnection) {
                 onUpdateAlertSettings(draftAlertSettings.copy(relayConnection = it))
             }
-            AlarmToggle("Peer Connection Offline", draftAlertSettings.serverConnection) {
+            AlarmToggle(stringResource(R.string.alerts_peer_connection), draftAlertSettings.serverConnection) {
                 onUpdateAlertSettings(draftAlertSettings.copy(serverConnection = it))
             }
-            AlarmToggle("GNSS Signal Loss", draftAlertSettings.signalLoss) {
+            AlarmToggle(stringResource(R.string.alerts_signal_loss), draftAlertSettings.signalLoss) {
                 onUpdateAlertSettings(draftAlertSettings.copy(signalLoss = it))
             }
-            AlarmToggle("Jammer / GPS Jump Detection", draftAlertSettings.jammerDetection) {
+            AlarmToggle(stringResource(R.string.alerts_jammer), draftAlertSettings.jammerDetection) {
                 onUpdateAlertSettings(draftAlertSettings.copy(jammerDetection = it))
             }
             // Section 2: Location & Geofence
-            Text("LOCATION & GEOFENCE ALARMS", color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmToggle("Geofence Boundary Breach", draftAlertSettings.distance) {
+            Text(stringResource(R.string.alerts_heading_location), color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            AlarmToggle(stringResource(R.string.alerts_geofence), draftAlertSettings.distance) {
                 onUpdateAlertSettings(draftAlertSettings.copy(distance = it))
             }
-            AlarmToggle("GPS Telemetry Stall", draftAlertSettings.gpsStalling) {
+            AlarmToggle(stringResource(R.string.alerts_gps_stall), draftAlertSettings.gpsStalling) {
                 onUpdateAlertSettings(draftAlertSettings.copy(gpsStalling = it))
             }
-            AlarmToggle("Long Telemetry Time Gap", draftAlertSettings.longTimeGap) {
+            AlarmToggle(stringResource(R.string.alerts_time_gap), draftAlertSettings.longTimeGap) {
                 onUpdateAlertSettings(draftAlertSettings.copy(longTimeGap = it))
             }
             // Section 3: Power & Device Health
-            Text("POWER & DEVICE HEALTH ALARMS", color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmToggle("Power Disconnected / Unplugged", draftAlertSettings.power) {
+            Text(stringResource(R.string.alerts_heading_power), color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            AlarmToggle(stringResource(R.string.alerts_power), draftAlertSettings.power) {
                 onUpdateAlertSettings(draftAlertSettings.copy(power = it))
             }
-            AlarmToggle("Low Battery Level (<20%)", draftAlertSettings.lowBattery) {
+            AlarmToggle(stringResource(R.string.alerts_low_battery), draftAlertSettings.lowBattery) {
                 onUpdateAlertSettings(draftAlertSettings.copy(lowBattery = it))
             }
-            AlarmToggle("Steep Battery Discharge", draftAlertSettings.batteryHealth) {
+            AlarmToggle(stringResource(R.string.alerts_battery_health), draftAlertSettings.batteryHealth) {
                 onUpdateAlertSettings(draftAlertSettings.copy(batteryHealth = it))
             }
-            AlarmToggle("High Device Temperature (>46°C)", draftAlertSettings.highTemperature) {
+            AlarmToggle(stringResource(R.string.alerts_high_temperature), draftAlertSettings.highTemperature) {
                 onUpdateAlertSettings(draftAlertSettings.copy(highTemperature = it))
             }
             // Section 4: System Storage & Integrity
-            Text("SYSTEM INTEGRITY ALARMS", color = StatusOrange, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmToggle("System Storage Space Low", draftAlertSettings.systemStorageLow) {
+            Text(stringResource(R.string.alerts_heading_integrity), color = StatusOrange, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            AlarmToggle(stringResource(R.string.alerts_storage_low), draftAlertSettings.systemStorageLow) {
                 onUpdateAlertSettings(draftAlertSettings.copy(systemStorageLow = it))
             }
             // The relay traffic meter's plan, kept by the Sensor (ISSUE-NOV27.1-O166).
-            Text("RELAY TRAFFIC METER", color = StatusOrange, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text(TRAFFIC_PLAN_NOTE, color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp))
+            Text(stringResource(R.string.alerts_heading_traffic), color = StatusOrange, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.alerts_traffic_note), color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp))
             val plan = draftAlertSettings.trafficPlan
             fun commit(changed: TrafficPlan) { if (changed.isValid) onUpdateAlertSettings(draftAlertSettings.copy(trafficPlan = changed)) }
-            PlanNumberField("Monthly limit (MB)", plan.limitMb) { commit(plan.copy(limitMb = it)) }
-            PlanNumberField("Month starts on day", plan.resetDay) { commit(plan.copy(resetDay = it)) }
-            PlanNumberField("Warning at (%)", plan.warnPercent) { commit(plan.copy(warnPercent = it)) }
-            PlanNumberField("Alarm at (%)", plan.alarmPercent) { commit(plan.copy(alarmPercent = it)) }
+            PlanNumberField(stringResource(R.string.alerts_traffic_limit), plan.limitMb) { commit(plan.copy(limitMb = it)) }
+            PlanNumberField(stringResource(R.string.alerts_traffic_reset_day), plan.resetDay) { commit(plan.copy(resetDay = it)) }
+            PlanNumberField(stringResource(R.string.alerts_traffic_warning), plan.warnPercent) { commit(plan.copy(warnPercent = it)) }
+            PlanNumberField(stringResource(R.string.alerts_traffic_alarm), plan.alarmPercent) { commit(plan.copy(alarmPercent = it)) }
             // Section 5: the combined evidence of the Sensor's detections (ISSUE-NOV25.9-O140)
-            Text("TAMPER SUSPICION", color = StatusRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmToggle("Tamper Suspected (combined evidence)", draftAlertSettings.tamperSuspicion) {
+            Text(stringResource(R.string.alerts_heading_tamper_suspicion), color = StatusRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            AlarmToggle(stringResource(R.string.alerts_tamper_suspected), draftAlertSettings.tamperSuspicion) {
                 onUpdateAlertSettings(draftAlertSettings.copy(tamperSuspicion = it))
             }
             if (draftAlertSettings.tamperSuspicion) {
                 SensitivitySlider(
-                    label = "Tamper Score Threshold",
+                    label = stringResource(R.string.alerts_tamper_threshold),
                     value = draftAlertSettings.tamperSensitivity,
                     limitLabel = ::tamperLimitLabel,
                     onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(tamperSensitivity = it)) }
                 )
             }
-            Text(TAMPER_SCORE_NOTE, color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp))
+            Text(stringResource(R.string.alerts_tamper_note), color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp))
             // Section 6: Sentinel Hardware Sensors; the limits apply also to a silent sensor (ISSUE-NOV25.9-O140).
-            Text("SENTINEL HARDWARE MOTION SENSORS", color = StatusGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.alerts_heading_sensors), color = StatusGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text(
-                SENSOR_SETTINGS_SENT_NOTE,
+                stringResource(R.string.alerts_sensors_note),
                 color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp)
             )
             // First: the most important Sensor alarm (ISSUE-NOV25.22-O150).
-            AlarmToggle("Sit / Seat Occupied Sensor", draftAlertSettings.sitAlert) {
+            AlarmToggle(stringResource(R.string.alerts_sit), draftAlertSettings.sitAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(sitAlert = it))
             }
             Text(
-                placementLinkText(draftAlertSettings),
+                stringResource(R.string.placement_link, draftAlertSettings.activePlacement().label),
                 color = BrandGold, fontSize = 13.sp,
                 modifier = Modifier.fillMaxWidth().clickable { showPlacements = true }.padding(start = 12.dp, top = 4.dp, bottom = 10.dp)
             )
-            AlarmToggle("Tamper / Vibration Sensor", draftAlertSettings.tamperAlert) {
+            AlarmToggle(stringResource(R.string.alerts_vibration), draftAlertSettings.tamperAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(tamperAlert = it))
             }
             SensitivitySlider(
-                label = "Vibration Sensitivity Threshold",
+                label = stringResource(R.string.alerts_vibration_threshold),
                 value = draftAlertSettings.vibrationSensitivity,
                 limitLabel = ::vibrationLimitLabel,
                 onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(vibrationSensitivity = it)) }
             )
-            AlarmToggle("Tilt Angle Detection Sensor", draftAlertSettings.tiltAlert) {
+            AlarmToggle(stringResource(R.string.alerts_tilt), draftAlertSettings.tiltAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(tiltAlert = it))
             }
             SensitivitySlider(
-                label = "Tilt Sensitivity Threshold",
+                label = stringResource(R.string.alerts_tilt_threshold),
                 value = draftAlertSettings.tiltSensitivity,
                 limitLabel = ::tiltLimitLabel,
                 onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(tiltSensitivity = it)) }
             )
 
             // The microphone has its own choice, for privacy; Android opens it after a restart only after a tap.
-            AlarmToggle("Use Microphone (Noise Detection)", draftAlertSettings.useMicrophone) {
+            AlarmToggle(stringResource(R.string.alerts_use_microphone), draftAlertSettings.useMicrophone) {
                 onUpdateAlertSettings(draftAlertSettings.copy(useMicrophone = it))
             }
-            AlarmToggle("Acoustic / Microphone Noise Sensor", draftAlertSettings.acousticAlert) {
+            AlarmToggle(stringResource(R.string.alerts_noise), draftAlertSettings.acousticAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(acousticAlert = it))
             }
             if (draftAlertSettings.useMicrophone) {
                 SensitivitySlider(
-                    label = "Noise Sensitivity Threshold",
+                    label = stringResource(R.string.alerts_noise_threshold),
                     value = draftAlertSettings.noiseSensitivity,
                     limitLabel = ::noiseLimitLabel,
                     onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(noiseSensitivity = it)) }
                 )
             }
-            AlarmToggle("Ambient Light Sensor", draftAlertSettings.lightAlert) {
+            AlarmToggle(stringResource(R.string.alerts_light), draftAlertSettings.lightAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(lightAlert = it))
             }
             SensitivitySlider(
-                label = "Light Sensitivity Threshold",
+                label = stringResource(R.string.alerts_light_threshold),
                 value = draftAlertSettings.lightSensitivity,
                 limitLabel = ::lightLimitLabel,
                 onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(lightSensitivity = it)) }
             )
-            AlarmToggle("Lift / Height Change Sensor", draftAlertSettings.liftAlert) {
+            AlarmToggle(stringResource(R.string.alerts_lift), draftAlertSettings.liftAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(liftAlert = it))
             }
 
@@ -287,6 +270,7 @@ fun AlarmSoundOverlay(
     onTestSiren: () -> Unit,
     onClose: () -> Unit
 ) {
+    // The stored siren types; their labels come from resources.
     val sirenOptions = listOf("Siren", "Chimes", "Pulse")
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -298,62 +282,61 @@ fun AlarmSoundOverlay(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            OverlayHeader(title = "SIREN & AUDIO SETUP", color = StatusOrange, onClose = onClose)
+            OverlayHeader(title = stringResource(R.string.sound_title), color = StatusOrange, onClose = onClose)
             // Test Siren Audio Section
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Test Audio Output", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.sound_test_output), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Button(
                     onClick = onTestSiren,
                     colors = ButtonDefaults.buttonColors(containerColor = if (isSirenPlaying) StatusRed else StatusGreen)
                 ) {
-                    Text(if (isSirenPlaying) "STOP SIREN TEST" else "TEST SIREN AUDIO")
+                    Text(stringResource(if (isSirenPlaying) R.string.sound_stop_test else R.string.sound_test))
                 }
             }
             // Siren Type Choice Chips
-            Text("SIREN SOUND WAVE TYPE", color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.sound_heading_type), color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 sirenOptions.forEach { type ->
                     FilterChip(
                         selected = draftAlertSettings.sirenType == type,
                         onClick = { onUpdateAlertSettings(draftAlertSettings.copy(sirenType = type)) },
-                        label = { Text(type) }
+                        label = { Text(stringResource(sirenTypeLabel(type))) }
                     )
                 }
             }
             // Audio Behaviors
-            Text("AUDIO & SIREN BEHAVIORS", color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmToggle("Enable Device Haptic Vibration", draftAlertSettings.vibrationEnabled) {
+            Text(stringResource(R.string.sound_heading_behaviors), color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            AlarmToggle(stringResource(R.string.sound_vibration), draftAlertSettings.vibrationEnabled) {
                 onUpdateAlertSettings(draftAlertSettings.copy(vibrationEnabled = it))
             }
-            AlarmToggle("Override System Do Not Disturb / Silent Mode", draftAlertSettings.overrideSilence) {
+            AlarmToggle(stringResource(R.string.sound_override_silence), draftAlertSettings.overrideSilence) {
                 onUpdateAlertSettings(draftAlertSettings.copy(overrideSilence = it))
             }
-            AlarmToggle("Force Maximum Hardware Audio Volume", draftAlertSettings.useMaxVolume) {
+            AlarmToggle(stringResource(R.string.sound_max_volume), draftAlertSettings.useMaxVolume) {
                 onUpdateAlertSettings(draftAlertSettings.copy(overrideSilence = true, useMaxVolume = it))
             }
             // Volume Mode & Custom Slider
-            Text("VOLUME CONTROL MODE", color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.sound_heading_volume_mode), color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 FilterChip(
                     selected = !draftAlertSettings.useCustomVolume,
                     onClick = { onUpdateAlertSettings(draftAlertSettings.copy(useCustomVolume = false)) },
-                    // One-word labels: "System Stream" plus "Custom Volume" still cut "Custom Volume" on the
-                    // S21FE's large font (ISSUE-NOV25.11-O141, Nov25.15); the heading names the volume.
-                    label = { Text("System", maxLines = 1, softWrap = false) }
+                    // One-word labels: two words were cut on a large font (ISSUE-NOV25.11-O141); the heading names the volume.
+                    label = { Text(stringResource(R.string.sound_volume_system), maxLines = 1, softWrap = false) }
                 )
                 FilterChip(
                     selected = draftAlertSettings.useCustomVolume,
                     onClick = { onUpdateAlertSettings(draftAlertSettings.copy(useCustomVolume = true)) },
-                    label = { Text("Custom", maxLines = 1, softWrap = false) }
+                    label = { Text(stringResource(R.string.sound_volume_custom), maxLines = 1, softWrap = false) }
                 )
             }
 
             if (draftAlertSettings.useCustomVolume) {
-                Text("CUSTOM SIREN VOLUME", color = StatusRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.sound_heading_custom_volume), color = StatusRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Slider(
                     value = draftAlertSettings.alarmVolume,
                     onValueChange = onUpdateAlarmVolume,
@@ -362,18 +345,21 @@ fun AlarmSoundOverlay(
                     colors = SliderDefaults.colors(thumbColor = StatusRed, activeTrackColor = StatusRed)
                 )
                 Text(
-                    "Volume: ${(draftAlertSettings.alarmVolume * 100).toInt()}% ${if (draftAlertSettings.useMaxVolume) "(Max Overridden)" else ""}",
+                    stringResource(
+                        R.string.sound_volume_value, (draftAlertSettings.alarmVolume * 100).toInt(),
+                        if (draftAlertSettings.useMaxVolume) stringResource(R.string.sound_max_overridden) else ""
+                    ),
                     color = Slate500, fontSize = 11.sp
                 )
             } else {
-                Text("Using system alarm stream volume levels.", color = Slate500, fontSize = 11.sp)
+                Text(stringResource(R.string.sound_system_volume_note), color = Slate500, fontSize = 11.sp)
             }
 
             // One style per alarm group (ISSUE-NOV22.10-O138)
-            AlarmStyleSection("STATE ALARMS", "Connection, power, battery, temperature, GPS", draftAlertSettings.stateStyle) {
+            AlarmStyleSection(stringResource(R.string.sound_state_alarms), stringResource(R.string.sound_state_alarms_members), draftAlertSettings.stateStyle) {
                 onUpdateAlertSettings(draftAlertSettings.copy(stateStyle = it))
             }
-            AlarmStyleSection("EVENT ALARMS", "Sit, motion, noise, light, GPS jump, geofence", draftAlertSettings.eventStyle) {
+            AlarmStyleSection(stringResource(R.string.sound_event_alarms), stringResource(R.string.sound_event_alarms_members), draftAlertSettings.eventStyle) {
                 onUpdateAlertSettings(draftAlertSettings.copy(eventStyle = it))
             }
 
@@ -387,8 +373,8 @@ fun AlarmSoundOverlay(
 private fun AlarmStyleSection(title: String, members: String, style: AlarmStyle, onChange: (AlarmStyle) -> Unit) {
     Text(title, color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     Text(members, color = Slate500, fontSize = 11.sp)
-    AlarmToggle("Sound", style.sound) { onChange(style.copy(sound = it)) }
-    AlarmToggle("Vibration", style.vibrate) { onChange(style.copy(vibrate = it)) }
+    AlarmToggle(stringResource(R.string.sound_style_sound), style.sound) { onChange(style.copy(sound = it)) }
+    AlarmToggle(stringResource(R.string.sound_style_vibration), style.vibrate) { onChange(style.copy(vibrate = it)) }
     if (style.sound) {
         Slider(
             value = style.volume,
@@ -397,7 +383,7 @@ private fun AlarmStyleSection(title: String, members: String, style: AlarmStyle,
             modifier = Modifier.padding(horizontal = 8.dp),
             colors = SliderDefaults.colors(thumbColor = StatusOrange, activeTrackColor = StatusOrange)
         )
-        Text("Share of the siren volume: ${(style.volume * 100).toInt()}%", color = Slate500, fontSize = 11.sp)
+        Text(stringResource(R.string.sound_style_share, (style.volume * 100).toInt()), color = Slate500, fontSize = 11.sp)
     }
 }
 
@@ -478,7 +464,7 @@ fun SensitivitySlider(
 ) {
     var position by remember(value) { mutableFloatStateOf(value) }
     Column(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, bottom = 8.dp)) {
-        Text(text = "$label: alert above ${limitLabel(position)}", color = Slate500, fontSize = 11.sp)
+        Text(text = stringResource(R.string.slider_alert_above, label, limitLabel(position)), color = Slate500, fontSize = 11.sp)
         Slider(
             value = position,
             onValueChange = { position = it },
@@ -488,14 +474,15 @@ fun SensitivitySlider(
             colors = SliderDefaults.colors(thumbColor = MonitorPurple, activeTrackColor = MonitorPurple)
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(SENSITIVITY_LESS_END, color = Slate500, fontSize = 10.sp)
-            Text(SENSITIVITY_MORE_END, color = Slate500, fontSize = 10.sp)
+            Text(stringResource(R.string.slider_less_sensitive), color = Slate500, fontSize = 10.sp)
+            Text(stringResource(R.string.slider_more_sensitive), color = Slate500, fontSize = 10.sp)
         }
     }
 }
 
-/** The start of a sensitivity slider (left, or right on a right-to-left phone): the highest limit. */
-const val SENSITIVITY_LESS_END = "Less sensitive"
-
-/** The end of a sensitivity slider: the lowest limit. */
-const val SENSITIVITY_MORE_END = "More sensitive"
+/** The label of a stored siren type (ISSUE-NOV25.22-O152). */
+fun sirenTypeLabel(type: String): Int = when (type) {
+    "Chimes" -> R.string.sound_type_chimes
+    "Pulse" -> R.string.sound_type_pulse
+    else -> R.string.sound_type_siren
+}

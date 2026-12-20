@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -49,7 +50,7 @@ fun AlarmAlertScreen(pending: List<Alarm>, trackerId: String?, onAcknowledge: ()
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("ALARM", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(stringResource(R.string.alarm_title), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = Color.White)
             Spacer(Modifier.height(24.dp))
             pending.forEach { alarm ->
                 Text(
@@ -67,7 +68,7 @@ fun AlarmAlertScreen(pending: List<Alarm>, trackerId: String?, onAcknowledge: ()
                 border = BorderStroke(1.dp, Color.White),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("SILENCE SIREN", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.alarm_silence), fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(12.dp))
             Button(
@@ -75,7 +76,7 @@ fun AlarmAlertScreen(pending: List<Alarm>, trackerId: String?, onAcknowledge: ()
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = StatusRed),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("ACKNOWLEDGE ALARM", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.alarm_acknowledge), fontWeight = FontWeight.Bold)
             }
         }
         }

@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -86,7 +87,7 @@ fun GraphsOverlay(
     val notes = @Composable {
         state.focusMs?.let {
             Text(
-                "Around the event of " + SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault()).format(Date(it)),
+                stringResource(R.string.graphs_around_event, SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault()).format(Date(it))),
                 color = Color.White,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(top = 4.dp)
@@ -96,7 +97,7 @@ fun GraphsOverlay(
         ServiceStopList(state.serviceStops) { timeFormat.format(Date(it)) }
         if (state.monitorOffMs > 0) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                Legend("Monitor off ${durationText(state.monitorOffMs)} in this period", MONITOR_OFF_COLOR)
+                Legend(stringResource(R.string.graphs_monitor_off_period, durationText(state.monitorOffMs)), MONITOR_OFF_COLOR)
             }
         }
     }
@@ -119,7 +120,7 @@ fun GraphsOverlay(
                                 }
                             }
                             if (state.focusMs != null) {
-                                EventChip("Now", isOn = false, modifier = Modifier.fillMaxWidth(), onClick = onNow)
+                                EventChip(stringResource(R.string.graphs_now), isOn = false, modifier = Modifier.fillMaxWidth(), onClick = onNow)
                             }
                             notes()
                         }
@@ -140,7 +141,7 @@ fun GraphsOverlay(
                             }
                             if (state.focusMs != null) {
                                 Spacer(Modifier.width(6.dp))
-                                EventChip("Now", isOn = false, onClick = onNow)
+                                EventChip(stringResource(R.string.graphs_now), isOn = false, onClick = onNow)
                             }
                         }
                         notes()
@@ -188,7 +189,7 @@ private fun ServiceStopList(stops: List<ServiceStop>, timeText: (Long) -> String
     if (stops.isEmpty()) return
     Column(modifier = Modifier.padding(top = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Legend(if (stops.size == 1) "Sensor service stopped:" else "Sensor service stopped ${stops.size} times, newest:", STOPPED_COLOR)
+            Legend(if (stops.size == 1) stringResource(R.string.graphs_stopped_once) else stringResource(R.string.graphs_stopped_times, stops.size), STOPPED_COLOR)
         }
         stops.takeLast(MAX_STOPS_LISTED).reversed().forEach {
             Text(it.describe(timeText), color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp, modifier = Modifier.padding(start = 11.dp))
@@ -211,14 +212,14 @@ private fun ConnectionStripView(strip: ConnectionStrip, monitorOffSpans: List<Gr
             .padding(6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Monitor - Sensor connection", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.graphs_connection), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(8.dp))
             Text(strip.summary, color = Slate500, fontSize = 11.sp, modifier = Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
-            Legend("Connected", StatusGreen)
-            Legend("Not or partly", Rose500)
-            if (monitorOffSpans.isNotEmpty()) Legend("Monitor off", MONITOR_OFF_COLOR)
+            Legend(stringResource(R.string.graphs_connected), StatusGreen)
+            Legend(stringResource(R.string.graphs_not_connected), Rose500)
+            if (monitorOffSpans.isNotEmpty()) Legend(stringResource(R.string.graphs_monitor_off), MONITOR_OFF_COLOR)
         }
         Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT)) {
             drawRect(Color.White.copy(alpha = 0.06f))
@@ -259,8 +260,9 @@ private fun SittingPanelView(
         focusFraction = focusFraction,
         tickLabels = tickLabels,
         summary = sitting.summary,
-        extraLegend = SitGraphState.entries.map { it.label to sitColor(it) } + listOf("Sit begins" to SIT_START_COLOR, "Sit ends" to SIT_END_COLOR) +
-            if (sitting.hasDecoder) SeatGraphState.entries.map { it.label to seatColor(it) } else emptyList(),
+        extraLegend = SitGraphState.entries.map { stringResource(it.label) to sitColor(it) } +
+            listOf(stringResource(R.string.graphs_sit_begins) to SIT_START_COLOR, stringResource(R.string.graphs_sit_ends) to SIT_END_COLOR) +
+            if (sitting.hasDecoder) SeatGraphState.entries.map { stringResource(it.label) to seatColor(it) } else emptyList(),
         // The seat decoder's strip under the fixed rules' (ISSUE-DEC1.6-O188), its sits and stand-ups marked in it.
         strip2 = if (!sitting.hasDecoder) null else {
             {
@@ -290,20 +292,20 @@ private fun SittingPanelView(
     )
 }
 
-private val SitGraphState.label: String
+private val SitGraphState.label: Int
     get() = when (this) {
-        SitGraphState.EMPTY -> "Empty"
-        SitGraphState.UNCONFIRMED -> "Seated, unconfirmed"
-        SitGraphState.CONFIRMED -> "Seated, confirmed"
-        SitGraphState.MOVING -> "Movement"
+        SitGraphState.EMPTY -> R.string.graphs_sit_empty
+        SitGraphState.UNCONFIRMED -> R.string.graphs_sit_unconfirmed
+        SitGraphState.CONFIRMED -> R.string.graphs_sit_confirmed
+        SitGraphState.MOVING -> R.string.graphs_sit_moving
     }
 
-private val SeatGraphState.label: String
+private val SeatGraphState.label: Int
     get() = when (this) {
-        SeatGraphState.UNKNOWN -> "Decoder: seat unknown"
-        SeatGraphState.EMPTY -> "Decoder: empty"
-        SeatGraphState.OCCUPIED -> "Decoder: occupied"
-        SeatGraphState.MOVED -> "Decoder: phone moved"
+        SeatGraphState.UNKNOWN -> R.string.graphs_seat_unknown
+        SeatGraphState.EMPTY -> R.string.graphs_seat_empty
+        SeatGraphState.OCCUPIED -> R.string.graphs_seat_occupied
+        SeatGraphState.MOVED -> R.string.graphs_seat_moved
     }
 
 private fun seatColor(state: SeatGraphState): Color = when (state) {
@@ -398,7 +400,7 @@ private fun GraphPanelView(
                         focusFraction?.let { drawFocus(it) }
                     }
                     if (!panel.hasData) {
-                        Text("No data", color = Slate500, fontSize = 11.sp, modifier = Modifier.align(Alignment.Center))
+                        Text(stringResource(R.string.graphs_no_data), color = Slate500, fontSize = 11.sp, modifier = Modifier.align(Alignment.Center))
                     }
                 }
                 TickLabels(tickLabels)

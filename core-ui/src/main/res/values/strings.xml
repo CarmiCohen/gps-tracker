@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared screens' texts (ISSUE-NOV25.22-O152). -->
+<resources>
+    <!-- Alerts & Sensors setup -->
+    <string name="alerts_title">ALERTS &amp; SENSORS SETUP</string>
+    <string name="alerts_bulk_controls">BULK CONTROLS</string>
+    <string name="alerts_all_on">ALL ON</string>
+    <string name="alerts_reset_all">RESET ALL</string>
+    <string name="alerts_master_controls">MASTER CONTROLS</string>
+    <string name="alerts_siren">Siren</string>
+    <string name="alerts_red_alert_screen">Red alert screen</string>
+    <string name="alerts_master_note">Siren: the siren sounds for alarms. Red alert screen: alarms pop up full-screen; otherwise only the notification shows them. A switch below turned off inhibits its alarm: no siren, no red alert, only an Events line.</string>
+    <string name="alerts_heading_link">COMMUNICATION &amp; LINK ALARMS</string>
+    <string name="alerts_local_internet">Local Internet Offline</string>
+    <string name="alerts_relay_connection">Relay Server Disconnected</string>
+    <string name="alerts_peer_connection">Peer Connection Offline</string>
+    <string name="alerts_signal_loss">GNSS Signal Loss</string>
+    <string name="alerts_jammer">Jammer / GPS Jump Detection</string>
+    <string name="alerts_heading_location">LOCATION &amp; GEOFENCE ALARMS</string>
+    <string name="alerts_geofence">Geofence Boundary Breach</string>
+    <string name="alerts_gps_stall">GPS Telemetry Stall</string>
+    <string name="alerts_time_gap">Long Telemetry Time Gap</string>
+    <string name="alerts_heading_power">POWER &amp; DEVICE HEALTH ALARMS</string>
+    <string name="alerts_power">Power Disconnected / Unplugged</string>
+    <string name="alerts_low_battery">Low Battery Level (&lt;20%)</string>
+    <string name="alerts_battery_health">Steep Battery Discharge</string>
+    <string name="alerts_high_temperature">High Device Temperature (&gt;46°C)</string>
+    <string name="alerts_heading_integrity">SYSTEM INTEGRITY ALARMS</string>
+    <string name="alerts_storage_low">System Storage Space Low</string>
+    <string name="alerts_heading_traffic">RELAY TRAFFIC METER</string>
+    <string name="alerts_traffic_note">Sent to the Sensor, which keeps the month: a WARNING event and an ALARM event when the relay\'s traffic reaches these shares of the host\'s monthly limit.</string>
+    <string name="alerts_traffic_limit">Monthly limit (MB)</string>
+    <string name="alerts_traffic_reset_day">Month starts on day</string>
+    <string name="alerts_traffic_warning">Warning at (%)</string>
+    <string name="alerts_traffic_alarm">Alarm at (%)</string>
+    <string name="alerts_heading_tamper_suspicion">TAMPER SUSPICION</string>
+    <string name="alerts_tamper_suspected">Tamper Suspected (combined evidence)</string>
+    <string name="alerts_tamper_threshold">Tamper Score Threshold</string>
+    <string name="alerts_tamper_note">Within 3 min each sensor kind scores 1 point, repeated alerts 1, the Sensor going offline right after them 2. One siren per incident, again only when it grows.</string>
+    <string name="alerts_heading_sensors">SENTINEL HARDWARE MOTION SENSORS</string>
+    <string name="alerts_sensors_note">Sent to the Sensor: every sensor is always used; a switched-off one raises no alarm here (only an Events line) but counts for Tamper Suspected. The sliders set the limits.</string>
+    <string name="alerts_sit">Sit / Seat Occupied Sensor</string>
+    <string name="alerts_vibration">Tamper / Vibration Sensor</string>
+    <string name="alerts_vibration_threshold">Vibration Sensitivity Threshold</string>
+    <string name="alerts_tilt">Tilt Angle Detection Sensor</string>
+    <string name="alerts_tilt_threshold">Tilt Sensitivity Threshold</string>
+    <string name="alerts_use_microphone">Use Microphone (Noise Detection)</string>
+    <string name="alerts_noise">Acoustic / Microphone Noise Sensor</string>
+    <string name="alerts_noise_threshold">Noise Sensitivity Threshold</string>
+    <string name="alerts_light">Ambient Light Sensor</string>
+    <string name="alerts_light_threshold">Light Sensitivity Threshold</string>
+    <string name="alerts_lift">Lift / Height Change Sensor</string>
+    <string name="slider_alert_above">%1$s: alert above %2$s</string>
+    <string name="slider_less_sensitive">Less sensitive</string>
+    <string name="slider_more_sensitive">More sensitive</string>
+
+    <!-- Siren & audio setup -->
+    <string name="sound_title">SIREN &amp; AUDIO SETUP</string>
+    <string name="sound_test_output">Test Audio Output</string>
+    <string name="sound_test">TEST SIREN AUDIO</string>
+    <string name="sound_stop_test">STOP SIREN TEST</string>
+    <string name="sound_heading_type">SIREN SOUND WAVE TYPE</string>
+    <string name="sound_type_siren">Siren</string>
+    <string name="sound_type_chimes">Chimes</string>
+    <string name="sound_type_pulse">Pulse</string>
+    <string name="sound_heading_behaviors">AUDIO &amp; SIREN BEHAVIORS</string>
+    <string name="sound_vibration">Enable Device Haptic Vibration</string>
+    <string name="sound_override_silence">Override System Do Not Disturb / Silent Mode</string>
+    <string name="sound_max_volume">Force Maximum Hardware Audio Volume</string>
+    <string name="sound_heading_volume_mode">VOLUME CONTROL MODE</string>
+    <string name="sound_volume_system">System</string>
+    <string name="sound_volume_custom">Custom</string>
+    <string name="sound_heading_custom_volume">CUSTOM SIREN VOLUME</string>
+    <string name="sound_volume_value">Volume: %1$d%% %2$s</string>
+    <string name="sound_max_overridden">(Max Overridden)</string>
+    <string name="sound_system_volume_note">Using system alarm stream volume levels.</string>
+    <string name="sound_state_alarms">STATE ALARMS</string>
+    <string name="sound_state_alarms_members">Connection, power, battery, temperature, GPS</string>
+    <string name="sound_event_alarms">EVENT ALARMS</string>
+    <string name="sound_event_alarms_members">Sit, motion, noise, light, GPS jump, geofence</string>
+    <string name="sound_style_sound">Sound</string>
+    <string name="sound_style_vibration">Vibration</string>
+    <string name="sound_style_share">Share of the siren volume: %1$d%%</string>
+
+    <!-- Common buttons -->
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="clear">Clear</string>
+    <string name="delete">Delete</string>
+    <string name="save">Save</string>
+    <string name="remove">Remove</string>
+
+    <!-- Clean setup and the settings file -->
+    <string name="clean_title">MAINTENANCE &amp; CLEAN SETUP</string>
+    <string name="clean_settings_file">SETTINGS FILE (KEEPS THE SETUP ACROSS A REINSTALL)</string>
+    <string name="clean_export">Export Settings to File</string>
+    <string name="clean_import">Import Settings from File</string>
+    <string name="clean_maintenance">SYSTEM MAINTENANCE ACTIONS</string>
+    <string name="clean_clear_home_points">Clear Home Points &amp; Geofence</string>
+    <string name="clean_reset_stats">Reset Operational Statistics</string>
+    <string name="clean_full_init">Trigger Full System Re-Initialization</string>
+    <string name="import_title">Import Settings?</string>
+    <string name="import_text">The file\'s settings and pairing replace this phone\'s. Import only a file exported from this app; imported on another phone, it makes that phone a copy of this one.</string>
+    <string name="import_choose_file">Choose File</string>
+
+    <!-- The Monitor's Phone Setup; the step lists built in Kotlin are appended -->
+    <string name="phone_setup_title">Phone Setup</string>
+    <string name="phone_setup_device">Detected Device: %1$s %2$s</string>
+    <string name="setup_location_title">%1$d. Location</string>
+    <string name="setup_location_text">For this phone\'s own trail, also after a reboot while the Monitor stays closed.\n1. Tap the button; the \'Location permission\' page opens. If App info opens instead, tap \'%1$s\', then \'Location\'.\n2. Choose \'Allow all the time\'.\n3. Turn on \'Use precise location\'.\n4. Press Back until you return here.</string>
+    <string name="setup_location_button">Allow All the Time</string>
+    <string name="setup_battery_title">%1$d. Battery Unrestricted</string>
+    <string name="setup_battery_text">Keeps Android from putting the Monitor to sleep in the background.</string>
+    <string name="setup_battery_button">Allow Unrestricted</string>
+    <string name="setup_keep_title">%1$d. Keep the Monitor When Unused</string>
+    <string name="setup_keep_text">If the Monitor is not opened for a few months, Android would remove its permissions. On the App info page:</string>
+    <string name="setup_open_app_info">Open App Info</string>
+    <string name="setup_samsung_title">%1$d. Samsung \'%2$s\'</string>
+    <string name="setup_samsung_button">Open Samsung Battery</string>
+    <string name="setup_autostart_title">%1$d. Xiaomi \'Autostart\'</string>
+    <string name="setup_autostart_text">Without it MIUI does not let the Monitor start on its own: after the phone restarts, its relay link and alarms stay off until it is opened. On the App info page:</string>
+    <string name="setup_notifications_title">%1$d. Notifications</string>
+    <string name="setup_notifications_text">Shows the running session and the alarms. The \'GPS Monitor\' notification page opens:</string>
+    <string name="setup_notifications_button">Open Notification Settings</string>
+    <string name="setup_dnd_title">%1$d. Do Not Disturb Access</string>
+    <string name="setup_dnd_text">Lets the siren sound in Do not disturb mode.</string>
+    <string name="setup_dnd_button">Open Do Not Disturb Access</string>
+    <string name="setup_full_screen_title">%1$d. Full-Screen Alarms</string>
+    <string name="setup_full_screen_text">Lets an alarm open its screen over the lock screen. The \'Full screen notifications\' page opens:\n1. Turn on the switch \'Allow permission\' under the GPS Monitor name.\n2. Press Back to return here.</string>
+    <string name="setup_full_screen_button">Open Full-Screen Setting</string>
+    <string name="setup_overlay_title">%1$d. Appear on Top</string>
+    <string name="setup_overlay_text">Lets an alarm open its screen while you use another app.</string>
+    <string name="setup_overlay_button">Open Appear on Top</string>
+    <string name="setup_popup_title">%1$d. Xiaomi Pop-Up Windows</string>
+    <string name="setup_popup_text">MIUI lets an alarm open its screen while the Monitor runs in the background only with this switch, even with Appear on top.</string>
+    <string name="setup_other_permissions_button">Open Other Permissions</string>
+    <string name="setup_lock_screen_title">%1$d. Xiaomi Lock Screen</string>
+    <string name="setup_lock_screen_text">MIUI lets an alarm open its screen over the lock screen only with this switch.</string>
+    <string name="setup_home_points_title">%1$d. Home Points &amp; Geofence Definition</string>
+    <string name="setup_home_points_text">Define secure zones on the map; done with at least one point. Current defined home points: %1$d.\n1. Tap the button; the map opens in home-point editing.\n2. Tap the map to add a point, or tap a point to remove it.\n3. Tap DONE when finished.</string>
+    <string name="setup_home_points_button">Open Map</string>
+    <string name="setup_status_done">Done</string>
+    <string name="setup_status_missing">Missing</string>
+    <string name="setup_status_check">Check yourself</string>
+
+    <!-- Events -->
+    <string name="events_title">EVENTS</string>
+    <plurals name="events_count">
+        <item quantity="one">%1$d event</item>
+        <item quantity="other">%1$d events</item>
+    </plurals>
+    <string name="events_clear_title">Clear all events?</string>
+    <string name="events_clear_text">Every event of the last 7 days on this phone is deleted. This cannot be undone.</string>
+    <string name="events_export">Export</string>
+    <string name="events_none">No events in the last %1$s</string>
+    <string name="events_none_alarms">No alarms in the last %1$s</string>
+    <string name="events_source_level">%1$s phone - %2$s</string>
+    <string name="events_graphs_at_time">Graphs at this time</string>
+    <string name="events_export_subject">Events of the last %1$s</string>
+    <string name="events_export_chooser">Export events</string>
+    <string name="events_export_no_app">No app can receive the events file</string>
+    <string name="events_export_failed">Export failed: %1$s</string>
+
+    <!-- Info and satellites -->
+    <string name="info_section_old">%1$s (OLD)</string>
+    <string name="satellites_title">Satellites</string>
+    <string name="satellites_count">Satellites: %1$d used / %2$d in view</string>
+    <string name="satellites_waiting">Waiting for the Sensor\'s satellite list...</string>
+    <string name="satellites_none">No satellite in view</string>
+    <string name="satellites_used">used</string>
+
+    <!-- Graphs -->
+    <string name="graphs_around_event">Around the event of %1$s</string>
+    <string name="graphs_monitor_off_period">Monitor off %1$s in this period</string>
+    <string name="graphs_now">Now</string>
+    <string name="graphs_stopped_once">Sensor service stopped:</string>
+    <string name="graphs_stopped_times">Sensor service stopped %1$d times, newest:</string>
+    <string name="graphs_connection">Monitor - Sensor connection</string>
+    <string name="graphs_connected">Connected</string>
+    <string name="graphs_not_connected">Not or partly</string>
+    <string name="graphs_monitor_off">Monitor off</string>
+    <string name="graphs_sit_begins">Sit begins</string>
+    <string name="graphs_sit_ends">Sit ends</string>
+    <string name="graphs_sit_empty">Empty</string>
+    <string name="graphs_sit_unconfirmed">Seated, unconfirmed</string>
+    <string name="graphs_sit_confirmed">Seated, confirmed</string>
+    <string name="graphs_sit_moving">Movement</string>
+    <string name="graphs_seat_unknown">Decoder: seat unknown</string>
+    <string name="graphs_seat_empty">Decoder: empty</string>
+    <string name="graphs_seat_occupied">Decoder: occupied</string>
+    <string name="graphs_seat_moved">Decoder: phone moved</string>
+    <string name="graphs_no_data">No data</string>
+
+    <!-- Seat placements and the after-drive question -->
+    <string name="placement_title">SEAT PLACEMENT</string>
+    <string name="placement_note">Choose where the Sensor phone is hidden now. A car parked at home still uses its car seat placement. Sent to the Sensor.</string>
+    <string name="placement_link">Placement: %1$s ›</string>
+    <string name="placement_add_button">ADD PLACEMENT</string>
+    <string name="placement_delete_title">Delete %1$s?</string>
+    <string name="placement_delete_in_use">It is in use: %1$s becomes active.</string>
+    <string name="placement_delete_not_in_use">It is not in use.</string>
+    <string name="placement_type_in_use">%1$s, in use</string>
+    <string name="placement_teach">TEACH</string>
+    <string name="placement_edit">EDIT</string>
+    <string name="placement_delete">DELETE</string>
+    <string name="placement_add_title">Add placement</string>
+    <string name="placement_edit_title">Edit placement</string>
+    <string name="placement_name_label">Name, for example Driver\'s seat</string>
+    <string name="drive_question_use">Use %1$s</string>
+    <string name="drive_question_keep">KEEP</string>
+
+    <!-- Seat teach page and verdicts -->
+    <string name="teach_title">TEACH: %1$s</string>
+    <string name="teach_note">Tap what happens at the seat as it happens. The Sensor takes the movement nearest the tap (within %1$d s) as an example for this seat. Sit and vibration alarms are held while this page is open.</string>
+    <string name="teach_movements">Movements</string>
+    <string name="teach_seat_now">The seat now</string>
+    <string name="teach_learning">Learning</string>
+    <string name="teach_retrain_note">Retrain teaches the seat\'s model the examples tapped so far. The Sensor uses the new model only if it finds the recorded sits and stand-ups at least as well as the model in use; undo goes back to the model before.</string>
+    <string name="teach_retrain">Retrain from the taught examples</string>
+    <string name="teach_undo">Undo the last retrain</string>
+    <string name="teach_clear">Clear all taught examples</string>
+    <string name="teach_clear_title">Clear all taught examples?</string>
+    <string name="teach_answers">Sensor\'s answers</string>
+    <string name="teach_taps">Taps</string>
+    <string name="teach_none_yet">None yet.</string>
+    <string name="teach_sending">sending</string>
+    <string name="teach_sent">sent</string>
+    <string name="teach_not_sent">not sent: offline</string>
+    <string name="teach_command_sending">%1$s: sending</string>
+    <string name="teach_command_sent">%1$s: sent; the answer comes below</string>
+    <string name="verdict_right">Right</string>
+    <string name="verdict_wrong">Wrong, it was...</string>
+    <string name="verdict_sent">sent; the Sensor\'s answer comes in the list</string>
+    <string name="verdict_sensor_answer">Sensor: %1$s</string>
+    <string name="verdict_removed">Example removed</string>
+    <string name="verdict_cleared">Example cleared with all the others</string>
+    <string name="verdict_replaced">Replaced by a later verdict on the same movement</string>
+    <string name="verdict_remove">Remove this example</string>
+    <string name="verdict_remove_title">Remove this example?</string>
+    <string name="verdict_remove_text">The Sensor deletes it, so the next retrain leaves it out. This cannot be undone.</string>
+</resources>

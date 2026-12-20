@@ -235,7 +235,7 @@ class MonitorAlarmEngine @Inject constructor(
         )
         val notification = NotificationCompat.Builder(context, MonitorApp.ALARM_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("ALARM")
+            .setContentTitle(context.getString(R.string.alarm_title))
             .setContentText(book.pending.joinToString { it.type.title })
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
