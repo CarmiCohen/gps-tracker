@@ -25,9 +25,12 @@ import com.jd.core.shared.SENSOR_INFO_REQUEST_INTERVAL_MS
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.RelayConfig
 import com.jd.core.shared.SensorSetupReport
-import com.jd.core.shared.SettingsFileException
+import com.jd.core.shared.UserText
+import com.jd.core.shared.UserTextArg
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.userText
+import com.jd.core.shared.userTextArg
 import com.jd.core.shared.settingsFileName
-import com.jd.core.shared.savedFileToast
 import com.jd.core.shared.atUiRate
 import com.jd.core.shared.hasPosition
 import com.jd.core.ui.HudLed
@@ -83,10 +86,18 @@ class MonitorViewModel @Inject constructor(
     /** Two phones connected as the followed Sensor, for the red banner (ISSUE-DEC15.4-O243). */
     val duplicateSensor: StateFlow<com.jd.core.shared.DuplicateSensorNotice?> = duplicateSensorWarning.state.shown
 
-    private val _transferMessages = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val _transferMessages = MutableSharedFlow<UserText>(extraBufferCapacity = 1)
 
-    /** The outcome of each settings file export or import, shown once (ISSUE-NOV10.8-O80). */
-    val transferMessages: SharedFlow<String> = _transferMessages.asSharedFlow()
+    /**
+     * The outcome of each settings or trail file action, shown once as a toast (ISSUE-NOV10.8-O80), in the screen's
+     * language (ISSUE-NOV25.22-O152).
+     */
+    val transferMessages: SharedFlow<UserText> = _transferMessages.asSharedFlow()
+
+    private val _dayFileProblems = MutableSharedFlow<List<UserTextArg>>(extraBufferCapacity = 1)
+
+    /** The problem of each day file the map could not show, shown once as a toast ([dayFilesNotShownText]). */
+    val dayFileProblems: SharedFlow<List<UserTextArg>> = _dayFileProblems.asSharedFlow()
 
     /** The name the file picker suggests for an export. */
     fun exportFileName(): String = settingsFileName(com.jd.core.shared.MONITOR_SETTINGS_LETTER, System.currentTimeMillis())
@@ -99,11 +110,10 @@ class MonitorViewModel @Inject constructor(
         viewModelScope.launch {
             val message = try {
                 val file = settingsTransfer.export(uri)
-                val counts = "${file.geofence.points.size} home points, ${file.trails.size} trail points"
-                eventLog.record(FILE_SAVED_LEVEL, "Settings exported: $counts" + savedTo.asSuffix())
-                if (savedTo == null) "Settings exported: $counts" else savedFileToast("Settings", savedTo)
+                settingsExported(file.geofence.points.size, file.trails.size, savedTo)
+                    .also { eventLog.record(FILE_SAVED_LEVEL, it.event) }.toast
             } catch (e: Exception) {
-                "Export failed: ${e.userMessage()}".also { eventLog.record(EventLevel.WARNING, it) }
+                failure(UserTextKey.EXPORT_FAILED, e)
             }
             _transferMessages.emit(message)
         }
@@ -116,10 +126,10 @@ class MonitorViewModel @Inject constructor(
                 val file = settingsTransfer.import(uri)
                 // Another Sensor's samples must not mix with the imported one's (ISSUE-NOV10.8-O84 part 3).
                 if (file.trackerId != pairedBefore) graphs.clearSensor()
-                "Settings imported: tracker ${file.trackerId ?: "none"}, ${file.geofence.points.size} home points, ${file.trails.size} trail points"
+                settingsImported(file.trackerId, file.geofence.points.size, file.trails.size)
                     .also { eventLog.record(EventLevel.INFO, it) }
             } catch (e: Exception) {
-                "Import failed: ${e.userMessage()}".also { eventLog.record(EventLevel.WARNING, it) }
+                failure(UserTextKey.IMPORT_FAILED, e)
             }
             _transferMessages.emit(message)
         }
@@ -131,27 +141,23 @@ class MonitorViewModel @Inject constructor(
     fun saveTrails(uri: Uri, savedTo: String? = null) {
         viewModelScope.launch {
             val message = try {
-                val points = trailTransfer.save(uri).trails.size
-                val event = ("Trails saved: $points points" + savedTo.asSuffix()).also { eventLog.record(FILE_SAVED_LEVEL, it) } // ISSUE-NOV25.12-O142
-                if (savedTo == null) event else savedFileToast("$points trail points", savedTo)
+                trailsSaved(trailTransfer.save(uri).trails.size, savedTo)
+                    .also { eventLog.record(FILE_SAVED_LEVEL, it.event) }.toast // ISSUE-NOV25.12-O142
             } catch (e: Exception) {
-                "Trail save failed: ${e.userMessage()}".also { eventLog.record(EventLevel.WARNING, it) }
+                failure(UserTextKey.TRAIL_SAVE_FAILED, e)
             }
             _transferMessages.emit(message)
         }
     }
-
-    private fun String?.asSuffix(): String = if (this == null) "" else " to $this"
 
     fun loadTrails(uri: Uri) {
         viewModelScope.launch {
             val message = try {
                 val file = trailTransfer.load(uri)
                 val other = file.trackerId?.takeIf { it != pairing.value?.trackerId }
-                ("Trails loaded: ${file.trails.size} points" + (other?.let { ", of tracker $it, not shown on this map" } ?: ""))
-                    .also { eventLog.record(EventLevel.INFO, it) }
+                trailsLoaded(file.trails.size, other).also { eventLog.record(EventLevel.INFO, it) }
             } catch (e: Exception) {
-                "Trail load failed: ${e.userMessage()}".also { eventLog.record(EventLevel.WARNING, it) }
+                failure(UserTextKey.TRAIL_LOAD_FAILED, e)
             }
             _transferMessages.emit(message)
         }
@@ -170,16 +176,16 @@ class MonitorViewModel @Inject constructor(
     fun viewDayFiles(uris: List<Uri>) {
         viewModelScope.launch {
             val added = mutableListOf<ViewedDay>()
-            val problems = mutableListOf<String>()
+            val problems = mutableListOf<UserTextArg>()
             for (uri in uris) {
                 try {
-                    viewedDayOf(trailTransfer.read(uri).trails)?.let(added::add) ?: problems.add("a file without trail points")
+                    viewedDayOf(trailTransfer.read(uri).trails)?.let(added::add) ?: problems.add(UserTextArg.of(UserTextKey.DAY_FILE_WITHOUT_POINTS))
                 } catch (e: Exception) {
-                    problems.add(e.userMessage())
+                    problems.add(e.userTextArg())
                 }
             }
             openedDays.update { withViewedDays(it, added) }
-            if (problems.isNotEmpty()) _transferMessages.emit("Not shown: ${problems.joinToString(", ")}")
+            if (problems.isNotEmpty()) _dayFileProblems.emit(problems)
         }
     }
 
@@ -200,9 +206,9 @@ class MonitorViewModel @Inject constructor(
                     runCatching { context.contentResolver.releasePersistableUriPermission(old, flags) }
                 }
                 dataStore.saveArchiveFolder(uri.toString())
-                "Daily trail folder: ${archiveFolderName(uri.toString())}".also { eventLog.record(EventLevel.INFO, it) }
+                userText(UserTextKey.ARCHIVE_FOLDER_SET, archiveFolderName(uri.toString())).also { eventLog.record(EventLevel.INFO, it) }
             } catch (e: Exception) {
-                "Daily trail folder not set: ${e.userMessage()}".also { eventLog.record(EventLevel.WARNING, it) }
+                failure(UserTextKey.ARCHIVE_FOLDER_NOT_SET, e)
             }
             _transferMessages.emit(message)
         }
@@ -222,8 +228,9 @@ class MonitorViewModel @Inject constructor(
         }
     }
 
-    private fun Exception.userMessage(): String =
-        if (this is SettingsFileException) message.orEmpty() else (message ?: javaClass.simpleName)
+    /** A failed file action's text of [key], recorded as a WARNING. */
+    private fun failure(key: UserTextKey, e: Exception): UserText =
+        userText(key, e.userTextArg()).also { eventLog.record(EventLevel.WARNING, it) }
 
     /** This phone's events and the paired Sensor's, oldest first (ISSUE-NOV10.8-O84). */
     val events: StateFlow<List<EventEntry>> = eventLog.events
@@ -439,7 +446,7 @@ class MonitorViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val localTrail: StateFlow<List<TrailEntity>> = selfId
-        .filter { it != "LOADING..." && it.isNotBlank() }
+        .filter(OwnTrailRecorder::isRealMonitorId)
         .flatMapLatest { id ->
             repository.getMapTrail(id)
         }

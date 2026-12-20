@@ -4,6 +4,8 @@ import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.SensorEventBatch
+import com.jd.core.shared.UserText
+import kotlinx.serialization.json.Json
 import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
@@ -14,7 +16,8 @@ import timber.log.Timber
  * Monitors of its room; `id` is the Sensor's own ID. `after`, when present, says the events are all the Sensor's peer
  * events newer than it (ISSUE-NOV15.4-O98 part 4); a Monitor before Nov17.5 ignores it. An event's `k`, when present, is
  * its [EventEntry.kind] (ISSUE-NOV23.4-O139); a Monitor before Nov23.4 ignores it. `r`, when present, is when an event
- * dated back was recorded ([EventEntry.recordedMs], ISSUE-DEC9.6-O219): `after` counts in that order.
+ * dated back was recorded ([EventEntry.recordedMs], ISSUE-DEC9.6-O219): `after` counts in that order. `x`, when present,
+ * is the event's text by key ([EventEntry.text], ISSUE-NOV25.22-O152), as JSON; one that does not parse is left out.
  */
 internal object SensorEventsWire {
     const val TYPE = "sensor_events"
@@ -32,6 +35,7 @@ internal object SensorEventsWire {
                     put("m", event.message)
                     event.kind?.let { put("k", it) }
                     event.recordedMs?.let { put("r", it) }
+                    event.text?.let { put("x", JSONObject(textJson.encodeToString(UserText.serializer(), it))) }
                 })
             }
         })
@@ -59,7 +63,8 @@ internal object SensorEventsWire {
                         message = event.getString("m"),
                         trackerId = trackerId,
                         kind = if (event.has("k")) event.getString("k") else null,
-                        recordedMs = if (event.has("r")) event.getLong("r") else null
+                        recordedMs = if (event.has("r")) event.getLong("r") else null,
+                        text = event.optJSONObject("x")?.let { decodeText(it) }
                     )
                 },
                 completeAfterMs = if (data.has("after")) data.getLong("after") else null
@@ -69,6 +74,11 @@ internal object SensorEventsWire {
             null
         }
     }
+
+    private val textJson = Json { ignoreUnknownKeys = true }
+
+    private fun decodeText(json: JSONObject): UserText? =
+        runCatching { textJson.decodeFromString(UserText.serializer(), json.toString()) }.getOrNull()
 }
 
 /**

@@ -168,4 +168,7 @@
     <!-- Screen titles -->
     <string name="info_title">INFO</string>
     <string name="graphs_title">GRAPHS</string>
+
+    <!-- Shown until this Monitor's ID is read -->
+    <string name="id_loading">LOADING...</string>
 </resources>

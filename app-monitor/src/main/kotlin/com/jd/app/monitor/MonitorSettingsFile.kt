@@ -9,6 +9,7 @@ import com.jd.core.shared.ForensicIdentity
 import com.jd.core.shared.GeofenceConfig
 import com.jd.core.shared.SETTINGS_FILE_VERSION
 import com.jd.core.shared.SettingsFileException
+import com.jd.core.shared.SettingsFileProblem
 import com.jd.core.shared.SettingsFileJson
 import com.jd.core.shared.checkSettingsFile
 import com.jd.core.ui.getAppVersionName
@@ -69,7 +70,7 @@ fun readMonitorSettings(input: InputStream): MonitorSettingsFile {
     val file = try {
         SettingsFileJson.decodeFromStream<MonitorSettingsFile>(input)
     } catch (_: IllegalArgumentException) { // Also every SerializationException: not JSON, or not this shape.
-        throw SettingsFileException("Not a $MONITOR_SETTINGS_FORMAT file")
+        throw SettingsFileException(SettingsFileProblem.NOT_THIS_FORMAT, MONITOR_SETTINGS_FORMAT)
     }
     checkSettingsFile(file.format, file.formatVersion, MONITOR_SETTINGS_FORMAT)
     val legacySirenType = file.sirenType ?: return file
@@ -95,7 +96,7 @@ class MonitorSettingsTransfer @Inject constructor(
                 trails = database.trailDao().getAll()
             )
         )
-        val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw SettingsFileException("The file could not be opened")
+        val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw SettingsFileException(SettingsFileProblem.NOT_OPENED)
         output.use { writeMonitorSettings(file, it) }
         file
     }
@@ -105,7 +106,7 @@ class MonitorSettingsTransfer @Inject constructor(
      * ones, so nothing stored is lost. The pairing is set last: it opens the map and starts the session.
      */
     suspend fun import(uri: Uri, nowMs: Long = System.currentTimeMillis()): MonitorSettingsFile = withContext(Dispatchers.IO) {
-        val input = context.contentResolver.openInputStream(uri) ?: throw SettingsFileException("The file could not be opened")
+        val input = context.contentResolver.openInputStream(uri) ?: throw SettingsFileException(SettingsFileProblem.NOT_OPENED)
         val file = input.use { readMonitorSettings(it) }
         dataStore.importFrom(file, nowMs)
         if (file.trails.isNotEmpty()) {

@@ -47,6 +47,8 @@ import com.jd.core.ui.HudStatusBar
 import com.jd.core.ui.RevolutionTheme
 import com.jd.core.ui.enableAppEdgeToEdge
 import com.jd.core.ui.getAppVersionName
+import com.jd.core.ui.display
+import com.jd.core.ui.texts
 import com.jd.core.shared.ForensicIdentity
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.EventEntry
@@ -99,7 +101,9 @@ class MonitorActivity : ComponentActivity() {
                 }
                 val pairing by viewModel.pairing.collectAsStateWithLifecycle()
                 val trackerId = pairing?.trackerId
-                val monitorId by viewModel.selfId.collectAsStateWithLifecycle(initialValue = "LOADING...")
+                // Null until the ID is read; the placeholder is only a screen text, never an ID (ISSUE-NOV25.22-O152).
+                val storedMonitorId by viewModel.selfId.collectAsStateWithLifecycle(initialValue = null)
+                val monitorId = storedMonitorId ?: stringResource(R.string.id_loading)
                 val relayUrl by viewModel.relayUrl.collectAsStateWithLifecycle()
                 val trail by viewModel.trail.collectAsStateWithLifecycle()
                 val localTrail by viewModel.localTrail.collectAsStateWithLifecycle()
@@ -143,7 +147,16 @@ class MonitorActivity : ComponentActivity() {
                 }
                 val importSettings = { importLauncher.launch(arrayOf("*/*")) } // The content is checked on reading.
                 LaunchedEffect(Unit) {
-                    viewModel.transferMessages.collect { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+                    viewModel.transferMessages.collect {
+                        android.widget.Toast.makeText(context, it.display(context.texts()), android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+                LaunchedEffect(Unit) {
+                    viewModel.dayFileProblems.collect { problems ->
+                        dayFilesNotShownText(problems, context.texts())?.let {
+                            android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
                 }
 
                 val alertSettings by viewModel.alertSettings.collectAsStateWithLifecycle()

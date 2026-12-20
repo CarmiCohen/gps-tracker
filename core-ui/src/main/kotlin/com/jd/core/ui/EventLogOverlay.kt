@@ -85,9 +85,12 @@ fun EventLogOverlay(
     }
     // A new event moves the period's end too, so it is listed at once.
     val endMs = maxOf(nowMs, events.lastOrNull()?.timestampMs ?: 0L)
-    val listed = remember(events, period, filter, endMs, detailIds, summaries) {
-        events.shown(period, filter, endMs, detailIds)
-            .map { event -> summaries[event.id]?.takeIf { filter != EventFilter.ALL }?.let { event.copy(message = it) } ?: event }
+    val texts = rememberTexts()
+    // Each event's text in the phone's language where it has one by key (ISSUE-NOV25.22-O152), as listed and exported.
+    val listed = remember(events, period, filter, endMs, detailIds, summaries, texts) {
+        events.shown(period, filter, endMs, detailIds).map { event ->
+            event.copy(message = summaries[event.id]?.takeIf { filter != EventFilter.ALL } ?: event.shownText(texts))
+        }
     }
     val selected = listed.find { it.id == selectedId }
     val seatFeedback = remember(events) { SeatFeedback(events) }

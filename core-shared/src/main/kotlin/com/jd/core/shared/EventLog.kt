@@ -35,7 +35,9 @@ enum class EventLevel { ALARM, WARNING, INFO, DETAIL }
  * [kind] is the violation type of a Sensor alarm (ISSUE-NOV23.4-O139), so a Monitor can tell which of its own alarms
  * answered it, or one of the event kinds below (SIMP-NOV23.4-S1, Nov23.9); null for any other event and for a Sensor
  * before Nov23.4. [recordedMs] is when an event dated back ([timestampMs] earlier: a seat span at its start, a taught
- * tap, a past event) was recorded on its phone, null when recorded at its date (ISSUE-DEC9.6-O219).
+ * tap, a past event) was recorded on its phone, null when recorded at its date (ISSUE-DEC9.6-O219). [text], when set,
+ * is [message] by key, shown in the phone's language (ISSUE-NOV25.22-O152); the English [message] stays for the code
+ * that reads it, the logs and a key the showing phone does not know.
  */
 @Serializable
 data class EventEntry(
@@ -46,7 +48,8 @@ data class EventEntry(
     val message: String,
     val trackerId: String? = null,
     val kind: String? = null,
-    val recordedMs: Long? = null
+    val recordedMs: Long? = null,
+    val text: UserText? = null
 ) {
     /** The order a phone recorded its events in, which the Monitor's catch-up follows ([PeerEventCatchUp]). */
     val recordedAtMs: Long get() = recordedMs ?: timestampMs
@@ -253,11 +256,17 @@ class EventLog(
      * [EventEntry.kind]), and writes it to the debug log as well. Returns the event's id, so a record kept elsewhere can
      * name it (the seat decoder's spans).
      */
-    override fun record(level: EventLevel, message: String, kind: String?, atMs: Long?): String {
+    override fun record(level: EventLevel, message: String, kind: String?, atMs: Long?): String = recordOwn(level, message, null, kind, atMs)
+
+    /** As [record], the message being [text]'s English; [text] is kept, so a phone shows it in its own language. */
+    fun record(level: EventLevel, text: UserText, kind: String? = null, atMs: Long? = null): String =
+        recordOwn(level, text.english() ?: text.key, text, kind, atMs)
+
+    private fun recordOwn(level: EventLevel, message: String, text: UserText?, kind: String?, atMs: Long?): String {
         val recorded = clock()
         val now = atMs ?: recorded
         SystemLogger.log(if (level == EventLevel.ALARM || level == EventLevel.WARNING) "W" else "I", "Event", message)
-        val entry = EventEntry(newId(now), now, source, level, message, kind = kind, recordedMs = recorded.takeIf { it != now })
+        val entry = EventEntry(newId(now), now, source, level, message, kind = kind, recordedMs = recorded.takeIf { it != now }, text = text)
         scope.launch { add(listOf(entry)) }
         return entry.id
     }

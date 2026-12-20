@@ -67,8 +67,8 @@ class OwnTrailSessionTest {
 
     @Test
     fun noRowsAreFiledUnderAPlaceholderId() {
+        assertFalse(OwnTrailRecorder.isRealMonitorId(com.jd.core.shared.ForensicIdentity.PENDING_ID))
         assertFalse(OwnTrailRecorder.isRealMonitorId("PENDING_IDENTITY"))
-        assertFalse(OwnTrailRecorder.isRealMonitorId("LOADING..."))
         assertFalse(OwnTrailRecorder.isRealMonitorId(" "))
         assertTrue(OwnTrailRecorder.isRealMonitorId("V"))
     }

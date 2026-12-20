@@ -271,4 +271,27 @@
     <string name="verdict_remove">Remove this example</string>
     <string name="verdict_remove_title">Remove this example?</string>
     <string name="verdict_remove_text">The Sensor deletes it, so the next retrain leaves it out. This cannot be undone.</string>
+
+    <!-- Texts by key (core-shared UserTextKey): events and toasts; the English must equal UserTextKey's -->
+    <string name="text_none">none</string>
+    <string name="text_file_not_this_format">Not a %1$s file</string>
+    <string name="text_file_newer_version">The file is from a newer app version; update the app first</string>
+    <string name="text_file_not_opened">The file could not be opened</string>
+    <string name="text_settings_exported">Settings exported: %1$s home points, %2$s trail points</string>
+    <string name="text_settings_exported_to">Settings exported: %1$s home points, %2$s trail points to %3$s</string>
+    <string name="text_settings_saved_in">Settings saved in %1$s</string>
+    <string name="text_export_failed">Export failed: %1$s</string>
+    <string name="text_settings_imported">Settings imported: tracker %1$s, %2$s home points, %3$s trail points</string>
+    <string name="text_import_failed">Import failed: %1$s</string>
+    <string name="text_trails_saved">Trails saved: %1$s points</string>
+    <string name="text_trails_saved_to">Trails saved: %1$s points to %2$s</string>
+    <string name="text_trail_points_saved_in">%1$s trail points saved in %2$s</string>
+    <string name="text_trail_save_failed">Trail save failed: %1$s</string>
+    <string name="text_trails_loaded">Trails loaded: %1$s points</string>
+    <string name="text_trails_loaded_other_tracker">Trails loaded: %1$s points, of tracker %2$s, not shown on this map</string>
+    <string name="text_trail_load_failed">Trail load failed: %1$s</string>
+    <string name="text_day_files_not_shown">Not shown: %1$s</string>
+    <string name="text_day_file_without_points">a file without trail points</string>
+    <string name="text_archive_folder_set">Daily trail folder: %1$s</string>
+    <string name="text_archive_folder_not_set">Daily trail folder not set: %1$s</string>
 </resources>

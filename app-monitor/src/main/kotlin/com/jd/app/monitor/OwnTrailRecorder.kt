@@ -1,6 +1,7 @@
 package com.jd.app.monitor
 
 import com.jd.core.network.ForensicIdentityManager
+import com.jd.core.shared.ForensicIdentity
 import com.jd.core.shared.SystemLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,7 +44,7 @@ class OwnTrailRecorder @Inject constructor(
     }
 
     companion object {
-        /** False for the placeholders shown before this Monitor has its ID. */
-        fun isRealMonitorId(id: String): Boolean = id.isNotBlank() && id != "PENDING_IDENTITY" && id != "LOADING..."
+        /** False for a blank ID and the store's placeholder before this Monitor has its ID. */
+        fun isRealMonitorId(id: String): Boolean = id.isNotBlank() && id != ForensicIdentity.PENDING_ID
     }
 }

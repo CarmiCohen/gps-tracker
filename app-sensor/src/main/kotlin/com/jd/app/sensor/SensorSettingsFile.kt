@@ -8,6 +8,7 @@ import com.jd.core.shared.GeofenceConfig
 import com.jd.core.shared.SETTINGS_FILE_VERSION
 import com.jd.core.shared.SensorBehaviour
 import com.jd.core.shared.SettingsFileException
+import com.jd.core.shared.SettingsFileProblem
 import com.jd.core.shared.SettingsFileJson
 import com.jd.core.shared.checkSettingsFile
 import com.jd.core.ui.getAppVersionName
@@ -73,7 +74,7 @@ fun readSensorSettings(input: InputStream): SensorSettingsFile {
     val file = try {
         SettingsFileJson.decodeFromStream<SensorSettingsFile>(input)
     } catch (_: IllegalArgumentException) { // Also every SerializationException: not JSON, or not this shape.
-        throw SettingsFileException("Not a $SENSOR_SETTINGS_FORMAT file")
+        throw SettingsFileException(SettingsFileProblem.NOT_THIS_FORMAT, SENSOR_SETTINGS_FORMAT)
     }
     checkSettingsFile(file.format, file.formatVersion, SENSOR_SETTINGS_FORMAT)
     return file
@@ -98,14 +99,14 @@ class SensorSettingsTransfer @Inject constructor(
                 nextSequenceId = next.takeIf { it > 0 }
             )
         )
-        val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw SettingsFileException("The file could not be opened")
+        val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw SettingsFileException(SettingsFileProblem.NOT_OPENED)
         output.use { writeSensorSettings(file, it) }
         file
     }
 
     /** Reads [uri] and stores its settings; the running service reconnects with the imported ID and relay. */
     suspend fun import(uri: Uri, nowMs: Long = System.currentTimeMillis()): SensorSettingsFile = withContext(Dispatchers.IO) {
-        val input = context.contentResolver.openInputStream(uri) ?: throw SettingsFileException("The file could not be opened")
+        val input = context.contentResolver.openInputStream(uri) ?: throw SettingsFileException(SettingsFileProblem.NOT_OPENED)
         val file = input.use { readSensorSettings(it) }
         dataStore.importFrom(file, nowMs)
         file.sensorId?.takeIf { ForensicIdentity.isValid(it) }?.let { identityManager.setSelfId(it) }

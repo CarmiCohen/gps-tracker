@@ -18,13 +18,38 @@ val SettingsFileJson = Json {
     ignoreUnknownKeys = true
 }
 
-/** A file that is not this app's settings file, or one this version cannot read. The message is shown to the user. */
-class SettingsFileException(message: String) : Exception(message)
+/** Why a settings or trail file was refused; an app shows it in its own language (ISSUE-NOV25.22-O152). */
+enum class SettingsFileProblem {
+    /** Not a file of the expected format, or no JSON at all. */
+    NOT_THIS_FORMAT,
+    /** Written by a newer app version than this one reads. */
+    NEWER_VERSION,
+    /** The picked file could not be opened. */
+    NOT_OPENED
+}
+
+/**
+ * A file that is not this app's settings file, or one this version cannot read. [problem] and [format] (the expected
+ * format's name) give the user's text ([userText]); the message is its English form.
+ */
+class SettingsFileException(val problem: SettingsFileProblem, val format: String = "") :
+    Exception(userTextOf(problem, format).english()) {
+
+    fun userText(): UserText = userTextOf(problem, format)
+
+    private companion object {
+        fun userTextOf(problem: SettingsFileProblem, format: String): UserText = when (problem) {
+            SettingsFileProblem.NOT_THIS_FORMAT -> userText(UserTextKey.FILE_NOT_THIS_FORMAT, format)
+            SettingsFileProblem.NEWER_VERSION -> userText(UserTextKey.FILE_NEWER_VERSION)
+            SettingsFileProblem.NOT_OPENED -> userText(UserTextKey.FILE_NOT_OPENED)
+        }
+    }
+}
 
 /** Refuses a file of another [format] than [expected], or of a later [version] than this app reads. */
 fun checkSettingsFile(format: String, version: Int, expected: String) {
-    if (format != expected) throw SettingsFileException("Not a $expected file")
-    if (version > SETTINGS_FILE_VERSION) throw SettingsFileException("The file is from a newer app version; update the app first")
+    if (format != expected) throw SettingsFileException(SettingsFileProblem.NOT_THIS_FORMAT, expected)
+    if (version > SETTINGS_FILE_VERSION) throw SettingsFileException(SettingsFileProblem.NEWER_VERSION, expected)
 }
 
 /** The settings files' folder inside GPS-Tracker, apart from the weekly trail folders (ISSUE-DEC16.6-O248). */

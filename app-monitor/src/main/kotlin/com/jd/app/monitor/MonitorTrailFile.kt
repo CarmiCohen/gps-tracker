@@ -6,6 +6,7 @@ import androidx.room.withTransaction
 import com.jd.core.network.ForensicIdentityManager
 import com.jd.core.shared.SETTINGS_FILE_VERSION
 import com.jd.core.shared.SettingsFileException
+import com.jd.core.shared.SettingsFileProblem
 import com.jd.core.shared.SettingsFileJson
 import com.jd.core.shared.checkSettingsFile
 import com.jd.core.ui.getAppVersionName
@@ -51,7 +52,7 @@ fun readMonitorTrails(input: InputStream): MonitorTrailFile {
     val file = try {
         SettingsFileJson.decodeFromStream<MonitorTrailFile>(input)
     } catch (_: IllegalArgumentException) { // Also every SerializationException: not JSON, or not this shape.
-        throw SettingsFileException("Not a $MONITOR_TRAIL_FORMAT file")
+        throw SettingsFileException(SettingsFileProblem.NOT_THIS_FORMAT, MONITOR_TRAIL_FORMAT)
     }
     checkSettingsFile(file.format, file.formatVersion, MONITOR_TRAIL_FORMAT)
     return file
@@ -89,7 +90,7 @@ class MonitorTrailTransfer @Inject constructor(
             trackerId = identityManager.targetId.first(),
             trails = database.trailDao().getAll()
         )
-        val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw SettingsFileException("The file could not be opened")
+        val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw SettingsFileException(SettingsFileProblem.NOT_OPENED)
         output.use { writeMonitorTrails(file, it) }
         file
     }
@@ -105,7 +106,7 @@ class MonitorTrailTransfer @Inject constructor(
 
     /** Reads the trail file at [uri] without storing it: the map's view of saved days (ISSUE-NOV25.22-O145). */
     suspend fun read(uri: Uri): MonitorTrailFile = withContext(Dispatchers.IO) {
-        val input = context.contentResolver.openInputStream(uri) ?: throw SettingsFileException("The file could not be opened")
+        val input = context.contentResolver.openInputStream(uri) ?: throw SettingsFileException(SettingsFileProblem.NOT_OPENED)
         input.use { readMonitorTrails(it) }
     }
 

@@ -7,6 +7,8 @@ import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.SensorEventBatch
 import com.jd.core.shared.SensorSetupReport
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.userText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -78,6 +80,21 @@ class SensorEventsWireTest {
         assertEquals("TILT_ALERT", sent.getJSONObject(0).getString("k"))
         assertEquals(false, sent.getJSONObject(1).has("k"))
         assertEquals(listOf("TILT_ALERT", null), SensorEventsWire.decode(wire)!!.events.map { it.kind })
+    }
+
+    /** ISSUE-NOV25.22-O152: the Monitor shows a Sensor event in its own language. */
+    @Test
+    fun `an event's text by key travels as x, one that does not parse is left out`() {
+        val text = userText(UserTextKey.IMPORT_FAILED, userText(UserTextKey.FILE_NOT_THIS_FORMAT, "GPS Sensor settings"))
+        val withText = events + EventEntry("S3", 1_800_000_002_000L, EventSource.SENSOR, EventLevel.WARNING, text.english()!!, text = text)
+        val wire = JSONObject(SensorEventsWire.encode("T", withText).toString())
+        assertFalse(wire.getJSONArray("events").getJSONObject(0).has("x"))
+        assertEquals(listOf(null, null, text), SensorEventsWire.decode(wire)!!.events.map { it.text })
+
+        wire.getJSONArray("events").getJSONObject(2).put("x", JSONObject().put("args", "not a list"))
+        val decoded = SensorEventsWire.decode(wire)!!.events.last()
+        assertNull(decoded.text)
+        assertEquals("The English message still shows", "Import failed: Not a GPS Sensor settings file", decoded.message)
     }
 
     /** ISSUE-DEC9.6-O219: the catch-up counts events in the order recorded. */
