@@ -105,7 +105,7 @@ class MonitorAlarmEngine @Inject constructor(
                 if (book.pending.map { it.type } != previous.pending.map { it.type }) {
                     SystemLogger.w("Alarm", "Pending alarms: ${book.pending.joinToString { it.type.name }}")
                 }
-                alarmEvents(previous, book, System.currentTimeMillis()).forEach { eventLog.record(it.level, it.message, kind = it.kind, atMs = it.atMs) }
+                alarmEvents(previous, book, System.currentTimeMillis()).forEach { eventLog.record(it) }
                 _alarms.value = book
                 when (sirenEpisodeChange(previous, book)) {
                     SirenEpisodeChange.START -> sirenEpisode(true, this@launch)
@@ -192,7 +192,7 @@ class MonitorAlarmEngine @Inject constructor(
     }
 
     fun acknowledge() {
-        acknowledgementEvent(_alarms.value)?.let { eventLog.record(it.level, it.message) }
+        acknowledgementEvent(_alarms.value)?.let { eventLog.record(it) }
         acknowledgements.tryEmit(Unit)
     }
 

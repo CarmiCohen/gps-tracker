@@ -70,11 +70,16 @@ class OutsideHomeTrailTest {
     @Test
     fun eachReminderIsPlacedAtTheNearestRowInTime() {
         val trail = (0L..60L).map { row(it, true) } // 10 minutes
-        val again = alarmMessage(AlarmType.GEOFENCE_BREACH) + REPEAT_INFIX + AlarmType.GEOFENCE_BREACH.repeatCause
+        val again = alarmMessage(AlarmType.GEOFENCE_BREACH) + REPEAT_INFIX + AlarmType.GEOFENCE_BREACH.repeatCause.english
+        // ISSUE-NOV25.22-O152: a reminder recorded by key is found by its key, whatever its English.
+        val byKey = com.jd.core.shared.userText(
+            com.jd.core.shared.UserTextKey.ALARM_REPEATED, alarmMessage(AlarmType.GEOFENCE_BREACH), AlarmType.GEOFENCE_BREACH.repeatCause
+        )
         val events = listOf(
             event(5_000L, alarmMessage(AlarmType.GEOFENCE_BREACH)), // the breach itself: an OUT marker, not a reminder
             event(304_000L, again),
-            event(596_000L, again),
+            event(596_000L, "A reworded reminder").copy(text = byKey),
+            event(200_000L, again).copy(text = com.jd.core.shared.userText(com.jd.core.shared.UserTextKey.ALARM_RAISED, "x")),
             event(400_000L, again, source = EventSource.SENSOR),
             event(450_000L, "Alarm: Tracker Moved, again: still moving", kind = "MOTION")
         )
@@ -88,7 +93,7 @@ class OutsideHomeTrailTest {
     @Test
     fun aReminderWithoutARowNearItIsLeftOut() {
         val trail = listOf(row(0, true), row(100, true)) // 0 s and 1000 s
-        val again = alarmMessage(AlarmType.GEOFENCE_BREACH) + REPEAT_INFIX + AlarmType.GEOFENCE_BREACH.repeatCause
+        val again = alarmMessage(AlarmType.GEOFENCE_BREACH) + REPEAT_INFIX + AlarmType.GEOFENCE_BREACH.repeatCause.english
 
         assertEquals(emptyList<BreachReminder>(), breachReminders(listOf(event(500_000L, again)), trail))
     }

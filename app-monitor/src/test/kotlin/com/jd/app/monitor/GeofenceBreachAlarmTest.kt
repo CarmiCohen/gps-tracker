@@ -148,7 +148,7 @@ class GeofenceBreachAlarmTest {
                     kind = AlarmType.GEOFENCE_BREACH.name
                 )
             ),
-            alarmEvents(still, again, 10_000L + BREACH_REPEAT_MS)
+            alarmEvents(still, again, 10_000L + BREACH_REPEAT_MS).map { it.copy(text = null) }
         )
         assertEquals("Acknowledged: Geofence boundary breach", acknowledgementEvent(again)?.message)
     }

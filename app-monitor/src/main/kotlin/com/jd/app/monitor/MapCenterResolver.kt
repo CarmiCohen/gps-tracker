@@ -107,7 +107,7 @@ fun breachReminders(events: List<com.jd.core.shared.EventEntry>, trail: List<Tra
     val times = rows.map { it.timestamp }
     return events.filter {
         it.source == com.jd.core.shared.EventSource.MONITOR && it.level == com.jd.core.shared.EventLevel.ALARM &&
-            it.kind == AlarmType.GEOFENCE_BREACH.name && REPEAT_INFIX in it.message
+            it.kind == AlarmType.GEOFENCE_BREACH.name && it.isRepeat()
     }.mapNotNull { event ->
         val at = times.binarySearch(event.timestampMs).let { if (it >= 0) it else -it - 1 }
         val nearest = listOfNotNull(rows.getOrNull(at - 1), rows.getOrNull(at))

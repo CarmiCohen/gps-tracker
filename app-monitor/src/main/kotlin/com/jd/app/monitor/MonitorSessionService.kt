@@ -128,7 +128,7 @@ class MonitorSessionService : Service() {
                 signalingClient.geofenceFlow.collect { config ->
                     if (dataStore.adoptGeofence(config)) {
                         SystemLogger.i("MonitorService", "Shared geofence rev ${config.revision} taken (${config.points.size} points, ${config.radiusMeters.toInt()} m)")
-                        sharedHomePointsEvent(config).let { event -> eventLog.record(event.level, event.message) }
+                        eventLog.record(sharedHomePointsEvent(config))
                     }
                 }
             }
@@ -173,7 +173,7 @@ class MonitorSessionService : Service() {
                 }
             }
             launch {
-                signalingClient.isConnected.linkChanges().collect { relayLinkEvent(it).let { event -> eventLog.record(event.level, event.message) } }
+                signalingClient.isConnected.linkChanges().collect { eventLog.record(relayLinkEvent(it)) }
             }
 
             // The paired Sensor's samples arrive while the Graphs screen asks for them; this phone samples its own link (ISSUE-NOV10.8-O84 part 3).

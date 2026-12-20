@@ -308,7 +308,7 @@ class MonitorViewModel @Inject constructor(
     fun updateAlertSettings(settings: AlertSettings) {
         viewModelScope.launch {
             val before = dataStore.saveAlertSettings(settings)
-            settingsChangeEvent(before, settings)?.let { eventLog.record(it.level, it.message) }
+            settingsChangeEvent(before, settings)?.let { eventLog.record(it) }
         }
     }
 
@@ -365,7 +365,7 @@ class MonitorViewModel @Inject constructor(
     fun setGeofenceRadius(meters: Double) {
         viewModelScope.launch {
             val (before, after) = dataStore.editGeofence { it.withRadius(meters) }
-            radiusChangeEvent(before, after)?.let { eventLog.record(it.level, it.message) }
+            radiusChangeEvent(before, after)?.let { eventLog.record(it) }
         }
     }
 

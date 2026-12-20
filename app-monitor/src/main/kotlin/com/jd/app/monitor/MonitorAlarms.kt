@@ -9,6 +9,7 @@ import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.SilenceCause
 import com.jd.core.shared.TamperFinding
 import com.jd.core.shared.TamperWatch
+import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.tamperLimitForSensitivity
 import com.jd.core.shared.isKnownPosition
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -66,36 +67,41 @@ private const val HIGH_TEMPERATURE_CLEARS_AT = 44f
  * An event alarm ([isEvent]) reports something that happened in one row, so it stays until acknowledged; a state
  * alarm reports a condition that lasts, so it ends as soon as the condition clears (ISSUE-NOV17.10-O110).
  * A state alarm with [repeatAfterMs] is raised again that long after each acknowledgement while it holds, for
- * [repeatCause], which the Events line of the repeat names.
+ * [repeatCause], which the Events line of the repeat names. Title and cause are texts by key (ISSUE-NOV25.22-O152).
  */
 enum class AlarmType(
-    val title: String,
+    val titleKey: UserTextKey,
     val isEvent: Boolean = false,
     val repeatAfterMs: Long? = null,
-    val repeatCause: String = "still active"
+    val repeatCause: UserTextKey = UserTextKey.REPEAT_STILL_ACTIVE
 ) {
     // First: the highest priority (ISSUE-NOV22.10-O137); next the combined evidence, above any one alarm (ISSUE-NOV25.9-O140).
-    TRACKER_FORCED_OFFLINE("Tracker disconnected by force", repeatAfterMs = OFFLINE_REPEAT_MS, repeatCause = "still disconnected"),
-    TAMPER_SUSPECTED("Tamper suspected", isEvent = true),
-    TRACKER_OFFLINE("Tracker no connection", repeatAfterMs = OFFLINE_REPEAT_MS, repeatCause = "still no connection"),
-    POWER_DISCONNECTED("Tracker power disconnected"),
-    LOW_BATTERY("Tracker battery low"),
-    HIGH_TEMPERATURE("Tracker temperature high"),
-    RELAY_DISCONNECTED("Relay disconnected"),
-    LOCAL_INTERNET_OFFLINE("Monitor internet lost"),
-    GPS_SIGNAL_LOSS("Tracker GPS signal loss"),
-    JAMMING_SUSPECTED("Tracker jamming suspected", isEvent = true), // ISSUE-DEC1.2-O184
+    TRACKER_FORCED_OFFLINE(
+        UserTextKey.ALARM_TRACKER_FORCED_OFFLINE, repeatAfterMs = OFFLINE_REPEAT_MS, repeatCause = UserTextKey.REPEAT_STILL_DISCONNECTED
+    ),
+    TAMPER_SUSPECTED(UserTextKey.ALARM_TAMPER_SUSPECTED, isEvent = true),
+    TRACKER_OFFLINE(UserTextKey.ALARM_TRACKER_OFFLINE, repeatAfterMs = OFFLINE_REPEAT_MS, repeatCause = UserTextKey.REPEAT_STILL_NO_CONNECTION),
+    POWER_DISCONNECTED(UserTextKey.ALARM_POWER_DISCONNECTED),
+    LOW_BATTERY(UserTextKey.ALARM_LOW_BATTERY),
+    HIGH_TEMPERATURE(UserTextKey.ALARM_HIGH_TEMPERATURE),
+    RELAY_DISCONNECTED(UserTextKey.ALARM_RELAY_DISCONNECTED),
+    LOCAL_INTERNET_OFFLINE(UserTextKey.ALARM_LOCAL_INTERNET_OFFLINE),
+    GPS_SIGNAL_LOSS(UserTextKey.ALARM_GPS_SIGNAL_LOSS),
+    JAMMING_SUSPECTED(UserTextKey.ALARM_JAMMING_SUSPECTED, isEvent = true), // ISSUE-DEC1.2-O184
     // The most important Sensor event, above leaving range (user 2026-11-25, ISSUE-NOV25.22-O150).
-    SIT_ALERT("Tracker sit detected", isEvent = true),
-    GPS_JUMP("Tracker GPS jump", isEvent = true),
+    SIT_ALERT(UserTextKey.ALARM_SIT_ALERT, isEvent = true),
+    GPS_JUMP(UserTextKey.ALARM_GPS_JUMP, isEvent = true),
     // Held while the tracker is out of the home area, again every 5 min (ISSUE-DEC2.11-O194).
-    GEOFENCE_BREACH("Geofence boundary breach", repeatAfterMs = BREACH_REPEAT_MS, repeatCause = "still outside the home area"),
-    ACOUSTIC_ALERT("Tracker noise detected", isEvent = true),
-    LIGHT_ALERT("Tracker light detected", isEvent = true),
-    TILT_ALERT("Tracker tilted", isEvent = true),
-    LIFT_ALERT("Tracker lifted", isEvent = true),
-    VIBRATION_ALERT("Tracker vibration detected", isEvent = true),
-    NOISE_DETECTION_OFF("Tracker noise detection off");
+    GEOFENCE_BREACH(UserTextKey.ALARM_GEOFENCE_BREACH, repeatAfterMs = BREACH_REPEAT_MS, repeatCause = UserTextKey.REPEAT_STILL_OUTSIDE_HOME),
+    ACOUSTIC_ALERT(UserTextKey.ALARM_ACOUSTIC_ALERT, isEvent = true),
+    LIGHT_ALERT(UserTextKey.ALARM_LIGHT_ALERT, isEvent = true),
+    TILT_ALERT(UserTextKey.ALARM_TILT_ALERT, isEvent = true),
+    LIFT_ALERT(UserTextKey.ALARM_LIFT_ALERT, isEvent = true),
+    VIBRATION_ALERT(UserTextKey.ALARM_VIBRATION_ALERT, isEvent = true),
+    NOISE_DETECTION_OFF(UserTextKey.ALARM_NOISE_DETECTION_OFF);
+
+    /** The title in English: the notification, the alarm screen and the events' English messages. */
+    val title: String get() = titleKey.english
 
     /**
      * Its condition lasts, so its end gives a length and its summary can read `still active`: every state alarm, and the

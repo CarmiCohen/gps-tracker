@@ -40,6 +40,7 @@ import com.jd.core.shared.EventLevel
 import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.SeatFeedback
+import com.jd.core.shared.UserText
 import com.jd.core.shared.eventLogText
 import com.jd.core.shared.shown
 import kotlinx.coroutines.delay
@@ -66,7 +67,7 @@ fun EventLogOverlay(
     onClose: () -> Unit,
     onShowGraphs: (timeMs: Long) -> Unit = {},
     detailIds: Set<String> = emptySet(),
-    summaries: Map<String, String> = emptyMap(),
+    summaries: Map<String, UserText> = emptyMap(),
     /** The filter the list opens with; the Monitor's state strip opens it on Alarms (ISSUE-DEC1.2-O185). */
     initialFilter: EventFilter = EventFilter.MAIN,
     /** The Monitor's verdicts on the Sensor's seat events and removals of its examples (ISSUE-DEC1.6-O188); null: none. */
@@ -89,7 +90,8 @@ fun EventLogOverlay(
     // Each event's text in the phone's language where it has one by key (ISSUE-NOV25.22-O152), as listed and exported.
     val listed = remember(events, period, filter, endMs, detailIds, summaries, texts) {
         events.shown(period, filter, endMs, detailIds).map { event ->
-            event.copy(message = summaries[event.id]?.takeIf { filter != EventFilter.ALL } ?: event.shownText(texts))
+            val summary = summaries[event.id]?.takeIf { filter != EventFilter.ALL }
+            event.copy(message = summary?.let { it.shown(texts) ?: it.english() } ?: event.shownText(texts))
         }
     }
     val selected = listed.find { it.id == selectedId }
