@@ -38,8 +38,8 @@ object SeatVerdict {
     /** A verdict comes from the Events list, which knows no placement; one model per phone, so none is needed. */
     const val NO_PLACEMENT = 0L
 
-    const val NOT_KEPT = "Verdict not used: the Sensor no longer keeps that span's rows"
-    const val NOTHING_REMOVED = "Nothing removed: no example kept under that event"
+    val NOT_KEPT: UserText = userText(UserTextKey.VERDICT_NOT_KEPT)
+    val NOTHING_REMOVED: UserText = userText(UserTextKey.NOTHING_REMOVED)
 
     /** The labels whose span changes the seat: a later one makes an earlier correction too old to set the live state. */
     private val SEAT_CHANGES = setOf(MotionLabel.SIT, MotionLabel.STAND_UP)
@@ -70,25 +70,25 @@ object SeatVerdict {
         spans.none { it.eventId != span.eventId && it.wallStartMs > span.wallStartMs && it.label in SEAT_CHANGES } &&
             taught.none { (wallMs, example) -> wallMs > span.wallStartMs && example.occupiedAfter != null }
 
-    /** [seatSet]: the live state the correction set, null when unchanged. */
-    fun message(span: StoredSeatSpan, right: MotionLabel, seatSet: Boolean?, timeText: String): String {
-        val was = SeatSpanEvent.labelText(span.label)
-        val what = if (right == span.label) "Confirmed: $was at $timeText" else "Corrected: $was at $timeText to ${SeatSpanEvent.labelText(right)}"
-        val seat = seatSet?.let { "; seat set ${LiveSpan.seatText(it)}" }.orEmpty()
-        return "$what; an example for the next retrain$seat"
+    /** [seatSet]: the live state the correction set, null when unchanged. Texts by key (ISSUE-NOV25.22-O152). */
+    fun message(span: StoredSeatSpan, right: MotionLabel, seatSet: Boolean?, timeText: String): UserText {
+        val was = SeatSpanEvent.labelKey(span.label)
+        val seat = SeatSpanEvent.seatSetSuffix(seatSet)
+        return if (right == span.label) userText(UserTextKey.VERDICT_CONFIRMED, was, timeText, seat)
+        else userText(UserTextKey.VERDICT_CORRECTED, was, timeText, SeatSpanEvent.labelKey(right), seat)
     }
 
-    fun clearedMessage(count: Int): String = "Examples cleared: $count deleted; the next retrain uses the recorded takes only"
+    fun clearedMessage(count: Int): UserText = userText(UserTextKey.EXAMPLES_CLEARED, count)
 
-    fun removedMessage(label: MotionLabel, timeText: String): String =
-        "Example removed: ${SeatSpanEvent.labelText(label)} at $timeText; the next retrain leaves it out"
+    fun removedMessage(label: MotionLabel, timeText: String): UserText =
+        userText(UserTextKey.EXAMPLE_REMOVED, SeatSpanEvent.labelKey(label), timeText)
 
     /** The answer to an example the full store dropped (ISSUE-DEC9.6-O220), a removal's kind, so the Monitor no longer shows it kept. */
-    fun prunedMessage(label: MotionLabel?, timeText: String): String =
-        "Example dropped: ${label?.let(SeatSpanEvent::labelText) ?: "an example"} at $timeText; the oldest go when the store is full"
+    fun prunedMessage(label: MotionLabel?, timeText: String): UserText =
+        userText(UserTextKey.EXAMPLE_DROPPED, label?.let(SeatSpanEvent::labelKey) ?: UserTextKey.AN_EXAMPLE, timeText)
 
     /** Records a removal answer for each of [pruned]. */
-    fun reportPruned(pruned: List<PrunedExample>, record: (message: String, kind: String) -> Unit, clockText: (Long) -> String = ::clockText) =
+    fun reportPruned(pruned: List<PrunedExample>, record: (text: UserText, kind: String) -> Unit, clockText: (Long) -> String = ::clockText) =
         pruned.forEach { record(prunedMessage(it.label, clockText(it.wallMs)), removedKind(it.eventId)) }
 
     /** A wall time as the answers show it, on the phone's own clock and zone. */
@@ -167,12 +167,12 @@ class SeatFeedback(events: List<EventEntry>) {
 class SeatVerdictHandler(
     private val spans: SeatSpanStore,
     private val examples: SeatTeachStore,
-    private val record: (message: String, kind: String) -> String,
+    private val record: (text: UserText, kind: String) -> String,
     private val clockText: (Long) -> String = SeatVerdict::clockText
 ) {
     /** [decoder]: the live one, null without a model. Returns the answer's text. */
     @Synchronized
-    fun handle(request: SeatVerdictRequest, decoder: LiveSeatDecoder?): String {
+    fun handle(request: SeatVerdictRequest, decoder: LiveSeatDecoder?): UserText {
         if (request.remove) {
             val message = examples.remove(request.eventId)
                 ?.let { (wallMs, example) -> SeatVerdict.removedMessage(example.label, clockText(wallMs)) }
@@ -183,7 +183,7 @@ class SeatVerdictHandler(
         val right = request.motionLabel()
         val span = right?.let { spans.find(request.eventId) }
         if (right == null || span == null) {
-            val message = if (right == null) "Verdict not used: this Sensor does not know the label ${request.label}" else SeatVerdict.NOT_KEPT
+            val message = if (right == null) userText(UserTextKey.VERDICT_LABEL_UNKNOWN, request.label.toString()) else SeatVerdict.NOT_KEPT
             record(message, SeatVerdict.kind(null, request.eventId))
             return message
         }

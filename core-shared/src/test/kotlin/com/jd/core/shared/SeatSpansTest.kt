@@ -39,7 +39,7 @@ class SeatSpansTest {
         listOf(MotionLabel.KNOCK, MotionLabel.SHIFT, MotionLabel.EMPTY, MotionLabel.STILL_SEATED, MotionLabel.PHONE_HANDLED, MotionLabel.SEATED_MOVE, MotionLabel.CHAIR_MOVED)
             .forEach { assertEquals(it.name, EventLevel.DETAIL, SeatSpanEvent.level(it)) }
         val span = LiveSpan(MotionLabel.STAND_UP, 1_000, 3_400, 2.345, false)
-        assertEquals("Seat decoder: stand up, 2.4 s, score +2.3; seat empty", SeatSpanEvent.message(span))
+        assertEquals("Seat decoder: stand up, 2.4 s, score +2.3; seat empty", SeatSpanEvent.text(span).english())
     }
 
     @Test

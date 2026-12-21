@@ -115,7 +115,8 @@ fun SeatTeachOverlay(
             Text(stringResource(R.string.teach_seat_now), color = BrandGold, fontWeight = FontWeight.Bold)
             SeatTeach.QUIET.forEach { TeachButton(it, tap) }
             // ISSUE-DEC10.2-O230: the answer to a tap in sight of the buttons; the full list stays below.
-            val latest = seatTeachLatestAnswer(answers, tapped = taps.isNotEmpty(), rememberTexts())
+            val texts = rememberTexts()
+            val latest = seatTeachLatestAnswer(answers, tapped = taps.isNotEmpty(), texts)
             Text(latest, color = if (answers.isEmpty()) Slate500 else StatusGreen, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.teach_learning), color = BrandGold, fontWeight = FontWeight.Bold)
@@ -128,7 +129,7 @@ fun SeatTeachOverlay(
             Text(stringResource(R.string.teach_answers), color = BrandGold, fontWeight = FontWeight.Bold)
             if (answers.isEmpty()) Text(stringResource(if (taps.isEmpty()) R.string.teach_none_yet else R.string.teach_no_answer), color = Slate500, fontSize = 12.sp)
             answers.forEach { answer ->
-                Text("${clock(answer.timestampMs)}  ${answer.message}", color = StatusGreen, fontSize = 12.sp)
+                Text("${clock(answer.timestampMs)}  ${answer.shownText(texts)}", color = StatusGreen, fontSize = 12.sp)
                 if (onVerdict != null && answer.seatTeachLabel() != null) RemoveExample(answer, feedback, onVerdict)
             }
             Spacer(Modifier.height(12.dp))
@@ -165,7 +166,7 @@ private fun CommandButton(text: String, onClick: () -> Unit) {
  * Dec9.1 does not answer.
  */
 internal fun seatTeachLatestAnswer(answers: List<EventEntry>, tapped: Boolean, texts: Texts): String =
-    answers.firstOrNull()?.let { texts.get(R.string.teach_latest_answer, clock(it.timestampMs), it.message) }
+    answers.firstOrNull()?.let { texts.get(R.string.teach_latest_answer, clock(it.timestampMs), it.shownText(texts)) }
         ?: texts.get(if (tapped) R.string.teach_no_answer else R.string.teach_latest_none)
 
 private fun clock(ms: Long): String = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(ms))

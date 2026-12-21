@@ -31,13 +31,16 @@ import kotlin.random.Random
 class SensorSeatTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private data class Event(val id: String, val level: EventLevel, val message: String, val kind: String?, val atMs: Long?)
+    private data class Event(val id: String, val level: EventLevel, val message: String, val kind: String?, val atMs: Long?, val text: UserText? = null)
 
     private class Events : EventRecorder {
         val all: MutableList<Event> = Collections.synchronizedList(ArrayList())
 
         override fun record(level: EventLevel, message: String, kind: String?, atMs: Long?): String =
             "e${all.size + 1}".also { all += Event(it, level, message, kind, atMs) }
+
+        override fun record(level: EventLevel, text: UserText, kind: String?, atMs: Long?): String =
+            "e${all.size + 1}".also { all += Event(it, level, text.english()!!, kind, atMs, text) }
 
         fun ofKind(kind: String) = all.filter { it.kind == kind }
     }
@@ -219,7 +222,8 @@ class SensorSeatTest {
 
         val taught = h.events.ofKind(SeatTeach.kind(KNOCK)).single()
         assertEquals(WALL0 + 6_100L, taught.atMs)
-        assertTrue(taught.message, taught.message.startsWith(SeatTeachEvent.PREFIX + "knock, movement "))
+        assertTrue(taught.message, taught.message.startsWith("Taught: knock, movement "))
+        assertEquals("O152: by key", UserTextKey.TAUGHT.name, taught.text?.key)
         val (id, wallMs, example) = SeatTeachStore(file(SeatTeachStore.FILE_NAME)).all().single()
         assertEquals(taught.id, id)
         assertEquals(WALL0 + 6_100L, wallMs)
@@ -265,13 +269,13 @@ class SensorSeatTest {
 
         h.seat.onTeachRequest(SeatTeachRequest.command(PLACEMENT, SeatRetraining.UNDO))
         runCurrent()
-        assertEquals(SeatModelCommands.UNDONE, h.events.ofKind(SeatRetraining.KIND).last().message)
+        assertEquals(SeatModelCommands.UNDONE, h.events.ofKind(SeatRetraining.KIND).last().text)
         assertEquals(before, file(SensorSeat.MODEL_FILE).readText())
         assertEquals("seat occupied", h.seatNow())
 
         h.seat.onTeachRequest(SeatTeachRequest.command(PLACEMENT, SeatRetraining.CLEAR))
         runCurrent()
-        assertEquals(SeatVerdict.clearedMessage(3), h.events.ofKind(SeatVerdict.CLEARED_KIND).single().message)
+        assertEquals(SeatVerdict.clearedMessage(3), h.events.ofKind(SeatVerdict.CLEARED_KIND).single().text)
         assertTrue(store.all().isEmpty())
     }
 
@@ -290,10 +294,10 @@ class SensorSeatTest {
         assertFalse(h.seat.isDecoderInCharge)
         h.feed(still(24_000L, 12, tilt = 0.5))
         assertEquals(
-            listOf("${SensorSeat.PHONE_MOVED_EVENT}; put it back or record the seat again", SensorSeat.PHONE_BACK_EVENT),
-            h.events.all.map { it.message }.filter { it.startsWith("Sit learning: phone") }
+            listOf(SensorSeat.PHONE_MOVED_EVENT, SensorSeat.PHONE_BACK_EVENT),
+            h.events.all.filter { it.message.startsWith("Sit learning: phone") }.map { it.text }
         )
-        assertEquals(EventLevel.WARNING, h.events.all.first { it.message.startsWith(SensorSeat.PHONE_MOVED_EVENT) }.level)
+        assertEquals(EventLevel.WARNING, h.events.all.first { it.text == SensorSeat.PHONE_MOVED_EVENT }.level)
     }
 
     @Test

@@ -78,7 +78,7 @@ class SeatRetrainingTest {
         val asSit = SeatRetraining.asTake("s", knock.copy(label = SIT))!!
         assertTrue(SeatRetraining.decodesAsTaught(model, asKnock))
         assertFalse("A knock taught as a sit stays a knock to a model trained without it", SeatRetraining.decodesAsTaught(model, asSit))
-        assertEquals("taught examples decoded as taught 1/2 (not: sit)", SeatRetraining.taughtAgreement(model, listOf(asKnock, asSit)))
+        assertEquals("taught examples decoded as taught 1/2 (not: sit)", SeatRetraining.taughtAgreement(model, listOf(asKnock, asSit)).english())
     }
 
     @Test
@@ -192,24 +192,30 @@ class SeatRetrainingTest {
 
     private class Commands(dir: java.io.File, loads: MutableList<Boolean>) {
         val history = SeatModelHistory(dir.resolve("seat_model.json"), dir.resolve(SeatRetraining.PREVIOUS_MODEL_FILE))
-        val answers = ArrayList<String>()
+        val answers = ArrayList<UserText>()
         val commands = SeatModelCommands(history, Any(), load = { if (loads.removeAt(0)) null else "bad model" }, answer = { answers += it })
+
+        fun undo(): String = commands.undo().english()!!
+
+        fun retrain(train: () -> SeatRetraining.Outcome): String = commands.retrain(train).english()!!
     }
+
+    private val accepted = userText(UserTextKey.RETRAINED_ONE, "counts", "before", "agreement")
 
     /** Dec9.6 bug 2: the teach page says the answer comes, so every command gets one. */
     @Test
     fun `undo without a previous model and a retrain while one runs are answered`() {
         val c = Commands(folder.newFolder("models"), mutableListOf())
         assertEquals(SeatModelCommands.NO_PREVIOUS, c.commands.undo())
-        var inner: String? = null
+        var inner: UserText? = null
         val outer = c.commands.retrain {
             inner = c.commands.retrain { error("not run") }
-            SeatRetraining.Outcome(false, "Retrain refused: no recorded takes")
+            SeatRetraining.Outcome(false, userText(UserTextKey.RETRAIN_NO_TAKES))
         }
         assertEquals(SeatModelCommands.BUSY, inner)
-        assertEquals("Retrain refused: no recorded takes", outer)
+        assertEquals(userText(UserTextKey.RETRAIN_NO_TAKES), outer)
         assertEquals(listOf(SeatModelCommands.NO_PREVIOUS, SeatModelCommands.BUSY, outer), c.answers)
-        assertEquals("free again", "Retrain failed: x", c.commands.retrain { throw IllegalStateException("x") })
+        assertEquals("free again", "Retrain failed: x", c.retrain { throw IllegalStateException("x") })
     }
 
     /** Dec9.6 bug 3: an accepted model that fails to load leaves the model in use and the undo slot as they were. */
@@ -218,18 +224,24 @@ class SeatRetrainingTest {
         val loads = mutableListOf(false)
         val c = Commands(folder.newFolder("models"), loads)
         c.history.install("A"); c.history.install("B")
-        val answer = c.commands.retrain { SeatRetraining.Outcome(true, "Retrained with 1 taught example", "broken") }
+        val answer = c.retrain { SeatRetraining.Outcome(true, accepted, "broken") }
         assertEquals("Retrain failed: bad model; the model in use is kept", answer)
         assertEquals("B", c.history.currentText())
         loads += true
         assertEquals(SeatModelCommands.UNDONE, c.commands.undo())
         assertEquals("the true previous model", "A", c.history.currentText())
         loads += false
-        assertTrue(c.commands.undo().startsWith("Retrain undo failed: bad model"))
+        assertTrue(c.undo().startsWith("Retrain undo failed: bad model"))
         assertEquals("A", c.history.currentText())
         loads += true
-        assertEquals("Retrained with 1 taught example; undo on the teach page", c.commands.retrain { SeatRetraining.Outcome(true, "Retrained with 1 taught example", "C") })
+        assertEquals(
+            "Retrained with 1 taught example: counts (before); agreement; undo on the teach page",
+            c.retrain { SeatRetraining.Outcome(true, accepted, "C") }
+        )
         assertEquals("C", c.history.currentText())
         assertTrue(loads.isEmpty())
     }
 }
+
+/** The answer in English. */
+private val SeatRetraining.Outcome.message: String get() = text.english()!!

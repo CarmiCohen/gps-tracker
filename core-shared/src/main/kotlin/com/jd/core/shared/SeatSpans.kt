@@ -24,23 +24,47 @@ fun EventEntry.seatSpanLabel(): MotionLabel? {
  * the Monitor finds its rows in the [SeatSpanStore].
  */
 object SeatSpanEvent {
-    const val PREFIX = "Seat decoder: "
-
     /** What the seat holds changes: in the Monitor's main list; the other labels are details, listed under All. */
     private val MAIN = setOf(MotionLabel.SIT, MotionLabel.STAND_UP, MotionLabel.OBJECT_ON, MotionLabel.OBJECT_OFF)
 
     fun level(label: MotionLabel): EventLevel = if (label in MAIN) EventLevel.INFO else EventLevel.DETAIL
 
-    /** A labelled span's text; [LiveSpan.label] must not be null. */
-    fun message(span: LiveSpan): String {
+    /** A labelled span's text by key (ISSUE-NOV25.22-O152); [LiveSpan.label] must not be null. */
+    fun text(span: LiveSpan): UserText {
         val label = requireNotNull(span.label) { "an unknown span is not an event" }
-        return String.format(
-            Locale.US, "%s%s, %.1f s, score %+.1f; seat %s",
-            PREFIX, labelText(label), (span.endMs - span.startMs) / 1000.0, span.meanLogRatio, LiveSpan.seatText(span.occupiedAfter)
+        return userText(
+            UserTextKey.SEAT_SPAN, labelKey(label), String.format(Locale.US, "%.1f", (span.endMs - span.startMs) / 1000.0),
+            String.format(Locale.US, "%+.1f", span.meanLogRatio), seatKey(span.occupiedAfter)
         )
     }
 
     fun labelText(label: MotionLabel): String = label.name.lowercase(Locale.US).replace('_', ' ')
+
+    /** The label as a text by key; its English is [labelText]. */
+    fun labelKey(label: MotionLabel): UserTextKey = when (label) {
+        MotionLabel.SIT -> UserTextKey.LABEL_SIT
+        MotionLabel.STAND_UP -> UserTextKey.LABEL_STAND_UP
+        MotionLabel.SHIFT -> UserTextKey.LABEL_SHIFT
+        MotionLabel.STILL_SEATED -> UserTextKey.LABEL_STILL_SEATED
+        MotionLabel.EMPTY -> UserTextKey.LABEL_EMPTY
+        MotionLabel.KNOCK -> UserTextKey.LABEL_KNOCK
+        MotionLabel.PHONE_HANDLED -> UserTextKey.LABEL_PHONE_HANDLED
+        MotionLabel.OBJECT_ON -> UserTextKey.LABEL_OBJECT_ON
+        MotionLabel.OBJECT_OFF -> UserTextKey.LABEL_OBJECT_OFF
+        MotionLabel.SEATED_MOVE -> UserTextKey.LABEL_SEATED_MOVE
+        MotionLabel.CHAIR_MOVED -> UserTextKey.LABEL_CHAIR_MOVED
+    }
+
+    /** The seat's state as a text by key; its English is [LiveSpan.seatText]. */
+    fun seatKey(occupied: Boolean?): UserTextKey = when (occupied) {
+        true -> UserTextKey.SEAT_STATE_OCCUPIED
+        false -> UserTextKey.SEAT_STATE_EMPTY
+        null -> UserTextKey.SEAT_STATE_UNKNOWN
+    }
+
+    /** `; seat set <state>` after a taught or judged example that set the decoder's state, empty otherwise. */
+    fun seatSetSuffix(seatSet: Boolean?): UserTextArg =
+        seatSet?.let { UserTextArg.of(userText(UserTextKey.SUFFIX_SEAT_SET, seatKey(it))) } ?: UserTextArg.of("")
 }
 
 /**

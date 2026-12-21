@@ -236,13 +236,13 @@ class SeatTeachTest {
     @Test
     fun `the answer says what was found`() {
         val found = TaughtExample(1L, SIT, 10_000L, 9_600L, 11_700L, true, KNOCK, emptyList())
-        assertEquals("Taught: sit, movement 2.1 s, starting 0.4 s before the tap; decoder: knock; seat set occupied", SeatTeachEvent.message(found, true))
-        assertEquals("Taught: sit, movement 2.1 s, starting 0.4 s before the tap; decoder: nothing", SeatTeachEvent.message(found.copy(decoderLabel = null), null))
+        assertEquals("Taught: sit, movement 2.1 s, starting 0.4 s before the tap; decoder: knock; seat set occupied", SeatTeachEvent.text(found, true).english())
+        assertEquals("Taught: sit, movement 2.1 s, starting 0.4 s before the tap; decoder: nothing", SeatTeachEvent.text(found.copy(decoderLabel = null), null).english())
         val missed = TaughtExample(1L, MotionLabel.STAND_UP, 10_000L, 10_000L, 10_000L, false, null, emptyList())
-        assertEquals("Taught: stand up, no movement within 5 s of the tap; seat set empty", SeatTeachEvent.message(missed, false))
+        assertEquals("Taught: stand up, no movement within 5 s of the tap; seat set empty", SeatTeachEvent.text(missed, false).english())
         val quiet = TaughtExample(1L, EMPTY, 10_000L, 2_000L, 10_000L, true, null, emptyList())
-        assertEquals("Taught: empty, 8.0 s quiet before the tap; decoder: nothing", SeatTeachEvent.message(quiet, null))
-        assertEquals("Taught: empty, not quiet before the tap", SeatTeachEvent.message(quiet.copy(found = false), null))
+        assertEquals("Taught: empty, 8.0 s quiet before the tap; decoder: nothing", SeatTeachEvent.text(quiet, null).english())
+        assertEquals("Taught: empty, not quiet before the tap", SeatTeachEvent.text(quiet.copy(found = false), null).english())
     }
 
     @Test

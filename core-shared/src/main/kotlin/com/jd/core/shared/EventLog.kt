@@ -222,6 +222,10 @@ fun eventLogText(events: List<EventEntry>): String {
 interface EventRecorder {
     /** Adds an event, dated [atMs] if given, else now; returns its id. */
     fun record(level: EventLevel, message: String, kind: String? = null, atMs: Long? = null): String
+
+    /** As [record], the message being [text]'s English; a log that keeps [text] shows it in each phone's language. */
+    fun record(level: EventLevel, text: UserText, kind: String? = null, atMs: Long? = null): String =
+        record(level, text.english() ?: text.key, kind, atMs)
 }
 
 /**
@@ -259,7 +263,7 @@ class EventLog(
     override fun record(level: EventLevel, message: String, kind: String?, atMs: Long?): String = recordOwn(level, message, null, kind, atMs)
 
     /** As [record], the message being [text]'s English; [text] is kept, so a phone shows it in its own language. */
-    fun record(level: EventLevel, text: UserText, kind: String? = null, atMs: Long? = null): String =
+    override fun record(level: EventLevel, text: UserText, kind: String?, atMs: Long?): String =
         recordOwn(level, text.english() ?: text.key, text, kind, atMs)
 
     private fun recordOwn(level: EventLevel, message: String, text: UserText?, kind: String?, atMs: Long?): String {

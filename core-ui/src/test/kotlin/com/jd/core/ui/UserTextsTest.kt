@@ -3,6 +3,10 @@ package com.jd.core.ui
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
+import com.jd.core.shared.MotionLabel
+import com.jd.core.shared.SeatSpanEvent
+import com.jd.core.shared.SeatTeachEvent
+import com.jd.core.shared.TaughtExample
 import com.jd.core.shared.UserText
 import com.jd.core.shared.UserTextArg
 import com.jd.core.shared.UserTextKey
@@ -32,6 +36,21 @@ class UserTextsTest {
         assertEquals("Settings imported: tracker none, 2 home points, 30 trail points", imported.shown(texts))
         val failed = userText(UserTextKey.IMPORT_FAILED, userText(UserTextKey.FILE_NOT_THIS_FORMAT, "GPS Monitor settings"))
         assertEquals("Import failed: Not a GPS Monitor settings file", failed.shown(texts))
+    }
+
+    @Test
+    fun theSensorsSeatAnswersShowFromStringsXml() {
+        val taught = TaughtExample(1L, MotionLabel.SIT, 1_400L, 1_000L, 3_100L, true, MotionLabel.KNOCK, emptyList())
+        val withSuffixes = SeatTeachEvent.text(taught, true)
+        assertEquals("Taught: sit, movement 2.1 s, starting 0.4 s before the tap; decoder: knock; seat set occupied", withSuffixes.shown(texts))
+        val missed = SeatTeachEvent.text(taught.copy(found = false), null)
+        assertEquals(missed.english(), missed.shown(texts))
+        val rejected = userText(
+            UserTextKey.TAUGHT_AGREEMENT_MISSED, 1, 3,
+            UserTextArg.list(listOf(UserTextArg.of(UserTextKey.LABEL_SIT), UserTextArg.of(UserTextKey.LABEL_STAND_UP)))
+        )
+        assertEquals("taught examples decoded as taught 1/3 (not: sit, stand up)", rejected.shown(texts))
+        for (label in MotionLabel.entries) assertEquals(SeatSpanEvent.labelText(label), UserText(SeatSpanEvent.labelKey(label)).shown(texts))
     }
 
     @Test

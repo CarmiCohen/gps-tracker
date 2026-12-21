@@ -62,9 +62,9 @@ class SensorSeat(
         SeatModelCommands(
             history, lock,
             load = { loadModel(decoder?.occupied).takeUnless { it.startsWith(LOADED) } },
-            answer = { message ->
-                SystemLogger.i("SeatRetrain", message)
-                events.record(EventLevel.INFO, message, SeatRetraining.KIND)
+            answer = { text ->
+                SystemLogger.i("SeatRetrain", text.english().orEmpty())
+                events.record(EventLevel.INFO, text, SeatRetraining.KIND)
             }
         )
     }
@@ -72,7 +72,7 @@ class SensorSeat(
     private val spans by lazy { SeatSpanStore(File(dir, SeatSpanStore.FILE_NAME)) }
     // A Monitor's verdict on a span event becomes an example; a removal deletes a taught or judged one.
     private val verdicts by lazy {
-        SeatVerdictHandler(spans, teachStore, record = { message, kind -> events.record(EventLevel.INFO, message, kind) })
+        SeatVerdictHandler(spans, teachStore, record = { text, kind -> events.record(EventLevel.INFO, text, kind) })
     }
 
     // The sit alarm: the seat decoder's while it knows the seat, the fixed rules' otherwise.
@@ -132,8 +132,8 @@ class SensorSeat(
         "seat" -> setSeat(seat)
         "unload" -> unload()
         SeatRetraining.RETRAIN -> { retrain(); "retraining; the answer comes as a Retrain event (logcat -s REV_SeatRetrain)" }
-        SeatRetraining.UNDO -> commands.undo()
-        SeatRetraining.CLEAR -> clearExamples()
+        SeatRetraining.UNDO -> commands.undo().english()
+        SeatRetraining.CLEAR -> clearExamples().english()
         else -> null
     }
 
@@ -159,7 +159,7 @@ class SensorSeat(
     fun onVerdictRequest(request: SeatVerdictRequest) {
         scope.launch(io) {
             try {
-                SystemLogger.i("SeatVerdict", verdicts.handle(request, decoder))
+                SystemLogger.i("SeatVerdict", verdicts.handle(request, decoder).english().orEmpty())
                 refreshSeatedRest()
             } catch (e: Exception) {
                 SystemLogger.e("SeatVerdict", "verdict on ${request.eventId} failed: ${e.message}")
@@ -231,7 +231,7 @@ class SensorSeat(
     private fun reportSpan(span: LiveSpan) {
         val label = span.label ?: return
         val wallStartMs = span.startMs + wallMs() - elapsedMs()
-        val id = events.record(SeatSpanEvent.level(label), SeatSpanEvent.message(span), seatSpanKind(label), atMs = wallStartMs)
+        val id = events.record(SeatSpanEvent.level(label), SeatSpanEvent.text(span), seatSpanKind(label), atMs = wallStartMs)
         spans.add(StoredSeatSpan(id, wallStartMs, label, span.startMs, span.endMs, span.meanLogRatio, span.occupiedAfter, span.rows, span.decoderRun))
         teacher.onSpan(label, span.startMs, span.endMs)
         graph.onSpan(label, wallStartMs)
@@ -245,9 +245,9 @@ class SensorSeat(
         scope.launch(io) {
             val seatSet = decoder?.teach(example.label, example.endMs)
             val tapWallMs = example.tapMs + wallMs() - elapsedMs()
-            val message = SeatTeachEvent.message(example, seatSet)
-            SystemLogger.i("SeatTeach", message)
-            val id = events.record(EventLevel.INFO, message, SeatTeach.kind(example.label), atMs = tapWallMs)
+            val text = SeatTeachEvent.text(example, seatSet)
+            SystemLogger.i("SeatTeach", text.english().orEmpty())
+            val id = events.record(EventLevel.INFO, text, SeatTeach.kind(example.label), atMs = tapWallMs)
             SeatVerdict.reportPruned(teachStore.add(id, tapWallMs, example), { text, kind -> events.record(EventLevel.INFO, text, kind) })
             refreshSeatedRest()
         }
@@ -260,7 +260,7 @@ class SensorSeat(
     private fun onPositionChange(change: PositionWatch.Change, limitDegrees: Double) {
         SystemLogger.w("SeatLive", change.describe(limitDegrees))
         if (decoder?.follow(change) != true) return
-        if (change.moved) events.record(EventLevel.WARNING, "$PHONE_MOVED_EVENT; put it back or record the seat again")
+        if (change.moved) events.record(EventLevel.WARNING, PHONE_MOVED_EVENT)
         else events.record(EventLevel.INFO, PHONE_BACK_EVENT)
     }
 
@@ -302,10 +302,10 @@ class SensorSeat(
      * Deletes every taught and judged example (ISSUE-DEC9.6-O221), answered as an event the Monitors read as the end of
      * each earlier example. Reads and writes files: not on the main thread.
      */
-    private fun clearExamples(): String {
+    private fun clearExamples(): UserText {
         val message = SeatVerdict.clearedMessage(teachStore.clear())
         events.record(EventLevel.INFO, message, SeatVerdict.CLEARED_KIND)
-        SystemLogger.i("SeatTeach", message)
+        SystemLogger.i("SeatTeach", message.english().orEmpty())
         refreshSeatedRest()
         return message
     }
@@ -358,7 +358,7 @@ class SensorSeat(
         const val LOADED = "model loaded"
         const val SEAT_WORD_ERROR = "error: seat must be empty, occupied or unknown"
         /** Events on the Monitors' list when the phone leaves, or returns to, the position the seat was recorded in. */
-        const val PHONE_MOVED_EVENT = "Sit learning: phone moved from where the seat was recorded, seat decoding paused"
-        const val PHONE_BACK_EVENT = "Sit learning: phone back where the seat was recorded, seat decoding resumed"
+        val PHONE_MOVED_EVENT: UserText = userText(UserTextKey.SEAT_PHONE_MOVED)
+        val PHONE_BACK_EVENT: UserText = userText(UserTextKey.SEAT_PHONE_BACK)
     }
 }

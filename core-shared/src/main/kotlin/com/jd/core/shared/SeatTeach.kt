@@ -48,8 +48,7 @@ object SeatTeach {
      * on it) cannot keep an intruder's sit from alarming for long. Two recording sessions fit.
      */
     const val MAX_HOLD_MS = 30 * 60_000L
-    const val HOLD_CAPPED_EVENT =
-        "Seat teaching: sit and vibration alerts held for ${MAX_HOLD_MS / 60_000} min, now sent again; close and reopen the teach page to hold them again"
+    val HOLD_CAPPED_EVENT: UserText = userText(UserTextKey.TEACH_HOLD_CAPPED, MAX_HOLD_MS / 60_000)
 
     const val KIND_PREFIX = "SEAT_TEACH:"
 
@@ -300,34 +299,30 @@ class SeatTeacher(
     }
 }
 
-/** A taught example's answer to the Monitor (ISSUE-DEC1.6-O188), an INFO event. */
+/** A taught example's answer to the Monitor (ISSUE-DEC1.6-O188), an INFO event by key (ISSUE-NOV25.22-O152). */
 object SeatTeachEvent {
-    const val PREFIX = "Taught: "
-
     /** [seatSet]: the decoder's state the tap set, null when unchanged. */
-    fun message(example: TaughtExample, seatSet: Boolean?): String {
-        val label = SeatSpanEvent.labelText(example.label)
+    fun text(example: TaughtExample, seatSet: Boolean?): UserText {
+        val lengthS = seconds(example.endMs - example.startMs)
         val body = when {
-            example.label in SeatTeach.QUIET && example.found ->
-                String.format(Locale.US, "%.1f s quiet before the tap", (example.endMs - example.startMs) / 1000.0)
-            example.label in SeatTeach.QUIET -> "not quiet before the tap"
+            example.label in SeatTeach.QUIET && example.found -> userText(UserTextKey.TAUGHT_QUIET, lengthS)
+            example.label in SeatTeach.QUIET -> userText(UserTextKey.TAUGHT_NOT_QUIET)
             example.found -> {
-                val offsetS = (example.startMs - example.tapMs) / 1000.0
-                String.format(
-                    Locale.US, "movement %.1f s, starting %.1f s %s the tap",
-                    (example.endMs - example.startMs) / 1000.0, abs(offsetS), if (offsetS < 0) "before" else "after"
-                )
+                val offsetMs = example.startMs - example.tapMs
+                val key = if (offsetMs < 0) UserTextKey.TAUGHT_MOVEMENT_BEFORE else UserTextKey.TAUGHT_MOVEMENT_AFTER
+                userText(key, lengthS, seconds(abs(offsetMs)))
             }
-            else -> "no movement within ${SeatTeach.SNAP_MS / 1000} s of the tap"
+            else -> userText(UserTextKey.TAUGHT_NO_MOVEMENT, SeatTeach.SNAP_MS / 1000)
         }
         val decoder = when {
-            !example.found -> ""
-            example.decoderLabel == null -> "; decoder: nothing"
-            else -> "; decoder: ${SeatSpanEvent.labelText(example.decoderLabel)}"
+            !example.found -> UserTextArg.of("")
+            example.decoderLabel == null -> UserTextArg.of(UserTextKey.SUFFIX_DECODER_NOTHING)
+            else -> UserTextArg.of(userText(UserTextKey.SUFFIX_DECODER, SeatSpanEvent.labelKey(example.decoderLabel)))
         }
-        val seat = seatSet?.let { "; seat set ${LiveSpan.seatText(it)}" }.orEmpty()
-        return "$PREFIX$label, $body$decoder$seat"
+        return userText(UserTextKey.TAUGHT, SeatSpanEvent.labelKey(example.label), body, decoder, SeatSpanEvent.seatSetSuffix(seatSet))
     }
+
+    private fun seconds(ms: Long): String = String.format(Locale.US, "%.1f", ms / 1000.0)
 }
 
 /** An example [SeatTeachStore] dropped to make room: its answer event's id, wall time and label (null: unknown here). */

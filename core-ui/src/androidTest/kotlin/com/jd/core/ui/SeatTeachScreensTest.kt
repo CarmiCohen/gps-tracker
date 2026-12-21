@@ -179,7 +179,7 @@ class SeatTeachScreensTest {
     fun anExampleDatedBeforeAClearingShowsAsCleared() {
         val nowMs = System.currentTimeMillis()
         val taught = event("t1", nowMs, "Taught: sit", SeatTeach.kind(MotionLabel.SIT))
-        val cleared = event("c1", nowMs + 1_000L, SeatVerdict.clearedMessage(1), SeatVerdict.CLEARED_KIND)
+        val cleared = event("c1", nowMs + 1_000L, SeatVerdict.clearedMessage(1).english()!!, SeatVerdict.CLEARED_KIND)
         composeRule.setContent { RevolutionTheme { SeatEventActions(taught, SeatFeedback(listOf(taught, cleared)), verdict) } }
         composeRule.onNodeWithText("Example cleared with all the others").assertExists()
         composeRule.onNodeWithText("Remove this example").assertDoesNotExist()

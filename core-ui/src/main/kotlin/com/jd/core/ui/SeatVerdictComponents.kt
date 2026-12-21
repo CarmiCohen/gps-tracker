@@ -12,6 +12,7 @@ import com.jd.core.shared.MotionLabel
 import com.jd.core.shared.SeatFeedback
 import com.jd.core.shared.SeatSpanEvent
 import com.jd.core.shared.SeatVerdictRequest
+import com.jd.core.shared.UserText
 import com.jd.core.shared.isSeatExample
 import com.jd.core.shared.seatSpanLabel
 
@@ -38,6 +39,7 @@ private fun SpanVerdict(event: EventEntry, label: MotionLabel, feedback: SeatFee
     val notSent = stringResource(R.string.teach_not_sent)
     var state by remember(event.id) { mutableStateOf<String?>(null) }
     var choosing by remember(event.id) { mutableStateOf(false) }
+    val texts = rememberTexts()
     val send: (MotionLabel) -> Unit = { right ->
         choosing = false
         state = context.getString(R.string.teach_sending)
@@ -53,13 +55,13 @@ private fun SpanVerdict(event: EventEntry, label: MotionLabel, feedback: SeatFee
                 OutlinedButton(onClick = { choosing = true }) { Text(stringResource(R.string.verdict_wrong), color = BrandGold) }
                 DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
                     MotionLabel.entries.filter { it != label }.forEach { right ->
-                        DropdownMenuItem(text = { Text(SeatSpanEvent.labelText(right)) }, onClick = { send(right) })
+                        DropdownMenuItem(text = { Text(UserText(SeatSpanEvent.labelKey(right)).display(texts)) }, onClick = { send(right) })
                     }
                 }
             }
         }
         state?.let { Text(it, color = if (it == notSent) StatusRed else Slate500, fontSize = 12.sp) }
-        feedback.verdictOn(event.id)?.let { Text(stringResource(R.string.verdict_sensor_answer, it.message), color = StatusGreen, fontSize = 12.sp) }
+        feedback.verdictOn(event.id)?.let { Text(stringResource(R.string.verdict_sensor_answer, it.shownText(texts)), color = StatusGreen, fontSize = 12.sp) }
     }
 }
 

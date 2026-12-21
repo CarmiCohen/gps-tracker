@@ -28,8 +28,8 @@ class SeatVerdictTest {
     private val spans = SeatSpanStore(File(directory, SeatSpanStore.FILE_NAME), clock = { 100_000L })
     private val examples = SeatTeachStore(File(directory, SeatTeachStore.FILE_NAME))
     private val answers = ArrayList<Pair<String, String>>()
-    private val handler = SeatVerdictHandler(spans, examples, record = { message, kind ->
-        answers += message to kind
+    private val handler = SeatVerdictHandler(spans, examples, record = { text, kind ->
+        answers += text.english()!! to kind
         "A${answers.size}"
     }, clockText = { "t$it" })
 
@@ -78,7 +78,7 @@ class SeatVerdictTest {
     @Test
     fun `a corrected span is kept as an example of the right label with its rows`() {
         spans.add(span("S1", SIT, true, wallMs = 90_000L))
-        val message = handler.handle(SeatVerdictRequest.judge("S1", KNOCK), decoder = null)
+        val message = handler.answer(SeatVerdictRequest.judge("S1", KNOCK), decoder = null)
         assertEquals("Corrected: sit at t90000 to knock; an example for the next retrain", message)
         assertEquals(listOf(message to SeatVerdict.kind(KNOCK, "S1")), answers)
         val (id, wallMs, example) = examples.all().single()
@@ -95,7 +95,7 @@ class SeatVerdictTest {
     @Test
     fun `a confirmed span is an example of its own label`() {
         spans.add(span("S1", STAND_UP, false, wallMs = 90_000L))
-        assertEquals("Confirmed: stand up at t90000; an example for the next retrain", handler.handle(SeatVerdictRequest.judge("S1", STAND_UP), null))
+        assertEquals("Confirmed: stand up at t90000; an example for the next retrain", handler.answer(SeatVerdictRequest.judge("S1", STAND_UP), null))
         assertEquals(STAND_UP, examples.all().single().third.label)
     }
 
@@ -103,18 +103,18 @@ class SeatVerdictTest {
     fun `a second verdict on the same span replaces the first example`() {
         spans.add(span("S1", SIT, true))
         spans.add(span("S2", KNOCK, false))
-        handler.handle(SeatVerdictRequest.judge("S1", KNOCK), null)
-        handler.handle(SeatVerdictRequest.judge("S2", KNOCK), null)
-        handler.handle(SeatVerdictRequest.judge("S1", OBJECT_ON), null)
+        handler.answer(SeatVerdictRequest.judge("S1", KNOCK), null)
+        handler.answer(SeatVerdictRequest.judge("S2", KNOCK), null)
+        handler.answer(SeatVerdictRequest.judge("S1", OBJECT_ON), null)
         assertEquals(listOf("A2" to KNOCK, "A3" to OBJECT_ON), examples.all().map { it.first to it.third.label })
         assertEquals(listOf("A2", "A3"), SeatTeachStore(File(directory, SeatTeachStore.FILE_NAME)).all().map { it.first })
     }
 
     @Test
     fun `a span no longer kept or an unknown label is answered as not used and keeps nothing`() {
-        assertEquals(SeatVerdict.NOT_KEPT, handler.handle(SeatVerdictRequest.judge("S9", KNOCK), null))
+        assertEquals(SeatVerdict.NOT_KEPT.english(), handler.answer(SeatVerdictRequest.judge("S9", KNOCK), null))
         spans.add(span("S1", SIT, true))
-        assertTrue(handler.handle(SeatVerdictRequest("S1", "WAVE"), null).startsWith("Verdict not used"))
+        assertTrue(handler.answer(SeatVerdictRequest("S1", "WAVE"), null).startsWith("Verdict not used"))
         assertEquals(listOf(SeatVerdict.kind(null, "S9"), SeatVerdict.kind(null, "S1")), answers.map { it.second })
         assertTrue(examples.all().isEmpty())
     }
@@ -123,11 +123,11 @@ class SeatVerdictTest {
     fun `a taught or judged example is removed once`() {
         examples.add("T1", 80_000L, taught(SIT))
         spans.add(span("S1", SIT, true))
-        handler.handle(SeatVerdictRequest.judge("S1", KNOCK), null)
-        assertEquals("Example removed: sit at t80000; the next retrain leaves it out", handler.handle(SeatVerdictRequest.remove("T1"), null))
+        handler.answer(SeatVerdictRequest.judge("S1", KNOCK), null)
+        assertEquals("Example removed: sit at t80000; the next retrain leaves it out", handler.answer(SeatVerdictRequest.remove("T1"), null))
         assertEquals(listOf("A1"), examples.all().map { it.first })
-        assertEquals(SeatVerdict.NOTHING_REMOVED, handler.handle(SeatVerdictRequest.remove("T1"), null))
-        handler.handle(SeatVerdictRequest.remove("A1"), null)
+        assertEquals(SeatVerdict.NOTHING_REMOVED.english(), handler.answer(SeatVerdictRequest.remove("T1"), null))
+        handler.answer(SeatVerdictRequest.remove("A1"), null)
         assertTrue(examples.all().isEmpty())
         assertEquals(listOf("SEAT_REMOVED:T1", "SEAT_REMOVED:T1", "SEAT_REMOVED:A1"), answers.drop(1).map { it.second })
     }
@@ -137,11 +137,11 @@ class SeatVerdictTest {
     fun `the newest correction puts the live seat state right`() {
         val decoder = LiveSeatDecoder(hardModel, startOccupied = true)
         spans.add(span("S1", SIT, true, wallMs = 90_000L, run = decoder.run))
-        val message = handler.handle(SeatVerdictRequest.judge("S1", KNOCK), decoder)
+        val message = handler.answer(SeatVerdictRequest.judge("S1", KNOCK), decoder)
         assertTrue(message, message.endsWith("; seat set empty"))
         assertEquals(false, decoder.occupied)
         // Confirming it again changes nothing more.
-        assertFalse(handler.handle(SeatVerdictRequest.judge("S1", KNOCK), decoder).contains("seat set"))
+        assertFalse(handler.answer(SeatVerdictRequest.judge("S1", KNOCK), decoder).contains("seat set"))
     }
 
     @Test
@@ -150,11 +150,11 @@ class SeatVerdictTest {
         spans.add(span("S1", SIT, true, wallMs = 80_000L, run = decoder.run))
         spans.add(span("S2", STAND_UP, false, wallMs = 85_000L, run = decoder.run))
         spans.add(span("S3", SIT, true, wallMs = 90_000L, run = decoder.run))
-        assertFalse(handler.handle(SeatVerdictRequest.judge("S1", KNOCK), decoder).contains("seat set"))
+        assertFalse(handler.answer(SeatVerdictRequest.judge("S1", KNOCK), decoder).contains("seat set"))
         assertEquals(true, decoder.occupied)
         // A Sensor restart (a new decoder, its state unknown): the span is not this run's, the seat may have changed since.
         val restarted = LiveSeatDecoder(hardModel, startOccupied = null)
-        assertFalse(handler.handle(SeatVerdictRequest.judge("S3", KNOCK), restarted).contains("seat set"))
+        assertFalse(handler.answer(SeatVerdictRequest.judge("S3", KNOCK), restarted).contains("seat set"))
         assertNull(restarted.occupied)
     }
 
@@ -163,7 +163,7 @@ class SeatVerdictTest {
     fun `an unknown state held since before the span is corrected`() {
         val unknown = LiveSeatDecoder(hardModel, startOccupied = null)
         spans.add(span("S1", KNOCK, null, wallMs = 90_000L, run = unknown.run))
-        assertTrue(handler.handle(SeatVerdictRequest.judge("S1", SIT), unknown).endsWith("; seat set occupied"))
+        assertTrue(handler.answer(SeatVerdictRequest.judge("S1", SIT), unknown).endsWith("; seat set occupied"))
         assertEquals(true, unknown.occupied)
     }
 
@@ -255,15 +255,15 @@ class SeatVerdictTest {
     fun `an example dropped by the full store is answered as removed`() {
         val oneLine = File(directory, "one.jsonl").also { SeatTeachStore(it).add("T0", 1L, taught(SIT)) }.length()
         val small = SeatTeachStore(File(directory, "small.jsonl"), maxBytes = oneLine * 5 / 2)
-        val smallHandler = SeatVerdictHandler(spans, small, record = { message, kind ->
-            answers += message to kind
+        val smallHandler = SeatVerdictHandler(spans, small, record = { text, kind ->
+            answers += text.english()!! to kind
             "A${answers.size}"
         }, clockText = { "t$it" })
         assertTrue(small.add("T1", 80_000L, taught(SIT)).isEmpty())
         spans.add(span("S1", SIT, true))
         spans.add(span("S2", KNOCK, false))
-        smallHandler.handle(SeatVerdictRequest.judge("S1", KNOCK), null)
-        smallHandler.handle(SeatVerdictRequest.judge("S2", KNOCK), null)
+        smallHandler.answer(SeatVerdictRequest.judge("S1", KNOCK), null)
+        smallHandler.answer(SeatVerdictRequest.judge("S2", KNOCK), null)
         assertEquals(listOf("A1", "A2"), small.all().map { it.first })
         assertEquals("Example dropped: sit at t80000; the oldest go when the store is full" to SeatVerdict.removedKind("T1"), answers.last())
         val taughtAnswer = answer(SeatTeach.kind(SIT), id = "T1")
@@ -290,6 +290,10 @@ class SeatVerdictTest {
 
     private fun answer(kind: String?, id: String = "E", atMs: Long = 1L) =
         EventEntry(id, atMs, EventSource.SENSOR, EventLevel.INFO, "m", kind = kind)
+
+    /** The handler's answer in English. */
+    private fun SeatVerdictHandler.answer(request: SeatVerdictRequest, decoder: LiveSeatDecoder?): String =
+        handle(request, decoder).english()!!
 
     /** Rows fed one by one with a step each second, then 10 s of the take's calm so its end settles. */
     private fun stream(decoder: LiveSeatDecoder, samples: List<FeatureSample>): List<LiveSpan> {

@@ -183,4 +183,57 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.FULL_REINITIALIZATION -> R.string.text_full_reinitialization
     UserTextKey.PAIRED_WITH -> R.string.text_paired_with
     UserTextKey.UNPAIRED_FROM -> R.string.text_unpaired_from
+    UserTextKey.LABEL_SIT -> R.string.text_label_sit
+    UserTextKey.LABEL_STAND_UP -> R.string.text_label_stand_up
+    UserTextKey.LABEL_SHIFT -> R.string.text_label_shift
+    UserTextKey.LABEL_STILL_SEATED -> R.string.text_label_still_seated
+    UserTextKey.LABEL_EMPTY -> R.string.text_label_empty
+    UserTextKey.LABEL_KNOCK -> R.string.text_label_knock
+    UserTextKey.LABEL_PHONE_HANDLED -> R.string.text_label_phone_handled
+    UserTextKey.LABEL_OBJECT_ON -> R.string.text_label_object_on
+    UserTextKey.LABEL_OBJECT_OFF -> R.string.text_label_object_off
+    UserTextKey.LABEL_SEATED_MOVE -> R.string.text_label_seated_move
+    UserTextKey.LABEL_CHAIR_MOVED -> R.string.text_label_chair_moved
+    UserTextKey.SEAT_STATE_OCCUPIED -> R.string.text_seat_state_occupied
+    UserTextKey.SEAT_STATE_EMPTY -> R.string.text_seat_state_empty
+    UserTextKey.SEAT_STATE_UNKNOWN -> R.string.text_seat_state_unknown
+    UserTextKey.SEAT_SPAN -> R.string.text_seat_span
+    UserTextKey.SUFFIX_DECODER -> R.string.text_suffix_decoder
+    UserTextKey.SUFFIX_DECODER_NOTHING -> R.string.text_suffix_decoder_nothing
+    UserTextKey.SUFFIX_SEAT_SET -> R.string.text_suffix_seat_set
+    UserTextKey.TAUGHT -> R.string.text_taught
+    UserTextKey.TAUGHT_QUIET -> R.string.text_taught_quiet
+    UserTextKey.TAUGHT_NOT_QUIET -> R.string.text_taught_not_quiet
+    UserTextKey.TAUGHT_MOVEMENT_BEFORE -> R.string.text_taught_movement_before
+    UserTextKey.TAUGHT_MOVEMENT_AFTER -> R.string.text_taught_movement_after
+    UserTextKey.TAUGHT_NO_MOVEMENT -> R.string.text_taught_no_movement
+    UserTextKey.VERDICT_CONFIRMED -> R.string.text_verdict_confirmed
+    UserTextKey.VERDICT_CORRECTED -> R.string.text_verdict_corrected
+    UserTextKey.VERDICT_LABEL_UNKNOWN -> R.string.text_verdict_label_unknown
+    UserTextKey.VERDICT_NOT_KEPT -> R.string.text_verdict_not_kept
+    UserTextKey.NOTHING_REMOVED -> R.string.text_nothing_removed
+    UserTextKey.EXAMPLES_CLEARED -> R.string.text_examples_cleared
+    UserTextKey.EXAMPLE_REMOVED -> R.string.text_example_removed
+    UserTextKey.EXAMPLE_DROPPED -> R.string.text_example_dropped
+    UserTextKey.AN_EXAMPLE -> R.string.text_an_example
+    UserTextKey.RETRAIN_NO_TAKES -> R.string.text_retrain_no_takes
+    UserTextKey.RETRAIN_NO_TAUGHT -> R.string.text_retrain_no_taught
+    UserTextKey.SEAT_CHANGES_RIGHT -> R.string.text_seat_changes_right
+    UserTextKey.RETRAIN_RIGHT_BEFORE -> R.string.text_retrain_right_before
+    UserTextKey.RETRAIN_NO_MODEL_BEFORE -> R.string.text_retrain_no_model_before
+    UserTextKey.TAUGHT_AGREEMENT -> R.string.text_taught_agreement
+    UserTextKey.TAUGHT_AGREEMENT_MISSED -> R.string.text_taught_agreement_missed
+    UserTextKey.RETRAIN_REJECTED -> R.string.text_retrain_rejected
+    UserTextKey.RETRAINED_ONE -> R.string.text_retrained_one
+    UserTextKey.RETRAINED -> R.string.text_retrained
+    UserTextKey.RETRAINED_UNDO -> R.string.text_retrained_undo
+    UserTextKey.RETRAIN_FAILED_KEPT -> R.string.text_retrain_failed_kept
+    UserTextKey.RETRAIN_FAILED -> R.string.text_retrain_failed
+    UserTextKey.RETRAIN_BUSY -> R.string.text_retrain_busy
+    UserTextKey.UNDO_NO_PREVIOUS -> R.string.text_undo_no_previous
+    UserTextKey.RETRAIN_UNDONE -> R.string.text_retrain_undone
+    UserTextKey.UNDO_FAILED -> R.string.text_undo_failed
+    UserTextKey.TEACH_HOLD_CAPPED -> R.string.text_teach_hold_capped
+    UserTextKey.SEAT_PHONE_MOVED -> R.string.text_seat_phone_moved
+    UserTextKey.SEAT_PHONE_BACK -> R.string.text_seat_phone_back
 }
