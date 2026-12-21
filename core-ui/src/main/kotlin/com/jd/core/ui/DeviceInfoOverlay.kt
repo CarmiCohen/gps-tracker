@@ -40,18 +40,19 @@ fun DeviceInfoOverlay(title: String, state: InfoScreenState, onClose: () -> Unit
         onDispose { if (showSatellites) currentOnShown(false) }
     }
     if (showSatellites) SatelliteListDialog(state.satellites, state.isSatelliteListPending, onClose = { showSatellites = false })
+    val texts = rememberTexts()
 
     // English labels and numbers: a right-to-left phone language must not mirror them.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Surface(modifier = Modifier.fillMaxSize(), color = Slate900, contentColor = Color.White) {
             Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
                 OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp)
-                state.note?.let { Text(it, color = BrandGold, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp)) }
+                state.noteText?.let { Text(it.display(texts), color = BrandGold, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp)) }
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     state.sections.forEach { section ->
-                        item(key = "title:${section.title}") { SectionTitle(section) }
+                        item(key = "title:${section.title}") { SectionTitle(section, texts) }
                         items(section.lines, key = { "${section.title}:${it.label}" }) { line ->
-                            InfoLineRow(line, isStale = section.isStale, onOpenSatellites = { showSatellites = true })
+                            InfoLineRow(line, isStale = section.isStale, texts = texts, onOpenSatellites = { showSatellites = true })
                         }
                     }
                 }
@@ -61,9 +62,10 @@ fun DeviceInfoOverlay(title: String, state: InfoScreenState, onClose: () -> Unit
 }
 
 @Composable
-private fun SectionTitle(section: InfoSection) {
+private fun SectionTitle(section: InfoSection, texts: Texts) {
+    val title = section.titleText.display(texts)
     Text(
-        if (section.isStale) androidx.compose.ui.res.stringResource(R.string.info_section_old, section.title) else section.title,
+        if (section.isStale) androidx.compose.ui.res.stringResource(R.string.info_section_old, title) else title,
         color = if (section.isStale) Slate500 else MonitorPurple,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
@@ -72,7 +74,7 @@ private fun SectionTitle(section: InfoSection) {
 }
 
 @Composable
-private fun InfoLineRow(line: InfoLine, isStale: Boolean, onOpenSatellites: () -> Unit) {
+private fun InfoLineRow(line: InfoLine, isStale: Boolean, texts: Texts, onOpenSatellites: () -> Unit) {
     val opens = line.opensSatellites
     Row(
         modifier = Modifier
@@ -84,9 +86,9 @@ private fun InfoLineRow(line: InfoLine, isStale: Boolean, onOpenSatellites: () -
         verticalAlignment = Alignment.Top
     ) {
         // The short label keeps its own width on one line; the value takes the rest and wraps if needed (ISSUE-NOV25.25-O160).
-        Text(line.label, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 8.dp))
+        Text(line.labelText.display(texts), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 8.dp))
         Text(
-            line.value + if (opens) "  ›" else "",
+            line.valueText.display(texts) + if (opens) "  ›" else "",
             color = if (isStale) Slate500 else toneColor(line.tone),
             fontSize = 12.sp,
             fontWeight = if (line.tone == InfoTone.WARN || line.tone == InfoTone.BAD) FontWeight.Bold else FontWeight.Normal,

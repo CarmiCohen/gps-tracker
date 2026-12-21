@@ -110,7 +110,9 @@ class RelayTrafficTest {
     fun `the Info shows the month and its heaviest kinds, warning from 70 percent`() {
         val month = RelayTrafficMonth(bytes = 3600 * mb, limitBytes = 5 * 1024 * mb, kinds = mapOf("location_relay" to 3000 * mb, "join" to mb))
         val lines = relayTrafficLines(month)
-        assertEquals(InfoLine("Relay traffic this month", "3.5 GB of 5.0 GB (70%)", InfoTone.WARN), lines[0])
+        assertEquals("Relay traffic this month", lines[0].label)
+        assertEquals("3.5 GB of 5.0 GB (70%)", lines[0].value)
+        assertEquals(InfoTone.WARN, lines[0].tone)
         assertEquals("location_relay 2.9 GB, join 1 MB", lines[1].value)
         assertTrue(relayTrafficLines(null).isEmpty())
     }

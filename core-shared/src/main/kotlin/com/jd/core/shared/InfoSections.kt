@@ -1,5 +1,6 @@
 package com.jd.core.shared
 
+import com.jd.core.shared.UserTextKey.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -11,11 +12,22 @@ import kotlin.math.roundToInt
  */
 enum class InfoTone { NORMAL, GOOD, WARN, BAD }
 
-/** One label and value; [opensSatellites] makes the line open the satellite list. */
-data class InfoLine(val label: String, val value: String, val tone: InfoTone = InfoTone.NORMAL, val opensSatellites: Boolean = false)
+/**
+ * One label and value, by key, so the screen shows them in its language (ISSUE-NOV25.22-O152); [label] and [value] are
+ * their English. [opensSatellites] makes the line open the satellite list.
+ */
+data class InfoLine(val labelText: UserText, val valueText: UserText, val tone: InfoTone = InfoTone.NORMAL, val opensSatellites: Boolean = false) {
+    constructor(label: UserTextKey, value: UserText, tone: InfoTone = InfoTone.NORMAL, opensSatellites: Boolean = false) :
+        this(UserText(label), value, tone, opensSatellites)
 
-/** A titled group of lines; [isStale] draws it gray, as its values are old. */
-data class InfoSection(val title: String, val lines: List<InfoLine>, val isStale: Boolean = false)
+    val label: String get() = labelText.message()
+    val value: String get() = valueText.message()
+}
+
+/** A titled group of lines; [isStale] draws it gray, as its values are old. [title] is the English of [titleText]. */
+data class InfoSection(val titleText: UserText, val lines: List<InfoLine>, val isStale: Boolean = false) {
+    val title: String get() = titleText.message()
+}
 
 /**
  * What an Info screen shows: its sections, the satellites its satellite line opens, and a note above them.
@@ -26,36 +38,40 @@ data class InfoScreenState(
     val sections: List<InfoSection> = emptyList(),
     val satellites: List<SatelliteReading> = emptyList(),
     val isSatelliteListPending: Boolean = false,
-    val note: String? = null
-)
+    val noteText: UserText? = null
+) {
+    val note: String? get() = noteText?.message()
+}
 
 /**
- * The Sensor's sections, with ages measured against its own [SensorInfo.capturedAtMs]; the Monitor puts [titlePrefix]
- * before each title, as it also shows its own phone.
+ * The Sensor's sections, with ages measured against its own [SensorInfo.capturedAtMs]; on the Monitor
+ * ([isOnMonitor]) each title names the Sensor, as it also shows its own phone.
  */
-fun sensorInfoSections(info: SensorInfo, isStale: Boolean = false, titlePrefix: String = ""): List<InfoSection> {
+fun sensorInfoSections(info: SensorInfo, isStale: Boolean = false, isOnMonitor: Boolean = false): List<InfoSection> {
     val now = info.capturedAtMs
+    fun section(title: UserTextKey, lines: List<InfoLine>) =
+        InfoSection(if (isOnMonitor) userText(INFO_SENSOR_SECTION, title) else UserText(title), lines, isStale)
     return listOf(
-        InfoSection("${titlePrefix}SERVICE", serviceLines(info, now), isStale),
-        InfoSection("${titlePrefix}CONNECTION", connectionLines(info, now), isStale),
-        InfoSection("${titlePrefix}POSITION", positionLines(info, now), isStale),
-        InfoSection("${titlePrefix}SENSORS", sensorLines(info), isStale),
-        InfoSection("${titlePrefix}PHONE", phoneLines(info.phone) + listOf(InfoLine("Version", info.version), InfoLine("Sensor ID", info.sensorId)), isStale)
+        section(INFO_SERVICE, serviceLines(info, now)),
+        section(INFO_CONNECTION, connectionLines(info, now)),
+        section(INFO_POSITION, positionLines(info, now)),
+        section(INFO_SENSORS, sensorLines(info)),
+        section(INFO_PHONE, phoneLines(info.phone) + listOf(InfoLine(INFO_VERSION, plainText(info.version)), InfoLine(INFO_SENSOR_ID, plainText(info.sensorId))))
     )
 }
 
 private fun serviceLines(info: SensorInfo, now: Long) = listOf(
-    if (info.serviceStartedAtMs > 0L) InfoLine("Running for", durationText(now - info.serviceStartedAtMs), InfoTone.GOOD)
-    else InfoLine("Service", "Stopped", InfoTone.BAD),
-    InfoLine("Motion", info.motion, if (info.isMotionArmed) InfoTone.GOOD else InfoTone.WARN),
-    InfoLine("Microphone", info.microphone, if (info.isMicrophoneFaulty) InfoTone.WARN else InfoTone.NORMAL),
-    InfoLine("Detection settings", "rev ${info.behaviourRevision}")
+    if (info.serviceStartedAtMs > 0L) InfoLine(INFO_RUNNING_FOR, plainText(durationText(now - info.serviceStartedAtMs)), InfoTone.GOOD)
+    else InfoLine(INFO_SERVICE_LABEL, UserText(INFO_STOPPED), InfoTone.BAD),
+    InfoLine(INFO_MOTION, info.motion, if (info.isMotionArmed) InfoTone.GOOD else InfoTone.WARN),
+    InfoLine(INFO_MICROPHONE, info.microphone, if (info.isMicrophoneFaulty) InfoTone.WARN else InfoTone.NORMAL),
+    InfoLine(INFO_DETECTION_SETTINGS, userText(INFO_REVISION, info.behaviourRevision))
 )
 
 private fun connectionLines(info: SensorInfo, now: Long) = linkLines(info.link, now) + listOf(
-    InfoLine("Monitor online", if (info.isMonitorOnline) "Yes" else "No", if (info.isMonitorOnline) InfoTone.GOOD else InfoTone.WARN),
-    InfoLine("Last Monitor ID", info.lastMonitorId ?: NO_VALUE), // ISSUE-NOV22.7-O135
-    InfoLine("Rows held offline", info.queuedRows.toString(), if (info.queuedRows > 0) InfoTone.WARN else InfoTone.NORMAL)
+    InfoLine(INFO_MONITOR_ONLINE, yesNo(info.isMonitorOnline), if (info.isMonitorOnline) InfoTone.GOOD else InfoTone.WARN),
+    InfoLine(INFO_LAST_MONITOR_ID, plainText(info.lastMonitorId ?: NO_VALUE)), // ISSUE-NOV22.7-O135
+    InfoLine(INFO_ROWS_OFFLINE, plainText(info.queuedRows), if (info.queuedRows > 0) InfoTone.WARN else InfoTone.NORMAL)
 ) + relayTrafficLines(info.relayTraffic)
 
 /** The relay traffic this month and its heaviest message kinds (ISSUE-NOV27.1-O166); none before the relay's first report. */
@@ -68,9 +84,10 @@ fun relayTrafficLines(month: RelayTrafficMonth?): List<InfoLine> {
         else -> InfoTone.NORMAL
     }
     return listOfNotNull(
-        InfoLine("Relay traffic this month", "${formatTrafficBytes(month.bytes)} of ${formatTrafficBytes(month.limitBytes)} (${month.percent}%)", tone),
+        InfoLine(INFO_RELAY_TRAFFIC, userText(INFO_TRAFFIC_OF, formatTrafficBytes(month.bytes), formatTrafficBytes(month.limitBytes), month.percent), tone),
         month.heaviestKinds().takeIf { it.isNotEmpty() }?.let { kinds ->
-            InfoLine("Heaviest kinds", kinds.joinToString(", ") { (kind, bytes) -> "$kind ${formatTrafficBytes(bytes)}" })
+            // The kinds are wire names.
+            InfoLine(INFO_HEAVIEST_KINDS, plainText(kinds.joinToString(", ") { (kind, bytes) -> "$kind ${formatTrafficBytes(bytes)}" }))
         }
     )
 }
@@ -84,45 +101,45 @@ fun clockText(ms: Long, now: Long = System.currentTimeMillis()): String {
 
 /** The relay link lines of both apps. */
 fun linkLines(link: LinkStats, now: Long): List<InfoLine> = listOfNotNull(
-    InfoLine("Relay", if (link.isConnected) "Connected" else "Disconnected", if (link.isConnected) InfoTone.GOOD else InfoTone.BAD),
+    InfoLine(INFO_RELAY, UserText(if (link.isConnected) INFO_CONNECTED else INFO_DISCONNECTED), if (link.isConnected) InfoTone.GOOD else InfoTone.BAD),
     link.changedAtMs.takeIf { it > 0L }?.let {
-        InfoLine(if (link.isConnected) "Connected for" else "Disconnected for", durationText(now - it))
+        InfoLine(if (link.isConnected) INFO_CONNECTED_FOR else INFO_DISCONNECTED_FOR, plainText(durationText(now - it)))
     },
     InfoLine(
-        "Dropouts",
-        if (link.drops == 0) "None" else "${link.drops} (longest ${durationText(link.longestDropMs)}, total ${durationText(link.totalDropMs)})",
+        INFO_DROPOUTS,
+        if (link.drops == 0) UserText(INFO_NONE) else userText(INFO_DROPS, link.drops, durationText(link.longestDropMs), durationText(link.totalDropMs)),
         if (link.drops == 0) InfoTone.NORMAL else InfoTone.WARN
     ),
     // The counts start with the app process (ISSUE-NOV15.5-O99 part 3).
-    link.countingSinceMs.takeIf { it > 0L }?.let { InfoLine("Counting since", clockText(it, now)) },
-    InfoLine("Latency", link.latencyMs?.let { "$it ms" } ?: NO_VALUE, if ((link.latencyMs ?: 0L) > SLOW_LATENCY_MS) InfoTone.WARN else InfoTone.NORMAL)
+    link.countingSinceMs.takeIf { it > 0L }?.let { InfoLine(INFO_COUNTING_SINCE, plainText(clockText(it, now))) },
+    InfoLine(INFO_LATENCY, plainText(link.latencyMs?.let { "$it ms" } ?: NO_VALUE), if ((link.latencyMs ?: 0L) > SLOW_LATENCY_MS) InfoTone.WARN else InfoTone.NORMAL)
 )
 
 private fun positionLines(info: SensorInfo, now: Long): List<InfoLine> {
     val gnss = info.satelliteSummary()
     val satelliteLines = listOf(
-        InfoLine("Satellites", "${gnss.used} used / ${gnss.inView} in view", if (gnss.used < MIN_GOOD_SATELLITES) InfoTone.WARN else InfoTone.NORMAL, opensSatellites = true),
-        InfoLine("Signal (mean)", signalText(gnss.meanCn0DbHz), signalTone(gnss.meanCn0DbHz))
+        InfoLine(INFO_SATELLITES, userText(INFO_SATELLITES_USED, gnss.used, gnss.inView), if (gnss.used < MIN_GOOD_SATELLITES) InfoTone.WARN else InfoTone.NORMAL, opensSatellites = true),
+        InfoLine(INFO_SIGNAL, plainText(signalText(gnss.meanCn0DbHz)), signalTone(gnss.meanCn0DbHz))
     )
-    if (info.fixTimeMs <= 0L) return listOf(InfoLine("Fix", "None", InfoTone.BAD)) + satelliteLines
+    if (info.fixTimeMs <= 0L) return listOf(InfoLine(INFO_FIX, UserText(INFO_NONE), InfoTone.BAD)) + satelliteLines
     val ageMs = now - info.fixTimeMs
     return listOf(
-        InfoLine("Position", coordinatesText(info.lat, info.lng)),
-        InfoLine("Accuracy", accuracyText(info.accuracyM), accuracyTone(info.accuracyM)),
-        InfoLine("Speed", info.speedMps?.let { "%.1f km/h".format(Locale.US, it * MPS_TO_KMH) } ?: NO_VALUE),
-        InfoLine("Fix age", durationText(ageMs), if (ageMs > OLD_FIX_MS) InfoTone.WARN else InfoTone.NORMAL),
+        InfoLine(INFO_POSITION_LABEL, plainText(coordinatesText(info.lat, info.lng))),
+        InfoLine(INFO_ACCURACY, plainText(accuracyText(info.accuracyM)), accuracyTone(info.accuracyM)),
+        InfoLine(INFO_SPEED, plainText(info.speedMps?.let { "%.1f km/h".format(Locale.US, it * MPS_TO_KMH) } ?: NO_VALUE)),
+        InfoLine(INFO_FIX_AGE, plainText(durationText(ageMs)), if (ageMs > OLD_FIX_MS) InfoTone.WARN else InfoTone.NORMAL),
         homeLine(info.homeDistanceM, info.homeRadiusM)
     ) + satelliteLines
 }
 
 private fun homeLine(distanceM: Double?, radiusM: Double?): InfoLine = when {
-    radiusM == null -> InfoLine("Home", "No home points")
-    distanceM == null -> InfoLine("Home", NO_VALUE)
+    radiusM == null -> InfoLine(INFO_HOME, UserText(INFO_NO_HOME_POINTS))
+    distanceM == null -> InfoLine(INFO_HOME, plainText(NO_VALUE))
     else -> {
         val isHome = distanceM <= radiusM
         InfoLine(
-            "Home",
-            "${if (isHome) "Inside" else "Outside"}: ${distanceText(distanceM)} from the nearest point (radius ${radiusM.roundToInt()} m)",
+            INFO_HOME,
+            userText(if (isHome) INFO_HOME_INSIDE else INFO_HOME_OUTSIDE, distanceText(distanceM), radiusM.roundToInt()),
             if (isHome) InfoTone.GOOD else InfoTone.WARN
         )
     }
@@ -130,26 +147,26 @@ private fun homeLine(distanceM: Double?, radiusM: Double?): InfoLine = when {
 
 private fun sensorLines(info: SensorInfo) = listOf(
     InfoLine(
-        "Vibration",
+        INFO_VIBRATION,
         info.vibrationG?.let { now ->
-            "${gText(now)} (1 min peak ${info.vibrationPeakG?.let(::gText) ?: NO_VALUE}, limit ${info.vibrationLimitG?.let(::gText) ?: NO_VALUE})"
-        } ?: "No accelerometer"
+            userText(INFO_VIBRATION_VALUE, gText(now), info.vibrationPeakG?.let(::gText) ?: NO_VALUE, info.vibrationLimitG?.let(::gText) ?: NO_VALUE)
+        } ?: UserText(INFO_NO_ACCELEROMETER)
     ),
     InfoLine(
-        "Tilt",
-        info.tiltDeg?.let { "${it.roundToInt()}° (limit ${info.tiltLimitDeg?.roundToInt() ?: NO_VALUE}°)" } ?: "Not armed"
+        INFO_TILT,
+        info.tiltDeg?.let { userText(INFO_TILT_VALUE, it.roundToInt(), info.tiltLimitDeg?.roundToInt() ?: NO_VALUE) } ?: UserText(INFO_NOT_ARMED)
     ),
-    InfoLine("Air pressure", info.pressureHpa?.let { "%.1f hPa".format(Locale.US, it) } ?: "No barometer"),
+    InfoLine(INFO_AIR_PRESSURE, info.pressureHpa?.let { plainText("%.1f hPa".format(Locale.US, it)) } ?: UserText(INFO_NO_BAROMETER)),
     InfoLine(
-        "Noise",
-        info.noiseDbfs?.let { "${it.roundToInt()} dBFS (background ${info.noiseFloorDbfs?.roundToInt() ?: NO_VALUE})" } ?: "Not listening"
+        INFO_NOISE,
+        info.noiseDbfs?.let { userText(INFO_NOISE_VALUE, it.roundToInt(), info.noiseFloorDbfs?.roundToInt() ?: NO_VALUE) } ?: UserText(INFO_NOT_LISTENING)
     ),
     InfoLine(
-        "Light",
+        INFO_LIGHT,
         when {
-            info.lux != null -> "${info.lux.roundToInt()} lx (background ${info.lightFloorLux?.roundToInt() ?: NO_VALUE} lx)"
-            info.isLightSensorMissing -> "No light sensor"
-            else -> "Not measuring"
+            info.lux != null -> userText(INFO_LIGHT_VALUE, info.lux.roundToInt(), info.lightFloorLux?.roundToInt() ?: NO_VALUE)
+            info.isLightSensorMissing -> UserText(INFO_NO_LIGHT_SENSOR)
+            else -> UserText(INFO_NOT_MEASURING)
         }
     )
 )
@@ -158,24 +175,28 @@ private fun sensorLines(info: SensorInfo) = listOf(
 fun phoneLines(phone: PhoneState): List<InfoLine> = listOf(
     batteryLine(phone.batteryPercent, phone.isCharging),
     temperatureLine(phone.temperatureC),
-    InfoLine("Network", phone.network, if (phone.network == NO_NETWORK) InfoTone.BAD else InfoTone.NORMAL),
-    InfoLine("Power saving", if (phone.isPowerSave) "On" else "Off", if (phone.isPowerSave) InfoTone.WARN else InfoTone.NORMAL),
-    InfoLine("Standby bucket", standbyBucketName(phone.standbyBucket), if ((phone.standbyBucket ?: 0) >= RARE_BUCKET) InfoTone.WARN else InfoTone.NORMAL),
+    networkLine(phone.network),
+    InfoLine(INFO_POWER_SAVING, UserText(if (phone.isPowerSave) INFO_ON else INFO_OFF), if (phone.isPowerSave) InfoTone.WARN else InfoTone.NORMAL),
+    InfoLine(INFO_STANDBY_BUCKET, standbyBucketName(phone.standbyBucket), if ((phone.standbyBucket ?: 0) >= RARE_BUCKET) InfoTone.WARN else InfoTone.NORMAL),
     InfoLine(
-        "Battery optimization",
-        if (phone.isBatteryExempt) "Not optimized (exempt)" else "Optimized (may be stopped)",
+        INFO_BATTERY_OPTIMIZATION,
+        UserText(if (phone.isBatteryExempt) INFO_NOT_OPTIMIZED else INFO_OPTIMIZED),
         if (phone.isBatteryExempt) InfoTone.GOOD else InfoTone.WARN
     ),
     InfoLine(
-        "Free storage",
-        phone.freeStorageMb?.let { if (it >= 1024) "%.1f GB".format(Locale.US, it / 1024.0) else "$it MB" } ?: NO_VALUE,
+        INFO_FREE_STORAGE,
+        plainText(phone.freeStorageMb?.let { if (it >= 1024) "%.1f GB".format(Locale.US, it / 1024.0) else "$it MB" } ?: NO_VALUE),
         if ((phone.freeStorageMb ?: Long.MAX_VALUE) < LOW_STORAGE_MB) InfoTone.WARN else InfoTone.NORMAL
     )
 )
 
 private fun batteryLine(percent: Int?, isCharging: Boolean) = InfoLine(
-    "Battery",
-    percent?.let { "$it %" + if (isCharging) ", charging" else "" } ?: NO_VALUE,
+    INFO_BATTERY,
+    when {
+        percent == null -> plainText(NO_VALUE)
+        isCharging -> userText(INFO_BATTERY_CHARGING, percent)
+        else -> plainText("$percent %")
+    },
     when {
         percent == null -> InfoTone.NORMAL
         percent < CRITICAL_BATTERY_PERCENT -> InfoTone.BAD
@@ -185,9 +206,23 @@ private fun batteryLine(percent: Int?, isCharging: Boolean) = InfoLine(
 )
 
 private fun temperatureLine(celsius: Float?) = InfoLine(
-    "Temperature",
-    celsius?.let { "%.1f °C".format(Locale.US, it) } ?: NO_VALUE,
+    INFO_TEMPERATURE,
+    plainText(celsius?.let { "%.1f °C".format(Locale.US, it) } ?: NO_VALUE),
     if ((celsius ?: 0f) >= HOT_CELSIUS) InfoTone.WARN else InfoTone.NORMAL
+)
+
+/** The network line; the names `readPhoneState` gives are shown in the screen's language. */
+private fun networkLine(network: String) = InfoLine(
+    INFO_NETWORK,
+    when (network) {
+        NO_NETWORK -> UserText(INFO_NONE)
+        "Wi-Fi" -> UserText(NETWORK_WIFI)
+        "Mobile" -> UserText(NETWORK_MOBILE)
+        "Ethernet" -> UserText(NETWORK_ETHERNET)
+        "Other" -> UserText(NETWORK_OTHER)
+        else -> plainText(network)
+    },
+    if (network == NO_NETWORK) InfoTone.BAD else InfoTone.NORMAL
 )
 
 /**
@@ -204,16 +239,16 @@ fun monitorPhoneSection(
     version: String,
     nowMs: Long
 ) = InfoSection(
-    "THIS PHONE (MONITOR)",
+    UserText(INFO_THIS_PHONE),
     linkLines(link, nowMs) + listOf(
-        if (fixAccuracyM == null || fixAgeMs == null) InfoLine("GPS", "No fix", InfoTone.WARN)
-        else InfoLine("GPS", "${accuracyText(fixAccuracyM)}, ${durationText(fixAgeMs)} old", accuracyTone(fixAccuracyM)),
-        InfoLine("Distance to Sensor", distanceToSensorM?.let(::distanceText) ?: NO_VALUE),
+        if (fixAccuracyM == null || fixAgeMs == null) InfoLine(INFO_GPS, UserText(INFO_NO_FIX), InfoTone.WARN)
+        else InfoLine(INFO_GPS, userText(INFO_GPS_VALUE, accuracyText(fixAccuracyM), durationText(fixAgeMs)), accuracyTone(fixAccuracyM)),
+        InfoLine(INFO_DISTANCE_TO_SENSOR, plainText(distanceToSensorM?.let(::distanceText) ?: NO_VALUE)),
         batteryLine(phone.batteryPercent, phone.isCharging),
         temperatureLine(phone.temperatureC),
-        InfoLine("Network", phone.network, if (phone.network == NO_NETWORK) InfoTone.BAD else InfoTone.NORMAL),
-        InfoLine("Version", version),
-        InfoLine("Monitor ID", monitorId)
+        networkLine(phone.network),
+        InfoLine(INFO_VERSION, plainText(version)),
+        InfoLine(INFO_MONITOR_ID, plainText(monitorId))
     )
 )
 
@@ -224,16 +259,16 @@ fun monitorPhoneSection(
 fun newestRowSection(row: LocationUpdate, nowMs: Long, isStale: Boolean): InfoSection {
     val hasFix = row.hasPosition()
     return InfoSection(
-        "SENSOR'S NEWEST ROW",
+        UserText(INFO_NEWEST_ROW),
         listOfNotNull(
-            InfoLine("Sent", "${durationText(nowMs - row.timestamp)} ago", if (isStale) InfoTone.WARN else InfoTone.NORMAL),
-            InfoLine("Status", row.status),
-            if (hasFix) InfoLine("Position", coordinatesText(row.lat, row.lng)) else InfoLine("Fix", "None", InfoTone.BAD),
-            if (hasFix) InfoLine("Accuracy", accuracyText(row.accuracy), accuracyTone(row.accuracy)) else null,
-            row.satsUsed.takeIf { it >= 0 }?.let { InfoLine("Satellites", "$it used / ${row.satsInView} in view") },
-            InfoLine("Signal (mean)", signalText(row.meanCn0DbHz), signalTone(row.meanCn0DbHz)),
-            InfoLine("Noise", row.noiseDbfs?.let { "${it.roundToInt()} dBFS" } ?: NO_VALUE),
-            InfoLine("Light", row.lightLux?.let { "${it.roundToInt()} lx" } ?: NO_VALUE), // SIMP-NOV22.4-S1
+            InfoLine(INFO_SENT, userText(INFO_AGO, durationText(nowMs - row.timestamp)), if (isStale) InfoTone.WARN else InfoTone.NORMAL),
+            InfoLine(INFO_STATUS, plainText(row.status)), // A wire code.
+            if (hasFix) InfoLine(INFO_POSITION_LABEL, plainText(coordinatesText(row.lat, row.lng))) else InfoLine(INFO_FIX, UserText(INFO_NONE), InfoTone.BAD),
+            if (hasFix) InfoLine(INFO_ACCURACY, plainText(accuracyText(row.accuracy)), accuracyTone(row.accuracy)) else null,
+            row.satsUsed.takeIf { it >= 0 }?.let { InfoLine(INFO_SATELLITES, userText(INFO_SATELLITES_USED, it, row.satsInView)) },
+            InfoLine(INFO_SIGNAL, plainText(signalText(row.meanCn0DbHz)), signalTone(row.meanCn0DbHz)),
+            InfoLine(INFO_NOISE, plainText(row.noiseDbfs?.let { "${it.roundToInt()} dBFS" } ?: NO_VALUE)),
+            InfoLine(INFO_LIGHT, plainText(row.lightLux?.let { "${it.roundToInt()} lx" } ?: NO_VALUE)), // SIMP-NOV22.4-S1
             batteryLine(row.batteryLevel, row.isCharging),
             temperatureLine(row.tempCelsius) // Null when not known (SIMP-NOV17.7-S1).
         ),
@@ -255,17 +290,18 @@ fun durationText(ms: Long): String {
 fun distanceText(meters: Double): String =
     if (meters >= 1000) "%.2f km".format(Locale.US, meters / 1000) else "${meters.roundToInt()} m"
 
-fun standbyBucketName(bucket: Int?): String = when (bucket) {
-    null -> NO_VALUE
-    5 -> "Exempted"
-    10 -> "Active"
-    20 -> "Working set"
-    30 -> "Frequent"
-    40 -> "Rare"
-    45 -> "Restricted"
-    else -> "Bucket $bucket"
+fun standbyBucketName(bucket: Int?): UserText = when (bucket) {
+    null -> plainText(NO_VALUE)
+    5 -> UserText(BUCKET_EXEMPTED)
+    10 -> UserText(BUCKET_ACTIVE)
+    20 -> UserText(BUCKET_WORKING_SET)
+    30 -> UserText(BUCKET_FREQUENT)
+    40 -> UserText(BUCKET_RARE)
+    45 -> UserText(BUCKET_RESTRICTED)
+    else -> userText(BUCKET_OTHER, bucket)
 }
 
+private fun yesNo(yes: Boolean) = UserText(if (yes) INFO_YES else INFO_NO)
 private fun coordinatesText(lat: Double, lng: Double) = "%.6f, %.6f".format(Locale.US, lat, lng)
 private fun accuracyText(meters: Float) = "± ${meters.roundToInt()} m"
 private fun accuracyTone(meters: Float) = if (meters > POOR_ACCURACY_M) InfoTone.WARN else InfoTone.NORMAL

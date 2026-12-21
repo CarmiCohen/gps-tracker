@@ -586,4 +586,132 @@
     <string name="text_light_alert_saturated">Light alert: over %1$s lx (sensor saturated), background %2$s lx</string>
     <string name="text_inhibited_on_monitor">%1$s (inhibited on the Monitor)</string>
     <string name="text_alert_cooled_down">%1$s: not sent, the same kind alerted less than %2$s s ago</string>
+
+    <!-- The Monitor's question after a drive and its event. -->
+    <string name="text_drive_question_title">Sensor seems to be in a car: switch placement?</string>
+    <string name="text_drive_question">It was driven and has been parked since %1$s. In use: %2$s. %3$s</string>
+    <string name="text_drive_no_car_seat">There is no car seat placement yet: add one on the SEAT PLACEMENT screen.</string>
+    <string name="text_drive_placement_tells">The chosen placement tells the Sensor which seat it is in.</string>
+    <string name="text_drive_parked">Sensor seems to be in a car: parked since %1$s, placement %2$s</string>
+
+    <!-- A value shown as it is; a list ending in "and". -->
+    <string name="text_value">%1$s</string>
+    <string name="text_list_and">%1$s and %2$s</string>
+
+    <!-- The Info screens' section titles and notes. -->
+    <string name="text_info_service">SERVICE</string>
+    <string name="text_info_connection">CONNECTION</string>
+    <string name="text_info_position">POSITION</string>
+    <string name="text_info_sensors">SENSORS</string>
+    <string name="text_info_phone">PHONE</string>
+    <string name="text_info_this_phone">THIS PHONE (MONITOR)</string>
+    <string name="text_info_newest_row">SENSOR\'S NEWEST ROW</string>
+    <string name="text_info_sensor_section">SENSOR - %1$s</string>
+    <string name="text_info_note_sensor_info_old">No Info from the Sensor for %1$s: the gray values are from then.</string>
+    <string name="text_info_note_waiting">Waiting for the Sensor\'s Info: it answers while it is online.</string>
+    <string name="text_info_note_no_sensor_data">Nothing from the Sensor yet: it answers while it is online.</string>
+    <string name="text_info_note_service_stopped">The Sensor service is stopped: start it to see its Info.</string>
+
+    <!-- The Info screens' labels. -->
+    <string name="text_info_running_for">Running for</string>
+    <string name="text_info_service_label">Service</string>
+    <string name="text_info_motion">Motion</string>
+    <string name="text_info_microphone">Microphone</string>
+    <string name="text_info_detection_settings">Detection settings</string>
+    <string name="text_info_monitor_online">Monitor online</string>
+    <string name="text_info_last_monitor_id">Last Monitor ID</string>
+    <string name="text_info_rows_offline">Rows held offline</string>
+    <string name="text_info_relay_traffic">Relay traffic this month</string>
+    <string name="text_info_heaviest_kinds">Heaviest kinds</string>
+    <string name="text_info_relay">Relay</string>
+    <string name="text_info_connected_for">Connected for</string>
+    <string name="text_info_disconnected_for">Disconnected for</string>
+    <string name="text_info_dropouts">Dropouts</string>
+    <string name="text_info_counting_since">Counting since</string>
+    <string name="text_info_latency">Latency</string>
+    <string name="text_info_satellites">Satellites</string>
+    <string name="text_info_signal">Signal (mean)</string>
+    <string name="text_info_fix">Fix</string>
+    <string name="text_info_position_label">Position</string>
+    <string name="text_info_accuracy">Accuracy</string>
+    <string name="text_info_speed">Speed</string>
+    <string name="text_info_fix_age">Fix age</string>
+    <string name="text_info_home">Home</string>
+    <string name="text_info_vibration">Vibration</string>
+    <string name="text_info_tilt">Tilt</string>
+    <string name="text_info_air_pressure">Air pressure</string>
+    <string name="text_info_noise">Noise</string>
+    <string name="text_info_light">Light</string>
+    <string name="text_info_network">Network</string>
+    <string name="text_info_power_saving">Power saving</string>
+    <string name="text_info_standby_bucket">Standby bucket</string>
+    <string name="text_info_battery_optimization">Battery optimization</string>
+    <string name="text_info_free_storage">Free storage</string>
+    <string name="text_info_battery">Battery</string>
+    <string name="text_info_temperature">Temperature</string>
+    <string name="text_info_gps">GPS</string>
+    <string name="text_info_distance_to_sensor">Distance to Sensor</string>
+    <string name="text_info_version">Version</string>
+    <string name="text_info_monitor_id">Monitor ID</string>
+    <string name="text_info_sensor_id">Sensor ID</string>
+    <string name="text_info_sent">Sent</string>
+    <string name="text_info_status">Status</string>
+
+    <!-- The Info screens' values; units and numbers are plain values. -->
+    <string name="text_info_stopped">Stopped</string>
+    <string name="text_info_yes">Yes</string>
+    <string name="text_info_no">No</string>
+    <string name="text_info_on">On</string>
+    <string name="text_info_off">Off</string>
+    <string name="text_info_none">None</string>
+    <string name="text_info_revision">rev %1$s</string>
+    <string name="text_info_traffic_of">%1$s of %2$s (%3$s%%)</string>
+    <string name="text_info_connected">Connected</string>
+    <string name="text_info_disconnected">Disconnected</string>
+    <string name="text_info_drops">%1$s (longest %2$s, total %3$s)</string>
+    <string name="text_info_satellites_used">%1$s used / %2$s in view</string>
+    <string name="text_info_no_home_points">No home points</string>
+    <string name="text_info_home_inside">Inside: %1$s from the nearest point (radius %2$s m)</string>
+    <string name="text_info_home_outside">Outside: %1$s from the nearest point (radius %2$s m)</string>
+    <string name="text_info_vibration_value">%1$s (1 min peak %2$s, limit %3$s)</string>
+    <string name="text_info_no_accelerometer">No accelerometer</string>
+    <string name="text_info_tilt_value">%1$s° (limit %2$s°)</string>
+    <string name="text_info_not_armed">Not armed</string>
+    <string name="text_info_no_barometer">No barometer</string>
+    <string name="text_info_noise_value">%1$s dBFS (background %2$s)</string>
+    <string name="text_info_not_listening">Not listening</string>
+    <string name="text_info_light_value">%1$s lx (background %2$s lx)</string>
+    <string name="text_info_no_light_sensor">No light sensor</string>
+    <string name="text_info_not_measuring">Not measuring</string>
+    <string name="text_info_not_optimized">Not optimized (exempt)</string>
+    <string name="text_info_optimized">Optimized (may be stopped)</string>
+    <string name="text_info_battery_charging">%1$s %%, charging</string>
+    <string name="text_info_no_fix">No fix</string>
+    <string name="text_info_gps_value">%1$s, %2$s old</string>
+    <string name="text_info_ago">%1$s ago</string>
+    <string name="text_bucket_exempted">Exempted</string>
+    <string name="text_bucket_active">Active</string>
+    <string name="text_bucket_working_set">Working set</string>
+    <string name="text_bucket_frequent">Frequent</string>
+    <string name="text_bucket_rare">Rare</string>
+    <string name="text_bucket_restricted">Restricted</string>
+    <string name="text_bucket_other">Bucket %1$s</string>
+    <string name="text_network_wifi">Wi-Fi</string>
+    <string name="text_network_mobile">Mobile</string>
+    <string name="text_network_ethernet">Ethernet</string>
+    <string name="text_network_other">Other</string>
+
+    <!-- The Sensor's motion and microphone states on the Info screens. -->
+    <string name="text_motion_armed">Armed (accelerometer)</string>
+    <string name="text_motion_armed_barometer">Armed (accelerometer + barometer)</string>
+    <string name="text_motion_tilt_armed">Tilt, lift and sit armed, vibration after the phone rests %1$s s</string>
+    <string name="text_motion_vibration_armed">Vibration armed, tilt, lift and sit after the phone rests %1$s s</string>
+    <string name="text_motion_arms">Arms after the phone rests %1$s s</string>
+    <string name="text_motion_inhibited">%1$s; %2$s inhibited on the Monitor</string>
+    <string name="text_microphone_denied">Audio Denied</string>
+    <string name="text_microphone_needs_app_open">Off after a restart: tap its notification or open the Sensor app</string>
+    <string name="text_microphone_listening">Listening</string>
+    <string name="text_microphone_silenced">Silenced by the system</string>
+    <string name="text_microphone_unavailable">Not available</string>
+    <string name="text_microphone_turned_off">Off (not used by the Monitor)</string>
 </resources>

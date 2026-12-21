@@ -2,6 +2,11 @@ package com.jd.app.sensor
 
 import com.jd.core.shared.DuplicateSensorState
 import com.jd.core.shared.SensorBehaviour
+import com.jd.core.shared.UserText
+import com.jd.core.shared.UserTextArg
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.andList
+import com.jd.core.shared.userText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -157,43 +162,40 @@ data class MotionState(
 )
 
 /** The motion kinds inhibited on the Monitor (ISSUE-DEC6.1-O205), in the order of the line's title (ISSUE-NOV15.2-O97); they are still detected (ISSUE-NOV25.9-O140). */
-fun switchedOffMotionKinds(behaviour: SensorBehaviour): List<String> = listOfNotNull(
-    "tilt".takeUnless { behaviour.tiltAlert },
-    "lift".takeUnless { behaviour.liftAlert },
-    "sit".takeUnless { behaviour.sitAlert },
-    "vibration".takeUnless { behaviour.vibrationAlert }
+fun switchedOffMotionKinds(behaviour: SensorBehaviour): List<UserTextKey> = listOfNotNull(
+    UserTextKey.EVIDENCE_TILT.takeUnless { behaviour.tiltAlert },
+    UserTextKey.EVIDENCE_LIFT.takeUnless { behaviour.liftAlert },
+    UserTextKey.EVIDENCE_SIT.takeUnless { behaviour.sitAlert },
+    UserTextKey.EVIDENCE_VIBRATION.takeUnless { behaviour.vibrationAlert }
 )
 
-/** `a`, `a and b`, `a, b and c`. */
-private fun List<String>.joinedWithAnd(): String =
-    if (size <= 1) joinToString() else dropLast(1).joinToString(", ") + " and " + last()
-
 /**
- * The Motion value of the Info screens, its one place since SIMP-NOV15.5-S1 (the Info line carries the label); it names
- * the kinds switched off on the Monitor (ISSUE-NOV15.2-O97).
+ * The Motion value of the Info screens, by key (ISSUE-NOV25.22-O152), its one place since SIMP-NOV15.5-S1 (the Info line
+ * carries the label); it names the kinds switched off on the Monitor (ISSUE-NOV15.2-O97).
  */
-fun motionStatusText(state: MotionState, behaviour: SensorBehaviour = SensorBehaviour()): String {
-    val rest = "after the phone rests ${com.jd.core.shared.MOTION_ARM_AFTER_STILL_MS / 1000} s"
+fun motionStatusText(state: MotionState, behaviour: SensorBehaviour = SensorBehaviour()): UserText {
+    val restS = com.jd.core.shared.MOTION_ARM_AFTER_STILL_MS / 1000
+    val text = when {
+        !state.isRunning -> return UserText(UserTextKey.INFO_OFF)
+        state.isArmed && state.isVibrationArmed -> UserText(if (state.hasBarometer) UserTextKey.MOTION_ARMED_BAROMETER else UserTextKey.MOTION_ARMED)
+        state.isArmed -> userText(UserTextKey.MOTION_TILT_ARMED, restS)
+        state.isVibrationArmed -> userText(UserTextKey.MOTION_VIBRATION_ARMED, restS)
+        else -> userText(UserTextKey.MOTION_ARMS, restS)
+    }
     val off = switchedOffMotionKinds(behaviour)
-    val switchedOff = if (state.isRunning && off.isNotEmpty()) "; ${off.joinedWithAnd()} inhibited on the Monitor" else ""
-    return when {
-        !state.isRunning -> "Off"
-        state.isArmed && state.isVibrationArmed ->
-            "Armed (" + (if (state.hasBarometer) "accelerometer + barometer" else "accelerometer") + ")"
-        state.isArmed -> "Tilt, lift and sit armed, vibration $rest"
-        state.isVibrationArmed -> "Vibration armed, tilt, lift and sit $rest"
-        else -> "Arms $rest"
-    } + switchedOff
+    return if (off.isEmpty()) text else userText(UserTextKey.MOTION_INHIBITED, text, andList(off.map(UserTextArg::of)))
 }
 
-/** The Microphone value of the Info screens, its one place since SIMP-NOV15.5-S1 (the Info line carries the label). */
-fun microphoneStatusText(state: MicrophoneState): String = when (state) {
-    MicrophoneState.OFF -> "Off"
-    MicrophoneState.NO_PERMISSION -> "Audio Denied"
-    MicrophoneState.NEEDS_APP_OPEN -> "Off after a restart: tap its notification or open the Sensor app"
-    MicrophoneState.LISTENING -> "Listening"
-    MicrophoneState.SILENCED -> "Silenced by the system"
-    MicrophoneState.UNAVAILABLE -> "Not available"
-    MicrophoneState.TURNED_OFF -> "Off (not used by the Monitor)"
-}
+/** The Microphone value of the Info screens, by key, its one place since SIMP-NOV15.5-S1 (the Info line carries the label). */
+fun microphoneStatusText(state: MicrophoneState): UserText = UserText(
+    when (state) {
+        MicrophoneState.OFF -> UserTextKey.INFO_OFF
+        MicrophoneState.NO_PERMISSION -> UserTextKey.MICROPHONE_DENIED
+        MicrophoneState.NEEDS_APP_OPEN -> UserTextKey.MICROPHONE_NEEDS_APP_OPEN
+        MicrophoneState.LISTENING -> UserTextKey.MICROPHONE_LISTENING
+        MicrophoneState.SILENCED -> UserTextKey.MICROPHONE_SILENCED
+        MicrophoneState.UNAVAILABLE -> UserTextKey.MICROPHONE_UNAVAILABLE
+        MicrophoneState.TURNED_OFF -> UserTextKey.MICROPHONE_TURNED_OFF
+    }
+)
 

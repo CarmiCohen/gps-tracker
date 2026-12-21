@@ -88,6 +88,6 @@ class SensorBehaviourStoreTest {
     fun noiseSwitchedOffOnTheMonitorIsNoFaultToWarnAbout() {
         assertFalse(MicrophoneState.TURNED_OFF.isNoiseDetectionOff)
         assertTrue(MicrophoneState.NO_PERMISSION.isNoiseDetectionOff)
-        assertEquals("Off (not used by the Monitor)", microphoneStatusText(MicrophoneState.TURNED_OFF))
+        assertEquals("Off (not used by the Monitor)", microphoneStatusText(MicrophoneState.TURNED_OFF).message())
     }
 }

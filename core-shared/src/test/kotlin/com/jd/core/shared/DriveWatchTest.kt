@@ -105,15 +105,21 @@ class DriveWatchTest {
         val chair = AlertSettings()
         assertTrue(chair.asksAfterDrive())
         assertTrue(chair.carSeatPlacements().isEmpty())
-        assertTrue(driveQuestionText(chair, "14:05").contains("no car seat placement yet"))
+        assertTrue(driveQuestionText(chair, "14:05").message().contains("no car seat placement yet"))
 
         val withCar = chair.withPlacementAdded("Driver's seat", SeatType.CAR_SEAT, nowMs = 5L)
         assertFalse("the added placement is active", withCar.asksAfterDrive())
         val backOnChair = withCar.withActivePlacement(DEFAULT_SEAT_PLACEMENT.id)
         assertTrue(backOnChair.asksAfterDrive())
         assertEquals(listOf("Driver's seat"), backOnChair.carSeatPlacements().map { it.name })
-        val text = driveQuestionText(backOnChair, "14:05")
+        val text = driveQuestionText(backOnChair, "14:05").message()
         assertTrue(text, text.contains("parked since 14:05") && text.contains("In use: Chair"))
+        // ISSUE-NOV25.22-O152: the Monitor's event when it asks, by key.
+        assertEquals("Sensor seems to be in a car: parked since 14:05, placement Chair", driveParkedEvent(backOnChair, "14:05").message())
+        assertEquals(
+            "Sensor seems to be in a car: parked since 14:05, placement Driver's seat (car seat)",
+            driveParkedEvent(withCar, "14:05").message()
+        )
         assertFalse("the LEARN round is retired (ISSUE-DEC1.6-O188)", text.contains("learned"))
     }
 }

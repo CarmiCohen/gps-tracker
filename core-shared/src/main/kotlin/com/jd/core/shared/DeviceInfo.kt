@@ -96,9 +96,10 @@ data class SensorInfo(
     val version: String = "",
     // Service
     val serviceStartedAtMs: Long = 0L,
-    val motion: String = "",
+    /** The motion and microphone states by key, shown in the Monitor's language (ISSUE-NOV25.22-O152). */
+    val motion: UserText = plainText(""),
     val isMotionArmed: Boolean = false,
-    val microphone: String = "",
+    val microphone: UserText = plainText(""),
     /** True when noise detection should run but cannot (not when it is switched off on the Monitor). */
     val isMicrophoneFaulty: Boolean = false,
     val behaviourRevision: Long = 0L,

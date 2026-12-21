@@ -70,13 +70,13 @@ class MonitorInfoScreenTest {
     fun `without an Info the newest row stands in, and without either only this phone shows`() {
         val row = LocationUpdate(deviceId = "T", lat = 32.0, lng = 34.0, timestamp = now - 5_000L)
         val waiting = screen(null, row)
-        assertEquals(WAITING_FOR_INFO_NOTE, waiting.note)
+        assertEquals("Waiting for the Sensor's Info: it answers while it is online.", waiting.note)
         assertEquals(listOf("SENSOR'S NEWEST ROW", "THIS PHONE (MONITOR)"), waiting.sections.map { it.title })
         assertEquals("943 m", waiting.sections.last().lines.single { it.label == "Distance to Sensor" }.value)
         assertTrue(waiting.satellites.isEmpty())
 
         val nothing = screen(null, null, fix = null)
-        assertEquals(NO_SENSOR_DATA_NOTE, nothing.note)
+        assertEquals("Nothing from the Sensor yet: it answers while it is online.", nothing.note)
         assertEquals(listOf("THIS PHONE (MONITOR)"), nothing.sections.map { it.title })
         assertEquals("--", nothing.sections.single().lines.single { it.label == "Distance to Sensor" }.value)
     }

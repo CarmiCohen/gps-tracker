@@ -22,6 +22,10 @@ import com.jd.core.shared.HomePoint
 import com.jd.core.shared.InfoLine
 import com.jd.core.shared.InfoScreenState
 import com.jd.core.shared.InfoSection
+import com.jd.core.shared.UserText
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.plainText
+import com.jd.core.shared.userText
 import com.jd.core.ui.DeviceInfoOverlay
 import com.jd.core.ui.HudState
 import com.jd.core.ui.HudStatusBar
@@ -107,16 +111,16 @@ class TextFitTest {
     @Test
     fun infoLabelsStayOnOneLineInPortrait() {
         val lines = listOf(
-            InfoLine("Distance to Sensor", "1.23 km"),
-            InfoLine("Detection settings", "rev 12"),
-            InfoLine("Satellites", "12 used / 30 in view", opensSatellites = true)
+            InfoLine(UserTextKey.INFO_DISTANCE_TO_SENSOR, plainText("1.23 km")),
+            InfoLine(UserTextKey.INFO_DETECTION_SETTINGS, userText(UserTextKey.INFO_REVISION, 12)),
+            InfoLine(UserTextKey.INFO_SATELLITES, userText(UserTextKey.INFO_SATELLITES_USED, 12, 30), opensSatellites = true)
         )
         composeRule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
                 RevolutionTheme {
                     androidx.compose.foundation.layout.Box(Modifier.width(320.dp)) {
-                        DeviceInfoOverlay("INFO", InfoScreenState(sections = listOf(InfoSection("MONITOR", lines))), onClose = {})
+                        DeviceInfoOverlay("INFO", InfoScreenState(sections = listOf(InfoSection(UserText(UserTextKey.INFO_THIS_PHONE), lines))), onClose = {})
                     }
                 }
             }

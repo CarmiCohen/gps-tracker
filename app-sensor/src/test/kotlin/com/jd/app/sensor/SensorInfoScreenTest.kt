@@ -14,7 +14,7 @@ class SensorInfoScreenTest {
     @Test
     fun `a stopped service shows a note and no values`() {
         val state = sensorInfoScreen(null)
-        assertEquals(SERVICE_STOPPED_NOTE, state.note)
+        assertEquals("The Sensor service is stopped: start it to see its Info.", state.note)
         assertTrue(state.sections.isEmpty())
     }
 

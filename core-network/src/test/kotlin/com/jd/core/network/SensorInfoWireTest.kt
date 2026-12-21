@@ -9,6 +9,11 @@ import com.jd.core.shared.PhoneState
 import com.jd.core.shared.SatelliteReading
 import com.jd.core.shared.SensorInfo
 import com.jd.core.shared.SensorSetupReport
+import com.jd.core.shared.UserText
+import com.jd.core.shared.UserTextArg
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.andList
+import com.jd.core.shared.userText
 import com.jd.core.shared.satelliteSummary
 import com.jd.core.shared.withoutSatelliteList
 import kotlinx.coroutines.CoroutineStart
@@ -42,9 +47,13 @@ class SensorInfoWireTest {
         sensorId = "T",
         version = "Nov15.5",
         serviceStartedAtMs = 1_793_999_000_000L,
-        motion = "Armed (accelerometer)",
+        // By key, nested texts and a list included (ISSUE-NOV25.22-O152).
+        motion = userText(
+            UserTextKey.MOTION_INHIBITED, UserText(UserTextKey.MOTION_ARMED),
+            andList(listOf(UserTextArg.of(UserTextKey.EVIDENCE_TILT), UserTextArg.of(UserTextKey.EVIDENCE_LIFT)))
+        ),
         isMotionArmed = true,
-        microphone = "Listening",
+        microphone = UserText(UserTextKey.MICROPHONE_LISTENING),
         link = LinkStats(isConnected = true, changedAtMs = 1_793_999_500_000L, drops = 2, longestDropMs = 9_000L, totalDropMs = 12_000L, latencyMs = 180L),
         isMonitorOnline = true,
         fixTimeMs = 1_793_999_998_000L,
@@ -72,6 +81,7 @@ class SensorInfoWireTest {
         assertEquals("The relay routes by id to the Sensor's own room", "T", wire.getString("id"))
         assertEquals("sensor_info", wire.getString("type"))
         assertEquals(info, SensorInfoWire.decode(wire))
+        assertEquals("Armed (accelerometer); tilt and lift inhibited on the Monitor", SensorInfoWire.decode(wire)!!.motion.message())
         assertNull("A Monitor before Nov15.5 ignores the new type", SensorSetupWire.decode(wire))
         assertNull(GeofenceWire.decode(wire))
         assertFalse(InfoRequestWire.isRequest(wire))

@@ -6,8 +6,8 @@ import com.jd.core.shared.DriveWatch
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventLog
 import com.jd.core.shared.LocationUpdate
-import com.jd.core.shared.activePlacement
 import com.jd.core.shared.asksAfterDrive
+import com.jd.core.shared.driveParkedEvent
 import com.jd.core.shared.hasPosition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -53,10 +53,7 @@ class DriveQuestion @Inject constructor(
                 val settings = dataStore.alertSettings.first()
                 if (!settings.asksAfterDrive()) return@collect
                 _pending.value = drive
-                eventLog.record(
-                    EventLevel.INFO,
-                    "Sensor seems to be in a car: parked since ${clockText(drive.parkedSinceMs)}, placement ${settings.activePlacement().label}"
-                )
+                eventLog.record(EventLevel.INFO, driveParkedEvent(settings, clockText(drive.parkedSinceMs)))
             }
         }
     }

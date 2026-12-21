@@ -70,16 +70,20 @@ const val DRIVE_PARKED_RADIUS_M = 50.0
 /** ...for this long (5 min, beyond a red light); also the gap that starts the car-fast count over. */
 const val DRIVE_PARKED_MS = 5 * 60_000L
 
-/** The Monitor's question after a drive (ISSUE-NOV26.0-O163 part 1). */
-const val DRIVE_QUESTION_TITLE = "Sensor seems to be in a car: switch placement?"
+/**
+ * The text of the Monitor's question after a drive (ISSUE-NOV26.0-O163 part 1), by key (ISSUE-NOV25.22-O152): the
+ * placement in use, and what a switch does; its title is [UserTextKey.DRIVE_QUESTION_TITLE].
+ */
+fun driveQuestionText(settings: AlertSettings, parkedSinceText: String): UserText = userText(
+    UserTextKey.DRIVE_QUESTION,
+    parkedSinceText,
+    settings.activePlacement().labelArg,
+    if (settings.carSeatPlacements().isEmpty()) UserTextKey.DRIVE_NO_CAR_SEAT else UserTextKey.DRIVE_PLACEMENT_TELLS
+)
 
-/** The question's text: the placement in use, and what a switch does. */
-fun driveQuestionText(settings: AlertSettings, parkedSinceText: String): String {
-    val carSeats = settings.carSeatPlacements()
-    return "It was driven and has been parked since $parkedSinceText. In use: ${settings.activePlacement().label}. " +
-        if (carSeats.isEmpty()) "There is no car seat placement yet: add one on the SEAT PLACEMENT screen."
-        else "The chosen placement tells the Sensor which seat it is in."
-}
+/** The Monitor's event when it asks. */
+fun driveParkedEvent(settings: AlertSettings, parkedSinceText: String): UserText =
+    userText(UserTextKey.DRIVE_PARKED, parkedSinceText, settings.activePlacement().labelArg)
 
 /** The car seat placements a drive question offers. */
 fun AlertSettings.carSeatPlacements(): List<SeatPlacement> = seatPlacements.filter { it.type == SeatType.CAR_SEAT }

@@ -19,9 +19,9 @@ class InfoSectionsTest {
         sensorId = "T",
         version = "Nov15.5",
         serviceStartedAtMs = now - 3_725_000L,
-        motion = "Armed (accelerometer)",
+        motion = UserText(UserTextKey.MOTION_ARMED),
         isMotionArmed = true,
-        microphone = "Listening",
+        microphone = UserText(UserTextKey.MICROPHONE_LISTENING),
         behaviourRevision = 42L,
         link = LinkStats(isConnected = true, changedAtMs = now - 65_000L, latencyMs = 180L),
         isMonitorOnline = true,
@@ -156,8 +156,9 @@ class InfoSectionsTest {
 
     @Test
     fun `the Monitor's copy is titled as the Sensor's and grays when old`() {
-        val sections = sensorInfoSections(info, isStale = true, titlePrefix = "SENSOR - ")
+        val sections = sensorInfoSections(info, isStale = true, isOnMonitor = true)
         assertEquals("SENSOR - SERVICE", sections.first().title)
+        assertEquals("The section's own title nested, for the screen's language", UserTextKey.INFO_SERVICE.name, sections.first().titleText.args.single().text!!.key)
         assertTrue(sections.all { it.isStale })
         assertFalse(sensorInfoSections(info).any { it.isStale })
     }
@@ -192,6 +193,22 @@ class InfoSectionsTest {
     }
 
     @Test
+    fun `labels and words are texts by key, numbers and IDs plain values`() {
+        // ISSUE-NOV25.22-O152: the screen shows them in its language.
+        val sections = sensorInfoSections(info.copy(phone = info.phone.copy(isCharging = true))) +
+            monitorPhoneSection(LinkStats(), null, null, null, PhoneState(network = "Wi-Fi"), "V", "Nov15.5", now) +
+            newestRowSection(LocationUpdate(timestamp = now), now, isStale = false)
+        sections.flatMap { it.lines }.forEach { assertTrue(it.label, it.labelText.key != UserTextKey.VALUE.name) }
+        assertTrue(sections.none { it.titleText.key == UserTextKey.VALUE.name })
+        assertEquals(UserTextKey.NETWORK_MOBILE.name, sections.line("PHONE", "Network").valueText.key)
+        assertEquals(UserTextKey.NETWORK_WIFI.name, sections.line("THIS PHONE (MONITOR)", "Network").valueText.key)
+        assertEquals(UserTextKey.MICROPHONE_LISTENING.name, sections.line("SERVICE", "Microphone").valueText.key)
+        assertEquals("80 %, charging", sections.line("PHONE", "Battery").value)
+        assertEquals(UserTextKey.VALUE.name, sections.line("PHONE", "Sensor ID").valueText.key)
+        assertEquals("An unknown network name shows as it is", "5G-X", phoneLines(PhoneState(network = "5G-X")).single { it.label == "Network" }.value)
+    }
+
+    @Test
     fun `durations, distances and standby buckets read naturally`() {
         assertEquals("0 s", durationText(-5_000L))
         assertEquals("59 s", durationText(59_999L))
@@ -200,7 +217,8 @@ class InfoSectionsTest {
         assertEquals("2 d 4 h", durationText(187_200_000L))
         assertEquals("999 m", distanceText(999.2))
         assertEquals("1.00 km", distanceText(1_000.0))
-        assertEquals("Rare", standbyBucketName(40))
-        assertEquals("--", standbyBucketName(null))
+        assertEquals("Rare", standbyBucketName(40).message())
+        assertEquals("--", standbyBucketName(null).message())
+        assertEquals("Bucket 50", standbyBucketName(50).message())
     }
 }

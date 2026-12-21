@@ -61,14 +61,14 @@ class SensorServiceStatusTest {
 
         status.markRunning(1000L)
         status.setMicrophone(MicrophoneState.LISTENING)
-        assertEquals("Listening", microphoneStatusText(status.microphone.value))
+        assertEquals("Listening", microphoneStatusText(status.microphone.value).message())
 
         status.markStopped()
         assertEquals(MicrophoneState.OFF, status.microphone.value)
-        assertEquals("Audio Denied", microphoneStatusText(MicrophoneState.NO_PERMISSION))
+        assertEquals("Audio Denied", microphoneStatusText(MicrophoneState.NO_PERMISSION).message())
         assertEquals(
             "Off after a restart: tap its notification or open the Sensor app",
-            microphoneStatusText(MicrophoneState.NEEDS_APP_OPEN)
+            microphoneStatusText(MicrophoneState.NEEDS_APP_OPEN).message()
         )
     }
 
@@ -117,21 +117,21 @@ class SensorServiceStatusTest {
     @Test
     fun motionLineShowsArmedStateAndSensorsAndIsOffWhenStopped() {
         val status = SensorServiceStatus()
-        assertEquals("Off", motionStatusText(status.motion.value))
+        assertEquals("Off", motionStatusText(status.motion.value).message())
 
         status.setMotion(MotionState(isRunning = true))
-        assertEquals("Arms after the phone rests 30 s", motionStatusText(status.motion.value))
+        assertEquals("Arms after the phone rests 30 s", motionStatusText(status.motion.value).message())
         status.setMotion(MotionState(isRunning = true, isArmed = true, isVibrationArmed = true))
-        assertEquals("Armed (accelerometer)", motionStatusText(status.motion.value))
-        assertEquals("Armed (accelerometer + barometer)", motionStatusText(MotionState(true, true, true, true)))
+        assertEquals("Armed (accelerometer)", motionStatusText(status.motion.value).message())
+        assertEquals("Armed (accelerometer + barometer)", motionStatusText(MotionState(true, true, true, true)).message())
         // Each re-arms on its own: a knock leaves tilt and lift armed, a tilt leaves vibration armed.
         assertEquals(
             "Tilt, lift and sit armed, vibration after the phone rests 30 s",
-            motionStatusText(MotionState(isRunning = true, isArmed = true))
+            motionStatusText(MotionState(isRunning = true, isArmed = true)).message()
         )
         assertEquals(
             "Vibration armed, tilt, lift and sit after the phone rests 30 s",
-            motionStatusText(MotionState(isRunning = true, isVibrationArmed = true))
+            motionStatusText(MotionState(isRunning = true, isVibrationArmed = true)).message()
         )
 
         status.markStopped()
@@ -146,26 +146,26 @@ class SensorServiceStatusTest {
     fun motionLineNamesTheKindsSwitchedOffOnTheMonitor() {
         val armed = MotionState(isRunning = true, isArmed = true, isVibrationArmed = true)
         val behaviour = com.jd.core.shared.SensorBehaviour()
-        assertEquals("Armed (accelerometer)", motionStatusText(armed, behaviour))
+        assertEquals("Armed (accelerometer)", motionStatusText(armed, behaviour).message())
         assertEquals(
             "Armed (accelerometer); vibration inhibited on the Monitor",
-            motionStatusText(armed, behaviour.copy(vibrationAlert = false))
+            motionStatusText(armed, behaviour.copy(vibrationAlert = false)).message()
         )
         assertEquals(
             "Arms after the phone rests 30 s; tilt and lift inhibited on the Monitor",
-            motionStatusText(MotionState(isRunning = true), behaviour.copy(tiltAlert = false, liftAlert = false))
+            motionStatusText(MotionState(isRunning = true), behaviour.copy(tiltAlert = false, liftAlert = false)).message()
         )
         // ISSUE-NOV25.22-O150: sit is a motion kind too.
         assertEquals(
             "Armed (accelerometer); tilt, sit and vibration inhibited on the Monitor",
-            motionStatusText(armed, behaviour.copy(tiltAlert = false, sitAlert = false, vibrationAlert = false))
+            motionStatusText(armed, behaviour.copy(tiltAlert = false, sitAlert = false, vibrationAlert = false)).message()
         )
         val allOff = behaviour.copy(tiltAlert = false, liftAlert = false, sitAlert = false, vibrationAlert = false)
-        assertEquals("Armed (accelerometer); tilt, lift, sit and vibration inhibited on the Monitor", motionStatusText(armed, allOff))
+        assertEquals("Armed (accelerometer); tilt, lift, sit and vibration inhibited on the Monitor", motionStatusText(armed, allOff).message())
         // A stopped service says Off, whatever the switches.
-        assertEquals("Off", motionStatusText(MotionState(), allOff))
+        assertEquals("Off", motionStatusText(MotionState(), allOff).message())
         // Noise is the microphone line's, not this one's.
-        assertEquals("Armed (accelerometer)", motionStatusText(armed, behaviour.copy(noiseAlert = false)))
+        assertEquals("Armed (accelerometer)", motionStatusText(armed, behaviour.copy(noiseAlert = false)).message())
     }
 
     @Test

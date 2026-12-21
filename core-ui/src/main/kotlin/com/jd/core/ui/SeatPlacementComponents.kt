@@ -23,7 +23,8 @@ import com.jd.core.shared.SeatTeachRequest
 import com.jd.core.shared.SeatPlacement
 import com.jd.core.shared.SeatType
 import com.jd.core.shared.activePlacement
-import com.jd.core.shared.DRIVE_QUESTION_TITLE
+import com.jd.core.shared.UserText
+import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.carSeatPlacements
 import com.jd.core.shared.driveQuestionText
 import com.jd.core.shared.seatPlacementNameError
@@ -231,12 +232,13 @@ fun DriveQuestionDialog(
     onOpenPlacements: () -> Unit,
     onKeep: () -> Unit
 ) {
+    val texts = rememberTexts()
     AlertDialog(
         onDismissRequest = onKeep,
-        title = { Text(DRIVE_QUESTION_TITLE) },
+        title = { Text(UserText(UserTextKey.DRIVE_QUESTION_TITLE).display(texts)) },
         text = {
             Column {
-                Text(driveQuestionText(settings, parkedSinceText))
+                Text(driveQuestionText(settings, parkedSinceText).display(texts))
                 Spacer(Modifier.height(8.dp))
                 // One choice per line, for the S21FE's large font (ISSUE-NOV25.11-O141).
                 settings.carSeatPlacements().forEach { placement ->

@@ -11,6 +11,9 @@ import com.jd.core.shared.PhoneState
 import com.jd.core.shared.ReceivedSensorInfo
 import com.jd.core.shared.SENSOR_INFO_STALE_MS
 import com.jd.core.shared.SpatialMath
+import com.jd.core.shared.UserText
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.userText
 import com.jd.core.shared.durationText
 import com.jd.core.shared.hasPosition
 import com.jd.core.shared.monitorPhoneSection
@@ -79,20 +82,16 @@ fun monitorInfoScreen(
             val ageMs = nowMs - received.receivedAtMs
             val isStale = ageMs > SENSOR_INFO_STALE_MS
             InfoScreenState(
-                sections = sensorInfoSections(received.info, isStale, SENSOR_TITLE_PREFIX) + own,
+                sections = sensorInfoSections(received.info, isStale, isOnMonitor = true) + own,
                 satellites = received.info.satellites,
                 isSatelliteListPending = received.info.satellites.isEmpty() && received.info.satelliteSummary().inView > 0,
-                note = if (isStale) "No Info from the Sensor for ${durationText(ageMs)}: the gray values are from then." else null
+                noteText = if (isStale) userText(UserTextKey.INFO_NOTE_SENSOR_INFO_OLD, durationText(ageMs)) else null
             )
         }
         newestRow != null -> InfoScreenState(
             sections = listOf(newestRowSection(newestRow, nowMs, isStale = nowMs - newestRow.timestamp > SENSOR_INFO_STALE_MS), own),
-            note = WAITING_FOR_INFO_NOTE
+            noteText = UserText(UserTextKey.INFO_NOTE_WAITING)
         )
-        else -> InfoScreenState(sections = listOf(own), note = NO_SENSOR_DATA_NOTE)
+        else -> InfoScreenState(sections = listOf(own), noteText = UserText(UserTextKey.INFO_NOTE_NO_SENSOR_DATA))
     }
 }
-
-internal const val SENSOR_TITLE_PREFIX = "SENSOR - "
-internal const val WAITING_FOR_INFO_NOTE = "Waiting for the Sensor's Info: it answers while it is online."
-internal const val NO_SENSOR_DATA_NOTE = "Nothing from the Sensor yet: it answers while it is online."
