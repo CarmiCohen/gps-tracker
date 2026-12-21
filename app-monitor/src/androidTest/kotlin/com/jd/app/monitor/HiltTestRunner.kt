@@ -2,11 +2,14 @@ package com.jd.app.monitor
 
 import android.app.Activity
 import android.app.Application
+import android.app.LocaleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.os.LocaleList
 import android.util.Log
 import androidx.test.runner.AndroidJUnitRunner
 import androidx.work.Configuration
@@ -28,7 +31,28 @@ class HiltTestRunner : AndroidJUnitRunner() {
      */
     override fun onCreate(arguments: Bundle?) {
         setMessagingService(PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+        pinEnglish()
         super.onCreate(arguments)
+    }
+
+    private var localesBefore: LocaleList? = null
+
+    /**
+     * The tests check the English texts; a phone in another language would show its translation (ISSUE-NOV25.22-O152).
+     * The Monitor's own language is English for the run and set back in [finish]; a killed run leaves it English.
+     */
+    private fun pinEnglish() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val manager = targetContext.getSystemService(LocaleManager::class.java)
+        localesBefore = manager.applicationLocales
+        manager.applicationLocales = LocaleList.forLanguageTags("en")
+    }
+
+    private fun restoreLocales() {
+        val before = localesBefore ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            targetContext.getSystemService(LocaleManager::class.java).applicationLocales = before
+        }
     }
 
     /**
@@ -70,6 +94,7 @@ class HiltTestRunner : AndroidJUnitRunner() {
     /** Back to the manifest's state (on), so the installed Monitor receives pushes again after the run. */
     override fun finish(resultCode: Int, results: Bundle?) {
         setMessagingService(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+        restoreLocales()
         super.finish(resultCode, results)
     }
 

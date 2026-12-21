@@ -54,16 +54,18 @@ class TrailClearChoiceTest {
 
     @Test
     fun theEventNamesTheSpanTheScopeAndTheRows() {
-        assertEquals("Trails older than 6 h cleared (12,340 rows)", TrailClearChoice(TrailKeep.HOURS_6).eventText(12_340))
-        assertEquals("Trails cleared (15,020 rows)", TrailClearChoice.EVERYTHING.eventText(15_020))
-        assertEquals("Sensor trail older than 7 d cleared (1 rows)", TrailClearChoice(TrailKeep.DAYS_7, TrailScope.SENSOR).eventText(1))
-        assertEquals("This phone's trail older than 1 h cleared (0 rows)", TrailClearChoice(TrailKeep.HOUR_1, TrailScope.OWN).eventText(0))
+        assertEquals("Trails older than 6 h cleared (12,340 rows)", TrailClearChoice(TrailKeep.HOURS_6).eventText(12_340).message())
+        assertEquals("Trails cleared (15,020 rows)", TrailClearChoice.EVERYTHING.eventText(15_020).message())
+        assertEquals("Sensor trail older than 7 d cleared (1 rows)", TrailClearChoice(TrailKeep.DAYS_7, TrailScope.SENSOR).eventText(1).message())
+        assertEquals("This phone's trail older than 1 h cleared (0 rows)", TrailClearChoice(TrailKeep.HOUR_1, TrailScope.OWN).eventText(0).message())
+        assertEquals("The scope is a text by key", "TRAIL_SCOPE_SENSOR", TrailClearChoice(TrailKeep.DAYS_7, TrailScope.SENSOR).eventText(1).args[0].text?.key)
     }
 
     @Test
     fun theDialogCountReadsAsTheIssueAsks() {
-        assertEquals("Deletes 12,340 of 15,020 rows", TrailClearCount(12_340, 15_020).text)
-        assertEquals("No rows stored", TrailClearCount(0, 0).text)
+        val texts = com.jd.core.ui.StringsXmlTexts(listOf(R.string::class.java), listOf("app-monitor"))
+        assertEquals("Deletes 12,340 of 15,020 rows", TrailClearCount(12_340, 15_020).text(texts))
+        assertEquals("No rows stored", TrailClearCount(0, 0).text(texts))
     }
 
     private fun row(timestamp: Long) = TrailEntity("T", timestamp, timestamp, 1.0, 1.0, 5f, "VALID")

@@ -1,21 +1,28 @@
 package com.jd.app.monitor
 
+import com.jd.core.shared.UserText
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.userText
+import com.jd.core.ui.Texts
 import java.util.Locale
 
-/** How much of the trails the map's CLEAR keeps (ISSUE-NOV27.1-O167); [spanMs] null keeps nothing. */
-enum class TrailKeep(val label: String, val spanMs: Long?) {
-    HOUR_1("1 h", HOUR_MS),
-    HOURS_6("6 h", 6 * HOUR_MS),
-    HOURS_24("24 h", 24 * HOUR_MS),
-    DAYS_7("7 d", 7 * 24 * HOUR_MS),
-    NOTHING("Nothing, clear everything", null)
+/**
+ * How much of the trails the map's CLEAR keeps (ISSUE-NOV27.1-O167); [spanMs] null keeps nothing. [label] is the
+ * dialog's text, [span] the event's unit symbol (ISSUE-NOV25.22-O152).
+ */
+enum class TrailKeep(val label: Int, val span: String, val spanMs: Long?) {
+    HOUR_1(R.string.trail_keep_1h, "1 h", HOUR_MS),
+    HOURS_6(R.string.trail_keep_6h, "6 h", 6 * HOUR_MS),
+    HOURS_24(R.string.trail_keep_24h, "24 h", 24 * HOUR_MS),
+    DAYS_7(R.string.trail_keep_7d, "7 d", 7 * 24 * HOUR_MS),
+    NOTHING(R.string.trail_keep_nothing, "", null)
 }
 
 /** Whose trail the map's CLEAR deletes (ISSUE-NOV27.1-O167): the Sensor's rows, this phone's own, or both. */
-enum class TrailScope(val label: String, val sensor: Boolean, val own: Boolean) {
-    BOTH("Both trails", sensor = true, own = true),
-    SENSOR("The Sensor's trail only", sensor = true, own = false),
-    OWN("This phone's trail only", sensor = false, own = true)
+enum class TrailScope(val label: Int, val eventName: UserTextKey, val sensor: Boolean, val own: Boolean) {
+    BOTH(R.string.trail_scope_both, UserTextKey.TRAIL_SCOPE_BOTH, sensor = true, own = true),
+    SENSOR(R.string.trail_scope_sensor, UserTextKey.TRAIL_SCOPE_SENSOR, sensor = true, own = false),
+    OWN(R.string.trail_scope_own, UserTextKey.TRAIL_SCOPE_OWN, sensor = false, own = true)
 }
 
 /** The map CLEAR dialog's choice (ISSUE-NOV27.1-O167); the default keeps the last 24 hours of both trails. */
@@ -28,15 +35,9 @@ data class TrailClearChoice(val keep: TrailKeep = TrailKeep.HOURS_24, val scope:
     fun clearAtMs(nowMs: Long): Long = keep.spanMs?.let { nowMs - it } ?: nowMs
 
     /** The Events line, such as `Trails older than 6 h cleared (12,340 rows)`. */
-    fun eventText(deletedRows: Int): String {
-        val what = when (scope) {
-            TrailScope.BOTH -> "Trails"
-            TrailScope.SENSOR -> "Sensor trail"
-            TrailScope.OWN -> "This phone's trail"
-        }
-        val older = if (keep.spanMs == null) "" else " older than ${keep.label}"
-        return "$what$older cleared (${rowCount(deletedRows)} rows)"
-    }
+    fun eventText(deletedRows: Int): UserText =
+        if (keep.spanMs == null) userText(UserTextKey.TRAILS_CLEARED, scope.eventName, rowCount(deletedRows))
+        else userText(UserTextKey.TRAILS_CLEARED_OLDER, scope.eventName, keep.span, rowCount(deletedRows))
 
     companion object {
         /** The plain clear of a statistics reset and a full re-initialization: every row of both trails. */
@@ -46,7 +47,8 @@ data class TrailClearChoice(val keep: TrailKeep = TrailKeep.HOURS_24, val scope:
 
 /** What a [TrailClearChoice] would delete, shown in the dialog before it is confirmed (ISSUE-NOV27.1-O167). */
 data class TrailClearCount(val deleted: Int, val total: Int) {
-    val text: String get() = if (total == 0) "No rows stored" else "Deletes ${rowCount(deleted)} of ${rowCount(total)} rows"
+    fun text(texts: Texts): String =
+        if (total == 0) texts.get(R.string.trail_clear_none) else texts.get(R.string.trail_clear_count, rowCount(deleted), rowCount(total))
 }
 
 /**

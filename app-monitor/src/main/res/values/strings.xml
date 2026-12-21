@@ -102,6 +102,8 @@
     <string name="setup_daily_trails_not_saved">not saved</string>
     <string name="setup_choose">CHOOSE</string>
     <string name="setup_change">CHANGE</string>
+    <string name="setup_language">Language: %1$s</string>
+    <string name="setup_language_phone">the phone\'s</string>
     <string name="setup_app_version">App Version: %1$s</string>
     <string name="setup_alerts">ALERTS</string>
     <string name="setup_siren">SIREN</string>
@@ -114,6 +116,16 @@
     <string name="trail_clear_scope">Trails to clear</string>
     <string name="trail_clear_counting">Counting rows...</string>
     <string name="trail_clear_save_first">SAVE the trails first to keep a copy.</string>
+    <string name="trail_keep_1h">1 h</string>
+    <string name="trail_keep_6h">6 h</string>
+    <string name="trail_keep_24h">24 h</string>
+    <string name="trail_keep_7d">7 d</string>
+    <string name="trail_keep_nothing">Nothing, clear everything</string>
+    <string name="trail_scope_both">Both trails</string>
+    <string name="trail_scope_sensor">The Sensor\'s trail only</string>
+    <string name="trail_scope_own">This phone\'s trail only</string>
+    <string name="trail_clear_count">Deletes %1$s of %2$s rows</string>
+    <string name="trail_clear_none">No rows stored</string>
     <string name="span_title">Trail span</string>
     <string name="span_draw_last">Draw the last</string>
     <string name="span_all">All</string>
@@ -126,6 +138,10 @@
     <string name="span_nothing">Nothing to draw</string>
     <string name="span_display_only">Display only: no row is deleted.</string>
     <string name="span_done">Done</string>
+    <string name="span_button">SPAN</string>
+    <string name="span_label_hours">%1$d h</string>
+    <string name="span_label_days">%1$d d</string>
+    <string name="span_label_days_hours">%1$d d %2$d h</string>
     <string name="days_viewing">Viewing: </string>
     <string name="days_add">ADD</string>
     <string name="days_close">CLOSE</string>

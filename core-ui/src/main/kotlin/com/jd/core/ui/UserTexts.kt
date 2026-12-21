@@ -179,6 +179,11 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.HOME_POINT_REMOVED -> R.string.text_home_point_removed
     UserTextKey.HOME_POINTS_ALL_REMOVED -> R.string.text_home_points_all_removed
     UserTextKey.TRAIL_HISTORY_CLEARED -> R.string.text_trail_history_cleared
+    UserTextKey.TRAILS_CLEARED -> R.string.text_trails_cleared
+    UserTextKey.TRAILS_CLEARED_OLDER -> R.string.text_trails_cleared_older
+    UserTextKey.TRAIL_SCOPE_BOTH -> R.string.text_trail_scope_both
+    UserTextKey.TRAIL_SCOPE_SENSOR -> R.string.text_trail_scope_sensor
+    UserTextKey.TRAIL_SCOPE_OWN -> R.string.text_trail_scope_own
     UserTextKey.FULL_REINITIALIZATION -> R.string.text_full_reinitialization
     UserTextKey.PAIRED_WITH -> R.string.text_paired_with
     UserTextKey.UNPAIRED_FROM -> R.string.text_unpaired_from

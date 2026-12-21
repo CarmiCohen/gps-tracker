@@ -40,6 +40,11 @@ android {
     buildFeatures {
         compose = true
     }
+    // ISSUE-NOV25.22-O152: English and Hebrew only, offered in Android's per-app language settings.
+    androidResources {
+        generateLocaleConfig = true
+        localeFilters += listOf("en", "iw")
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"

@@ -77,9 +77,10 @@ fun MapSpanDialog(choice: MapSpanChoice, onChoice: (MapSpanChoice) -> Unit, onDi
                     Text(stringResource(R.string.span_enter_range, MAP_SPAN_MAX_COUNT), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error)
                 }
+                val texts = com.jd.core.ui.rememberTexts()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MAP_SPAN_QUICK_HOURS.forEach { hours ->
-                        FilterChip(selected = choice.spanHours == hours, label = { Text(spanLabel(hours)) }, onClick = {
+                        FilterChip(selected = choice.spanHours == hours, label = { Text(spanLabel(hours, texts)) }, onClick = {
                             apply(if (hours % 24 == 0) (hours / 24).toString() else hours.toString(), hours % 24 == 0)
                         })
                     }

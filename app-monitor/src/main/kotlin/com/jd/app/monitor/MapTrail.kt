@@ -2,6 +2,7 @@ package com.jd.app.monitor
 
 import com.jd.core.shared.TrailThinTier
 import com.jd.core.shared.thinTrail
+import com.jd.core.ui.Texts
 
 private const val MINUTE_MS = 60_000L
 private const val DAY_MS = 24 * 60 * MINUTE_MS
@@ -22,12 +23,12 @@ const val MAP_SPAN_MAX_COUNT = 999
 /** The SPAN dialog's one-tap spans in hours (ISSUE-DEC6.0-O202). */
 val MAP_SPAN_QUICK_HOURS = listOf(1, 6, 24, 72)
 
-/** A span of [hours] as the map shows it: `6 h`, `3 d`, `4 d 7 h`; `All` when null. */
-fun spanLabel(hours: Int?): String = when {
-    hours == null -> "All"
-    hours < 24 -> "$hours h"
-    hours % 24 == 0 -> "${hours / 24} d"
-    else -> "${hours / 24} d ${hours % 24} h"
+/** A span of [hours] as the map shows it: `6 h`, `3 d`, `4 d 7 h`; `All` when null (ISSUE-NOV25.22-O152). */
+fun spanLabel(hours: Int?, texts: Texts): String = when {
+    hours == null -> texts.get(R.string.span_all)
+    hours < 24 -> texts.get(R.string.span_label_hours, hours)
+    hours % 24 == 0 -> texts.get(R.string.span_label_days, hours / 24)
+    else -> texts.get(R.string.span_label_days_hours, hours / 24, hours % 24)
 }
 
 /**
@@ -51,7 +52,7 @@ data class MapSpanChoice(val spanHours: Int? = null, val showSensor: Boolean = t
     val isActive: Boolean get() = this != MapSpanChoice()
 
     /** The map button's label: `SPAN` for all of both trails, else the span, such as `6 h` or `All`. */
-    val buttonLabel: String get() = if (isActive) spanLabel(spanHours) else "SPAN"
+    fun buttonLabel(texts: Texts): String = if (isActive) spanLabel(spanHours, texts) else texts.get(R.string.span_button)
 
     /** The stored span: the hours, or `ALL`. */
     val storedSpan: String get() = spanHours?.toString() ?: "ALL"

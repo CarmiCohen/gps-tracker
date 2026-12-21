@@ -1099,7 +1099,7 @@ fun MonitorScreen(
                         )
                         // Filled while a trail is shortened or hidden, so the map is not taken for a lost trail.
                         MapButton.SPAN -> MapToolButton(
-                            label = mapSpan.buttonLabel,
+                            label = mapSpan.buttonLabel(com.jd.core.ui.rememberTexts()),
                             symbol = "◷",
                             onClick = { isSpanDialogOpen = true },
                             color = com.jd.core.ui.SensorGreen,
@@ -1231,6 +1231,20 @@ fun MonitorScreen(
                             stringResource(if (archiveFolder == null) R.string.setup_choose else R.string.setup_change)
                         ) {
                             onPickArchiveFolder()
+                        }
+                    }
+                    // The app's language is Android's per-app language, set on its own settings page (ISSUE-NOV25.22-O152).
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                        val context = LocalContext.current
+                        SetupIdentityGroup {
+                            SetupIdentityRow(
+                                stringResource(R.string.setup_language, appLanguageName(context) ?: stringResource(R.string.setup_language_phone)),
+                                stringResource(R.string.setup_change)
+                            ) {
+                                context.startActivity(
+                                    Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))
+                                )
+                            }
                         }
                     }
                     Text(stringResource(R.string.setup_app_version, getAppVersionName(LocalContext.current)))

@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Monitor's texts in Hebrew (ISSUE-NOV25.22-O152); the names and placeholders match values/strings.xml. -->
+<resources>
+    <!-- Pairing -->
+    <string name="pairing_welcome">ברוכים הבאים ל-Watcher</string>
+    <string name="pairing_enter_id">הזן את מזהה החיישן</string>
+    <string name="pairing_id_blank">מזהה המכשיר לא יכול להיות ריק</string>
+    <string name="pairing_id_is_own">המזהה של המוניטור הזה הוא %1$s: מזהה החיישן חייב להיות שונה</string>
+    <string name="pairing_pair">צמד מכשיר</string>
+    <string name="pairing_hide_relay">הסתר הגדרות ממסר</string>
+    <string name="relay_url_value">כתובת הממסר: %1$s</string>
+    <string name="pairing_relay_label">כתובת שרת הממסר</string>
+    <string name="pairing_save_url">שמור כתובת</string>
+    <string name="pairing_reset_default">חזור לברירת המחדל</string>
+    <string name="pairing_version">גרסה: %1$s</string>
+    <string name="duplicate_sensor_detail">השורות שלהם מתערבבות במפה הזו. בטלפון החיישן השני: Setup, Settings, Manual Device ID Setup.</string>
+
+    <!-- Home points -->
+    <string name="home_remove_title">להסיר את נקודת הבית %1$d?</string>
+    <string name="home_remove_text">החיישן מפסיק להתייחס לאזור הזה כבית ברגע שהוא מקבל את השינוי.</string>
+    <string name="home_remove_point">הסר את נקודת הבית %1$d</string>
+    <string name="home_edit_count">בית: %1$d</string>
+    <string name="home_edit_done">סיום</string>
+    <string name="home_edit_hint">הקש על המפה כדי להוסיף; הקש על בית או על ה-X שלו כדי להסיר</string>
+
+    <!-- Unpairing -->
+    <string name="unpair_title">לבטל את הצימוד לחיישן %1$s?</string>
+    <string name="unpair_text">המוניטור מפסיק לקבל את החיישן הזה עד שתצמיד שוב. המסלולים השמורים נשמרים.</string>
+    <string name="unpair_button">בטל צימוד</string>
+    <string name="reinit_text">אתחול מלא מבטל את הצימוד לחיישן הזה, מחזיר את כל הגדרות ההתראות, הסירנה וכתובת הממסר לברירת המחדל, ומוחק את כל המסלולים השמורים.</string>
+    <string name="reinit_button">אתחל</string>
+
+    <!-- Map -->
+    <string name="marker_home">בית %1$d</string>
+    <string name="marker_breach">פריצת גדר</string>
+    <string name="marker_still_outside">עדיין מחוץ לאזור הבית</string>
+    <string name="marker_jump">קפיצת GPS ‏(%1$s)</string>
+    <string name="marker_jump_snippet">%1$s, ±%2$d מ׳</string>
+    <string name="marker_local">המכשיר הזה</string>
+    <string name="marker_tracker">מיקום החיישן</string>
+    <string name="marker_not_seen">עדיין לא נראה</string>
+    <string name="marker_last_seen">נראה לאחרונה לפני %1$s</string>
+    <string name="marker_no_fix">אין קליטת GPS</string>
+    <string name="marker_last_fix">קליטת GPS אחרונה לפני %1$s</string>
+    <string name="ago_minutes">%1$d דק׳</string>
+    <string name="ago_hours">%1$d שע׳ %2$02d דק׳</string>
+    <string name="ago_days">%1$d ימים %2$d שע׳</string>
+    <string name="chip_forced_off">כובה בכוח</string>
+    <string name="chip_tamper">חבלה</string>
+    <string name="chip_offline">לא מחובר</string>
+    <string name="chip_power_off">כבוי</string>
+    <string name="chip_batt_low">סוללה חלשה</string>
+    <string name="chip_hot">חם</string>
+    <string name="chip_relay_off">ממסר מנותק</string>
+    <string name="chip_no_net">אין רשת</string>
+    <string name="chip_no_gps">אין GPS</string>
+    <string name="chip_jammed">שיבוש?</string>
+    <string name="chip_sit">ישיבה</string>
+    <string name="chip_jump">קפיצה</string>
+    <string name="chip_fence">גדר</string>
+    <string name="chip_noise">רעש</string>
+    <string name="chip_light">אור</string>
+    <string name="chip_tilt">הטיה</string>
+    <string name="chip_lift">הרמה</string>
+    <string name="chip_vibration">רטט</string>
+    <string name="chip_mic_off">מיקרופון כבוי</string>
+    <string name="chip_sitting">יושב %1$d דק׳</string>
+    <string name="chip_moving">בתנועה</string>
+    <string name="map_waiting">ממתין לנתונים...</string>
+    <string name="map_toggle_controls">הצג או הסתר את פקדי המפה</string>
+    <string name="map_in">קרב</string>
+    <string name="map_out">רחק</string>
+    <string name="map_sensor">חיישן</string>
+    <string name="map_local">מקומי</string>
+    <string name="map_home">בית</string>
+    <string name="map_radius">רדיוס</string>
+    <string name="map_fence">גדר</string>
+    <string name="map_jumps">קפיצות</string>
+    <string name="map_outs">יציאות</string>
+    <string name="map_days">ימים</string>
+    <string name="map_load">טען</string>
+    <string name="map_save">שמור</string>
+    <string name="map_clear">נקה</string>
+
+    <!-- Menu bar -->
+    <string name="menu_setup">הגדרות</string>
+    <string name="menu_events">אירועים</string>
+    <string name="menu_info">מידע</string>
+    <string name="menu_graphs">גרפים</string>
+
+    <!-- Setup dialog -->
+    <string name="setup_title">הגדרות המוניטור</string>
+    <string name="setup_edit_monitor_id">ערוך את מזהה המוניטור</string>
+    <string name="setup_save_id">שמור מזהה</string>
+    <string name="setup_monitor_id">מזהה המוניטור: %1$s</string>
+    <string name="setup_sensor_id">מזהה החיישן: %1$s</string>
+    <string name="setup_edit">ערוך</string>
+    <string name="setup_unpair">בטל צימוד</string>
+    <string name="setup_edit_relay_url">ערוך את כתובת הממסר</string>
+    <string name="setup_relay_url_invalid">כתובת ממסר לא תקינה</string>
+    <string name="setup_daily_trails">מסלולים יומיים: %1$s</string>
+    <string name="setup_daily_trails_not_saved">לא נשמרים</string>
+    <string name="setup_choose">בחר</string>
+    <string name="setup_change">שנה</string>
+    <string name="setup_language">שפה: %1$s</string>
+    <string name="setup_language_phone">של הטלפון</string>
+    <string name="setup_app_version">גרסת האפליקציה: %1$s</string>
+    <string name="setup_alerts">התראות</string>
+    <string name="setup_siren">סירנה</string>
+    <string name="setup_phone">טלפון</string>
+    <string name="setup_maintenance">תחזוקה</string>
+
+    <!-- Trail dialogs -->
+    <string name="trail_clear_title">לנקות את המסלולים?</string>
+    <string name="trail_clear_keep">שמור את האחרונים</string>
+    <string name="trail_clear_scope">מסלולים לניקוי</string>
+    <string name="trail_clear_counting">סופר שורות...</string>
+    <string name="trail_clear_save_first">לחץ שמור קודם כדי לשמור עותק של המסלולים.</string>
+    <string name="trail_keep_1h">שעה אחת</string>
+    <string name="trail_keep_6h">6 שעות</string>
+    <string name="trail_keep_24h">24 שעות</string>
+    <string name="trail_keep_7d">7 ימים</string>
+    <string name="trail_keep_nothing">כלום, נקה הכול</string>
+    <string name="trail_scope_both">שני המסלולים</string>
+    <string name="trail_scope_sensor">רק המסלול של החיישן</string>
+    <string name="trail_scope_own">רק המסלול של הטלפון הזה</string>
+    <string name="trail_clear_count">מוחק %1$s מתוך %2$s שורות</string>
+    <string name="trail_clear_none">אין שורות שמורות</string>
+    <string name="span_title">טווח המסלול</string>
+    <string name="span_draw_last">צייר את האחרונים</string>
+    <string name="span_all">הכול</string>
+    <string name="span_hours">שעות</string>
+    <string name="span_days">ימים</string>
+    <string name="span_enter_range">הזן 1 עד %1$d</string>
+    <string name="span_trails_to_show">מסלולים להצגה</string>
+    <string name="span_sensor_trail">המסלול של החיישן</string>
+    <string name="span_own_trail">המסלול של הטלפון הזה</string>
+    <string name="span_nothing">אין מה לצייר</string>
+    <string name="span_display_only">תצוגה בלבד: אף שורה לא נמחקת.</string>
+    <string name="span_done">סיום</string>
+    <string name="span_button">טווח</string>
+    <string name="span_label_hours">%1$d שע׳</string>
+    <string name="span_label_days">%1$d ימים</string>
+    <string name="span_label_days_hours">%1$d ימים %2$d שע׳</string>
+    <string name="days_viewing">מוצג: </string>
+    <string name="days_add">הוסף</string>
+    <string name="days_close">סגור</string>
+
+    <!-- Home radius -->
+    <string name="radius_value">רדיוס: %1$d מ׳</string>
+    <string name="radius_metres">מטרים</string>
+    <string name="radius_set">קבע</string>
+
+    <!-- Alarm screen and notifications -->
+    <string name="alarm_title">אזעקה</string>
+    <string name="alarm_silence">השתק סירנה</string>
+    <string name="alarm_acknowledge">אשר אזעקה</string>
+    <string name="channel_alarms">אזעקות החיישן</string>
+    <string name="channel_alarms_text">אזעקות במסך מלא על החיישן המצומד. האפליקציה משמיעה את הסירנה בעצמה.</string>
+    <string name="channel_session">מעקב פעיל</string>
+    <string name="channel_session_text">מוצג כל עוד המוניטור מקבל חיישן מצומד.</string>
+    <string name="channel_setup">אזהרות טלפון החיישן</string>
+    <string name="channel_setup_text">מה שחסר בטלפון החיישן, כמו הרשאה שנלקחה. בלי סירנה.</string>
+    <string name="channel_duplicate">שני טלפונים של חיישן</string>
+    <string name="channel_duplicate_text">שני טלפונים מחוברים תחת המזהה של החיישן הנעקב: השורות שלהם מתערבבות. בלי סירנה.</string>
+    <string name="session_title">מעקב פעיל</string>
+    <string name="session_text">מקבל את נתוני החיישן...</string>
+    <string name="duplicate_title">%1$d טלפונים של חיישן משתמשים במזהה ׳%2$s׳</string>
+    <string name="sensor_setup_title">טלפון החיישן דורש טיפול</string>
+    <string name="sensor_setup_dialog_title">טלפון החיישן דורש טיפול</string>
+    <string name="sensor_setup_details">פרטים</string>
+    <string name="sensor_setup_fix">תקן את אלה בטלפון החיישן: פתח את אפליקציית החיישן ואז PHONE SETUP.</string>
+    <string name="sensor_setup_item_missing">%1$s: חסר</string>
+    <string name="sensor_setup_line_one">טלפון החיישן: פריט אחד דורש טיפול</string>
+    <string name="sensor_setup_line_many">טלפון החיישן: %1$d פריטים דורשים טיפול</string>
+    <string name="sensor_setup_status_unreported">הגדרת טלפון החיישן: עדיין לא דווחה</string>
+    <string name="sensor_setup_status_complete">הגדרת טלפון החיישן: הושלמה</string>
+    <string name="sensor_setup_status_to_fix">הגדרת טלפון החיישן: %1$d לתיקון</string>
+    <string name="sensor_behaviour_unreported">הגדרות הזיהוי של החיישן: עדיין לא דווחו</string>
+    <string name="sensor_behaviour_applied">הגדרות הזיהוי של החיישן: הוחלו</string>
+    <string name="sensor_behaviour_newer">הגדרות הזיהוי של החיישן: בשימוש הגדרות חדשות יותר ממוניטור אחר</string>
+    <string name="sensor_behaviour_not_applied">הגדרות הזיהוי של החיישן: עדיין לא הוחלו</string>
+
+    <!-- Screen titles -->
+    <string name="info_title">מידע</string>
+    <string name="graphs_title">גרפים</string>
+
+    <!-- Shown until this Monitor's ID is read -->
+    <string name="id_loading">טוען...</string>
+</resources>

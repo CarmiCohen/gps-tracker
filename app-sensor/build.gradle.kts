@@ -38,6 +38,10 @@ android {
     buildFeatures {
         compose = true
     }
+    // ISSUE-NOV25.22-O152: the Sensor stays English, also where core-ui has a translation.
+    androidResources {
+        localeFilters += listOf("en")
+    }
 }
 
 dependencies {

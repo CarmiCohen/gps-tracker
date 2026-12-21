@@ -135,13 +135,14 @@ class MapTrailTest {
 
     @Test
     fun theSpanButtonNamesAShortenedMap() {
-        assertEquals("SPAN", MapSpanChoice().buttonLabel)
-        assertEquals("6 h", MapSpanChoice(6).buttonLabel)
-        assertEquals("3 d", MapSpanChoice(72).buttonLabel)
-        assertEquals("4 d 7 h", MapSpanChoice(103).buttonLabel)
+        val texts = com.jd.core.ui.StringsXmlTexts(listOf(R.string::class.java), listOf("app-monitor"))
+        assertEquals("SPAN", MapSpanChoice().buttonLabel(texts))
+        assertEquals("6 h", MapSpanChoice(6).buttonLabel(texts))
+        assertEquals("3 d", MapSpanChoice(72).buttonLabel(texts))
+        assertEquals("4 d 7 h", MapSpanChoice(103).buttonLabel(texts))
         val sensorOnly = MapSpanChoice(null, showSensor = true, showOwn = false)
         assertTrue("a hidden trail fills the button", sensorOnly.isActive)
-        assertEquals("All", sensorOnly.buttonLabel)
+        assertEquals("All", sensorOnly.buttonLabel(texts))
     }
 
     /** ISSUE-DEC6.0-O202: the span is typed as hours or days; anything not a whole 1 to 999 is not applied. */

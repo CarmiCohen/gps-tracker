@@ -55,14 +55,14 @@ fun TrailClearDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.trail_clear_keep), style = MaterialTheme.typography.titleSmall)
                 Column(Modifier.selectableGroup()) {
-                    TrailKeep.entries.forEach { option -> ChoiceRow(option.label, option == keep) { keep = option } }
+                    TrailKeep.entries.forEach { option -> ChoiceRow(stringResource(option.label), option == keep) { keep = option } }
                 }
                 Text(stringResource(R.string.trail_clear_scope), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                 Column(Modifier.selectableGroup()) {
-                    TrailScope.entries.forEach { option -> ChoiceRow(option.label, option == scope) { scope = option } }
+                    TrailScope.entries.forEach { option -> ChoiceRow(stringResource(option.label), option == scope) { scope = option } }
                 }
                 Text(
-                    count?.text ?: stringResource(R.string.trail_clear_counting),
+                    count?.text(com.jd.core.ui.rememberTexts()) ?: stringResource(R.string.trail_clear_counting),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(top = 8.dp).testTag(TRAIL_CLEAR_COUNT_TAG)
                 )

@@ -424,6 +424,11 @@
     <string name="text_home_point_removed">Home point %1$s removed</string>
     <string name="text_home_points_all_removed">All home points removed</string>
     <string name="text_trail_history_cleared">Trail history cleared</string>
+    <string name="text_trails_cleared">%1$s cleared (%2$s rows)</string>
+    <string name="text_trails_cleared_older">%1$s older than %2$s cleared (%3$s rows)</string>
+    <string name="text_trail_scope_both">Trails</string>
+    <string name="text_trail_scope_sensor">Sensor trail</string>
+    <string name="text_trail_scope_own">This phone\'s trail</string>
     <string name="text_full_reinitialization">Full re-initialization: unpaired from %1$s, settings reset</string>
     <string name="text_paired_with">Paired with tracker %1$s</string>
     <string name="text_unpaired_from">Unpaired from tracker %1$s</string>
