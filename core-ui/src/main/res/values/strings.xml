@@ -188,6 +188,15 @@
     <string name="events_export_chooser">Export events</string>
     <string name="events_export_no_app">No app can receive the events file</string>
     <string name="events_export_failed">Export failed: %1$s</string>
+    <string name="events_filter_alarms">Alarms</string>
+    <string name="events_filter_main">Main</string>
+    <string name="events_filter_all">All</string>
+    <string name="events_source_monitor">Monitor</string>
+    <string name="events_source_sensor">Sensor</string>
+    <string name="events_level_alarm">ALARM</string>
+    <string name="events_level_warning">WARNING</string>
+    <string name="events_level_info">INFO</string>
+    <string name="events_level_detail">DETAIL</string>
 
     <!-- Info and satellites -->
     <string name="info_section_old">%1$s (OLD)</string>

@@ -24,13 +24,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -116,8 +116,7 @@ fun EventLogOverlay(
         )
     }
 
-    // The events are English: a right-to-left phone language must not mirror the list or turn "24 h" into "h 24".
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    // The list follows the app's language, right to left in Hebrew (ISSUE-NOV25.22-O152).
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900, contentColor = Color.White) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
             val isLandscape = maxWidth > maxHeight
@@ -219,7 +218,6 @@ fun EventLogOverlay(
             }
         }
     }
-    }
 }
 
 /**
@@ -239,8 +237,9 @@ private fun PeriodsAndFilters(periods: @Composable () -> Unit, filters: @Composa
         val filtersY = if (isOneLine) 0 else periodsPlaceable.height + ROW_GAP.roundToPx()
         val height = if (isOneLine) maxOf(periodsPlaceable.height, filtersPlaceable.height) else filtersY + filtersPlaceable.height
         layout(width, height) {
-            periodsPlaceable.place(0, 0)
-            filtersPlaceable.place(maxOf(0, width - filtersPlaceable.width), filtersY)
+            // Relative: in a right-to-left language the periods start at the right and the filters end at the left.
+            periodsPlaceable.placeRelative(0, 0)
+            filtersPlaceable.placeRelative(maxOf(0, width - filtersPlaceable.width), filtersY)
         }
     }
 }
@@ -253,7 +252,7 @@ internal fun fitsOneLine(periodsWidth: Int, filtersWidth: Int, gap: Int, width: 
 @Composable
 private fun FilterChoice(option: EventFilter, chosen: EventFilter, modifier: Modifier = Modifier, onChoose: (EventFilter) -> Unit) {
     EventChip(
-        option.label,
+        stringResource(filterLabel(option)),
         isOn = option == chosen,
         color = if (option == EventFilter.ALARMS) Rose500 else MonitorPurple,
         modifier = modifier,
@@ -276,7 +275,7 @@ private fun EventRow(event: EventEntry, time: String, showSource: Boolean, isSel
         Spacer(Modifier.width(6.dp))
         if (showSource) {
             Text(
-                event.source.label.first().toString(),
+                stringResource(sourceLabel(event.source)).first().toString(),
                 color = sourceColor(event.source),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -308,7 +307,7 @@ private fun EventDetail(event: EventEntry, onClose: () -> Unit, onShowGraphs: ()
                 fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace
             )
-            Text(stringResource(R.string.events_source_level, event.source.label, event.level.name), color = levelColor(event.level), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.events_source_level, stringResource(sourceLabel(event.source)), stringResource(levelLabel(event.level))), color = levelColor(event.level), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(event.message, fontSize = 13.sp)
             TextButton(onClick = onShowGraphs, contentPadding = PaddingValues(horizontal = 0.dp)) {
                 Icon(GraphsIcon, contentDescription = null, tint = MonitorPurple, modifier = Modifier.size(16.dp))
@@ -337,10 +336,12 @@ internal fun EventChip(label: String, isOn: Boolean, modifier: Modifier = Modifi
             .padding(horizontal = 7.dp, vertical = 6.dp)
     ) {
         // A label never wraps: a squeezed chip showed "More" as M / or / e on the S21FE (ISSUE-NOV25.12-O142).
+        // Its direction from its letters: a right-to-left screen showed the period "24 h" as "h 24" (ISSUE-NOV25.22-O152).
         Text(
             label,
             color = if (isOn || isMarked) color else Color.White.copy(alpha = 0.7f),
             fontSize = 12.sp,
+            style = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
             maxLines = 1,
             softWrap = false
         )
@@ -388,6 +389,28 @@ private fun shareEvents(context: Context, events: List<EventEntry>, period: View
  * an event cover it (ISSUE-NOV15.6-O100 part 4).
  */
 const val EVENTS_STATE_KEY = "events"
+
+/** The shown names of the filters, phones and levels; the exported file keeps the English ones (ISSUE-NOV25.22-O152). */
+@StringRes
+internal fun filterLabel(filter: EventFilter): Int = when (filter) {
+    EventFilter.ALARMS -> R.string.events_filter_alarms
+    EventFilter.MAIN -> R.string.events_filter_main
+    EventFilter.ALL -> R.string.events_filter_all
+}
+
+@StringRes
+internal fun sourceLabel(source: EventSource): Int = when (source) {
+    EventSource.MONITOR -> R.string.events_source_monitor
+    EventSource.SENSOR -> R.string.events_source_sensor
+}
+
+@StringRes
+internal fun levelLabel(level: EventLevel): Int = when (level) {
+    EventLevel.ALARM -> R.string.events_level_alarm
+    EventLevel.WARNING -> R.string.events_level_warning
+    EventLevel.INFO -> R.string.events_level_info
+    EventLevel.DETAIL -> R.string.events_level_detail
+}
 
 private const val NOW_REFRESH_MS = 30_000L
 
