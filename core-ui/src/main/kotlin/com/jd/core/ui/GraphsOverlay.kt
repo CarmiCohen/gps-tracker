@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -102,9 +103,10 @@ fun GraphsOverlay(
             }
         }
     }
-    // English labels and a time axis running left to right, also on a right-to-left phone (as the Events list).
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Slate900, contentColor = Color.White) {
+    // The screen follows the app's direction, each text its own letters' (a summary of numbers reads left to right on
+    // a right-to-left screen); the graphs' time axis runs left to right in either (ISSUE-NOV25.22-O152).
+    Surface(modifier = Modifier.fillMaxSize(), color = Slate900, contentColor = Color.White) {
+        ProvideTextStyle(LocalTextStyle.current.copy(textDirection = TextDirection.Content)) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
                 if (maxWidth > maxHeight) {
                     Row(modifier = Modifier.fillMaxSize()) {
@@ -228,23 +230,33 @@ private fun ConnectionStripView(
             Legend(stringResource(R.string.graphs_not_connected), Rose500)
             if (monitorOffSpans.isNotEmpty()) Legend(stringResource(R.string.graphs_monitor_off), MONITOR_OFF_COLOR)
         }
-        Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT)) {
-            drawRect(Color.White.copy(alpha = 0.06f))
-            val step = if (strip.points.isEmpty()) 0f else size.width / strip.points.size
-            strip.points.forEachIndexed { index, point ->
-                val color = when (point) {
-                    LinkPoint.CONNECTED -> StatusGreen
-                    LinkPoint.NOT_CONNECTED -> Rose500
-                    null -> return@forEachIndexed
+        TimeAxis {
+            Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT)) {
+                drawRect(Color.White.copy(alpha = 0.06f))
+                val step = if (strip.points.isEmpty()) 0f else size.width / strip.points.size
+                strip.points.forEachIndexed { index, point ->
+                    val color = when (point) {
+                        LinkPoint.CONNECTED -> StatusGreen
+                        LinkPoint.NOT_CONNECTED -> Rose500
+                        null -> return@forEachIndexed
+                    }
+                    // A hair wider than a point, so neighbours join without seams.
+                    drawRect(color, topLeft = Offset(index * step, 0f), size = Size(step + 0.5f, size.height))
                 }
-                // A hair wider than a point, so neighbours join without seams.
-                drawRect(color, topLeft = Offset(index * step, 0f), size = Size(step + 0.5f, size.height))
+                drawSpans(monitorOffSpans, MONITOR_OFF_COLOR)
+                drawTicks(tickLabels)
+                focusFraction?.let { drawFocus(it) }
             }
-            drawSpans(monitorOffSpans, MONITOR_OFF_COLOR)
-            drawTicks(tickLabels)
-            focusFraction?.let { drawFocus(it) }
+            TickLabels(tickLabels)
         }
-        TickLabels(tickLabels)
+    }
+}
+
+/** A graph's scale and time axis: left to right also on a right-to-left screen, the oldest time at the left. */
+@Composable
+private fun TimeAxis(content: @Composable ColumnScope.() -> Unit) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(modifier = Modifier.fillMaxWidth(), content = content)
     }
 }
 
@@ -379,41 +391,43 @@ private fun GraphPanelView(
                 extraLegend.forEach { (label, color) -> Legend(label, color) }
             }
         }
-        Row {
-            Column {
-                if (strip != null) Spacer(Modifier.height(STRIP_HEIGHT + STRIP_GAP))
-                if (strip2 != null) Spacer(Modifier.height(STRIP_HEIGHT + STRIP_GAP))
-                Column(modifier = Modifier.height(GRAPH_HEIGHT), verticalArrangement = Arrangement.SpaceBetween) {
-                    // Three equal labels spaced between: the middle one sits at the middle grid line (ISSUE-NOV25.22-O144).
-                    Text(axisText(panel.maxY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
-                    Text(axisText(panel.midY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
-                    Text(axisText(panel.minY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
-                }
-            }
-            Spacer(Modifier.width(4.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                if (strip != null) {
-                    Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT), onDraw = strip)
-                    Spacer(Modifier.height(STRIP_GAP))
-                }
-                if (strip2 != null) {
-                    Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT), onDraw = strip2)
-                    Spacer(Modifier.height(STRIP_GAP))
-                }
-                Box(modifier = Modifier.fillMaxWidth().height(GRAPH_HEIGHT)) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawSpans(stoppedSpans, STOPPED_COLOR.copy(alpha = 0.3f))
-                        drawSpans(monitorOffSpans, MONITOR_OFF_COLOR.copy(alpha = 0.3f))
-                        drawTicks(tickLabels)
-                        drawPanel(panel)
-                        overlay()
-                        focusFraction?.let { drawFocus(it) }
-                    }
-                    if (!panel.hasData) {
-                        Text(stringResource(R.string.graphs_no_data), color = Slate500, fontSize = 11.sp, modifier = Modifier.align(Alignment.Center))
+        TimeAxis {
+            Row {
+                Column {
+                    if (strip != null) Spacer(Modifier.height(STRIP_HEIGHT + STRIP_GAP))
+                    if (strip2 != null) Spacer(Modifier.height(STRIP_HEIGHT + STRIP_GAP))
+                    Column(modifier = Modifier.height(GRAPH_HEIGHT), verticalArrangement = Arrangement.SpaceBetween) {
+                        // Three equal labels spaced between: the middle one sits at the middle grid line (ISSUE-NOV25.22-O144).
+                        Text(axisText(panel.maxY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                        Text(axisText(panel.midY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                        Text(axisText(panel.minY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
                     }
                 }
-                TickLabels(tickLabels)
+                Spacer(Modifier.width(4.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    if (strip != null) {
+                        Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT), onDraw = strip)
+                        Spacer(Modifier.height(STRIP_GAP))
+                    }
+                    if (strip2 != null) {
+                        Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT), onDraw = strip2)
+                        Spacer(Modifier.height(STRIP_GAP))
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().height(GRAPH_HEIGHT)) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawSpans(stoppedSpans, STOPPED_COLOR.copy(alpha = 0.3f))
+                            drawSpans(monitorOffSpans, MONITOR_OFF_COLOR.copy(alpha = 0.3f))
+                            drawTicks(tickLabels)
+                            drawPanel(panel)
+                            overlay()
+                            focusFraction?.let { drawFocus(it) }
+                        }
+                        if (!panel.hasData) {
+                            Text(stringResource(R.string.graphs_no_data), color = Slate500, fontSize = 11.sp, modifier = Modifier.align(Alignment.Center))
+                        }
+                    }
+                    TickLabels(tickLabels)
+                }
             }
         }
     }
