@@ -14,7 +14,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,24 +44,25 @@ fun DeviceInfoOverlay(title: String, state: InfoScreenState, onClose: () -> Unit
     if (showSatellites) SatelliteListDialog(state.satellites, state.isSatelliteListPending, onClose = { showSatellites = false })
     val texts = rememberTexts()
 
-    // English labels and numbers: a right-to-left phone language must not mirror them.
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Slate900, contentColor = Color.White) {
-            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
-                OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp)
-                state.noteText?.let { Text(it.display(texts), color = BrandGold, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp)) }
-                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    state.sections.forEach { section ->
-                        item(key = "title:${section.title}") { SectionTitle(section, texts) }
-                        items(section.lines, key = { "${section.title}:${it.label}" }) { line ->
-                            InfoLineRow(line, isStale = section.isStale, texts = texts, onOpenSatellites = { showSatellites = true })
-                        }
+    // The screen follows the app's language (ISSUE-NOV25.22-O152); each text takes its direction from its letters.
+    Surface(modifier = Modifier.fillMaxSize(), color = Slate900, contentColor = Color.White) {
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
+            OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp)
+            state.noteText?.let { Text(it.display(texts), color = BrandGold, fontSize = 12.sp, style = ContentDirection, modifier = Modifier.padding(bottom = 4.dp)) }
+            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                state.sections.forEach { section ->
+                    item(key = "title:${section.title}") { SectionTitle(section, texts) }
+                    items(section.lines, key = { "${section.title}:${it.label}" }) { line ->
+                        InfoLineRow(line, isStale = section.isStale, texts = texts, onOpenSatellites = { showSatellites = true })
                     }
                 }
             }
         }
     }
 }
+
+/** A value such as "4.2 V" reads left to right on a right-to-left screen, a Hebrew one right to left. */
+private val ContentDirection = TextStyle(textDirection = TextDirection.Content)
 
 @Composable
 private fun SectionTitle(section: InfoSection, texts: Texts) {
@@ -69,12 +72,13 @@ private fun SectionTitle(section: InfoSection, texts: Texts) {
         color = if (section.isStale) Slate500 else MonitorPurple,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
+        style = ContentDirection,
         modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
     )
 }
 
 @Composable
-private fun InfoLineRow(line: InfoLine, isStale: Boolean, texts: Texts, onOpenSatellites: () -> Unit) {
+internal fun InfoLineRow(line: InfoLine, isStale: Boolean, texts: Texts, onOpenSatellites: () -> Unit) {
     val opens = line.opensSatellites
     Row(
         modifier = Modifier
@@ -86,9 +90,11 @@ private fun InfoLineRow(line: InfoLine, isStale: Boolean, texts: Texts, onOpenSa
         verticalAlignment = Alignment.Top
     ) {
         // The short label keeps its own width on one line; the value takes the rest and wraps if needed (ISSUE-NOV25.25-O160).
-        Text(line.labelText.display(texts), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 8.dp))
+        Text(line.labelText.display(texts), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1, softWrap = false, style = ContentDirection, modifier = Modifier.padding(end = 8.dp))
+        val chevron = if (LocalLayoutDirection.current == LayoutDirection.Rtl) "  ‹" else "  ›"
         Text(
-            line.valueText.display(texts) + if (opens) "  ›" else "",
+            line.valueText.display(texts) + if (opens) chevron else "",
+            style = ContentDirection,
             color = if (isStale) Slate500 else toneColor(line.tone),
             fontSize = 12.sp,
             fontWeight = if (line.tone == InfoTone.WARN || line.tone == InfoTone.BAD) FontWeight.Bold else FontWeight.Normal,
@@ -111,12 +117,13 @@ private fun SatelliteListDialog(satellites: List<SatelliteReading>, isPending: B
             )
         },
         text = {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                if (isPending) {
-                    Text(androidx.compose.ui.res.stringResource(R.string.satellites_waiting))
-                } else if (sorted.isEmpty()) {
-                    Text(androidx.compose.ui.res.stringResource(R.string.satellites_none))
-                } else {
+            if (isPending) {
+                Text(androidx.compose.ui.res.stringResource(R.string.satellites_waiting))
+            } else if (sorted.isEmpty()) {
+                Text(androidx.compose.ui.res.stringResource(R.string.satellites_none))
+            } else {
+                // The satellite table's columns of numbers keep their left-to-right order.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
                         items(sorted, key = { "${it.constellation}_${it.svid}" }) { sat ->
                             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
