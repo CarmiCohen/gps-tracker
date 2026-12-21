@@ -8,19 +8,22 @@ const val SAMSUNG_UNUSED_APP_ROW = "Manage app if unused"
  * The Sensor's one-time Phone Setup items (ISSUE-NOV10.8-O81): only what the Sensor needs. Shared with the Monitor,
  * which names the missing ones (ISSUE-NOV10.8-O83 part 2); [label] is the item's name on both phones.
  */
-enum class SensorSetupItem(val label: String, val optional: Boolean = false) {
-    PRECISE_LOCATION("Precise Location"),
-    BACKGROUND_LOCATION("Location 'Allow all the time'"),
-    MICROPHONE("Microphone"),
-    NOTIFICATIONS("Notifications"),
-    BATTERY_UNRESTRICTED("Battery 'Unrestricted'"),
-    KEEP_WHEN_UNUSED("Keep the Sensor When Unused"),
-    SAMSUNG_NEVER_SLEEPING("Samsung '$SAMSUNG_NEVER_SLEEPING_LIST'"),
+enum class SensorSetupItem(val labelKey: UserTextKey, val optional: Boolean = false) {
+    PRECISE_LOCATION(UserTextKey.SETUP_ITEM_PRECISE_LOCATION),
+    BACKGROUND_LOCATION(UserTextKey.SETUP_ITEM_BACKGROUND_LOCATION),
+    MICROPHONE(UserTextKey.SETUP_ITEM_MICROPHONE),
+    NOTIFICATIONS(UserTextKey.SETUP_ITEM_NOTIFICATIONS),
+    BATTERY_UNRESTRICTED(UserTextKey.SETUP_ITEM_BATTERY_UNRESTRICTED),
+    KEEP_WHEN_UNUSED(UserTextKey.SETUP_ITEM_KEEP_WHEN_UNUSED),
+    SAMSUNG_NEVER_SLEEPING(UserTextKey.SETUP_ITEM_SAMSUNG_NEVER_SLEEPING),
     /** MIUI starts no app on its own without it, not even after a reboot (ISSUE-DEC13.5-O237 F5). */
-    XIAOMI_AUTOSTART("Xiaomi 'Autostart'"),
-    NOTIFICATION_ACCESS("Notification Access (optional)", optional = true),
+    XIAOMI_AUTOSTART(UserTextKey.SETUP_ITEM_XIAOMI_AUTOSTART),
+    NOTIFICATION_ACCESS(UserTextKey.SETUP_ITEM_NOTIFICATION_ACCESS, optional = true),
     /** The front camera as a second light meter (ISSUE-DEC1.3-O187); last, as optional items are never sent. */
-    CAMERA("Camera for the Light Check (optional)", optional = true)
+    CAMERA(UserTextKey.SETUP_ITEM_CAMERA, optional = true);
+
+    /** The item's English name (ISSUE-NOV25.22-O152: [labelKey] in each phone's language). */
+    val label: String get() = labelKey.english
 }
 
 /**
@@ -28,20 +31,17 @@ enum class SensorSetupItem(val label: String, val optional: Boolean = false) {
  * Monitor's warning; [isMicrophone] faults matter only while noise detection is switched on, [isLight] ones only while
  * light detection is (ISSUE-NOV22.4-O130). A Monitor before Nov22.4 ignores a fault it does not know.
  */
-enum class SensorFault(val text: String, val isMicrophone: Boolean = false, val isLight: Boolean = false) {
-    LOCATION_NEEDS_TAP("Location is off since the Sensor phone restarted: tap its notification or open the Sensor app"),
-    MICROPHONE_NEEDS_TAP(
-        "The microphone is off since the Sensor phone restarted: tap its notification or open the Sensor app",
-        isMicrophone = true
-    ),
-    MICROPHONE_SILENCED("The microphone is silenced by the Sensor phone", isMicrophone = true),
-    MICROPHONE_UNAVAILABLE("The Sensor phone's microphone is not available", isMicrophone = true),
-    NO_LIGHT_SENSOR("The Sensor phone has no light sensor", isLight = true),
+enum class SensorFault(val textKey: UserTextKey, val isMicrophone: Boolean = false, val isLight: Boolean = false) {
+    LOCATION_NEEDS_TAP(UserTextKey.FAULT_LOCATION_NEEDS_TAP),
+    MICROPHONE_NEEDS_TAP(UserTextKey.FAULT_MICROPHONE_NEEDS_TAP, isMicrophone = true),
+    MICROPHONE_SILENCED(UserTextKey.FAULT_MICROPHONE_SILENCED, isMicrophone = true),
+    MICROPHONE_UNAVAILABLE(UserTextKey.FAULT_MICROPHONE_UNAVAILABLE, isMicrophone = true),
+    NO_LIGHT_SENSOR(UserTextKey.FAULT_NO_LIGHT_SENSOR, isLight = true),
     /** ISSUE-DEC1.3-O187: without the camera a 0 lx the light sensor cannot measure is held as the last light. */
-    CAMERA_NEEDS_TAP(
-        "The light check by camera is off since the Sensor phone restarted: tap its notification or open the Sensor app",
-        isLight = true
-    )
+    CAMERA_NEEDS_TAP(UserTextKey.FAULT_CAMERA_NEEDS_TAP, isLight = true);
+
+    /** The fault's English text (ISSUE-NOV25.22-O152: [textKey] in each phone's language). */
+    val text: String get() = textKey.english
 }
 
 /**

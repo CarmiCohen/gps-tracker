@@ -88,9 +88,8 @@ class DuplicateSensorState {
 }
 
 /** The event both apps log when the warning ends (ISSUE-DEC15.4-O243). */
-fun duplicateSensorClearedMessage(sensorId: String): String = "Only one phone is connected as the Sensor '$sensorId' again"
+fun duplicateSensorClearedText(sensorId: String): UserText = userText(UserTextKey.DUPLICATE_SENSOR_CLEARED, sensorId)
 
 /** The warning both apps show and log for [notice] (ISSUE-DEC15.4-O243). */
-fun duplicateSensorMessage(notice: DuplicateSensorNotice): String =
-    "${notice.phones} phones are connected as the Sensor '${notice.sensorId}': their rows mix. " +
-        "Give each Sensor phone its own ID (Sensor app: Setup, Settings, Manual Device ID Setup)."
+fun duplicateSensorText(notice: DuplicateSensorNotice): UserText =
+    userText(UserTextKey.DUPLICATE_SENSOR, notice.phones, notice.sensorId)

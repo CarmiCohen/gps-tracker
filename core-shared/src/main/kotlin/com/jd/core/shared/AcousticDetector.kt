@@ -136,9 +136,10 @@ fun noiseLimitLabel(sensitivity: Float): String = "${kotlin.math.round(noiseJump
  * and the jump between them, all rounded the same way, so the printed jump is the one that crossed the limit
  * (ISSUE-NOV18.9-O120: `-46 dBFS, background -73` read as a 27 dB jump under a 30 dB limit).
  */
-fun acousticAlertText(levelDbfs: Double, referenceDbfs: Double): String =
-    "Acoustic alert: level ${kotlin.math.round(levelDbfs).toInt()} dBFS, background ${kotlin.math.round(referenceDbfs).toInt()} dBFS, " +
-        "jump ${kotlin.math.round(levelDbfs - referenceDbfs).toInt()} dB"
+fun acousticAlertText(levelDbfs: Double, referenceDbfs: Double): UserText = userText(
+    UserTextKey.ACOUSTIC_ALERT,
+    kotlin.math.round(levelDbfs).toInt(), kotlin.math.round(referenceDbfs).toInt(), kotlin.math.round(levelDbfs - referenceDbfs).toInt()
+)
 
 /** A jump that stays quieter than this is ignored, so a microphone near digital silence cannot alert on a whisper. */
 const val ACOUSTIC_MIN_ALERT_DBFS = -50.0

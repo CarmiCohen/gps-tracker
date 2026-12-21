@@ -26,7 +26,9 @@ import androidx.compose.ui.unit.sp
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.SensorSetupItem
 import com.jd.core.shared.SensorSetupReport
+import com.jd.core.shared.UserText
 import com.jd.core.ui.Texts
+import com.jd.core.ui.display
 
 /**
  * What the Monitor user must fix on the Sensor phone, one line each, from the Sensor's setup [report]
@@ -37,8 +39,9 @@ import com.jd.core.ui.Texts
 fun sensorSetupWarnings(report: SensorSetupReport?, settings: AlertSettings, texts: Texts): List<String> {
     report ?: return emptyList()
     val isNoiseOn = settings.useMicrophone
-    return report.missing.filter { isNoiseOn || it != SensorSetupItem.MICROPHONE }.map { texts.get(R.string.sensor_setup_item_missing, it.label) } +
-        report.faults.filter { (isNoiseOn || !it.isMicrophone) && (settings.lightAlert || !it.isLight) }.map { it.text }
+    return report.missing.filter { isNoiseOn || it != SensorSetupItem.MICROPHONE }
+        .map { texts.get(R.string.sensor_setup_item_missing, UserText(it.labelKey).display(texts)) } +
+        report.faults.filter { (isNoiseOn || !it.isMicrophone) && (settings.lightAlert || !it.isLight) }.map { UserText(it.textKey).display(texts) }
 }
 
 /** The warning line under the Monitor's status lines. */

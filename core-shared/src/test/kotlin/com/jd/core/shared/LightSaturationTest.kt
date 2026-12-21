@@ -364,7 +364,7 @@ class LightSaturationTest {
     fun theAlertLineOfASaturatedSensor() {
         assertEquals(
             "Light alert: over 472 lx (sensor saturated), background 224 lx",
-            lightAlertText(472.0, 224.0, saturated = true)
+            lightAlertText(472.0, 224.0, saturated = true).message()
         )
     }
 }

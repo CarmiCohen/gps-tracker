@@ -6,6 +6,8 @@ import com.jd.core.shared.EventSource
 import com.jd.core.shared.MotionLabel
 import com.jd.core.shared.SeatSpanEvent
 import com.jd.core.shared.SeatTeachEvent
+import com.jd.core.shared.SensorFault
+import com.jd.core.shared.SensorSetupItem
 import com.jd.core.shared.TaughtExample
 import com.jd.core.shared.UserText
 import com.jd.core.shared.UserTextArg
@@ -51,6 +53,21 @@ class UserTextsTest {
         )
         assertEquals("taught examples decoded as taught 1/3 (not: sit, stand up)", rejected.shown(texts))
         for (label in MotionLabel.entries) assertEquals(SeatSpanEvent.labelText(label), UserText(SeatSpanEvent.labelKey(label)).shown(texts))
+    }
+
+    @Test
+    fun theSensorsEventsShowFromStringsXml() {
+        val setup = userText(
+            UserTextKey.SETUP_NEEDS_ATTENTION,
+            UserTextArg.clauses(listOf(userText(UserTextKey.SETUP_ITEM_MISSING, UserTextKey.SETUP_ITEM_MICROPHONE), UserText(UserTextKey.FAULT_NO_LIGHT_SENSOR)))
+        )
+        assertEquals("Phone setup needs attention: Microphone missing; The Sensor phone has no light sensor", setup.shown(texts))
+        val traffic = userText(UserTextKey.RELAY_TRAFFIC_MONTH, "95 MB", "100 MB", 95)
+        assertEquals("Relay traffic this month: 95 MB of 100 MB (95%)", traffic.shown(texts))
+        val inhibited = userText(UserTextKey.INHIBITED_ON_MONITOR, userText(UserTextKey.TILT_ALERT, "18°"))
+        assertEquals("Tilt alert: 18° (inhibited on the Monitor)", inhibited.shown(texts))
+        for (item in SensorSetupItem.entries) assertEquals(item.label, UserText(item.labelKey).shown(texts))
+        for (fault in SensorFault.entries) assertEquals(fault.text, UserText(fault.textKey).shown(texts))
     }
 
     @Test

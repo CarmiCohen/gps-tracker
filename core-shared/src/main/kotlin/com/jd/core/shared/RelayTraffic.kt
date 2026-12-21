@@ -93,7 +93,7 @@ data class RelayTrafficMonth(
     }
 
     /** `Relay traffic this month: 31 GB of 100 GB (31%)`. */
-    fun summary(): String = "Relay traffic this month: ${formatTrafficBytes(bytes)} of ${formatTrafficBytes(limitBytes)} ($percent%)"
+    fun summary(): UserText = userText(UserTextKey.RELAY_TRAFFIC_MONTH, formatTrafficBytes(bytes), formatTrafficBytes(limitBytes), percent)
 
     /** The [count] heaviest message kinds, heaviest first. */
     fun heaviestKinds(count: Int = 3): List<Pair<String, Long>> =

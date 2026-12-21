@@ -15,8 +15,10 @@ import com.jd.core.shared.DuplicateSensorState
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventRecorder
 import com.jd.core.shared.SystemLogger
-import com.jd.core.shared.duplicateSensorClearedMessage
-import com.jd.core.shared.duplicateSensorMessage
+import com.jd.core.shared.duplicateSensorClearedText
+import com.jd.core.shared.duplicateSensorText
+import com.jd.core.ui.display
+import com.jd.core.ui.texts
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -57,15 +59,15 @@ fun isFollowedSensorNotice(notice: DuplicateSensorNotice, targetId: String?): Bo
 fun announceDuplicateSensorChange(context: Context, eventLog: EventRecorder, change: DuplicateSensorChange) {
     when (change) {
         is DuplicateSensorChange.Raised -> {
-            eventLog.record(EventLevel.WARNING, duplicateSensorMessage(change.notice))
+            eventLog.record(EventLevel.WARNING, duplicateSensorText(change.notice))
             notifyDuplicate(context, change.notice)
         }
         is DuplicateSensorChange.Changed -> {
-            eventLog.record(EventLevel.WARNING, duplicateSensorMessage(change.notice))
+            eventLog.record(EventLevel.WARNING, duplicateSensorText(change.notice))
             notifyDuplicate(context, change.notice)
         }
         is DuplicateSensorChange.Cleared -> {
-            eventLog.record(EventLevel.INFO, duplicateSensorClearedMessage(change.sensorId))
+            eventLog.record(EventLevel.INFO, duplicateSensorClearedText(change.sensorId))
             NotificationManagerCompat.from(context).cancel(DUPLICATE_SENSOR_NOTIFICATION_ID)
         }
         DuplicateSensorChange.None -> Unit
@@ -84,7 +86,7 @@ private fun notifyDuplicate(context: Context, notice: DuplicateSensorNotice) {
         context, DUPLICATE_SENSOR_NOTIFICATION_ID, monitorOpenIntent(context),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
-    val message = duplicateSensorMessage(notice)
+    val message = duplicateSensorText(notice).display(context.texts())
     val notification = NotificationCompat.Builder(context, MonitorApp.DUPLICATE_CHANNEL_ID)
         .setSmallIcon(android.R.drawable.stat_sys_warning)
         .setContentTitle(context.getString(R.string.duplicate_title, notice.phones, notice.sensorId))

@@ -1,5 +1,6 @@
 package com.jd.app.sensor
 
+import com.jd.core.shared.UserText
 import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
@@ -10,7 +11,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * tick and the Monitor never alarmed for the breach; now the second waits for the next tick, which the loop runs at once.
  */
 class PendingAlarms {
-    data class Alarm(val status: String, val logLine: String)
+    data class Alarm(val status: String, val logLine: UserText)
 
     private val queue = ConcurrentLinkedQueue<Alarm>()
 

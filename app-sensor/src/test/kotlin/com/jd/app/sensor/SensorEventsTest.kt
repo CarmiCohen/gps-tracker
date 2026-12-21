@@ -4,13 +4,15 @@ import android.app.ApplicationExitInfo
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
-import com.jd.core.shared.PastEvent
 import com.jd.core.shared.SERVICE_STARTED_KIND
 import com.jd.core.shared.SERVICE_STOPPED
 import com.jd.core.shared.SERVICE_STOPPED_KIND
 import com.jd.core.shared.SensorFault
 import com.jd.core.shared.SensorSetupItem
 import com.jd.core.shared.SensorSetupReport
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.UserTextArg
+import com.jd.core.shared.userText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -29,7 +31,18 @@ class SensorEventsTest {
         val event = setupChangeEvent(null, lacking)!!
         assertEquals(EventLevel.WARNING, event.level)
         assertEquals("Phone setup needs attention: Microphone missing; ${SensorFault.LOCATION_NEEDS_TAP.text}", event.message)
-        assertEquals(LoggedEvent(EventLevel.INFO, "Phone setup complete"), setupChangeEvent(null, SensorSetupReport()))
+        assertEquals("Phone setup complete", setupChangeEvent(null, SensorSetupReport())!!.message)
+        assertEquals(LoggedEvent(EventLevel.INFO, UserTextKey.SETUP_COMPLETE), setupChangeEvent(null, SensorSetupReport()))
+    }
+
+    @Test
+    fun `the setup problems are joined as clauses, each by its key`() {
+        val problems = setupChangeEvent(null, lacking)!!.text.args.single()
+        assertEquals("; ", problems.listSeparator)
+        assertEquals(
+            listOf(UserTextArg.of(userText(UserTextKey.SETUP_ITEM_MISSING, UserTextKey.SETUP_ITEM_MICROPHONE)), UserTextArg.of(UserTextKey.FAULT_LOCATION_NEEDS_TAP)),
+            problems.list
+        )
     }
 
     @Test
@@ -40,13 +53,13 @@ class SensorEventsTest {
 
     @Test
     fun `a fixed setup is recorded as complete`() {
-        assertEquals(LoggedEvent(EventLevel.INFO, "Phone setup complete"), setupChangeEvent(lacking, SensorSetupReport(behaviourRevision = 1L)))
+        assertEquals("Phone setup complete", setupChangeEvent(lacking, SensorSetupReport(behaviourRevision = 1L))!!.message)
     }
 
     private val bootMs = 1_800_000_000_000L
     private fun entry(atMs: Long, message: String, kind: String? = null) =
         EventEntry("S$atMs", atMs, EventSource.SENSOR, EventLevel.INFO, message, kind = kind)
-    private val started = entry(bootMs + 1_000, serviceStartedMessage("Nov16.3"), SERVICE_STARTED_KIND)
+    private val started = entry(bootMs + 1_000, serviceStartedText("Nov16.3").message(), SERVICE_STARTED_KIND)
     private val lastSign = entry(bootMs + 5_000, "GPS fix current again")
 
     @Test
@@ -63,18 +76,20 @@ class SensorEventsTest {
             ProcessExit(bootMs + 7_000, ApplicationExitInfo.REASON_LOW_MEMORY),
             ProcessExit(bootMs + 500, ApplicationExitInfo.REASON_USER_REQUESTED) // Before the start: an older run.
         )
-        assertEquals(
-            PastEvent(EventLevel.WARNING, "$SERVICE_STOPPED: killed by Android for memory", bootMs + 7_000, kind = SERVICE_STOPPED_KIND),
-            unrecordedStopEvent(listOf(started, lastSign), bootMs, { exits })
-        )
+        val stop = unrecordedStopEvent(listOf(started, lastSign), bootMs, { exits })!!
+        assertEquals("$SERVICE_STOPPED: killed by Android for memory", stop.message)
+        assertEquals(EventLevel.WARNING, stop.level)
+        assertEquals(bootMs + 7_000, stop.timestampMs)
+        assertEquals(SERVICE_STOPPED_KIND, stop.kind)
+        assertEquals("The reason goes by its key", userText(UserTextKey.SERVICE_STOPPED_BECAUSE, UserTextKey.EXIT_LOW_MEMORY), stop.text)
     }
 
     @Test
     fun `chapter 196 - without an exit record the stop follows the last event, as a restart when before boot`() {
-        assertEquals(
-            PastEvent(EventLevel.WARNING, "$SERVICE_STOPPED: reason unknown (after this, exact time unknown)", bootMs + 5_001, kind = SERVICE_STOPPED_KIND),
-            unrecordedStopEvent(listOf(started, lastSign), bootMs, { emptyList() })
-        )
+        val stop = unrecordedStopEvent(listOf(started, lastSign), bootMs, { emptyList() })!!
+        assertEquals("$SERVICE_STOPPED: reason unknown (after this, exact time unknown)", stop.message)
+        assertEquals(bootMs + 5_001, stop.timestampMs)
+        assertEquals(SERVICE_STOPPED_KIND, stop.kind)
         val laterBoot = bootMs + 3_600_000
         assertEquals(
             "$SERVICE_STOPPED: phone shut down or restarted (after this, exact time unknown)",
@@ -86,8 +101,8 @@ class SensorEventsTest {
     fun `chapter 196 - a stop recorded after the fact counts as recorded`() {
         val pastStop = entry(bootMs + 7_000, "$SERVICE_STOPPED: app crashed", SERVICE_STOPPED_KIND)
         assertNull(unrecordedStopEvent(listOf(started, pastStop), bootMs) { error("asked") })
-        assertEquals("app updated", exitReasonText(ApplicationExitInfo.REASON_PACKAGE_UPDATED))
-        assertEquals("killed by Android (reason 99)", exitReasonText(99))
+        assertEquals("app updated", exitReasonText(ApplicationExitInfo.REASON_PACKAGE_UPDATED).message())
+        assertEquals("killed by Android (reason 99)", exitReasonText(99).message())
     }
 
     /** SIMP-NOV23.4-S1, SIMP-NOV23.9-S1: a start and a stop are known by their kind alone, whatever their wording. */
@@ -111,6 +126,6 @@ class SensorEventsTest {
 
     @Test
     fun `chapter 240 - the first message of a Monitor names it`() {
-        assertEquals(LoggedEvent(EventLevel.INFO, "Heard from Monitor M1"), monitorHeardEvent("M1"))
+        assertEquals("Heard from Monitor M1", monitorHeardEvent("M1").message)
     }
 }

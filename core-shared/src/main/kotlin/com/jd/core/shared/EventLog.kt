@@ -99,7 +99,9 @@ fun List<EventEntry>.serviceLifecycleSince(afterMs: Long): List<EventEntry> {
 }
 
 /** An event learned after the fact, at the time it happened (ISSUE-NOV15.4-O98), of [kind] if given (see [EventEntry.kind]). */
-data class PastEvent(val level: EventLevel, val message: String, val timestampMs: Long, val kind: String? = null)
+data class PastEvent(val level: EventLevel, val text: UserText, val timestampMs: Long, val kind: String? = null) {
+    val message: String get() = text.message()
+}
 
 /**
  * Sensor events as the Monitor receives them (ISSUE-NOV10.8-O84). [completeAfterMs], when set, says the batch holds all
@@ -286,7 +288,10 @@ class EventLog(
                 .getOrNull() ?: return@launch
             SystemLogger.log(if (event.level == EventLevel.ALARM || event.level == EventLevel.WARNING) "W" else "I", "Event", event.message)
             val recorded = clock()
-            add(listOf(EventEntry(newId(event.timestampMs), event.timestampMs, source, event.level, event.message, kind = event.kind, recordedMs = recorded.takeIf { it != event.timestampMs })))
+            add(listOf(EventEntry(
+                newId(event.timestampMs), event.timestampMs, source, event.level, event.message,
+                kind = event.kind, recordedMs = recorded.takeIf { it != event.timestampMs }, text = event.text
+            )))
         }
     }
 

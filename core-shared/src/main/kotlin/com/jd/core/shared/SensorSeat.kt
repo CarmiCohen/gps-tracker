@@ -23,7 +23,7 @@ class SensorSeat(
     private val motion: MotionSentinel,
     private val seatedRows: SeatedRows,
     private val scope: CoroutineScope,
-    private val sendSitAlert: (String) -> Unit,
+    private val sendSitAlert: (UserText) -> Unit,
     private val elapsedMs: () -> Long,
     private val wallMs: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -338,7 +338,7 @@ class SensorSeat(
                 motion.openSitPeriod(action.atMs)
                 SystemLogger.i("SeatAlarm", "sit alert${if (isHeld) " held (teaching)" else ""}: ${action.detail}")
                 if (isHeld) events.record(EventLevel.DETAIL, "Seat teaching: sit alert not sent: ${action.detail}")
-                else sendSitAlert("Sit alert (checking): ${action.detail}")
+                else sendSitAlert(userText(UserTextKey.SIT_ALERT_CHECKING, action.detail))
             }
             is SeatAlarmJudge.Action.EndPeriod -> {
                 SystemLogger.i("SeatAlarm", "stand-up: the sitting period ends")

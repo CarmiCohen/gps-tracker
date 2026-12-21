@@ -54,7 +54,7 @@ class SensorSeatTest {
         private val worker = StandardTestDispatcher(test.testScheduler)
         val seat = SensorSeat(
             modelsDir = { folder.root }, events = events, motion = motion, seatedRows = SeatedRows(),
-            scope = test.backgroundScope, sendSitAlert = { alerts += it },
+            scope = test.backgroundScope, sendSitAlert = { alerts += it.message() },
             elapsedMs = { nowMs }, wallMs = { WALL0 + nowMs }, io = worker, compute = worker
         )
 

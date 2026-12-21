@@ -23,6 +23,7 @@ class EventLogTest {
 
     private val directory: File = Files.createTempDirectory("event-log").toFile()
     private val file = File(directory, EventLog.FILE_NAME)
+    private val crashed = userText(UserTextKey.SERVICE_STOPPED_BECAUSE, UserTextKey.EXIT_CRASH)
     private var nowMs = 1_800_000_000_000L
 
     @After
@@ -62,7 +63,7 @@ class EventLogTest {
         var seen: List<String>? = null
         restarted.recordFrom { events ->
             seen = events.map { it.message }
-            PastEvent(EventLevel.WARNING, "Sensor service stopped: app crashed", nowMs - 300_000)
+            PastEvent(EventLevel.WARNING, crashed, nowMs - 300_000)
         }
         restarted.record(EventLevel.INFO, "Sensor service started")
         runCurrent()
@@ -256,11 +257,13 @@ class EventLogTest {
     }
 
     @Test
-    fun `an event recorded after the fact keeps its kind`() = runTest {
+    fun `an event recorded after the fact keeps its kind and its text by key`() = runTest {
         val log = log(EventSource.SENSOR)
-        log.recordFrom { PastEvent(EventLevel.WARNING, "$SERVICE_STOPPED: app crashed", nowMs - 5_000, kind = SERVICE_STOPPED_KIND) }
+        log.recordFrom { PastEvent(EventLevel.WARNING, crashed, nowMs - 5_000, kind = SERVICE_STOPPED_KIND) }
         runCurrent()
         assertEquals(listOf(SERVICE_STOPPED_KIND), log.events.value.map { it.kind })
+        assertEquals(listOf(crashed), log.events.value.map { it.text })
+        assertEquals(listOf("$SERVICE_STOPPED: app crashed"), log.events.value.map { it.message })
     }
 
     @Test
@@ -313,7 +316,7 @@ class EventLogTest {
         val log = log(EventSource.SENSOR)
         log.record(EventLevel.INFO, "Relay connected")
         log.record(EventLevel.INFO, "Seat decoder: sit", kind = "SEAT_SPAN:SIT", atMs = nowMs - 30_000)
-        log.recordFrom { PastEvent(EventLevel.WARNING, "$SERVICE_STOPPED: app crashed", nowMs - 60_000) }
+        log.recordFrom { PastEvent(EventLevel.WARNING, crashed, nowMs - 60_000) }
         runCurrent()
         val byMessage = log(EventSource.SENSOR).also { runCurrent() }.events.value.associateBy { it.message }
         assertEquals(null, byMessage.getValue("Relay connected").recordedMs)

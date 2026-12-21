@@ -201,7 +201,7 @@ class SensorService : Service(), SensorEventListener {
     private val lastWordReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val cause = lastWordFor(intent, isOnMobileData(), lastBatteryLevel, lastIsPluggedIn) ?: return
-            eventLog.record(EventLevel.WARNING, "Going silent: ${cause.wire}")
+            eventLog.record(EventLevel.WARNING, userText(UserTextKey.GOING_SILENT, cause.wire))
             if (intent.action == Intent.ACTION_SHUTDOWN) sayStopWord(cause) else signalingClient.sendLastWord(cause)
         }
     }
@@ -272,7 +272,7 @@ class SensorService : Service(), SensorEventListener {
 
     private val thermalListener = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         PowerManager.OnThermalStatusChangedListener { status ->
-            eventLog.record(EventLevel.DETAIL, "Thermal status changed: $status")
+            eventLog.record(EventLevel.DETAIL, userText(UserTextKey.THERMAL_STATUS_CHANGED, status))
             refreshSamplingRate()
         }
     } else null
@@ -347,7 +347,7 @@ class SensorService : Service(), SensorEventListener {
         isInitialized = true
         val bootTimeMs = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
         eventLog.recordFrom { events -> unrecordedStopEvent(events, bootTimeMs, ::processExits) }
-        eventLog.record(EventLevel.INFO, serviceStartedMessage(getAppVersionName(this)), kind = SERVICE_STARTED_KIND)
+        eventLog.record(EventLevel.INFO, serviceStartedText(getAppVersionName(this)), kind = SERVICE_STARTED_KIND)
         val startMs = try { android.os.SystemClock.elapsedRealtime() } catch (_: Throwable) { System.currentTimeMillis() }
         serviceStatus.markRunning(startMs)
     }
@@ -442,7 +442,7 @@ class SensorService : Service(), SensorEventListener {
                 // A detail, still sent to the Monitors (ISSUE-NOV23.4-O139).
                 if (stored) eventLog.record(
                     EventLevel.DETAIL,
-                    "$HOME_POINTS_RECEIVED: ${config.points.size}, radius ${config.radiusMeters.toInt()} m",
+                    userText(UserTextKey.HOME_POINTS_RECEIVED_EVENT, config.points.size, config.radiusMeters.toInt()),
                     kind = HOME_POINTS_RECEIVED_KIND
                 )
             }
@@ -499,7 +499,7 @@ class SensorService : Service(), SensorEventListener {
     private fun applyForegroundStart(start: ForegroundStart) {
         // Requested again once location is regained, so the updates resume at once.
         if (start.hasLocation && serviceStatus.refusedAccess.value.location) startLocationUpdates()
-        if (!start.hasLocation) eventLog.record(EventLevel.WARNING, "Started in the background without location: tracking resumes after a notification tap or opening the Sensor app")
+        if (!start.hasLocation) eventLog.record(EventLevel.WARNING, UserText(UserTextKey.STARTED_WITHOUT_LOCATION))
         hasForegroundStart = true
         isLocationRefused = !start.hasLocation
         hasMicrophoneType = start.hasMicrophone
@@ -587,10 +587,10 @@ class SensorService : Service(), SensorEventListener {
     }
 
     /** Every kind is sent, also one silent on the Monitor, which counts it as tamper evidence (ISSUE-NOV25.9-O140). */
-    private fun queueAlert(status: String, logLine: String) {
+    private fun queueAlert(status: String, logLine: UserText) {
         if (!alertCoolDown.tryPass(status, SystemClock.elapsedRealtime())) {
             heldBackAlerts.incrementAndGet()
-            eventLog.record(EventLevel.DETAIL, "$logLine: not sent, the same kind alerted less than ${ALERT_COOL_DOWN_MS / 1000} s ago")
+            eventLog.record(EventLevel.DETAIL, userText(UserTextKey.ALERT_COOLED_DOWN, logLine, ALERT_COOL_DOWN_MS / 1000))
             return
         }
         pendingAlarms.add(PendingAlarms.Alarm(status, logLine))
@@ -614,7 +614,7 @@ class SensorService : Service(), SensorEventListener {
                 if (floor > sequenceIdCounter.get()) {
                     sequenceIdCounter.accumulateAndGet(floor, ::maxOf)
                     serviceStatus.setNextSequence(sequenceIdCounter.get())
-                    eventLog.record(EventLevel.INFO, "Sequence numbering continues at $floor (imported settings)")
+                    eventLog.record(EventLevel.INFO, userText(UserTextKey.SEQUENCE_CONTINUES, floor))
                 }
             }
             .launchIn(serviceScope)
@@ -645,7 +645,10 @@ class SensorService : Service(), SensorEventListener {
                 lightMonitor.riseRatio = lightRatioForSensitivity(behaviour.lightSensitivity)
                 // Logged when the settings change, not on every start with the stored ones (ISSUE-NOV18.9-O121).
                 if (!isFirstRead && behaviour.revision != previous.revision) {
-                    eventLog.record(EventLevel.INFO, "Detection settings applied (rev ${behaviour.revision}): ${sensorBehaviourLines(behaviour).joinToString("; ")}")
+                    eventLog.record(
+                        EventLevel.INFO,
+                        userText(UserTextKey.DETECTION_SETTINGS_APPLIED, behaviour.revision, UserTextArg.clauses(sensorBehaviourTexts(behaviour)))
+                    )
                 }
                 if (isFirstRead || behaviour.useMicrophone != previous.useMicrophone) withContext(Dispatchers.Main) { applyAccess() }
                 // Light needs no permission: it always runs, from the first read of the stored behaviour (ISSUE-NOV25.9-O140).
@@ -729,7 +732,7 @@ class SensorService : Service(), SensorEventListener {
         SystemLogger.i("SensorEvents", "${newest.events.size} newest events sent: $sent")
     }
 
-    private fun record(event: LoggedEvent) = eventLog.record(event.level, event.message)
+    private fun record(event: LoggedEvent) = eventLog.record(event.level, event.text)
 
     /**
      * Sends this phone's Info to the Monitors every [SENSOR_INFO_SEND_INTERVAL_MS] for [SENSOR_INFO_ANSWER_WINDOW_MS] after
@@ -1015,12 +1018,12 @@ class SensorService : Service(), SensorEventListener {
                 if (motionSentinel.isArmed != publishedMotionArmed) {
                     publishedMotionArmed = motionSentinel.isArmed
                     publishMotion()
-                    eventLog.record(EventLevel.DETAIL, if (motionSentinel.isArmed) "Tilt, lift and sit armed" else "Tilt, lift and sit waiting for the phone to rest")
+                    eventLog.record(EventLevel.DETAIL, UserText(if (motionSentinel.isArmed) UserTextKey.TILT_LIFT_SIT_ARMED else UserTextKey.TILT_LIFT_SIT_WAITING))
                 }
                 if (motionSentinel.isVibrationArmed != publishedVibrationArmed) {
                     publishedVibrationArmed = motionSentinel.isVibrationArmed
                     publishMotion()
-                    eventLog.record(EventLevel.DETAIL, if (motionSentinel.isVibrationArmed) "Vibration armed" else "Vibration waiting for the phone to rest")
+                    eventLog.record(EventLevel.DETAIL, UserText(if (motionSentinel.isVibrationArmed) UserTextKey.VIBRATION_ARMED else UserTextKey.VIBRATION_WAITING))
                 }
             }
             Sensor.TYPE_GRAVITY -> {
@@ -1062,10 +1065,10 @@ class SensorService : Service(), SensorEventListener {
             return
         }
         when (alert.kind) {
-            MotionSentinel.Kind.TILT -> queueAlert(TILT_ALERT_STATUS, "Tilt alert: ${alert.detail}")
-            MotionSentinel.Kind.LIFT -> queueAlert(LIFT_ALERT_STATUS, "Lift alert: ${alert.detail}")
-            MotionSentinel.Kind.VIBRATION -> queueAlert(VIBRATION_ALERT_STATUS, "Vibration alert: ${alert.detail}")
-            MotionSentinel.Kind.SIT -> queueAlert(SIT_ALERT_STATUS, "Sit alert (checking): ${alert.detail}")
+            MotionSentinel.Kind.TILT -> queueAlert(TILT_ALERT_STATUS, userText(UserTextKey.TILT_ALERT, alert.detail))
+            MotionSentinel.Kind.LIFT -> queueAlert(LIFT_ALERT_STATUS, userText(UserTextKey.LIFT_ALERT, alert.detail))
+            MotionSentinel.Kind.VIBRATION -> queueAlert(VIBRATION_ALERT_STATUS, userText(UserTextKey.VIBRATION_ALERT, alert.detail))
+            MotionSentinel.Kind.SIT -> queueAlert(SIT_ALERT_STATUS, userText(UserTextKey.SIT_ALERT_CHECKING, alert.detail))
         }
     }
 
@@ -1091,7 +1094,7 @@ class SensorService : Service(), SensorEventListener {
         if (event.isEnd) orchestrator.preemptLoop("sensing_loop")
         val wallOffsetMs = System.currentTimeMillis() - SystemClock.elapsedRealtime()
         val format = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-        eventLog.record(EventLevel.INFO, event.message { format.format(java.util.Date(it + wallOffsetMs)) })
+        eventLog.record(EventLevel.INFO, event.text { format.format(java.util.Date(it + wallOffsetMs)) })
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -1149,9 +1152,9 @@ class SensorService : Service(), SensorEventListener {
                 if ((currentFix == null) != isReportingNoFix) {
                     isReportingNoFix = currentFix == null
                     if (isReportingNoFix) {
-                        eventLog.record(EventLevel.WARNING, "No current GPS fix (none, or older than ${FIX_CURRENT_MS / 1000} s)")
+                        eventLog.record(EventLevel.WARNING, userText(UserTextKey.NO_GPS_FIX, FIX_CURRENT_MS / 1000))
                     } else {
-                        eventLog.record(EventLevel.INFO, "GPS fix current again")
+                        eventLog.record(EventLevel.INFO, UserText(UserTextKey.GPS_FIX_AGAIN))
                     }
                 }
                 // Only the tick that carries a new fix is checked; repeated ticks of the same fix stay VALID.
@@ -1183,14 +1186,14 @@ class SensorService : Service(), SensorEventListener {
                         update.isCritical = true // The return is sent and pushed at once (ISSUE-DEC2.11-O194).
                         eventLog.record(
                             EventLevel.INFO,
-                            if (geofence.isActive) "Home again: ${zone.distanceToCenter.toInt()} m from the nearest home point"
-                            else "Geofence breach ended: no home area set"
+                            if (geofence.isActive) userText(UserTextKey.HOME_AGAIN, zone.distanceToCenter.toInt())
+                            else UserText(UserTextKey.BREACH_ENDED_NO_HOME)
                         )
                     }
                     if (zone.transition == SentinelLogic.GeofenceTransition.EXIT) {
                         breach = PendingAlarms.Alarm(
                             GEOFENCE_BREACH_STATUS,
-                            "Geofence breach: ${zone.distanceToCenter.toInt()} m from the nearest home point (radius ${geofence.radiusMeters.toInt()} m, accuracy ${loc.accuracy.toInt()} m)"
+                            userText(UserTextKey.GEOFENCE_BREACH, zone.distanceToCenter.toInt(), geofence.radiusMeters.toInt(), loc.accuracy.toInt())
                         )
                     }
 
@@ -1201,7 +1204,7 @@ class SensorService : Service(), SensorEventListener {
 
                 update.isHomeBreached = homeBreach.isBreached
                 val movement = validation?.takeIf { it.status != SentinelLogic.SentinelStatus.VALID }?.let {
-                    PendingAlarms.Alarm(it.status.name, "Violation detected: ${it.status} - ${it.reason}")
+                    PendingAlarms.Alarm(it.status.name, userText(UserTextKey.VIOLATION_DETECTED, it.status, it.reason))
                 }
 
                 // Still: rested by the motion sentinel and not moving by GPS (ISSUE-DEC1.2-O184).
@@ -1210,7 +1213,7 @@ class SensorService : Service(), SensorEventListener {
                     isStill = motionSentinel.isArmed && !fixStore.isMoving,
                     pressureHpa = motionSentinel.pressureHpa?.toFloat()
                 )
-                jammingWatch.onSample(radio)?.let { queueAlert(JAMMING_ALERT_STATUS, "Jamming suspected: ${it.text}") }
+                jammingWatch.onSample(radio)?.let { queueAlert(JAMMING_ALERT_STATUS, userText(UserTextKey.JAMMING_SUSPECTED, it.text)) }
 
                 // One alarm per row, the oldest waiting; the others follow on the next ticks, run at once (SIMP-NOV8.103-S1).
                 pendingAlarms.takeForTick(breach, movement)?.let { reportViolation(update, it.status, it.logLine) }
@@ -1244,13 +1247,13 @@ class SensorService : Service(), SensorEventListener {
      * Marks [update] as violation [status]. The critical row, sent at once and pushed by the relay, is the violation's
      * only path to the Monitor (SIMP-NOV8.13-S2: the separate violation event reached no listener).
      */
-    private fun reportViolation(update: LocationUpdate, status: String, logLine: String) {
+    private fun reportViolation(update: LocationUpdate, status: String, logLine: UserText) {
         update.status = status
         update.isCritical = true
         lastAlarmElapsedMs = SystemClock.elapsedRealtime() // Every alarm restarts the alarm window (ISSUE-NOV22.8-O136).
         // The Monitor matches an alarm with its own (ISSUE-NOV23.4-O139); a silent kind is no alarm (ISSUE-NOV25.9-O140).
         if (sensorBehaviour.allows(status)) eventLog.record(EventLevel.ALARM, logLine, kind = status)
-        else eventLog.record(EventLevel.INFO, "$logLine$SILENT_ON_MONITOR", kind = status)
+        else eventLog.record(EventLevel.INFO, userText(UserTextKey.INHIBITED_ON_MONITOR, logLine), kind = status)
     }
 
     private fun startWatchdog() {
@@ -1267,7 +1270,7 @@ class SensorService : Service(), SensorEventListener {
             val threshold = max(currentIntervalMs * 3, 10000L) 
             
             if (elapsedMs > threshold) {
-                eventLog.record(EventLevel.WARNING, "Sensing loop stalled for ${elapsedMs / 1000} s: restarted")
+                eventLog.record(EventLevel.WARNING, userText(UserTextKey.LOOP_STALLED, elapsedMs / 1000))
                 startSensingLoop()
             }
         }
@@ -1392,7 +1395,7 @@ class SensorService : Service(), SensorEventListener {
 
     override fun onDestroy() {
         if (isInitialized) {
-            eventLog.record(EventLevel.WARNING, SERVICE_STOPPED, kind = SERVICE_STOPPED_KIND)
+            eventLog.record(EventLevel.WARNING, UserText(UserTextKey.SERVICE_STOPPED_EVENT), kind = SERVICE_STOPPED_KIND)
             sayStopWord(SilenceCause.SERVICE_STOPPED) // Without the owner's STOP or a shutdown first, a forced stop.
         } else {
             SystemLogger.i("SensorService", "onDestroy before initialization")

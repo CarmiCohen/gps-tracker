@@ -38,7 +38,7 @@ class DuplicateSensorTest {
 
     @Test
     fun warningNamesTheIdAndTheCount() {
-        val message = duplicateSensorMessage(DuplicateSensorNotice("T", 2))
+        val message = duplicateSensorText(DuplicateSensorNotice("T", 2)).message()
         assertTrue(message, message.startsWith("2 phones are connected as the Sensor 'T'"))
         assertTrue(message, message.contains("Manual Device ID Setup"))
     }
@@ -72,7 +72,7 @@ class DuplicateSensorTest {
         assertEquals(n("T", 3), DuplicateSensorChange.Changed(n("T", 3)).shownAfter(shown))
         assertEquals(null, DuplicateSensorChange.Cleared("T").shownAfter(shown))
         assertEquals(shown, DuplicateSensorChange.None.shownAfter(shown))
-        assertTrue(duplicateSensorClearedMessage("T").contains("'T'"))
+        assertTrue(duplicateSensorClearedText("T").message().contains("'T'"))
     }
 
     @Test

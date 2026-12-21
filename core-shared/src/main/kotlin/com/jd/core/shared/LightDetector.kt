@@ -88,9 +88,12 @@ private fun factorText(factor: Double): String {
  * The Sensor's light alert line: the light, the background it was compared against, and the factor between them; no
  * factor over a background shown as 0 lx, and a [saturated] sensor's light as more than its last reading (O182).
  */
-fun lightAlertText(lux: Double, referenceLux: Double, saturated: Boolean = false): String {
+fun lightAlertText(lux: Double, referenceLux: Double, saturated: Boolean = false): UserText {
     val background = round(referenceLux).toInt()
-    if (saturated) return "Light alert: over ${round(lux).toInt()} lx (sensor saturated), background $background lx"
-    val factor = if (background >= 1) ", ${factorText(lux / referenceLux)}×" else ""
-    return "Light alert: ${round(lux).toInt()} lx, background $background lx$factor"
+    val light = round(lux).toInt()
+    return when {
+        saturated -> userText(UserTextKey.LIGHT_ALERT_SATURATED, light, background)
+        background >= 1 -> userText(UserTextKey.LIGHT_ALERT_FACTOR, light, background, factorText(lux / referenceLux))
+        else -> userText(UserTextKey.LIGHT_ALERT, light, background)
+    }
 }

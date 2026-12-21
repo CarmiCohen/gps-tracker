@@ -213,13 +213,13 @@ class AcousticDetectorTest {
         assertEquals(listOf(confirmedAt(5_000)), detector.feed(-42.0, 5_000, ACOUSTIC_CONFIRM_MS))
         assertTrue("The live background rose during the noise", detector.floorDbfs!! > reference + 1.0)
         assertEquals(reference, detector.alertReferenceDbfs!!, 0.0)
-        val text = acousticAlertText(-42.0, detector.alertReferenceDbfs!!)
+        val text = acousticAlertText(-42.0, detector.alertReferenceDbfs!!).message()
         assertEquals("Acoustic alert: level -42 dBFS, background -73 dBFS, jump 31 dB", text)
     }
 
     @Test
     fun theAlertTextRoundsItsJumpFromTheUnroundedLevels() {
-        assertEquals("Acoustic alert: level -46 dBFS, background -76 dBFS, jump 30 dB", acousticAlertText(-45.6, -75.8))
+        assertEquals("Acoustic alert: level -46 dBFS, background -76 dBFS, jump 30 dB", acousticAlertText(-45.6, -75.8).message())
     }
 
     @Test

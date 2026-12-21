@@ -17,29 +17,40 @@ data class UserText(val key: String, val args: List<UserTextArg> = emptyList()) 
         val known = UserTextKey.entries.find { it.name == key } ?: return null
         return String.format(Locale.US, known.english, *args.map { it.english() }.toTypedArray())
     }
+
+    /** The English message of this phone's own text, whose key it always knows. */
+    fun message(): String = english() ?: key
 }
 
 /**
  * One argument: a [value] shown as it is (a number, a time, an ID, a file name), a [text] translated in its turn, or a
- * [list] of arguments joined by [LIST_SEPARATOR].
+ * [list] of arguments joined by [separator], else [LIST_SEPARATOR].
  */
 @Serializable
-data class UserTextArg(val value: String? = null, val text: UserText? = null, val list: List<UserTextArg>? = null) {
+data class UserTextArg(
+    val value: String? = null, val text: UserText? = null, val list: List<UserTextArg>? = null, val separator: String? = null
+) {
     fun english(): String = when {
         text != null -> text.english() ?: ""
-        list != null -> list.joinToString(LIST_SEPARATOR) { it.english() }
+        list != null -> list.joinToString(listSeparator) { it.english() }
         else -> value.orEmpty()
     }
+
+    val listSeparator: String get() = separator ?: LIST_SEPARATOR
 
     companion object {
         fun of(value: Any): UserTextArg = UserTextArg(value = value.toString())
         fun of(text: UserText): UserTextArg = UserTextArg(text = text)
         fun of(key: UserTextKey): UserTextArg = UserTextArg(text = UserText(key))
-        fun list(items: List<UserTextArg>): UserTextArg = UserTextArg(list = items)
+        fun list(items: List<UserTextArg>, separator: String? = null): UserTextArg = UserTextArg(list = items, separator = separator)
+
+        /** Texts joined by `; `, as a list of whole clauses. */
+        fun clauses(items: List<UserText>): UserTextArg = list(items.map(::of), CLAUSE_SEPARATOR)
     }
 }
 
 const val LIST_SEPARATOR = ", "
+const val CLAUSE_SEPARATOR = "; "
 
 /** Shorthand for a text of [key] with plain values or nested texts as its arguments. */
 fun userText(key: UserTextKey, vararg args: Any): UserText = UserText(key.name, args.map {
@@ -285,7 +296,114 @@ enum class UserTextKey(val english: String) {
     UNDO_FAILED("Retrain undo failed: %1\$s; the model in use is kept"),
     TEACH_HOLD_CAPPED("Seat teaching: sit and vibration alerts held for %1\$s min, now sent again; close and reopen the teach page to hold them again"),
     SEAT_PHONE_MOVED("Sit learning: phone moved from where the seat was recorded, seat decoding paused; put it back or record the seat again"),
-    SEAT_PHONE_BACK("Sit learning: phone back where the seat was recorded, seat decoding resumed")
+    SEAT_PHONE_BACK("Sit learning: phone back where the seat was recorded, seat decoding resumed"),
+
+    // The Sensor's Phone Setup items and faults (SensorSetupItem, SensorFault) and its setup events.
+    SETUP_ITEM_PRECISE_LOCATION("Precise Location"),
+    SETUP_ITEM_BACKGROUND_LOCATION("Location 'Allow all the time'"),
+    SETUP_ITEM_MICROPHONE("Microphone"),
+    SETUP_ITEM_NOTIFICATIONS("Notifications"),
+    SETUP_ITEM_BATTERY_UNRESTRICTED("Battery 'Unrestricted'"),
+    SETUP_ITEM_KEEP_WHEN_UNUSED("Keep the Sensor When Unused"),
+    SETUP_ITEM_SAMSUNG_NEVER_SLEEPING("Samsung '$SAMSUNG_NEVER_SLEEPING_LIST'"),
+    SETUP_ITEM_XIAOMI_AUTOSTART("Xiaomi 'Autostart'"),
+    SETUP_ITEM_NOTIFICATION_ACCESS("Notification Access (optional)"),
+    SETUP_ITEM_CAMERA("Camera for the Light Check (optional)"),
+    FAULT_LOCATION_NEEDS_TAP("Location is off since the Sensor phone restarted: tap its notification or open the Sensor app"),
+    FAULT_MICROPHONE_NEEDS_TAP("The microphone is off since the Sensor phone restarted: tap its notification or open the Sensor app"),
+    FAULT_MICROPHONE_SILENCED("The microphone is silenced by the Sensor phone"),
+    FAULT_MICROPHONE_UNAVAILABLE("The Sensor phone's microphone is not available"),
+    FAULT_NO_LIGHT_SENSOR("The Sensor phone has no light sensor"),
+    FAULT_CAMERA_NEEDS_TAP("The light check by camera is off since the Sensor phone restarted: tap its notification or open the Sensor app"),
+    SETUP_ITEM_MISSING("%1\$s missing"),
+    SETUP_COMPLETE("Phone setup complete"),
+    SETUP_NEEDS_ATTENTION("Phone setup needs attention: %1\$s"),
+
+    // The Sensor's link, service and file events.
+    MONITOR_CONNECTED("A Monitor is connected"),
+    NO_MONITOR_CONNECTED("No Monitor connected"),
+    HEARD_FROM_MONITOR("Heard from Monitor %1\$s"),
+    SERVICE_STARTED_VERSION("$SERVICE_STARTED (version %1\$s)"),
+    SERVICE_STOPPED_EVENT(SERVICE_STOPPED),
+    SERVICE_STOPPED_BECAUSE("$SERVICE_STOPPED: %1\$s"),
+    STOP_TIME_UNKNOWN("%1\$s (after this, exact time unknown)"),
+    STOP_PHONE_RESTARTED("phone shut down or restarted"),
+    STOP_REASON_UNKNOWN("reason unknown"),
+    EXIT_LOW_MEMORY("killed by Android for memory"),
+    EXIT_CRASH("app crashed"),
+    EXIT_ANR("app not responding, closed"),
+    EXIT_USER_REQUESTED("force-stopped or app reinstalled"),
+    EXIT_USER_STOPPED("phone user profile stopped"),
+    EXIT_PACKAGE_UPDATED("app updated"),
+    EXIT_PACKAGE_STATE_CHANGE("app disabled or changed"),
+    EXIT_PERMISSION_CHANGE("a permission was withdrawn"),
+    EXIT_EXCESSIVE_RESOURCE_USAGE("killed by Android for resource use"),
+    EXIT_SIGNALED("killed by the system"),
+    EXIT_FREEZER("killed while frozen"),
+    EXIT_PROCESS_ENDED("process ended (Android reason %1\$s)"),
+    EXIT_OTHER("killed by Android (reason %1\$s)"),
+    GOING_SILENT("Going silent: %1\$s"),
+    THERMAL_STATUS_CHANGED("Thermal status changed: %1\$s"),
+    HOME_POINTS_RECEIVED_EVENT("$HOME_POINTS_RECEIVED: %1\$s, radius %2\$s m"),
+    STARTED_WITHOUT_LOCATION("Started in the background without location: tracking resumes after a notification tap or opening the Sensor app"),
+    SEQUENCE_CONTINUES("Sequence numbering continues at %1\$s (imported settings)"),
+    LOOP_STALLED("Sensing loop stalled for %1\$s s: restarted"),
+    RELAY_TRAFFIC_MONTH("Relay traffic this month: %1\$s of %2\$s (%3\$s%%)"),
+    DUPLICATE_SENSOR(
+        "%1\$s phones are connected as the Sensor '%2\$s': their rows mix. " +
+            "Give each Sensor phone its own ID (Sensor app: Setup, Settings, Manual Device ID Setup)."
+    ),
+    DUPLICATE_SENSOR_CLEARED("Only one phone is connected as the Sensor '%1\$s' again"),
+    SENSOR_SETTINGS_EXPORTED("Settings exported: ID %1\$s, next sequence %2\$s"),
+    SENSOR_SETTINGS_EXPORTED_TO("Settings exported: ID %1\$s, next sequence %2\$s to %3\$s"),
+    SENSOR_SETTINGS_IMPORTED("Settings imported: ID %1\$s, %2\$s home points"),
+    UNKNOWN("unknown"),
+
+    // The Sensor's detection settings (sensorBehaviourLines).
+    DETECTION_SETTINGS_APPLIED("Detection settings applied (rev %1\$s): %2\$s"),
+    BEHAVIOUR_SIT("Sit: %1\$s, placement %2\$s"),
+    BEHAVIOUR_LIMIT("%1\$s: %2\$s, alert above %3\$s"),
+    BEHAVIOUR_LIFT("Lift: %1\$s"),
+    BEHAVIOUR_NO_MICROPHONE("Noise: Microphone not used"),
+    BEHAVIOUR_ALARM("Alarm"),
+    BEHAVIOUR_INHIBITED("Inhibited"),
+    BEHAVIOUR_VIBRATION("Vibration"),
+    BEHAVIOUR_TILT("Tilt"),
+    BEHAVIOUR_NOISE("Noise"),
+    BEHAVIOUR_LIGHT("Light"),
+    BEHAVIOUR_OVER_BACKGROUND("%1\$s over the background"),
+    BEHAVIOUR_TIMES_BACKGROUND("%1\$s the background"),
+
+    // The Sensor's motion, sitting period, GPS and home area events.
+    TILT_LIFT_SIT_ARMED("Tilt, lift and sit armed"),
+    TILT_LIFT_SIT_WAITING("Tilt, lift and sit waiting for the phone to rest"),
+    VIBRATION_ARMED("Vibration armed"),
+    VIBRATION_WAITING("Vibration waiting for the phone to rest"),
+    SIT_CONFIRMED("Sit confirmed: the sitter moved %1\$s s after sitting down"),
+    SIT_UNCONFIRMED("Sit unconfirmed: no movement within %1\$s min (an empty seat or a still sitter)"),
+    SIT_ENDED("Sit ended: seated %1\$s (%2\$s to %3\$s)"),
+    SIT_ENDED_QUIET("Sit ended: no movement for %1\$s min; seated %2\$s (%3\$s to %4\$s, the last movement)"),
+    SEATED_UNDER_A_MINUTE("under 1 min"),
+    SEATED_MINUTES("%1\$s min"),
+    NO_GPS_FIX("No current GPS fix (none, or older than %1\$s s)"),
+    GPS_FIX_AGAIN("GPS fix current again"),
+    HOME_AGAIN("Home again: %1\$s m from the nearest home point"),
+    BREACH_ENDED_NO_HOME("Geofence breach ended: no home area set"),
+
+    // The Sensor's alarms; a %1$s detail is the detector's own measurement line.
+    GEOFENCE_BREACH("Geofence breach: %1\$s m from the nearest home point (radius %2\$s m, accuracy %3\$s m)"),
+    VIOLATION_DETECTED("Violation detected: %1\$s - %2\$s"),
+    JAMMING_SUSPECTED("Jamming suspected: %1\$s"),
+    TILT_ALERT("Tilt alert: %1\$s"),
+    LIFT_ALERT("Lift alert: %1\$s"),
+    VIBRATION_ALERT("Vibration alert: %1\$s"),
+    SIT_ALERT_CHECKING("Sit alert (checking): %1\$s"),
+    ACOUSTIC_ALERT("Acoustic alert: level %1\$s dBFS, background %2\$s dBFS, jump %3\$s dB"),
+    LIGHT_ALERT("Light alert: %1\$s lx, background %2\$s lx"),
+    LIGHT_ALERT_FACTOR("Light alert: %1\$s lx, background %2\$s lx, %3\$s×"),
+    LIGHT_ALERT_SATURATED("Light alert: over %1\$s lx (sensor saturated), background %2\$s lx"),
+    INHIBITED_ON_MONITOR("%1\$s (inhibited on the Monitor)"),
+    ALERT_COOLED_DOWN("%1\$s: not sent, the same kind alerted less than %2\$s s ago")
 }
 
 /** The user's text for a failure: a refused file by its problem, any other by its own message or class name. */

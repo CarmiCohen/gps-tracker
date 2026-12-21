@@ -845,17 +845,16 @@ data class SitPeriodEvent(val kind: Kind, val startMs: Long, val atMs: Long) {
     val isEnd: Boolean get() = kind == Kind.ENDED_STOOD_UP || kind == Kind.ENDED_QUIET
 
     /** The event's text; [wallTime] turns a sentinel time into `HH:mm` (ISSUE-NOV25.23-O155). */
-    fun message(wallTime: (Long) -> String): String = when (kind) {
-        Kind.CONFIRMED -> "Sit confirmed: the sitter moved ${(atMs - startMs) / 1000} s after sitting down"
-        Kind.UNCONFIRMED -> "Sit unconfirmed: no movement within ${SIT_CONFIRM_MS / 60_000} min (an empty seat or a still sitter)"
-        Kind.ENDED_STOOD_UP -> "Sit ended: seated ${seatedMinutes()} (${wallTime(startMs)} to ${wallTime(atMs)})"
-        Kind.ENDED_QUIET ->
-            "Sit ended: no movement for ${SIT_QUIET_END_MS / 60_000} min; seated ${seatedMinutes()} (${wallTime(startMs)} to ${wallTime(atMs)}, the last movement)"
+    fun text(wallTime: (Long) -> String): UserText = when (kind) {
+        Kind.CONFIRMED -> userText(UserTextKey.SIT_CONFIRMED, (atMs - startMs) / 1000)
+        Kind.UNCONFIRMED -> userText(UserTextKey.SIT_UNCONFIRMED, SIT_CONFIRM_MS / 60_000)
+        Kind.ENDED_STOOD_UP -> userText(UserTextKey.SIT_ENDED, seatedMinutes(), wallTime(startMs), wallTime(atMs))
+        Kind.ENDED_QUIET -> userText(UserTextKey.SIT_ENDED_QUIET, SIT_QUIET_END_MS / 60_000, seatedMinutes(), wallTime(startMs), wallTime(atMs))
     }
 
-    private fun seatedMinutes(): String {
+    private fun seatedMinutes(): UserText {
         val minutes = (atMs - startMs + 30_000L) / 60_000L
-        return if (minutes < 1) "under 1 min" else "$minutes min"
+        return if (minutes < 1) UserText(UserTextKey.SEATED_UNDER_A_MINUTE) else userText(UserTextKey.SEATED_MINUTES, minutes)
     }
 }
 

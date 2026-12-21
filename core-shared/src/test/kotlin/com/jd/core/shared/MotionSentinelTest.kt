@@ -776,7 +776,8 @@ class MotionSentinelTest {
         seat.phone.rest(15_000, angleDeg = 2.0)
         seat.phone.fidget(25_000)
         assertEquals(listOf(SitPeriodEvent.Kind.CONFIRMED), seat.kinds)
-        assertTrue(seat.events.single().message { "" }, seat.events.single().message { "" }.startsWith("Sit confirmed: the sitter moved "))
+        val confirmed = seat.events.single().text { "" }.message()
+        assertTrue(confirmed, confirmed.startsWith("Sit confirmed: the sitter moved "))
     }
 
     /** ISSUE-NOV29.4-O173: [MotionSentinel.isSeated] follows the period, and its end is reported while it still reads true. */
@@ -803,7 +804,7 @@ class MotionSentinelTest {
         seat.phone.cushion(0.0, 2.0)
         seat.phone.rest(SIT_CONFIRM_MS + 1_000, angleDeg = 2.0)
         assertEquals(listOf(SitPeriodEvent.Kind.UNCONFIRMED), seat.kinds)
-        assertEquals("Sit unconfirmed: no movement within 1 min (an empty seat or a still sitter)", seat.events.single().message { "" })
+        assertEquals("Sit unconfirmed: no movement within 1 min (an empty seat or a still sitter)", seat.events.single().text { "" }.message())
         seat.phone.cushion(2.0, 3.0) // Shifting, or sitting down again: still the same period.
         assertEquals(1, seat.phone.sits.size)
     }
@@ -825,7 +826,7 @@ class MotionSentinelTest {
         assertEquals(SitPeriodEvent.Kind.ENDED_STOOD_UP, end.kind)
         assertEquals("Dated to the stand-up", standUpMs, end.atMs)
         assertTrue("From the sit", end.startMs in sitMs - 2_000..sitMs)
-        assertEquals("Sit ended: seated 1 min (A to B)", end.message { if (it == end.startMs) "A" else "B" })
+        assertEquals("Sit ended: seated 1 min (A to B)", end.text { if (it == end.startMs) "A" else "B" }.message())
         seat.phone.cushion(0.0, 2.0)
         assertEquals("After the end the next sit alerts again", 2, seat.phone.sits.size)
     }
@@ -854,7 +855,8 @@ class MotionSentinelTest {
         val end = seat.events.last()
         assertEquals(SitPeriodEvent.Kind.ENDED_QUIET, end.kind)
         assertTrue("Dated to the last movement window", end.atMs in movedBy - 10_000..movedBy + 10_000)
-        assertTrue(end.message { "" }, end.message { "" }.startsWith("Sit ended: no movement for 15 min; seated "))
+        val quietEnd = end.text { "" }.message()
+        assertTrue(quietEnd, quietEnd.startsWith("Sit ended: no movement for 15 min; seated "))
     }
 
     /** Nov26.3 on the A15: a sit raised a vibration alert too (4 hits in 2.1 s, 0.16 g). */

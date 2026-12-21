@@ -10,8 +10,8 @@ import com.jd.core.shared.DuplicateSensorNotice
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventRecorder
 import com.jd.core.shared.SystemLogger
-import com.jd.core.shared.duplicateSensorClearedMessage
-import com.jd.core.shared.duplicateSensorMessage
+import com.jd.core.shared.duplicateSensorClearedText
+import com.jd.core.shared.duplicateSensorText
 
 /** The two-Sensors notification; the foreground service is 1, the restart warning 2. */
 const val DUPLICATE_SENSOR_NOTIFICATION_ID = 3
@@ -24,15 +24,15 @@ fun announceDuplicateSensorChange(context: Context, eventLog: EventRecorder, cha
     val manager = context.getSystemService(NotificationManager::class.java)
     when (change) {
         is DuplicateSensorChange.Raised -> {
-            eventLog.record(EventLevel.WARNING, duplicateSensorMessage(change.notice))
+            eventLog.record(EventLevel.WARNING, duplicateSensorText(change.notice))
             notifyDuplicate(context, manager, change.notice)
         }
         is DuplicateSensorChange.Changed -> {
-            eventLog.record(EventLevel.WARNING, duplicateSensorMessage(change.notice))
+            eventLog.record(EventLevel.WARNING, duplicateSensorText(change.notice))
             notifyDuplicate(context, manager, change.notice)
         }
         is DuplicateSensorChange.Cleared -> {
-            eventLog.record(EventLevel.INFO, duplicateSensorClearedMessage(change.sensorId))
+            eventLog.record(EventLevel.INFO, duplicateSensorClearedText(change.sensorId))
             manager.cancel(DUPLICATE_SENSOR_NOTIFICATION_ID)
         }
         DuplicateSensorChange.None -> Unit
@@ -45,7 +45,7 @@ private fun notifyDuplicate(context: Context, manager: NotificationManager, noti
         Intent(context, AdminActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
-    val message = duplicateSensorMessage(notice)
+    val message = duplicateSensorText(notice).message()
     val notification = NotificationCompat.Builder(context, SensorApp.DUPLICATE_CHANNEL_ID)
         .setSmallIcon(android.R.drawable.stat_sys_warning)
         .setContentTitle("${notice.phones} phones are the Sensor '${notice.sensorId}'")

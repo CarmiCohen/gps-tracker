@@ -9,7 +9,9 @@ import com.jd.core.network.SignalingClient
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.FILE_SAVED_LEVEL
-import com.jd.core.shared.SettingsFileException
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.userText
+import com.jd.core.shared.userTextArg
 import com.jd.core.shared.settingsFileName
 import com.jd.core.shared.savedFileToast
 import com.jd.core.shared.EventLog
@@ -77,12 +79,14 @@ class SensorViewModel @Inject constructor(
         viewModelScope.launch {
             val message = try {
                 val file = settingsTransfer.export(uri)
-                val event = ("Settings exported: ID ${file.sensorId}, next sequence ${file.nextSequenceId ?: "unknown"}" +
-                    (savedTo?.let { " to $it" } ?: ""))
+                val next = file.nextSequenceId ?: UserTextKey.UNKNOWN
+                val id = file.sensorId.toString()
+                val event = (savedTo?.let { userText(UserTextKey.SENSOR_SETTINGS_EXPORTED_TO, id, next, it) }
+                    ?: userText(UserTextKey.SENSOR_SETTINGS_EXPORTED, id, next))
                     .also { eventLog.record(FILE_SAVED_LEVEL, it) }
-                if (savedTo == null) event else savedFileToast("Settings", savedTo)
+                if (savedTo == null) event.message() else savedFileToast("Settings", savedTo)
             } catch (e: Exception) {
-                "Export failed: ${e.userMessage()}".also { eventLog.record(EventLevel.WARNING, it) }
+                failed(UserTextKey.EXPORT_FAILED, e)
             }
             _transferMessages.emit(message)
         }
@@ -92,17 +96,18 @@ class SensorViewModel @Inject constructor(
         viewModelScope.launch {
             val message = try {
                 val file = settingsTransfer.import(uri)
-                "Settings imported: ID ${file.sensorId}, ${file.geofence.points.size} home points"
-                    .also { eventLog.record(EventLevel.INFO, it) }
+                userText(UserTextKey.SENSOR_SETTINGS_IMPORTED, file.sensorId.toString(), file.geofence.points.size)
+                    .also { eventLog.record(EventLevel.INFO, it) }.message()
             } catch (e: Exception) {
-                "Import failed: ${e.userMessage()}".also { eventLog.record(EventLevel.WARNING, it) }
+                failed(UserTextKey.IMPORT_FAILED, e)
             }
             _transferMessages.emit(message)
         }
     }
 
-    private fun Exception.userMessage(): String =
-        if (this is SettingsFileException) message.orEmpty() else (message ?: javaClass.simpleName)
+    /** Records a failed file action by key; its English is the toast (the Sensor stays English). */
+    private fun failed(key: UserTextKey, e: Exception): String =
+        userText(key, e.userTextArg()).also { eventLog.record(EventLevel.WARNING, it) }.message()
 
     /** This phone's events, oldest first (ISSUE-NOV10.8-O84). */
     val events: StateFlow<List<EventEntry>> = eventLog.events

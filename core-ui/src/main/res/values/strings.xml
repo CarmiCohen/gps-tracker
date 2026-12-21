@@ -482,4 +482,108 @@
     <string name="text_teach_hold_capped">Seat teaching: sit and vibration alerts held for %1$s min, now sent again; close and reopen the teach page to hold them again</string>
     <string name="text_seat_phone_moved">Sit learning: phone moved from where the seat was recorded, seat decoding paused; put it back or record the seat again</string>
     <string name="text_seat_phone_back">Sit learning: phone back where the seat was recorded, seat decoding resumed</string>
+
+    <!-- The Sensor's Phone Setup items, faults and setup events. -->
+    <string name="text_setup_item_precise_location">Precise Location</string>
+    <string name="text_setup_item_background_location">Location \'Allow all the time\'</string>
+    <string name="text_setup_item_microphone">Microphone</string>
+    <string name="text_setup_item_notifications">Notifications</string>
+    <string name="text_setup_item_battery_unrestricted">Battery \'Unrestricted\'</string>
+    <string name="text_setup_item_keep_when_unused">Keep the Sensor When Unused</string>
+    <string name="text_setup_item_samsung_never_sleeping">Samsung \'Never auto sleeping apps\'</string>
+    <string name="text_setup_item_xiaomi_autostart">Xiaomi \'Autostart\'</string>
+    <string name="text_setup_item_notification_access">Notification Access (optional)</string>
+    <string name="text_setup_item_camera">Camera for the Light Check (optional)</string>
+    <string name="text_fault_location_needs_tap">Location is off since the Sensor phone restarted: tap its notification or open the Sensor app</string>
+    <string name="text_fault_microphone_needs_tap">The microphone is off since the Sensor phone restarted: tap its notification or open the Sensor app</string>
+    <string name="text_fault_microphone_silenced">The microphone is silenced by the Sensor phone</string>
+    <string name="text_fault_microphone_unavailable">The Sensor phone\'s microphone is not available</string>
+    <string name="text_fault_no_light_sensor">The Sensor phone has no light sensor</string>
+    <string name="text_fault_camera_needs_tap">The light check by camera is off since the Sensor phone restarted: tap its notification or open the Sensor app</string>
+    <string name="text_setup_item_missing">%1$s missing</string>
+    <string name="text_setup_complete">Phone setup complete</string>
+    <string name="text_setup_needs_attention">Phone setup needs attention: %1$s</string>
+
+    <!-- The Sensor's link, service and file events. -->
+    <string name="text_monitor_connected">A Monitor is connected</string>
+    <string name="text_no_monitor_connected">No Monitor connected</string>
+    <string name="text_heard_from_monitor">Heard from Monitor %1$s</string>
+    <string name="text_service_started_version">Sensor service started (version %1$s)</string>
+    <string name="text_service_stopped_event">Sensor service stopped</string>
+    <string name="text_service_stopped_because">Sensor service stopped: %1$s</string>
+    <string name="text_stop_time_unknown">%1$s (after this, exact time unknown)</string>
+    <string name="text_stop_phone_restarted">phone shut down or restarted</string>
+    <string name="text_stop_reason_unknown">reason unknown</string>
+    <string name="text_exit_low_memory">killed by Android for memory</string>
+    <string name="text_exit_crash">app crashed</string>
+    <string name="text_exit_anr">app not responding, closed</string>
+    <string name="text_exit_user_requested">force-stopped or app reinstalled</string>
+    <string name="text_exit_user_stopped">phone user profile stopped</string>
+    <string name="text_exit_package_updated">app updated</string>
+    <string name="text_exit_package_state_change">app disabled or changed</string>
+    <string name="text_exit_permission_change">a permission was withdrawn</string>
+    <string name="text_exit_excessive_resource_usage">killed by Android for resource use</string>
+    <string name="text_exit_signaled">killed by the system</string>
+    <string name="text_exit_freezer">killed while frozen</string>
+    <string name="text_exit_process_ended">process ended (Android reason %1$s)</string>
+    <string name="text_exit_other">killed by Android (reason %1$s)</string>
+    <string name="text_going_silent">Going silent: %1$s</string>
+    <string name="text_thermal_status_changed">Thermal status changed: %1$s</string>
+    <string name="text_home_points_received_event">Home points received: %1$s, radius %2$s m</string>
+    <string name="text_started_without_location">Started in the background without location: tracking resumes after a notification tap or opening the Sensor app</string>
+    <string name="text_sequence_continues">Sequence numbering continues at %1$s (imported settings)</string>
+    <string name="text_loop_stalled">Sensing loop stalled for %1$s s: restarted</string>
+    <string name="text_relay_traffic_month">Relay traffic this month: %1$s of %2$s (%3$s%%)</string>
+    <string name="text_duplicate_sensor">%1$s phones are connected as the Sensor \'%2$s\': their rows mix. Give each Sensor phone its own ID (Sensor app: Setup, Settings, Manual Device ID Setup).</string>
+    <string name="text_duplicate_sensor_cleared">Only one phone is connected as the Sensor \'%1$s\' again</string>
+    <string name="text_sensor_settings_exported">Settings exported: ID %1$s, next sequence %2$s</string>
+    <string name="text_sensor_settings_exported_to">Settings exported: ID %1$s, next sequence %2$s to %3$s</string>
+    <string name="text_sensor_settings_imported">Settings imported: ID %1$s, %2$s home points</string>
+    <string name="text_unknown">unknown</string>
+
+    <!-- The Sensor's detection settings. -->
+    <string name="text_detection_settings_applied">Detection settings applied (rev %1$s): %2$s</string>
+    <string name="text_behaviour_sit">Sit: %1$s, placement %2$s</string>
+    <string name="text_behaviour_limit">%1$s: %2$s, alert above %3$s</string>
+    <string name="text_behaviour_lift">Lift: %1$s</string>
+    <string name="text_behaviour_no_microphone">Noise: Microphone not used</string>
+    <string name="text_behaviour_alarm">Alarm</string>
+    <string name="text_behaviour_inhibited">Inhibited</string>
+    <string name="text_behaviour_vibration">Vibration</string>
+    <string name="text_behaviour_tilt">Tilt</string>
+    <string name="text_behaviour_noise">Noise</string>
+    <string name="text_behaviour_light">Light</string>
+    <string name="text_behaviour_over_background">%1$s over the background</string>
+    <string name="text_behaviour_times_background">%1$s the background</string>
+
+    <!-- The Sensor's motion, sitting period, GPS and home area events. -->
+    <string name="text_tilt_lift_sit_armed">Tilt, lift and sit armed</string>
+    <string name="text_tilt_lift_sit_waiting">Tilt, lift and sit waiting for the phone to rest</string>
+    <string name="text_vibration_armed">Vibration armed</string>
+    <string name="text_vibration_waiting">Vibration waiting for the phone to rest</string>
+    <string name="text_sit_confirmed">Sit confirmed: the sitter moved %1$s s after sitting down</string>
+    <string name="text_sit_unconfirmed">Sit unconfirmed: no movement within %1$s min (an empty seat or a still sitter)</string>
+    <string name="text_sit_ended">Sit ended: seated %1$s (%2$s to %3$s)</string>
+    <string name="text_sit_ended_quiet">Sit ended: no movement for %1$s min; seated %2$s (%3$s to %4$s, the last movement)</string>
+    <string name="text_seated_under_a_minute">under 1 min</string>
+    <string name="text_seated_minutes">%1$s min</string>
+    <string name="text_no_gps_fix">No current GPS fix (none, or older than %1$s s)</string>
+    <string name="text_gps_fix_again">GPS fix current again</string>
+    <string name="text_home_again">Home again: %1$s m from the nearest home point</string>
+    <string name="text_breach_ended_no_home">Geofence breach ended: no home area set</string>
+
+    <!-- The Sensor's alarms; a detail is the detector's own measurement line. -->
+    <string name="text_geofence_breach">Geofence breach: %1$s m from the nearest home point (radius %2$s m, accuracy %3$s m)</string>
+    <string name="text_violation_detected">Violation detected: %1$s - %2$s</string>
+    <string name="text_jamming_suspected">Jamming suspected: %1$s</string>
+    <string name="text_tilt_alert">Tilt alert: %1$s</string>
+    <string name="text_lift_alert">Lift alert: %1$s</string>
+    <string name="text_vibration_alert">Vibration alert: %1$s</string>
+    <string name="text_sit_alert_checking">Sit alert (checking): %1$s</string>
+    <string name="text_acoustic_alert">Acoustic alert: level %1$s dBFS, background %2$s dBFS, jump %3$s dB</string>
+    <string name="text_light_alert">Light alert: %1$s lx, background %2$s lx</string>
+    <string name="text_light_alert_factor">Light alert: %1$s lx, background %2$s lx, %3$s×</string>
+    <string name="text_light_alert_saturated">Light alert: over %1$s lx (sensor saturated), background %2$s lx</string>
+    <string name="text_inhibited_on_monitor">%1$s (inhibited on the Monitor)</string>
+    <string name="text_alert_cooled_down">%1$s: not sent, the same kind alerted less than %2$s s ago</string>
 </resources>

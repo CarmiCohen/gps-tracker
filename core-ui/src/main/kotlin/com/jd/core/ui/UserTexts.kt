@@ -2,7 +2,6 @@ package com.jd.core.ui
 
 import androidx.annotation.StringRes
 import com.jd.core.shared.EventEntry
-import com.jd.core.shared.LIST_SEPARATOR
 import com.jd.core.shared.UserText
 import com.jd.core.shared.UserTextArg
 import com.jd.core.shared.UserTextKey
@@ -16,7 +15,7 @@ fun UserText.shown(texts: Texts): String? {
 /** An argument in the phone's language: a nested text translated, a list item by item, a value as it is. */
 fun UserTextArg.shown(texts: Texts): String {
     text?.let { return it.shown(texts) ?: it.english() ?: "" }
-    list?.let { items -> return items.joinToString(LIST_SEPARATOR) { it.shown(texts) } }
+    list?.let { items -> return items.joinToString(listSeparator) { it.shown(texts) } }
     return value.orEmpty()
 }
 
@@ -236,4 +235,98 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.TEACH_HOLD_CAPPED -> R.string.text_teach_hold_capped
     UserTextKey.SEAT_PHONE_MOVED -> R.string.text_seat_phone_moved
     UserTextKey.SEAT_PHONE_BACK -> R.string.text_seat_phone_back
+    UserTextKey.SETUP_ITEM_PRECISE_LOCATION -> R.string.text_setup_item_precise_location
+    UserTextKey.SETUP_ITEM_BACKGROUND_LOCATION -> R.string.text_setup_item_background_location
+    UserTextKey.SETUP_ITEM_MICROPHONE -> R.string.text_setup_item_microphone
+    UserTextKey.SETUP_ITEM_NOTIFICATIONS -> R.string.text_setup_item_notifications
+    UserTextKey.SETUP_ITEM_BATTERY_UNRESTRICTED -> R.string.text_setup_item_battery_unrestricted
+    UserTextKey.SETUP_ITEM_KEEP_WHEN_UNUSED -> R.string.text_setup_item_keep_when_unused
+    UserTextKey.SETUP_ITEM_SAMSUNG_NEVER_SLEEPING -> R.string.text_setup_item_samsung_never_sleeping
+    UserTextKey.SETUP_ITEM_XIAOMI_AUTOSTART -> R.string.text_setup_item_xiaomi_autostart
+    UserTextKey.SETUP_ITEM_NOTIFICATION_ACCESS -> R.string.text_setup_item_notification_access
+    UserTextKey.SETUP_ITEM_CAMERA -> R.string.text_setup_item_camera
+    UserTextKey.FAULT_LOCATION_NEEDS_TAP -> R.string.text_fault_location_needs_tap
+    UserTextKey.FAULT_MICROPHONE_NEEDS_TAP -> R.string.text_fault_microphone_needs_tap
+    UserTextKey.FAULT_MICROPHONE_SILENCED -> R.string.text_fault_microphone_silenced
+    UserTextKey.FAULT_MICROPHONE_UNAVAILABLE -> R.string.text_fault_microphone_unavailable
+    UserTextKey.FAULT_NO_LIGHT_SENSOR -> R.string.text_fault_no_light_sensor
+    UserTextKey.FAULT_CAMERA_NEEDS_TAP -> R.string.text_fault_camera_needs_tap
+    UserTextKey.SETUP_ITEM_MISSING -> R.string.text_setup_item_missing
+    UserTextKey.SETUP_COMPLETE -> R.string.text_setup_complete
+    UserTextKey.SETUP_NEEDS_ATTENTION -> R.string.text_setup_needs_attention
+    UserTextKey.MONITOR_CONNECTED -> R.string.text_monitor_connected
+    UserTextKey.NO_MONITOR_CONNECTED -> R.string.text_no_monitor_connected
+    UserTextKey.HEARD_FROM_MONITOR -> R.string.text_heard_from_monitor
+    UserTextKey.SERVICE_STARTED_VERSION -> R.string.text_service_started_version
+    UserTextKey.SERVICE_STOPPED_EVENT -> R.string.text_service_stopped_event
+    UserTextKey.SERVICE_STOPPED_BECAUSE -> R.string.text_service_stopped_because
+    UserTextKey.STOP_TIME_UNKNOWN -> R.string.text_stop_time_unknown
+    UserTextKey.STOP_PHONE_RESTARTED -> R.string.text_stop_phone_restarted
+    UserTextKey.STOP_REASON_UNKNOWN -> R.string.text_stop_reason_unknown
+    UserTextKey.EXIT_LOW_MEMORY -> R.string.text_exit_low_memory
+    UserTextKey.EXIT_CRASH -> R.string.text_exit_crash
+    UserTextKey.EXIT_ANR -> R.string.text_exit_anr
+    UserTextKey.EXIT_USER_REQUESTED -> R.string.text_exit_user_requested
+    UserTextKey.EXIT_USER_STOPPED -> R.string.text_exit_user_stopped
+    UserTextKey.EXIT_PACKAGE_UPDATED -> R.string.text_exit_package_updated
+    UserTextKey.EXIT_PACKAGE_STATE_CHANGE -> R.string.text_exit_package_state_change
+    UserTextKey.EXIT_PERMISSION_CHANGE -> R.string.text_exit_permission_change
+    UserTextKey.EXIT_EXCESSIVE_RESOURCE_USAGE -> R.string.text_exit_excessive_resource_usage
+    UserTextKey.EXIT_SIGNALED -> R.string.text_exit_signaled
+    UserTextKey.EXIT_FREEZER -> R.string.text_exit_freezer
+    UserTextKey.EXIT_PROCESS_ENDED -> R.string.text_exit_process_ended
+    UserTextKey.EXIT_OTHER -> R.string.text_exit_other
+    UserTextKey.GOING_SILENT -> R.string.text_going_silent
+    UserTextKey.THERMAL_STATUS_CHANGED -> R.string.text_thermal_status_changed
+    UserTextKey.HOME_POINTS_RECEIVED_EVENT -> R.string.text_home_points_received_event
+    UserTextKey.STARTED_WITHOUT_LOCATION -> R.string.text_started_without_location
+    UserTextKey.SEQUENCE_CONTINUES -> R.string.text_sequence_continues
+    UserTextKey.LOOP_STALLED -> R.string.text_loop_stalled
+    UserTextKey.RELAY_TRAFFIC_MONTH -> R.string.text_relay_traffic_month
+    UserTextKey.DUPLICATE_SENSOR -> R.string.text_duplicate_sensor
+    UserTextKey.DUPLICATE_SENSOR_CLEARED -> R.string.text_duplicate_sensor_cleared
+    UserTextKey.SENSOR_SETTINGS_EXPORTED -> R.string.text_sensor_settings_exported
+    UserTextKey.SENSOR_SETTINGS_EXPORTED_TO -> R.string.text_sensor_settings_exported_to
+    UserTextKey.SENSOR_SETTINGS_IMPORTED -> R.string.text_sensor_settings_imported
+    UserTextKey.UNKNOWN -> R.string.text_unknown
+    UserTextKey.DETECTION_SETTINGS_APPLIED -> R.string.text_detection_settings_applied
+    UserTextKey.BEHAVIOUR_SIT -> R.string.text_behaviour_sit
+    UserTextKey.BEHAVIOUR_LIMIT -> R.string.text_behaviour_limit
+    UserTextKey.BEHAVIOUR_LIFT -> R.string.text_behaviour_lift
+    UserTextKey.BEHAVIOUR_NO_MICROPHONE -> R.string.text_behaviour_no_microphone
+    UserTextKey.BEHAVIOUR_ALARM -> R.string.text_behaviour_alarm
+    UserTextKey.BEHAVIOUR_INHIBITED -> R.string.text_behaviour_inhibited
+    UserTextKey.BEHAVIOUR_VIBRATION -> R.string.text_behaviour_vibration
+    UserTextKey.BEHAVIOUR_TILT -> R.string.text_behaviour_tilt
+    UserTextKey.BEHAVIOUR_NOISE -> R.string.text_behaviour_noise
+    UserTextKey.BEHAVIOUR_LIGHT -> R.string.text_behaviour_light
+    UserTextKey.BEHAVIOUR_OVER_BACKGROUND -> R.string.text_behaviour_over_background
+    UserTextKey.BEHAVIOUR_TIMES_BACKGROUND -> R.string.text_behaviour_times_background
+    UserTextKey.TILT_LIFT_SIT_ARMED -> R.string.text_tilt_lift_sit_armed
+    UserTextKey.TILT_LIFT_SIT_WAITING -> R.string.text_tilt_lift_sit_waiting
+    UserTextKey.VIBRATION_ARMED -> R.string.text_vibration_armed
+    UserTextKey.VIBRATION_WAITING -> R.string.text_vibration_waiting
+    UserTextKey.SIT_CONFIRMED -> R.string.text_sit_confirmed
+    UserTextKey.SIT_UNCONFIRMED -> R.string.text_sit_unconfirmed
+    UserTextKey.SIT_ENDED -> R.string.text_sit_ended
+    UserTextKey.SIT_ENDED_QUIET -> R.string.text_sit_ended_quiet
+    UserTextKey.SEATED_UNDER_A_MINUTE -> R.string.text_seated_under_a_minute
+    UserTextKey.SEATED_MINUTES -> R.string.text_seated_minutes
+    UserTextKey.NO_GPS_FIX -> R.string.text_no_gps_fix
+    UserTextKey.GPS_FIX_AGAIN -> R.string.text_gps_fix_again
+    UserTextKey.HOME_AGAIN -> R.string.text_home_again
+    UserTextKey.BREACH_ENDED_NO_HOME -> R.string.text_breach_ended_no_home
+    UserTextKey.GEOFENCE_BREACH -> R.string.text_geofence_breach
+    UserTextKey.VIOLATION_DETECTED -> R.string.text_violation_detected
+    UserTextKey.JAMMING_SUSPECTED -> R.string.text_jamming_suspected
+    UserTextKey.TILT_ALERT -> R.string.text_tilt_alert
+    UserTextKey.LIFT_ALERT -> R.string.text_lift_alert
+    UserTextKey.VIBRATION_ALERT -> R.string.text_vibration_alert
+    UserTextKey.SIT_ALERT_CHECKING -> R.string.text_sit_alert_checking
+    UserTextKey.ACOUSTIC_ALERT -> R.string.text_acoustic_alert
+    UserTextKey.LIGHT_ALERT -> R.string.text_light_alert
+    UserTextKey.LIGHT_ALERT_FACTOR -> R.string.text_light_alert_factor
+    UserTextKey.LIGHT_ALERT_SATURATED -> R.string.text_light_alert_saturated
+    UserTextKey.INHIBITED_ON_MONITOR -> R.string.text_inhibited_on_monitor
+    UserTextKey.ALERT_COOLED_DOWN -> R.string.text_alert_cooled_down
 }

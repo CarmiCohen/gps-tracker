@@ -63,7 +63,7 @@ class RelayTrafficTest {
         val alarm = warn.month.after(report(1L, 0, 95), plan, now, zone)
         assertEquals(EventLevel.ALARM, alarm.crossed)
         assertNull(alarm.month.after(report(1L, 0, 99), plan, now, zone).crossed)
-        assertEquals("Relay traffic this month: 95 MB of 100 MB (95%)", alarm.month.summary())
+        assertEquals("Relay traffic this month: 95 MB of 100 MB (95%)", alarm.month.summary().message())
     }
 
     @Test

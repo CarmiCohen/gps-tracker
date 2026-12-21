@@ -17,7 +17,7 @@ import org.junit.Test
 class SensorSetupWarningsTest {
 
     private val settings = AlertSettings(sensorRevision = 10L)
-    private val texts = StringsXmlTexts(listOf(R.string::class.java), listOf("app-monitor"))
+    private val texts = StringsXmlTexts(listOf(R.string::class.java, com.jd.core.ui.R.string::class.java), listOf("app-monitor", "core-ui"))
 
     private fun warnings(report: SensorSetupReport?, settings: AlertSettings = this.settings) = sensorSetupWarnings(report, settings, texts)
 

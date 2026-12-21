@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jd.core.shared.SensorBehaviour
+import com.jd.core.shared.UserText
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.userText
 import com.jd.core.shared.lightLimitLabel
 import com.jd.core.shared.noiseLimitLabel
 import com.jd.core.shared.tiltLimitLabel
@@ -27,27 +30,28 @@ const val SENSOR_BEHAVIOUR_SET_ON_MONITOR_NOTE = "Set on the Monitor (Alerts & S
 /** Shown until the first message from the Monitor: the Sensor still uses its own earlier limits, or the defaults. */
 const val SENSOR_BEHAVIOUR_NOT_RECEIVED_NOTE = "Not received from the Monitor yet: the Sensor uses its earlier limits."
 
-/** The end of a Sensor alarm's event whose kind is switched off on the Monitor (ISSUE-NOV25.9-O140). */
-const val SILENT_ON_MONITOR = " (inhibited on the Monitor)"
-
 /**
  * One line of the read-only page, for example `Tilt: Alarm, alert above 15°` or `Tilt: Inhibited, alert above 15°`:
  * every kind is detected (ISSUE-NOV25.9-O140), and the Monitor's switch raises its alarm or inhibits it (ISSUE-DEC6.1-O205).
  */
-fun sensorBehaviourLines(behaviour: SensorBehaviour): List<String> = listOf(
+fun sensorBehaviourLines(behaviour: SensorBehaviour): List<String> = sensorBehaviourTexts(behaviour).map { it.message() }
+
+/** [sensorBehaviourLines] by key, for the event the Monitors show in their language (ISSUE-NOV25.22-O152). */
+fun sensorBehaviourTexts(behaviour: SensorBehaviour): List<UserText> = listOf(
     // ISSUE-NOV25.22-O150; the placement chosen on the Monitor (ISSUE-NOV26.0-O163).
-    "Sit: ${sirenText(behaviour.sitAlert)}, placement ${behaviour.placement.label}",
-    behaviourLine("Vibration", behaviour.vibrationAlert, vibrationLimitLabel(behaviour.vibrationSensitivity)),
-    behaviourLine("Tilt", behaviour.tiltAlert, tiltLimitLabel(behaviour.tiltSensitivity)),
-    if (behaviour.useMicrophone) behaviourLine("Noise", behaviour.noiseAlert, noiseLimitLabel(behaviour.noiseSensitivity) + " over the background")
-    else "Noise: Microphone not used",
-    behaviourLine("Light", behaviour.lightAlert, lightLimitLabel(behaviour.lightSensitivity) + " the background"),
-    "Lift: " + sirenText(behaviour.liftAlert)
+    userText(UserTextKey.BEHAVIOUR_SIT, sirenText(behaviour.sitAlert), behaviour.placement.labelArg),
+    behaviourLine(UserTextKey.BEHAVIOUR_VIBRATION, behaviour.vibrationAlert, vibrationLimitLabel(behaviour.vibrationSensitivity)),
+    behaviourLine(UserTextKey.BEHAVIOUR_TILT, behaviour.tiltAlert, tiltLimitLabel(behaviour.tiltSensitivity)),
+    if (behaviour.useMicrophone) {
+        behaviourLine(UserTextKey.BEHAVIOUR_NOISE, behaviour.noiseAlert, userText(UserTextKey.BEHAVIOUR_OVER_BACKGROUND, noiseLimitLabel(behaviour.noiseSensitivity)))
+    } else UserText(UserTextKey.BEHAVIOUR_NO_MICROPHONE),
+    behaviourLine(UserTextKey.BEHAVIOUR_LIGHT, behaviour.lightAlert, userText(UserTextKey.BEHAVIOUR_TIMES_BACKGROUND, lightLimitLabel(behaviour.lightSensitivity))),
+    userText(UserTextKey.BEHAVIOUR_LIFT, sirenText(behaviour.liftAlert))
 )
 
-private fun sirenText(isOn: Boolean): String = if (isOn) "Alarm" else "Inhibited"
+private fun sirenText(isOn: Boolean): UserTextKey = if (isOn) UserTextKey.BEHAVIOUR_ALARM else UserTextKey.BEHAVIOUR_INHIBITED
 
-private fun behaviourLine(name: String, isOn: Boolean, limit: String): String = "$name: ${sirenText(isOn)}, alert above $limit"
+private fun behaviourLine(name: UserTextKey, isOn: Boolean, limit: Any): UserText = userText(UserTextKey.BEHAVIOUR_LIMIT, name, sirenText(isOn), limit)
 
 /** The Sensor's detection settings, read-only: the Monitor sets them (ISSUE-NOV10.8-O83, user decision 2026-11-15). */
 @Composable
