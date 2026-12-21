@@ -13,41 +13,52 @@ import java.util.Locale
 /** The colour role of a graph line; core-ui chooses the colour. */
 enum class GraphTone { MAIN, SECOND, LIMIT }
 
-data class GraphLineSpec(val field: GraphField, val label: String, val tone: GraphTone = GraphTone.MAIN)
+data class GraphLineSpec(val field: GraphField, val label: UserTextKey, val tone: GraphTone = GraphTone.MAIN)
 
 /**
  * One graph: its [lines] share the unit and the vertical scale, which runs from [floor] and to [ceiling] when given and
  * otherwise follows the values. Where [bandField] is above 0 the background is shaded (charging).
  */
 data class GraphPanelSpec(
-    val title: String,
+    val titleKey: UserTextKey,
+    /** A symbol, as the HUD's units: not translated. */
     val unit: String,
     val lines: List<GraphLineSpec>,
     val bandField: GraphField? = null,
-    val bandLabel: String = "",
+    val bandLabel: UserTextKey? = null,
     val floor: Float? = null,
     val ceiling: Float? = null,
     /** In the short periods drawn from the per-second samples, one point a second (ISSUE-NOV30.1-O180). */
     val hasSeconds: Boolean = false
-)
+) {
+    val title: String get() = titleKey.english
+}
 
-data class GraphSectionSpec(val title: String, val panels: List<GraphPanelSpec>)
+/** The texts of the Graphs are [UserText]s shown in the phone's language (ISSUE-NOV25.22-O152); the plain properties are their English. */
+data class GraphSectionSpec(val titleText: UserText, val panels: List<GraphPanelSpec>) {
+    val title: String get() = titleText.message()
+}
 
 /** A line's value at each point of the period, oldest first; null where no sample fell. */
-data class GraphLine(val label: String, val tone: GraphTone, val points: List<Float?>)
+data class GraphLine(val labelText: UserText, val tone: GraphTone, val points: List<Float?>) {
+    val label: String get() = labelText.message()
+}
 
 data class GraphPanel(
-    val title: String,
+    val titleText: UserText,
     val unit: String,
     val lines: List<GraphLine>,
     /** Where the band is shaded, one entry per point; empty without a band. */
     val band: List<Boolean>,
-    val bandLabel: String,
+    val bandLabelText: UserText?,
     val minY: Float,
     val maxY: Float,
     /** The first line's newest value and its range over the period, or a note that there is none. */
-    val summary: String
+    val summaryText: UserText
 ) {
+    val title: String get() = titleText.message()
+    val summary: String get() = summaryText.message()
+
     val hasData: Boolean get() = lines.any { line -> line.points.any { it != null } }
 
     /** The scale's middle value, at the middle grid line (ISSUE-NOV25.22-O144). */
@@ -58,16 +69,23 @@ data class GraphPanel(
 data class GraphSpan(val start: Float, val end: Float)
 
 /** A section's graphs; [stoppedSpans] are the times the Sensor's service did not run, shaded in each of its graphs. */
-data class GraphSection(val title: String, val panels: List<GraphPanel>, val stoppedSpans: List<GraphSpan> = emptyList())
+data class GraphSection(val titleText: UserText, val panels: List<GraphPanel>, val stoppedSpans: List<GraphSpan> = emptyList()) {
+    val title: String get() = titleText.message()
+}
 
 /**
  * A time the Sensor's service did not run, so it took no samples (ISSUE-NOV15.6-O100 part 3): from a stop event to the
- * next start event on the Sensor's clock, or to now while [isOngoing]. [reason] is the stop event's own, as recorded.
+ * next start event on the Sensor's clock, or to now while [isOngoing]. [reasonText] is the stop event's own reason.
  */
-data class ServiceStop(val startMs: Long, val endMs: Long, val reason: String, val isOngoing: Boolean) {
+data class ServiceStop(val startMs: Long, val endMs: Long, val reasonText: UserText, val isOngoing: Boolean) {
+    val reason: String get() = reasonText.message()
+
     /** The stop for the Graphs' list: its start written by [timeText], how long it lasted, and its reason. */
-    fun describe(timeText: (Long) -> String): String =
-        "${timeText(startMs)} ${if (isOngoing) "until now" else "for ${durationText(endMs - startMs)}"}: $reason"
+    fun describeText(timeText: (Long) -> String): UserText =
+        if (isOngoing) userText(UserTextKey.GRAPHS_STOP_UNTIL_NOW, timeText(startMs), reasonText)
+        else userText(UserTextKey.GRAPHS_STOP_FOR, timeText(startMs), durationText(endMs - startMs), reasonText)
+
+    fun describe(timeText: (Long) -> String): String = describeText(timeText).message()
 }
 
 /**
@@ -79,7 +97,7 @@ data class GraphScreenState(
     val startMs: Long = 0L,
     val endMs: Long = 0L,
     val sections: List<GraphSection> = emptyList(),
-    val note: String? = null,
+    val noteText: UserText? = null,
     val focusMs: Long? = null,
     val serviceStops: List<ServiceStop> = emptyList(),
     /** The Monitor's link to the Sensor at each point; null on the Sensor's own screen (ISSUE-NOV25.22-O146). */
@@ -95,6 +113,8 @@ data class GraphScreenState(
     /** The Sensor's service stops, shaded in [sitting] and [homeDistance]. */
     val sensorStoppedSpans: List<GraphSpan> = emptyList()
 ) {
+    val note: String? get() = noteText?.message()
+
     /** Where [focusMs] falls in the period, as a share of its width; null without one or outside the period. */
     val focusFraction: Float?
         get() = focusMs?.takeIf { endMs > startMs && it in startMs..endMs }?.let { (it - startMs).toFloat() / (endMs - startMs) }
@@ -110,25 +130,32 @@ data class SittingPanel(
     val starts: List<Boolean>,
     val ends: List<Boolean>,
     val breath: GraphPanel,
-    val summary: String,
+    val summaryText: UserText,
     val decoder: List<SeatGraphState?> = emptyList(),
     val decoderSits: List<Boolean> = emptyList(),
     val decoderStandUps: List<Boolean> = emptyList()
 ) {
+    val summary: String get() = summaryText.message()
     val hasDecoder: Boolean get() = decoder.any { it != null }
 }
 
 val sittingBreathSpec = GraphPanelSpec(
-    "Sitting",
+    UserTextKey.GRAPHS_SITTING,
     "mg",
-    listOf(GraphLineSpec(GraphField.BREATH_ACROSS_MG, "Breathing band across"), GraphLineSpec(GraphField.BREATH_ACROSS_LIMIT_MG, "Movement limit", GraphTone.LIMIT)),
+    listOf(
+        GraphLineSpec(GraphField.BREATH_ACROSS_MG, UserTextKey.GRAPHS_BREATHING_BAND),
+        GraphLineSpec(GraphField.BREATH_ACROSS_LIMIT_MG, UserTextKey.GRAPHS_MOVEMENT_LIMIT, GraphTone.LIMIT)
+    ),
     floor = 0f
 )
 
 val homeDistanceSpec = GraphPanelSpec(
-    "Distance from home points",
+    UserTextKey.GRAPHS_HOME_DISTANCE,
     "m",
-    listOf(GraphLineSpec(GraphField.HOME_DISTANCE_M, "Farthest fix"), GraphLineSpec(GraphField.HOME_LIMIT_M, "Breach limit", GraphTone.LIMIT)),
+    listOf(
+        GraphLineSpec(GraphField.HOME_DISTANCE_M, UserTextKey.GRAPHS_FARTHEST_FIX),
+        GraphLineSpec(GraphField.HOME_LIMIT_M, UserTextKey.GRAPHS_BREACH_LIMIT, GraphTone.LIMIT)
+    ),
     floor = 0f
 )
 
@@ -140,10 +167,10 @@ fun sittingPanel(samples: List<GraphSample>, startMs: Long, endMs: Long, count: 
     val ends = graphPoints(samples, GraphField.SIT_ENDS, startMs, endMs, count).map { (it ?: 0f) > 0f }
     val known = states.filterNotNull()
     val rules = if (known.isEmpty()) {
-        "No data in this period"
+        UserText(UserTextKey.GRAPHS_NO_DATA_IN_PERIOD)
     } else {
         val seated = 100 * known.count { it != SitGraphState.EMPTY } / known.size
-        "Seated or moving $seated% of the known time · ${starts.count { it }} sits"
+        userText(UserTextKey.GRAPHS_SEATED_SHARE, seated, starts.count { it })
     }
     fun seatPoints(field: GraphField) = graphPoints(samples, field, startMs, endMs, count, delayMs = SEAT_GRAPH_DELAY_MS)
     val decoder = seatPoints(GraphField.SEAT_DECODER_STATE).map { code ->
@@ -154,7 +181,7 @@ fun sittingPanel(samples: List<GraphSample>, startMs: Long, endMs: Long, count: 
     val decoded = decoder.filterNotNull().filter { it == SeatGraphState.EMPTY || it == SeatGraphState.OCCUPIED }
     val summary = if (decoded.isEmpty()) rules else {
         val occupied = 100 * decoded.count { it == SeatGraphState.OCCUPIED } / decoded.size
-        "$rules · decoder: occupied $occupied% · ${decoderSits.count { it }} sits"
+        userText(UserTextKey.GRAPHS_DECODER_SHARE, rules, occupied, decoderSits.count { it })
     }
     return SittingPanel(
         states, starts, ends, graphPanel(sittingBreathSpec, samples, startMs, endMs, count), summary,
@@ -166,7 +193,9 @@ fun sittingPanel(samples: List<GraphSample>, startMs: Long, endMs: Long, count: 
 enum class LinkPoint { CONNECTED, NOT_CONNECTED }
 
 /** The Monitor-to-Sensor connection over the period, one entry per point, null where it is not known. */
-data class ConnectionStrip(val points: List<LinkPoint?>, val summary: String)
+data class ConnectionStrip(val points: List<LinkPoint?>, val summaryText: UserText) {
+    val summary: String get() = summaryText.message()
+}
 
 /**
  * The connection strip (ISSUE-NOV25.22-O146): a point is [LinkPoint.CONNECTED] when the Monitor's own relay link and
@@ -191,10 +220,10 @@ fun connectionStrip(sensorSamples: List<GraphSample>, ownSamples: List<GraphSamp
     }
     val known = points.filterNotNull()
     val summary = if (known.isEmpty()) {
-        "No data in this period"
+        UserText(UserTextKey.GRAPHS_NO_DATA_IN_PERIOD)
     } else {
         val percent = 100 * known.count { it == LinkPoint.CONNECTED } / known.size
-        "Connected $percent% of the known time"
+        userText(UserTextKey.GRAPHS_CONNECTED_SHARE, percent)
     }
     return ConnectionStrip(points, summary)
 }
@@ -223,18 +252,28 @@ fun serviceStops(events: List<EventEntry>, startMs: Long, endMs: Long, nowMs: Lo
         when {
             event.isServiceStop() -> if (open == null) open = event
             event.isServiceStart() -> open?.let { stop ->
-                stops += ServiceStop(stop.timestampMs, event.timestampMs, stopReason(stop.message), isOngoing = false)
+                stops += ServiceStop(stop.timestampMs, event.timestampMs, stopReason(stop), isOngoing = false)
                 open = null
             }
         }
     }
-    open?.let { stops += ServiceStop(it.timestampMs, maxOf(nowMs, it.timestampMs), stopReason(it.message), isOngoing = true) }
+    open?.let { stops += ServiceStop(it.timestampMs, maxOf(nowMs, it.timestampMs), stopReason(it), isOngoing = true) }
     return stops.filter { it.endMs > startMs && it.startMs < endMs }
 }
 
-/** The reason of a stop event: Android's when recorded after the fact, else a stop through the service's own end. */
-private fun stopReason(message: String): String =
-    message.removePrefix(SERVICE_STOPPED).removePrefix(":").trim().ifEmpty { "stopped on the Sensor phone" }
+/**
+ * The reason of a stop event: Android's when recorded after the fact, else a stop through the service's own end. By the
+ * event's key where it has one; an event without one by its English message.
+ */
+private fun stopReason(event: EventEntry): UserText {
+    val text = event.text
+    if (text?.key == UserTextKey.SERVICE_STOPPED_EVENT.name) return UserText(UserTextKey.GRAPHS_STOPPED_ON_SENSOR)
+    if (text != null && text.key == UserTextKey.SERVICE_STOPPED_BECAUSE.name) {
+        text.args.firstOrNull()?.let { return it.text ?: plainText(it.english()) }
+    }
+    val reason = event.message.removePrefix(SERVICE_STOPPED).removePrefix(":").trim()
+    return if (reason.isEmpty()) UserText(UserTextKey.GRAPHS_STOPPED_ON_SENSOR) else plainText(reason)
+}
 
 /** The [stops] as parts of the period from [startMs] to [endMs], cut at its ends. */
 fun stoppedSpans(stops: List<ServiceStop>, startMs: Long, endMs: Long): List<GraphSpan> {
@@ -327,55 +366,81 @@ fun graphPoints(
     }
 }
 
-/** The Sensor's graphs, in both apps; the Monitor puts [titlePrefix] before the titles. */
-fun sensorGraphSections(titlePrefix: String = ""): List<GraphSectionSpec> = listOf(
-    GraphSectionSpec(
-        "${titlePrefix}MOTION",
-        listOf(
-            GraphPanelSpec("Vibration", "g", listOf(GraphLineSpec(GraphField.VIBRATION_G, "Peak"), GraphLineSpec(GraphField.VIBRATION_LIMIT_G, "Limit", GraphTone.LIMIT)), floor = 0f),
-            GraphPanelSpec("Tilt", "°", listOf(GraphLineSpec(GraphField.TILT_DEG, "Peak"), GraphLineSpec(GraphField.TILT_LIMIT_DEG, "Limit", GraphTone.LIMIT)), floor = 0f),
-            GraphPanelSpec("Noise", "dBFS", listOf(GraphLineSpec(GraphField.NOISE_DBFS, "Peak"), GraphLineSpec(GraphField.NOISE_LIMIT_DBFS, "Limit", GraphTone.LIMIT)), hasSeconds = true),
-            GraphPanelSpec("Light", "lx", listOf(GraphLineSpec(GraphField.LIGHT_LUX, "Peak"), GraphLineSpec(GraphField.LIGHT_LIMIT_LUX, "Limit", GraphTone.LIMIT)), floor = 0f, hasSeconds = true)
-        )
-    ),
-    GraphSectionSpec(
-        "${titlePrefix}GNSS",
-        listOf(
-            GraphPanelSpec("Accuracy", "m", listOf(GraphLineSpec(GraphField.ACCURACY_M, "Accuracy")), floor = 0f),
-            GraphPanelSpec("Satellites", "", listOf(GraphLineSpec(GraphField.SATS_USED, "Used"), GraphLineSpec(GraphField.SATS_IN_VIEW, "In view", GraphTone.SECOND)), floor = 0f),
-            GraphPanelSpec("Mean signal", "dB-Hz", listOf(GraphLineSpec(GraphField.SIGNAL_DBHZ, "Used satellites")), floor = 0f)
-        )
-    ),
-    GraphSectionSpec(
-        "${titlePrefix}CONNECTION",
-        listOf(
-            GraphPanelSpec("Relay link up", "%", listOf(GraphLineSpec(GraphField.LINK_UP_PERCENT, "Up")), floor = 0f, ceiling = 100f),
-            GraphPanelSpec("Latency", "ms", listOf(GraphLineSpec(GraphField.LATENCY_MS, "Round trip")), floor = 0f),
-            GraphPanelSpec("Rows held offline", "", listOf(GraphLineSpec(GraphField.QUEUED_ROWS, "Held")), floor = 0f)
-        )
-    ),
-    GraphSectionSpec(
-        "${titlePrefix}PHONE HEALTH",
-        listOf(
-            GraphPanelSpec("Battery", "%", listOf(GraphLineSpec(GraphField.BATTERY_PERCENT, "Level")), GraphField.CHARGING, "Charging", floor = 0f, ceiling = 100f),
-            GraphPanelSpec("Temperature", "°C", listOf(GraphLineSpec(GraphField.TEMPERATURE_C, "Battery")))
+/** A peak line and its limit. */
+private fun peakAndLimit(peak: GraphField, limit: GraphField) =
+    listOf(GraphLineSpec(peak, UserTextKey.GRAPHS_PEAK), GraphLineSpec(limit, UserTextKey.GRAPHS_LIMIT, GraphTone.LIMIT))
+
+private val relayLinkUpSpec =
+    GraphPanelSpec(UserTextKey.GRAPHS_RELAY_LINK_UP, "%", listOf(GraphLineSpec(GraphField.LINK_UP_PERCENT, UserTextKey.GRAPHS_UP)), floor = 0f, ceiling = 100f)
+
+private val latencySpec =
+    GraphPanelSpec(UserTextKey.GRAPHS_LATENCY, "ms", listOf(GraphLineSpec(GraphField.LATENCY_MS, UserTextKey.GRAPHS_ROUND_TRIP)), floor = 0f)
+
+/** The Sensor's graphs, in both apps; on the Monitor ([onMonitor]) their titles name the Sensor. */
+fun sensorGraphSections(onMonitor: Boolean = false): List<GraphSectionSpec> {
+    fun title(key: UserTextKey) = if (onMonitor) userText(UserTextKey.GRAPHS_SENSOR_SECTION, key) else UserText(key)
+    return listOf(
+        GraphSectionSpec(
+            title(UserTextKey.GRAPHS_MOTION),
+            listOf(
+                GraphPanelSpec(UserTextKey.GRAPHS_VIBRATION, "g", peakAndLimit(GraphField.VIBRATION_G, GraphField.VIBRATION_LIMIT_G), floor = 0f),
+                GraphPanelSpec(UserTextKey.GRAPHS_TILT, "°", peakAndLimit(GraphField.TILT_DEG, GraphField.TILT_LIMIT_DEG), floor = 0f),
+                GraphPanelSpec(UserTextKey.GRAPHS_NOISE, "dBFS", peakAndLimit(GraphField.NOISE_DBFS, GraphField.NOISE_LIMIT_DBFS), hasSeconds = true),
+                GraphPanelSpec(UserTextKey.GRAPHS_LIGHT, "lx", peakAndLimit(GraphField.LIGHT_LUX, GraphField.LIGHT_LIMIT_LUX), floor = 0f, hasSeconds = true)
+            )
+        ),
+        GraphSectionSpec(
+            title(UserTextKey.GRAPHS_GNSS),
+            listOf(
+                GraphPanelSpec(UserTextKey.GRAPHS_ACCURACY, "m", listOf(GraphLineSpec(GraphField.ACCURACY_M, UserTextKey.GRAPHS_ACCURACY)), floor = 0f),
+                GraphPanelSpec(
+                    UserTextKey.GRAPHS_SATELLITES,
+                    "",
+                    listOf(GraphLineSpec(GraphField.SATS_USED, UserTextKey.GRAPHS_USED), GraphLineSpec(GraphField.SATS_IN_VIEW, UserTextKey.GRAPHS_IN_VIEW, GraphTone.SECOND)),
+                    floor = 0f
+                ),
+                GraphPanelSpec(UserTextKey.GRAPHS_MEAN_SIGNAL, "dB-Hz", listOf(GraphLineSpec(GraphField.SIGNAL_DBHZ, UserTextKey.GRAPHS_USED_SATELLITES)), floor = 0f)
+            )
+        ),
+        GraphSectionSpec(
+            title(UserTextKey.GRAPHS_CONNECTION),
+            listOf(
+                relayLinkUpSpec,
+                latencySpec,
+                GraphPanelSpec(UserTextKey.GRAPHS_ROWS_OFFLINE, "", listOf(GraphLineSpec(GraphField.QUEUED_ROWS, UserTextKey.GRAPHS_HELD)), floor = 0f)
+            )
+        ),
+        GraphSectionSpec(
+            title(UserTextKey.GRAPHS_PHONE_HEALTH),
+            listOf(
+                GraphPanelSpec(
+                    UserTextKey.GRAPHS_BATTERY,
+                    "%",
+                    listOf(GraphLineSpec(GraphField.BATTERY_PERCENT, UserTextKey.GRAPHS_LEVEL)),
+                    GraphField.CHARGING,
+                    UserTextKey.GRAPHS_CHARGING,
+                    floor = 0f,
+                    ceiling = 100f
+                ),
+                GraphPanelSpec(UserTextKey.GRAPHS_TEMPERATURE, "°C", listOf(GraphLineSpec(GraphField.TEMPERATURE_C, UserTextKey.GRAPHS_BATTERY)))
+            )
         )
     )
-)
+}
 
 /** The Monitor's own connection, below the Sensor's graphs. */
 val monitorGraphSection = GraphSectionSpec(
-    "THIS MONITOR - CONNECTION",
+    UserText(UserTextKey.GRAPHS_MONITOR_CONNECTION),
     listOf(
-        GraphPanelSpec("Relay link up", "%", listOf(GraphLineSpec(GraphField.LINK_UP_PERCENT, "Up")), floor = 0f, ceiling = 100f),
-        GraphPanelSpec("Latency", "ms", listOf(GraphLineSpec(GraphField.LATENCY_MS, "Round trip")), floor = 0f),
+        relayLinkUpSpec,
+        latencySpec,
         GraphPanelSpec(
-            "Sensor rows",
+            UserTextKey.GRAPHS_SENSOR_ROWS,
             "",
             listOf(
-                GraphLineSpec(GraphField.ROWS_LIVE, "Live a minute"),
-                GraphLineSpec(GraphField.ROWS_BACKFILLED, "Backfilled a minute", GraphTone.SECOND),
-                GraphLineSpec(GraphField.ROWS_MISSING, "Missing", GraphTone.LIMIT)
+                GraphLineSpec(GraphField.ROWS_LIVE, UserTextKey.GRAPHS_LIVE_A_MINUTE),
+                GraphLineSpec(GraphField.ROWS_BACKFILLED, UserTextKey.GRAPHS_BACKFILLED_A_MINUTE, GraphTone.SECOND),
+                GraphLineSpec(GraphField.ROWS_MISSING, UserTextKey.GRAPHS_MISSING, GraphTone.LIMIT)
             ),
             floor = 0f
         )
@@ -398,7 +463,7 @@ fun graphSection(
     stoppedSpans: List<GraphSpan> = emptyList(),
     seconds: GraphSeconds? = null
 ): GraphSection = GraphSection(
-    spec.title,
+    spec.titleText,
     if (seconds != null) {
         spec.panels.filter { it.hasSeconds }
             .map { graphPanel(it, seconds.samples, startMs, endMs, seconds.count, GRAPH_SECOND_INTERVAL_MS) }
@@ -416,31 +481,32 @@ fun graphPanel(
     count: Int,
     intervalMs: Long = GRAPH_SAMPLE_INTERVAL_MS
 ): GraphPanel {
-    val lines = spec.lines.map { GraphLine(it.label, it.tone, graphPoints(samples, it.field, startMs, endMs, count, intervalMs)) }
+    val lines = spec.lines.map { GraphLine(UserText(it.label), it.tone, graphPoints(samples, it.field, startMs, endMs, count, intervalMs)) }
     val values = lines.flatMap { line -> line.points.filterNotNull() }
     val minY = listOfNotNull(spec.floor, values.minOrNull()).minOrNull() ?: 0f
     val maxY = (listOfNotNull(spec.ceiling, values.maxOrNull()).maxOrNull() ?: minY).let { if (it > minY) it else minY + 1f }
     return GraphPanel(
-        title = spec.title,
+        titleText = UserText(spec.titleKey),
         unit = spec.unit,
         lines = lines,
         band = spec.bandField?.let { field -> graphPoints(samples, field, startMs, endMs, count, intervalMs).map { (it ?: 0f) > 0f } } ?: emptyList(),
-        bandLabel = spec.bandLabel,
+        bandLabelText = spec.bandLabel?.let { UserText(it) },
         minY = minY,
         maxY = maxY,
-        summary = panelSummary(spec, lines.first())
+        summaryText = panelSummary(spec, lines.first())
     )
 }
 
-private fun panelSummary(spec: GraphPanelSpec, line: GraphLine): String {
+/** Numbers with their unit are plain values. */
+private fun panelSummary(spec: GraphPanelSpec, line: GraphLine): UserText {
     val values = line.points.filterNotNull()
-    if (values.isEmpty()) return "No data in this period"
+    if (values.isEmpty()) return UserText(UserTextKey.GRAPHS_NO_DATA_IN_PERIOD)
     val decimals = spec.lines.first().field.decimals
     fun text(value: Float) = "%.${decimals}f".format(Locale.US, value) + if (spec.unit.isEmpty()) "" else " ${spec.unit}"
     val low = values.min()
     val high = values.max()
-    val range = if (low == high) text(low) else "${text(low)} to ${text(high)}"
-    return "Newest ${text(line.points.last { it != null }!!)} · range $range"
+    val range = if (low == high) plainText(text(low)) else userText(UserTextKey.GRAPHS_RANGE, text(low), text(high))
+    return userText(UserTextKey.GRAPHS_NEWEST, text(line.points.last { it != null }!!), range)
 }
 
 /**
@@ -470,7 +536,7 @@ fun sensorGraphScreen(
         sitting = if (period.isShort) null else sittingPanel(samples, startMs, endMs, count),
         homeDistance = if (period.isShort) null else graphPanel(homeDistanceSpec, samples, startMs, endMs, count),
         sensorStoppedSpans = spans,
-        note = if (samples.isEmpty()) "No samples yet: the Sensor takes one a minute while its service runs" else null,
+        noteText = if (samples.isEmpty()) UserText(UserTextKey.GRAPHS_NOTE_NO_SAMPLES) else null,
         focusMs = focusMs,
         serviceStops = stops
     )
@@ -507,23 +573,23 @@ fun monitorGraphScreen(
     return GraphScreenState(
         startMs = startMs,
         endMs = endMs,
-        sections = (sensorGraphSections("SENSOR - ").map { graphSection(it, sensorSamples, startMs, endMs, count, spans, seconds) } +
+        sections = (sensorGraphSections(onMonitor = true).map { graphSection(it, sensorSamples, startMs, endMs, count, spans, seconds) } +
             graphSection(monitorGraphSection, ownSamples, startMs, endMs, count, seconds = seconds?.copy(samples = emptyList())))
             .filter { it.panels.isNotEmpty() },
         // The minute-only panels are left out of the short periods, as the sections' (ISSUE-DEC16.6-O247).
         sitting = if (period.isShort) null else sittingPanel(sensorSamples, startMs, endMs, count),
         homeDistance = if (period.isShort) null else graphPanel(homeDistanceSpec, sensorSamples, startMs, endMs, count),
         sensorStoppedSpans = spans,
-        note = when {
-            newestSensorMs == null -> "No Sensor samples yet: they are asked for while this screen is open and the Sensor is online"
-            nowMs - newestSensorMs > SENSOR_GRAPH_STALE_MS -> "Newest Sensor sample ${durationText(nowMs - newestSensorMs)} ago"
+        noteText = when {
+            newestSensorMs == null -> UserText(UserTextKey.GRAPHS_NOTE_NO_SENSOR_SAMPLES)
+            nowMs - newestSensorMs > SENSOR_GRAPH_STALE_MS -> userText(UserTextKey.GRAPHS_NOTE_SENSOR_SAMPLE_OLD, durationText(nowMs - newestSensorMs))
             else -> null
         },
         focusMs = focusMs,
         serviceStops = stops,
         connectionStrip = when {
             period.isShort -> null
-            monitorOffMs > 0 -> strip.copy(summary = "${strip.summary} · Monitor off ${durationText(monitorOffMs)}")
+            monitorOffMs > 0 -> strip.copy(summaryText = userText(UserTextKey.GRAPHS_WITH_MONITOR_OFF, strip.summaryText, durationText(monitorOffMs)))
             else -> strip
         },
         monitorOffSpans = monitorOffSpans(monitorOff, startMs, endMs),

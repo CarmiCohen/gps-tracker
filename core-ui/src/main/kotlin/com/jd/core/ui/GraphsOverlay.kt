@@ -84,6 +84,7 @@ fun GraphsOverlay(
         SimpleDateFormat(pattern, Locale.getDefault())
     }
     val tickLabels = remember(ticks, tickFormat) { ticks.map { it.fraction to tickFormat.format(Date(it.timeMs)) } }
+    val texts = rememberTexts()
     val notes = @Composable {
         state.focusMs?.let {
             Text(
@@ -93,8 +94,8 @@ fun GraphsOverlay(
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
-        state.note?.let { Text(it, color = BrandGold, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)) }
-        ServiceStopList(state.serviceStops) { timeFormat.format(Date(it)) }
+        state.noteText?.let { Text(it.display(texts), color = BrandGold, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)) }
+        ServiceStopList(state.serviceStops, texts) { timeFormat.format(Date(it)) }
         if (state.monitorOffMs > 0) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 Legend(stringResource(R.string.graphs_monitor_off_period, durationText(state.monitorOffMs)), MONITOR_OFF_COLOR)
@@ -125,7 +126,7 @@ fun GraphsOverlay(
                             notes()
                         }
                         Spacer(Modifier.width(8.dp))
-                        GraphList(state, tickLabels, Modifier.weight(1f).fillMaxHeight())
+                        GraphList(state, tickLabels, texts, Modifier.weight(1f).fillMaxHeight())
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxSize()) {
@@ -145,7 +146,7 @@ fun GraphsOverlay(
                             }
                         }
                         notes()
-                        GraphList(state, tickLabels, Modifier.weight(1f).fillMaxWidth())
+                        GraphList(state, tickLabels, texts, Modifier.weight(1f).fillMaxWidth())
                     }
                 }
             }
@@ -155,21 +156,21 @@ fun GraphsOverlay(
 
 /** The connection strip, Sitting, Distance from home points, then each section's panels, scrolling (ISSUE-NOV30.1-O180). */
 @Composable
-private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, String>>, modifier: Modifier) {
+private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, String>>, texts: Texts, modifier: Modifier) {
     LazyColumn(modifier = modifier) {
         state.connectionStrip?.let { strip ->
-            item(key = "connection-strip") { ConnectionStripView(strip, state.monitorOffSpans, state.focusFraction, tickLabels) }
+            item(key = "connection-strip") { ConnectionStripView(strip, state.monitorOffSpans, state.focusFraction, tickLabels, texts) }
         }
         state.sitting?.let { sitting ->
-            item(key = "sitting") { SittingPanelView(sitting, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels) }
+            item(key = "sitting") { SittingPanelView(sitting, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts) }
         }
         state.homeDistance?.let { panel ->
-            item(key = "home-distance") { GraphPanelView(panel, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels) }
+            item(key = "home-distance") { GraphPanelView(panel, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts) }
         }
         state.sections.forEach { section ->
             item(key = "section-${section.title}") {
                 Text(
-                    section.title,
+                    section.titleText.display(texts),
                     color = MonitorPurple,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
@@ -177,7 +178,7 @@ private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, Stri
                 )
             }
             items(section.panels, key = { "${section.title}-${it.title}" }) { panel ->
-                GraphPanelView(panel, section.stoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels)
+                GraphPanelView(panel, section.stoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts)
             }
         }
     }
@@ -185,14 +186,14 @@ private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, Stri
 
 /** The Sensor's service stops of the period, newest first, at most [MAX_STOPS_LISTED] (ISSUE-NOV15.6-O100 part 3). */
 @Composable
-private fun ServiceStopList(stops: List<ServiceStop>, timeText: (Long) -> String) {
+private fun ServiceStopList(stops: List<ServiceStop>, texts: Texts, timeText: (Long) -> String) {
     if (stops.isEmpty()) return
     Column(modifier = Modifier.padding(top = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Legend(if (stops.size == 1) stringResource(R.string.graphs_stopped_once) else stringResource(R.string.graphs_stopped_times, stops.size), STOPPED_COLOR)
         }
         stops.takeLast(MAX_STOPS_LISTED).reversed().forEach {
-            Text(it.describe(timeText), color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp, modifier = Modifier.padding(start = 11.dp))
+            Text(it.describeText(timeText).display(texts), color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp, modifier = Modifier.padding(start = 11.dp))
         }
     }
 }
@@ -203,7 +204,13 @@ private fun ServiceStopList(stops: List<ServiceStop>, timeText: (Long) -> String
  * ticks.
  */
 @Composable
-private fun ConnectionStripView(strip: ConnectionStrip, monitorOffSpans: List<GraphSpan>, focusFraction: Float?, tickLabels: List<Pair<Float, String>>) {
+private fun ConnectionStripView(
+    strip: ConnectionStrip,
+    monitorOffSpans: List<GraphSpan>,
+    focusFraction: Float?,
+    tickLabels: List<Pair<Float, String>>,
+    texts: Texts
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -214,7 +221,7 @@ private fun ConnectionStripView(strip: ConnectionStrip, monitorOffSpans: List<Gr
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.graphs_connection), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(8.dp))
-            Text(strip.summary, color = Slate500, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text(strip.summaryText.display(texts), color = Slate500, fontSize = 11.sp, modifier = Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
             Legend(stringResource(R.string.graphs_connected), StatusGreen)
@@ -251,7 +258,8 @@ private fun SittingPanelView(
     stoppedSpans: List<GraphSpan>,
     monitorOffSpans: List<GraphSpan>,
     focusFraction: Float?,
-    tickLabels: List<Pair<Float, String>>
+    tickLabels: List<Pair<Float, String>>,
+    texts: Texts
 ) {
     GraphPanelView(
         panel = sitting.breath,
@@ -259,7 +267,8 @@ private fun SittingPanelView(
         monitorOffSpans = monitorOffSpans,
         focusFraction = focusFraction,
         tickLabels = tickLabels,
-        summary = sitting.summary,
+        texts = texts,
+        summary = sitting.summaryText.display(texts),
         extraLegend = SitGraphState.entries.map { stringResource(it.label) to sitColor(it) } +
             listOf(stringResource(R.string.graphs_sit_begins) to SIT_START_COLOR, stringResource(R.string.graphs_sit_ends) to SIT_END_COLOR) +
             if (sitting.hasDecoder) SeatGraphState.entries.map { stringResource(it.label) to seatColor(it) } else emptyList(),
@@ -341,7 +350,8 @@ private fun GraphPanelView(
     monitorOffSpans: List<GraphSpan>,
     focusFraction: Float?,
     tickLabels: List<Pair<Float, String>>,
-    summary: String = panel.summary,
+    texts: Texts,
+    summary: String = panel.summaryText.display(texts),
     extraLegend: List<Pair<String, Color>> = emptyList(),
     /** Drawn in a thin strip above the graph, when given. */
     strip: (DrawScope.() -> Unit)? = null,
@@ -358,14 +368,14 @@ private fun GraphPanelView(
             .padding(6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(panel.title + if (panel.unit.isEmpty()) "" else " (${panel.unit})", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(panel.titleText.display(texts) + if (panel.unit.isEmpty()) "" else " (${panel.unit})", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(8.dp))
             Text(summary, color = Slate500, fontSize = 11.sp, modifier = Modifier.weight(1f))
         }
         if (panel.lines.size > 1 || panel.band.isNotEmpty() || extraLegend.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
-                panel.lines.forEach { Legend(it.label, toneColor(it.tone)) }
-                if (panel.band.isNotEmpty()) Legend(panel.bandLabel, BAND_COLOR)
+                panel.lines.forEach { Legend(it.labelText.display(texts), toneColor(it.tone)) }
+                if (panel.band.isNotEmpty()) Legend(panel.bandLabelText?.display(texts).orEmpty(), BAND_COLOR)
                 extraLegend.forEach { (label, color) -> Legend(label, color) }
             }
         }

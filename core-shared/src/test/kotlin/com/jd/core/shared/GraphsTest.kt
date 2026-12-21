@@ -158,8 +158,8 @@ class GraphsTest {
         val stops = serviceStops(events, nowMs - 3_600_000L, nowMs, nowMs)
         assertEquals(
             listOf(
-                ServiceStop(nowMs - 40 * minute, nowMs - 30 * minute, "app updated", isOngoing = false),
-                ServiceStop(nowMs - 10 * minute, nowMs, "stopped on the Sensor phone", isOngoing = true)
+                ServiceStop(nowMs - 40 * minute, nowMs - 30 * minute, plainText("app updated"), isOngoing = false),
+                ServiceStop(nowMs - 10 * minute, nowMs, UserText(UserTextKey.GRAPHS_STOPPED_ON_SENSOR), isOngoing = true)
             ),
             stops
         )
@@ -175,8 +175,35 @@ class GraphsTest {
     }
 
     @Test
+    fun `the Graphs' texts go by key, a stop's reason by its event's key`() {
+        // ISSUE-NOV25.22-O152.
+        val events = listOf(
+            event(50, "x", kind = SERVICE_STOPPED_KIND).copy(text = userText(UserTextKey.SERVICE_STOPPED_BECAUSE, UserTextKey.EXIT_CRASH)),
+            started(40, "Dec21.2"),
+            event(30, SERVICE_STOPPED, kind = SERVICE_STOPPED_KIND).copy(text = UserText(UserTextKey.SERVICE_STOPPED_EVENT))
+        )
+        val stops = serviceStops(events, nowMs - 60 * minute, nowMs, nowMs)
+        assertEquals(listOf(UserText(UserTextKey.EXIT_CRASH), UserText(UserTextKey.GRAPHS_STOPPED_ON_SENSOR)), stops.map { it.reasonText })
+        assertEquals(
+            userText(UserTextKey.GRAPHS_STOP_FOR, "t", "10 min 0 s", UserText(UserTextKey.EXIT_CRASH)),
+            stops[0].describeText { "t" }
+        )
+        assertEquals(UserTextKey.GRAPHS_STOP_UNTIL_NOW.name, stops[1].describeText { "t" }.key)
+
+        val monitor = monitorGraphScreen(listOf(sample(1, GraphField.BATTERY_PERCENT to 65)), emptyList(), ViewPeriod.HOUR, nowMs)
+        assertEquals(userText(UserTextKey.GRAPHS_SENSOR_SECTION, UserTextKey.GRAPHS_MOTION), monitor.sections.first().titleText)
+        assertEquals(UserText(UserTextKey.GRAPHS_MONITOR_CONNECTION), monitor.sections.last().titleText)
+        val battery = monitor.sections.single { it.title == "SENSOR - PHONE HEALTH" }.panels.first()
+        assertEquals(UserText(UserTextKey.GRAPHS_BATTERY), battery.titleText)
+        assertEquals(listOf(UserText(UserTextKey.GRAPHS_LEVEL)), battery.lines.map { it.labelText })
+        assertEquals(UserText(UserTextKey.GRAPHS_CHARGING), battery.bandLabelText)
+        assertEquals(userText(UserTextKey.GRAPHS_NEWEST, "65 %", plainText("65 %")), battery.summaryText)
+        assertEquals(UserText(UserTextKey.GRAPHS_NOTE_NO_SENSOR_SAMPLES), monitorGraphScreen(emptyList(), emptyList(), ViewPeriod.HOUR, nowMs).noteText)
+    }
+
+    @Test
     fun `a stop is shaded in the Sensor's graphs only, cut at the period's ends`() {
-        val stop = ServiceStop(nowMs - 70 * minute, nowMs - 30 * minute, "app crashed", isOngoing = false)
+        val stop = ServiceStop(nowMs - 70 * minute, nowMs - 30 * minute, plainText("app crashed"), isOngoing = false)
         assertEquals(listOf(GraphSpan(0f, 0.5f)), stoppedSpans(listOf(stop), nowMs - 60 * minute, nowMs))
         assertTrue(stoppedSpans(listOf(stop), nowMs - 20 * minute, nowMs).isEmpty())
 

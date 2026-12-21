@@ -445,4 +445,55 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.MICROPHONE_SILENCED -> R.string.text_microphone_silenced
     UserTextKey.MICROPHONE_UNAVAILABLE -> R.string.text_microphone_unavailable
     UserTextKey.MICROPHONE_TURNED_OFF -> R.string.text_microphone_turned_off
+    UserTextKey.GRAPHS_MOTION -> R.string.text_graphs_motion
+    UserTextKey.GRAPHS_GNSS -> R.string.text_graphs_gnss
+    UserTextKey.GRAPHS_CONNECTION -> R.string.text_graphs_connection
+    UserTextKey.GRAPHS_PHONE_HEALTH -> R.string.text_graphs_phone_health
+    UserTextKey.GRAPHS_SENSOR_SECTION -> R.string.text_graphs_sensor_section
+    UserTextKey.GRAPHS_MONITOR_CONNECTION -> R.string.text_graphs_monitor_connection
+    UserTextKey.GRAPHS_VIBRATION -> R.string.text_graphs_vibration
+    UserTextKey.GRAPHS_TILT -> R.string.text_graphs_tilt
+    UserTextKey.GRAPHS_NOISE -> R.string.text_graphs_noise
+    UserTextKey.GRAPHS_LIGHT -> R.string.text_graphs_light
+    UserTextKey.GRAPHS_ACCURACY -> R.string.text_graphs_accuracy
+    UserTextKey.GRAPHS_SATELLITES -> R.string.text_graphs_satellites
+    UserTextKey.GRAPHS_MEAN_SIGNAL -> R.string.text_graphs_mean_signal
+    UserTextKey.GRAPHS_RELAY_LINK_UP -> R.string.text_graphs_relay_link_up
+    UserTextKey.GRAPHS_LATENCY -> R.string.text_graphs_latency
+    UserTextKey.GRAPHS_ROWS_OFFLINE -> R.string.text_graphs_rows_offline
+    UserTextKey.GRAPHS_BATTERY -> R.string.text_graphs_battery
+    UserTextKey.GRAPHS_TEMPERATURE -> R.string.text_graphs_temperature
+    UserTextKey.GRAPHS_SENSOR_ROWS -> R.string.text_graphs_sensor_rows
+    UserTextKey.GRAPHS_SITTING -> R.string.text_graphs_sitting
+    UserTextKey.GRAPHS_HOME_DISTANCE -> R.string.text_graphs_home_distance
+    UserTextKey.GRAPHS_PEAK -> R.string.text_graphs_peak
+    UserTextKey.GRAPHS_LIMIT -> R.string.text_graphs_limit
+    UserTextKey.GRAPHS_USED -> R.string.text_graphs_used
+    UserTextKey.GRAPHS_IN_VIEW -> R.string.text_graphs_in_view
+    UserTextKey.GRAPHS_USED_SATELLITES -> R.string.text_graphs_used_satellites
+    UserTextKey.GRAPHS_UP -> R.string.text_graphs_up
+    UserTextKey.GRAPHS_ROUND_TRIP -> R.string.text_graphs_round_trip
+    UserTextKey.GRAPHS_HELD -> R.string.text_graphs_held
+    UserTextKey.GRAPHS_LEVEL -> R.string.text_graphs_level
+    UserTextKey.GRAPHS_CHARGING -> R.string.text_graphs_charging
+    UserTextKey.GRAPHS_LIVE_A_MINUTE -> R.string.text_graphs_live_a_minute
+    UserTextKey.GRAPHS_BACKFILLED_A_MINUTE -> R.string.text_graphs_backfilled_a_minute
+    UserTextKey.GRAPHS_MISSING -> R.string.text_graphs_missing
+    UserTextKey.GRAPHS_BREATHING_BAND -> R.string.text_graphs_breathing_band
+    UserTextKey.GRAPHS_MOVEMENT_LIMIT -> R.string.text_graphs_movement_limit
+    UserTextKey.GRAPHS_FARTHEST_FIX -> R.string.text_graphs_farthest_fix
+    UserTextKey.GRAPHS_BREACH_LIMIT -> R.string.text_graphs_breach_limit
+    UserTextKey.GRAPHS_NO_DATA_IN_PERIOD -> R.string.text_graphs_no_data_in_period
+    UserTextKey.GRAPHS_NEWEST -> R.string.text_graphs_newest
+    UserTextKey.GRAPHS_RANGE -> R.string.text_graphs_range
+    UserTextKey.GRAPHS_SEATED_SHARE -> R.string.text_graphs_seated_share
+    UserTextKey.GRAPHS_DECODER_SHARE -> R.string.text_graphs_decoder_share
+    UserTextKey.GRAPHS_CONNECTED_SHARE -> R.string.text_graphs_connected_share
+    UserTextKey.GRAPHS_WITH_MONITOR_OFF -> R.string.text_graphs_with_monitor_off
+    UserTextKey.GRAPHS_NOTE_NO_SAMPLES -> R.string.text_graphs_note_no_samples
+    UserTextKey.GRAPHS_NOTE_NO_SENSOR_SAMPLES -> R.string.text_graphs_note_no_sensor_samples
+    UserTextKey.GRAPHS_NOTE_SENSOR_SAMPLE_OLD -> R.string.text_graphs_note_sensor_sample_old
+    UserTextKey.GRAPHS_STOP_FOR -> R.string.text_graphs_stop_for
+    UserTextKey.GRAPHS_STOP_UNTIL_NOW -> R.string.text_graphs_stop_until_now
+    UserTextKey.GRAPHS_STOPPED_ON_SENSOR -> R.string.text_graphs_stopped_on_sensor
 }

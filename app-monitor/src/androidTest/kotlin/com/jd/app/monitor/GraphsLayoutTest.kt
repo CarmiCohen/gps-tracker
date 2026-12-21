@@ -15,6 +15,7 @@ import com.jd.core.shared.GraphScreenState
 import com.jd.core.shared.GraphSection
 import com.jd.core.shared.GraphTone
 import com.jd.core.shared.ViewPeriod
+import com.jd.core.shared.plainText
 import com.jd.core.ui.GraphsOverlay
 import com.jd.core.ui.RevolutionTheme
 import org.junit.Assert.assertTrue
@@ -34,11 +35,16 @@ class GraphsLayoutTest {
         endMs = ViewPeriod.DAY.durationMs,
         sections = listOf(
             GraphSection(
-                "SENSOR",
-                listOf(GraphPanel("Battery", "%", listOf(GraphLine("Level", GraphTone.MAIN, listOf(50f, 60f))), emptyList(), "", 0f, 100f, "60%"))
+                plainText("SENSOR"),
+                listOf(
+                    GraphPanel(
+                        plainText("Battery"), "%", listOf(GraphLine(plainText("Level"), GraphTone.MAIN, listOf(50f, 60f))), emptyList(), null, 0f, 100f,
+                        plainText("60%")
+                    )
+                )
             )
         ),
-        note = "A note",
+        noteText = plainText("A note"),
         focusMs = ViewPeriod.DAY.durationMs / 2
     )
 
