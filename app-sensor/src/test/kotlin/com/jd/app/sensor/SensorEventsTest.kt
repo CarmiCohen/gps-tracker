@@ -45,6 +45,17 @@ class SensorEventsTest {
         )
     }
 
+    /** ISSUE-NOV25.22-O152: an item's page name goes by key with the Sensor phone's language; its English stays English. */
+    @Test
+    fun `a missing item quotes its page name in the Sensor phone's language`() {
+        val hebrewPhone = SensorSetupReport(missing = listOf(SensorSetupItem.BATTERY_UNRESTRICTED), language = "iw")
+        val event = setupChangeEvent(null, hebrewPhone)!!
+        assertEquals("Phone setup needs attention: Battery 'Unrestricted' missing", event.message)
+        val item = event.text.args.single().list!!.single().text!!.args.single().text!!
+        assertEquals(UserTextKey.SETUP_ITEM_BATTERY_UNRESTRICTED.name, item.key)
+        assertEquals("לא מוגבל", item.args.single().settingShown())
+    }
+
     @Test
     fun `an unchanged setup records nothing, also with new detection settings`() {
         assertNull(setupChangeEvent(lacking, lacking))

@@ -40,7 +40,7 @@ fun sensorSetupWarnings(report: SensorSetupReport?, settings: AlertSettings, tex
     report ?: return emptyList()
     val isNoiseOn = settings.useMicrophone
     return report.missing.filter { isNoiseOn || it != SensorSetupItem.MICROPHONE }
-        .map { texts.get(R.string.sensor_setup_item_missing, UserText(it.labelKey).display(texts)) } +
+        .map { texts.get(R.string.sensor_setup_item_missing, it.labelText(report.language).display(texts)) } +
         report.faults.filter { (isNoiseOn || !it.isMicrophone) && (settings.lightAlert || !it.isLight) }.map { UserText(it.textKey).display(texts) }
 }
 

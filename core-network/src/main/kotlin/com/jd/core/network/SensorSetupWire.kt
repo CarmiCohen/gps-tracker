@@ -24,6 +24,7 @@ object SensorSetupWire {
         put("faults", JSONArray().apply { report.faults.forEach { put(it.name) } })
         put("behaviourRev", report.behaviourRevision)
         put("sentAt", sentAtMs)
+        put("lang", report.language)
     }
 
     /**
@@ -38,7 +39,8 @@ object SensorSetupWire {
                 missing = names(data.getJSONArray("missing")).mapNotNull { name -> SensorSetupItem.entries.find { it.name == name } },
                 faults = names(data.getJSONArray("faults")).mapNotNull { name -> SensorFault.entries.find { it.name == name } },
                 behaviourRevision = data.getLong("behaviourRev"),
-                sentAtMs = data.optLong("sentAt")
+                sentAtMs = data.optLong("sentAt"),
+                language = data.optString("lang", "en")
             )
         } catch (e: Exception) {
             Timber.e(e, "Failed to parse sensor_setup settings_relay")

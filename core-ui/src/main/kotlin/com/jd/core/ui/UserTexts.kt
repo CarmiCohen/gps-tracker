@@ -12,10 +12,14 @@ fun UserText.shown(texts: Texts): String? {
     return texts.get(known.resource(), *args.map { it.shown(texts) }.toTypedArray())
 }
 
-/** An argument in the phone's language: a nested text translated, a list item by item, a value as it is. */
+/**
+ * An argument in the phone's language: a nested text translated, a list item by item, a value as it is, a settings
+ * page name in the language of the phone with that page.
+ */
 fun UserTextArg.shown(texts: Texts): String {
     text?.let { return it.shown(texts) ?: it.english() ?: "" }
     list?.let { items -> return items.joinToString(listSeparator) { it.shown(texts) } }
+    setting?.let { return settingShown() }
     return value.orEmpty()
 }
 

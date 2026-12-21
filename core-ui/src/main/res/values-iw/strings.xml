@@ -248,13 +248,13 @@
 
     <!-- The Sensor's Phone Setup items, faults and setup events. -->
     <string name="text_setup_item_precise_location">מיקום מדויק</string>
-    <string name="text_setup_item_background_location">מיקום \'אפשר כל הזמן\'</string>
+    <string name="text_setup_item_background_location">מיקום \'%1$s\'</string>
     <string name="text_setup_item_microphone">מיקרופון</string>
     <string name="text_setup_item_notifications">התראות</string>
-    <string name="text_setup_item_battery_unrestricted">סוללה \'ללא הגבלה\'</string>
+    <string name="text_setup_item_battery_unrestricted">סוללה \'%1$s\'</string>
     <string name="text_setup_item_keep_when_unused">שמירת החיישן כשלא בשימוש</string>
-    <string name="text_setup_item_samsung_never_sleeping">Samsung \'אפליקציות שלעולם לא נרדמות\'</string>
-    <string name="text_setup_item_xiaomi_autostart">Xiaomi \'הפעלה אוטומטית\'</string>
+    <string name="text_setup_item_samsung_never_sleeping">Samsung \'%1$s\'</string>
+    <string name="text_setup_item_xiaomi_autostart">Xiaomi \'%1$s\'</string>
     <string name="text_setup_item_notification_access">גישה להתראות (רשות)</string>
     <string name="text_setup_item_camera">מצלמה לבדיקת האור (רשות)</string>
     <string name="text_fault_location_needs_tap">המיקום כבוי מאז שטלפון החיישן הופעל מחדש: הקש על ההתראה שלו או פתח את אפליקציית החיישן</string>

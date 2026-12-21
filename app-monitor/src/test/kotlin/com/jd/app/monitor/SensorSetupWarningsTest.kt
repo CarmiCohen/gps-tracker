@@ -44,6 +44,18 @@ class SensorSetupWarningsTest {
         )
     }
 
+    /** ISSUE-NOV25.22-O152: a page name is quoted in the Sensor phone's system language, the sentence in the Monitor's. */
+    @Test
+    fun `an item's page name follows the Sensor phone's language`() {
+        val report = SensorSetupReport(
+            trackerId = "T", missing = listOf(SensorSetupItem.BACKGROUND_LOCATION, SensorSetupItem.SAMSUNG_NEVER_SLEEPING), language = "iw"
+        )
+        assertEquals(
+            listOf("Location 'כן, כל הזמן': missing", "Samsung 'לעולם אין להפעיל אפליקציות שינה אוטומטית': missing"),
+            warnings(report)
+        )
+    }
+
     @Test
     fun `a microphone problem is a warning only while noise detection is switched on`() {
         // Since ISSUE-NOV25.9-O140 the microphone's own choice, `Use microphone`, decides, not the noise alarm's switch.

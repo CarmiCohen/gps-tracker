@@ -66,7 +66,9 @@ class UserTextsTest {
         assertEquals("Relay traffic this month: 95 MB of 100 MB (95%)", traffic.shown(texts))
         val inhibited = userText(UserTextKey.INHIBITED_ON_MONITOR, userText(UserTextKey.TILT_ALERT, "18°"))
         assertEquals("Tilt alert: 18° (inhibited on the Monitor)", inhibited.shown(texts))
-        for (item in SensorSetupItem.entries) assertEquals(item.label, UserText(item.labelKey).shown(texts))
+        for (item in SensorSetupItem.entries) assertEquals(item.label, item.labelText("en").shown(texts))
+        // ISSUE-NOV25.22-O152: the page name in the Sensor phone's language, inside the text of this phone's.
+        assertEquals("Battery 'לא מוגבל'", SensorSetupItem.BATTERY_UNRESTRICTED.labelText("iw").shown(texts))
         for (fault in SensorFault.entries) assertEquals(fault.text, UserText(fault.textKey).shown(texts))
     }
 

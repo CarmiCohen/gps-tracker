@@ -25,6 +25,19 @@ class UserTextTest {
         assertNull("A newer phone's key", UserText("A_NEWER_PHONES_KEY").english())
     }
 
+    /** A settings page name keeps English in the message and its phone's language when shown; it travels with both. */
+    @Test
+    fun aSettingsNameIsEnglishInTheMessageAndItsPhonesLanguageWhenShown() {
+        val text = SensorSetupItem.BACKGROUND_LOCATION.labelText("iw")
+        assertEquals("Location 'Allow all the time'", text.english())
+        assertEquals("כן, כל הזמן", text.args.single().settingShown())
+        assertEquals(text, Json.decodeFromString(UserText.serializer(), Json.encodeToString(UserText.serializer(), text)))
+        assertEquals("Microphone", SensorSetupItem.MICROPHONE.labelText("iw").english())
+        val newer = UserTextArg(setting = "A_NEWER_PHONES_NAME", language = "iw")
+        assertEquals("A_NEWER_PHONES_NAME", newer.english())
+        assertEquals("A_NEWER_PHONES_NAME", newer.settingShown())
+    }
+
     @Test
     fun aRefusedFileGivesItsProblemByKeyAndTheSameEnglishMessage() {
         val e = SettingsFileException(SettingsFileProblem.NOT_THIS_FORMAT, "GPS Monitor trails")

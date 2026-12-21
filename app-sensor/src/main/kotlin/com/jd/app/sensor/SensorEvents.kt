@@ -26,7 +26,8 @@ data class LoggedEvent(val level: EventLevel, val text: UserText) {
  */
 fun setupChangeEvent(previous: SensorSetupReport?, current: SensorSetupReport): LoggedEvent? {
     if (previous != null && previous.missing == current.missing && previous.faults == current.faults) return null
-    val problems = current.missing.map { userText(UserTextKey.SETUP_ITEM_MISSING, it.labelKey) } + current.faults.map { UserText(it.textKey) }
+    val problems = current.missing.map { userText(UserTextKey.SETUP_ITEM_MISSING, it.labelText(current.language)) } +
+        current.faults.map { UserText(it.textKey) }
     return if (problems.isEmpty()) LoggedEvent(EventLevel.INFO, UserTextKey.SETUP_COMPLETE)
     else LoggedEvent(EventLevel.WARNING, userText(UserTextKey.SETUP_NEEDS_ATTENTION, UserTextArg.clauses(problems)))
 }

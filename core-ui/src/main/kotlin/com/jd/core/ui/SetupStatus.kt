@@ -25,10 +25,29 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.jd.core.shared.SAMSUNG_NEVER_SLEEPING_LIST
-import com.jd.core.shared.SAMSUNG_UNUSED_APP_ROW
+import com.jd.core.shared.SettingsName
+import com.jd.core.shared.SettingsNames
 
 /** Shared pieces of both apps' Phone Setup pages (ISSUE-DEC7.5-O210): each item's live status and its button. */
+
+/**
+ * The phone's system language, not the app's own (Android 13's per-app language): its settings pages show that one
+ * (ISSUE-NOV25.22-O152).
+ */
+fun systemLanguage(context: Context): String {
+    val locales = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        context.getSystemService(android.app.LocaleManager::class.java).systemLocales
+    else android.content.res.Resources.getSystem().configuration.locales
+    return if (locales.isEmpty) "en" else locales[0].language
+}
+
+/** This phone's settings page names, renewed when the configuration (a language) changes. */
+@Composable
+fun rememberSettingsNames(): SettingsNames {
+    val context = LocalContext.current
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    return remember(context, configuration) { SettingsNames(systemLanguage(context)) }
+}
 
 /** What the Location button does (ISSUE-NOV29.36-O176). */
 enum class LocationSetupAction { ASK_ALL_THE_TIME, APP_INFO }
@@ -56,26 +75,36 @@ fun notificationsFullyOn(appEnabled: Boolean, categoryImportances: List<Int>): B
 fun isXiaomi(manufacturer: String): Boolean = manufacturer.lowercase() in setOf("xiaomi", "redmi", "poco")
 
 /** The App info row that lists the app's permissions: MIUI's own App info calls it 'App permissions'. */
-fun appInfoPermissionsRow(manufacturer: String, texts: Texts): String =
-    texts.get(if (isXiaomi(manufacturer)) R.string.setup_row_app_permissions else R.string.setup_row_permissions)
+fun appInfoPermissionsRow(manufacturer: String, names: SettingsNames): String =
+    names[if (isXiaomi(manufacturer)) SettingsName.MIUI_APP_PERMISSIONS else SettingsName.PERMISSIONS]
 
 /**
  * Both apps' Keep When Unused steps from App info, its row as Android and Samsung name it (ISSUE-DEC13.5-O237). MIUI's
  * App info has no such row: the switch is at the bottom of its 'App permissions' page, under 'Unused apps', named as
- * Android 12 names it.
+ * Android 12 names it. The page names in [names], the sentences in [texts] (ISSUE-NOV25.22-O152), as in the steps below.
  */
-fun keepWhenUnusedSteps(manufacturer: String, texts: Texts): String =
-    if (isXiaomi(manufacturer)) texts.get(R.string.setup_keep_steps_miui)
-    else texts.get(R.string.setup_keep_steps, SAMSUNG_UNUSED_APP_ROW)
+fun keepWhenUnusedSteps(manufacturer: String, texts: Texts, names: SettingsNames): String =
+    if (isXiaomi(manufacturer)) texts.get(
+        R.string.setup_keep_steps_miui,
+        names[SettingsName.MIUI_APP_PERMISSIONS], names[SettingsName.MIUI_UNUSED_APPS], names[SettingsName.MIUI_REMOVE_PERMISSIONS]
+    )
+    else texts.get(R.string.setup_keep_steps, names[SettingsName.PAUSE_APP_ACTIVITY_IF_UNUSED], names[SettingsName.SAMSUNG_MANAGE_APP_IF_UNUSED])
 
 /** Both apps' Battery Unrestricted steps: MIUI answers the battery request with its own battery saver choices. */
-fun batterySteps(sdkInt: Int, manufacturer: String, texts: Texts): String =
-    if (isXiaomi(manufacturer)) texts.get(R.string.setup_battery_steps_miui)
-    else batteryQuestionStep(sdkInt, texts) + texts.get(R.string.setup_battery_allow_step)
+fun batterySteps(sdkInt: Int, manufacturer: String, texts: Texts, names: SettingsNames): String =
+    if (isXiaomi(manufacturer)) texts.get(R.string.setup_battery_steps_miui, names[SettingsName.MIUI_NO_RESTRICTIONS])
+    else batteryQuestionStep(sdkInt, texts, names) + texts.get(R.string.setup_battery_allow_step, names[SettingsName.ALLOW])
 
 /** Both apps' Notifications steps on the app's notification page; MIUI lists the categories, each on a page of its own. */
-fun notificationSteps(manufacturer: String, texts: Texts): String =
-    texts.get(if (isXiaomi(manufacturer)) R.string.setup_notification_steps_miui else R.string.setup_notification_steps)
+fun notificationSteps(manufacturer: String, texts: Texts, names: SettingsNames): String =
+    if (isXiaomi(manufacturer)) texts.get(
+        R.string.setup_notification_steps_miui, names[SettingsName.MIUI_SHOW_NOTIFICATIONS], names[SettingsName.MIUI_NOTIFICATION_CATEGORIES]
+    )
+    else texts.get(R.string.setup_notification_steps, names[SettingsName.ALLOW_NOTIFICATIONS], names[SettingsName.NOTIFICATION_CATEGORIES])
+
+/** Both apps' MIUI Autostart steps on App info. */
+fun autostartSteps(texts: Texts, names: SettingsNames): String =
+    texts.get(R.string.setup_autostart_steps, names[SettingsName.MIUI_AUTOSTART], names[SettingsName.MIUI_OK])
 
 /** MIUI's own app-ops (`MIUIOP(n)` in `cmd appops get`), not part of Android's API: Autostart. */
 const val MIUI_OP_AUTO_START = 10008
@@ -113,18 +142,24 @@ fun readMiuiAutostart(context: Context): Boolean? = readMiuiAppOp(context, MIUI_
  * Steps for one row of MIUI's 'Other permissions' page (its button opens that page); each row asks in a question.
  * Where MIUI's page cannot be opened, App info opens and the page is its row 'Other permissions'.
  */
-fun miuiOtherPermissionSteps(row: String, texts: Texts): String = texts.get(R.string.setup_miui_other_steps, row)
+fun miuiOtherPermissionSteps(row: SettingsName, texts: Texts, names: SettingsNames): String =
+    texts.get(R.string.setup_miui_other_steps, names[SettingsName.MIUI_OTHER_PERMISSIONS], names[row], names[SettingsName.MIUI_ALWAYS_ALLOW])
 
 /**
  * Both apps' steps for Samsung's sleeping-apps lists, from the Samsung Battery page, for the app named [appName]; One UI
  * leaves an Unrestricted app out of this list (ISSUE-NOV29.36-O178).
  */
-fun samsungNeverSleepingSteps(appName: String, texts: Texts): String =
-    texts.get(R.string.setup_samsung_steps, SAMSUNG_NEVER_SLEEPING_LIST, appName)
+fun samsungNeverSleepingSteps(appName: String, texts: Texts, names: SettingsNames): String = texts.get(
+    R.string.setup_samsung_steps,
+    names[SettingsName.SAMSUNG_NEVER_SLEEPING_APPS], appName, names[SettingsName.SAMSUNG_BACKGROUND_USAGE_LIMITS],
+    names[SettingsName.SAMSUNG_ADD], names[SettingsName.SAMSUNG_SLEEPING_APPS], names[SettingsName.SAMSUNG_DEEP_SLEEPING_APPS],
+    names[SettingsName.SAMSUNG_REMOVE]
+)
 
 /** Step 1 of both apps' Battery Unrestricted item: Android 16 renamed the question (ISSUE-DEC13.5-O237). */
-fun batteryQuestionStep(sdkInt: Int, texts: Texts): String =
-    texts.get(R.string.setup_battery_question_step, texts.get(if (sdkInt >= 36) R.string.setup_battery_question_36 else R.string.setup_battery_question))
+fun batteryQuestionStep(sdkInt: Int, texts: Texts, names: SettingsNames): String = texts.get(
+    R.string.setup_battery_question_step, names[if (sdkInt >= 36) SettingsName.BATTERY_QUESTION_36 else SettingsName.BATTERY_QUESTION]
+)
 
 fun readNotificationsFullyOn(context: Context): Boolean {
     val manager = NotificationManagerCompat.from(context)

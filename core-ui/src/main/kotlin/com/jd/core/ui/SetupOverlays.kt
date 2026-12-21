@@ -1,7 +1,8 @@
 package com.jd.core.ui
 
 import android.Manifest
-import com.jd.core.shared.SAMSUNG_NEVER_SLEEPING_LIST
+import com.jd.core.shared.SettingsName
+import com.jd.core.shared.SettingsNames
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -206,12 +207,23 @@ data class MonitorSetupStatus(
  * The Do not disturb access steps on the list its button opens: Samsung's list has a switch on each row; Android's own
  * list (MIUI's too) opens the app's page with its switch (ISSUE-DEC13.5-O237 F6).
  */
-fun dndAccessSteps(manufacturer: String, texts: Texts): String =
-    texts.get(if (manufacturer.equals("samsung", ignoreCase = true)) R.string.setup_dnd_steps_samsung else R.string.setup_dnd_steps)
+fun dndAccessSteps(manufacturer: String, texts: Texts, names: SettingsNames): String =
+    if (manufacturer.equals("samsung", ignoreCase = true))
+        texts.get(R.string.setup_dnd_steps_samsung, names[SettingsName.SAMSUNG_DND_ACCESS], names[SettingsName.ALLOW])
+    else texts.get(R.string.setup_dnd_steps, names[SettingsName.DND_ACCESS], names[SettingsName.ALLOW_DND], names[SettingsName.ALLOW])
 
 /** The Appear on top steps: Samsung's 'Appear on top' list has a switch on each row; Android's own list opens the app's page. */
-fun overlaySteps(manufacturer: String, texts: Texts): String =
-    texts.get(if (manufacturer.equals("samsung", ignoreCase = true)) R.string.setup_overlay_steps_samsung else R.string.setup_overlay_steps)
+fun overlaySteps(manufacturer: String, texts: Texts, names: SettingsNames): String =
+    if (manufacturer.equals("samsung", ignoreCase = true))
+        texts.get(R.string.setup_overlay_steps_samsung, names[SettingsName.SAMSUNG_APPEAR_ON_TOP])
+    else texts.get(R.string.setup_overlay_steps, names[SettingsName.DISPLAY_OVER_OTHER_APPS], names[SettingsName.ALLOW_DISPLAY_OVER_OTHER_APPS])
+
+/** The Monitor's Location steps: its permission page, or App info's permissions row, and the choices on it. */
+fun monitorLocationSteps(manufacturer: String, texts: Texts, names: SettingsNames): String = texts.get(
+    R.string.setup_location_text,
+    names[SettingsName.LOCATION_PERMISSION_PAGE], appInfoPermissionsRow(manufacturer, names), names[SettingsName.LOCATION],
+    names[SettingsName.ALLOW_ALL_THE_TIME], names[SettingsName.USE_PRECISE_LOCATION]
+)
 
 /** Location is done with precise location and, from Android 10, `Allow all the time`: what the item asks for. */
 fun monitorLocationDone(sdkInt: Int, precise: Boolean, background: Boolean): Boolean =
@@ -270,6 +282,7 @@ fun PhoneSetupOverlay(
     )
     val status by rememberLiveSetupStatus(readStatus)
     val texts = rememberTexts()
+    val names = rememberSettingsNames()
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -301,7 +314,7 @@ fun PhoneSetupOverlay(
                         granted = granted,
                         title = stringResource(R.string.setup_location_title, n),
                         // All the time: the session started after a reboot records the own trail with the app closed (ISSUE-NOV29.36-O176).
-                        description = stringResource(R.string.setup_location_text, appInfoPermissionsRow(Build.MANUFACTURER, texts)),
+                        description = monitorLocationSteps(Build.MANUFACTURER, texts, names),
                         buttonText = stringResource(R.string.setup_location_button),
                         onClick = onOpenLocationSettings
                     )
@@ -309,7 +322,7 @@ fun PhoneSetupOverlay(
                         granted = granted,
                         title = stringResource(R.string.setup_battery_title, n),
                         description = stringResource(R.string.setup_battery_text) + "\n" +
-                            batterySteps(Build.VERSION.SDK_INT, Build.MANUFACTURER, texts).trimEnd(),
+                            batterySteps(Build.VERSION.SDK_INT, Build.MANUFACTURER, texts, names).trimEnd(),
                         buttonText = stringResource(R.string.setup_battery_button),
                         onClick = onOpenBatterySettings
                     )
@@ -318,22 +331,21 @@ fun PhoneSetupOverlay(
                         granted = granted,
                         title = stringResource(R.string.setup_keep_title, n),
                         description = stringResource(R.string.setup_keep_text) + "\n" +
-                            keepWhenUnusedSteps(Build.MANUFACTURER, texts).trimEnd(),
+                            keepWhenUnusedSteps(Build.MANUFACTURER, texts, names).trimEnd(),
                         buttonText = stringResource(R.string.setup_open_app_info),
                         onClick = { onOpenAppInfo?.invoke() }
                     )
                     MonitorSetupItem.SAMSUNG_NEVER_SLEEPING -> SetupStatusItem(
                         granted = granted,
-                        title = stringResource(R.string.setup_samsung_title, n, SAMSUNG_NEVER_SLEEPING_LIST),
-                        description = samsungNeverSleepingSteps(stringResource(R.string.setup_app_name_monitor), texts),
+                        title = stringResource(R.string.setup_samsung_title, n, names[SettingsName.SAMSUNG_NEVER_SLEEPING_APPS]),
+                        description = samsungNeverSleepingSteps(stringResource(R.string.setup_app_name_monitor), texts, names),
                         buttonText = stringResource(R.string.setup_samsung_button),
                         onClick = { onOpenSamsungBattery?.invoke() }
                     )
                     MonitorSetupItem.XIAOMI_AUTOSTART -> SetupStatusItem(
                         granted = granted,
-                        title = stringResource(R.string.setup_autostart_title, n),
-                        description = stringResource(R.string.setup_autostart_text) + "\n" +
-                            stringResource(R.string.setup_autostart_steps),
+                        title = stringResource(R.string.setup_autostart_title, n, names[SettingsName.MIUI_AUTOSTART]),
+                        description = stringResource(R.string.setup_autostart_text) + "\n" + autostartSteps(texts, names),
                         buttonText = stringResource(R.string.setup_open_app_info),
                         onClick = { onOpenAppInfo?.invoke() }
                     )
@@ -341,21 +353,23 @@ fun PhoneSetupOverlay(
                         granted = granted,
                         title = stringResource(R.string.setup_notifications_title, n),
                         description = stringResource(R.string.setup_notifications_text) + "\n" +
-                            notificationSteps(Build.MANUFACTURER, texts).trimEnd(),
+                            notificationSteps(Build.MANUFACTURER, texts, names).trimEnd(),
                         buttonText = stringResource(R.string.setup_notifications_button),
                         onClick = onOpenNotificationSettings
                     )
                     MonitorSetupItem.DND_ACCESS -> SetupStatusItem(
                         granted = granted,
                         title = stringResource(R.string.setup_dnd_title, n),
-                        description = stringResource(R.string.setup_dnd_text) + " " + dndAccessSteps(Build.MANUFACTURER, texts),
+                        description = stringResource(R.string.setup_dnd_text) + " " + dndAccessSteps(Build.MANUFACTURER, texts, names),
                         buttonText = stringResource(R.string.setup_dnd_button),
                         onClick = onOpenDndSettings
                     )
                     MonitorSetupItem.FULL_SCREEN_INTENT -> SetupStatusItem(
                         granted = granted,
                         title = stringResource(R.string.setup_full_screen_title, n),
-                        description = stringResource(R.string.setup_full_screen_text),
+                        description = stringResource(
+                            R.string.setup_full_screen_text, names[SettingsName.FULL_SCREEN_NOTIFICATIONS], names[SettingsName.ALLOW_PERMISSION]
+                        ),
                         buttonText = stringResource(R.string.setup_full_screen_button),
                         onClick = onOpenFullScreenIntentSettings
                     )
@@ -363,7 +377,7 @@ fun PhoneSetupOverlay(
                     MonitorSetupItem.OVERLAY -> SetupStatusItem(
                         granted = granted,
                         title = stringResource(R.string.setup_overlay_title, n),
-                        description = stringResource(R.string.setup_overlay_text) + " " + overlaySteps(Build.MANUFACTURER, texts),
+                        description = stringResource(R.string.setup_overlay_text) + " " + overlaySteps(Build.MANUFACTURER, texts, names),
                         buttonText = stringResource(R.string.setup_overlay_button),
                         onClick = { onOpenOverlaySettings?.invoke() }
                     )
@@ -372,7 +386,7 @@ fun PhoneSetupOverlay(
                         granted = granted,
                         title = stringResource(R.string.setup_popup_title, n),
                         description = stringResource(R.string.setup_popup_text) + "\n" +
-                            miuiOtherPermissionSteps(stringResource(R.string.setup_miui_row_popup), texts),
+                            miuiOtherPermissionSteps(SettingsName.MIUI_POPUP_ROW, texts, names),
                         buttonText = stringResource(R.string.setup_other_permissions_button),
                         onClick = { onOpenMiuiOtherPermissions?.invoke() }
                     )
@@ -380,7 +394,7 @@ fun PhoneSetupOverlay(
                         granted = granted,
                         title = stringResource(R.string.setup_lock_screen_title, n),
                         description = stringResource(R.string.setup_lock_screen_text) + "\n" +
-                            miuiOtherPermissionSteps(stringResource(R.string.setup_miui_row_lock_screen), texts),
+                            miuiOtherPermissionSteps(SettingsName.MIUI_LOCK_SCREEN_ROW, texts, names),
                         buttonText = stringResource(R.string.setup_other_permissions_button),
                         onClick = { onOpenMiuiOtherPermissions?.invoke() }
                     )

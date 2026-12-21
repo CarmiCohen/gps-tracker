@@ -1,29 +1,30 @@
 package com.jd.core.shared
 
-/** Samsung's own English names (One UI's Battery and Settings apps) that both Phone Setup pages quote (ISSUE-DEC13.5-O237). */
-const val SAMSUNG_NEVER_SLEEPING_LIST = "Never auto sleeping apps"
-const val SAMSUNG_UNUSED_APP_ROW = "Manage app if unused"
-
 /**
  * The Sensor's one-time Phone Setup items (ISSUE-NOV10.8-O81): only what the Sensor needs. Shared with the Monitor,
- * which names the missing ones (ISSUE-NOV10.8-O83 part 2); [label] is the item's name on both phones.
+ * which names the missing ones (ISSUE-NOV10.8-O83 part 2); [labelKey] is the item's name on both phones, with the
+ * Sensor phone's [setting] page name quoted in it where it has one (ISSUE-NOV25.22-O152).
  */
-enum class SensorSetupItem(val labelKey: UserTextKey, val optional: Boolean = false) {
+enum class SensorSetupItem(val labelKey: UserTextKey, val optional: Boolean = false, val setting: SettingsName? = null) {
     PRECISE_LOCATION(UserTextKey.SETUP_ITEM_PRECISE_LOCATION),
-    BACKGROUND_LOCATION(UserTextKey.SETUP_ITEM_BACKGROUND_LOCATION),
+    BACKGROUND_LOCATION(UserTextKey.SETUP_ITEM_BACKGROUND_LOCATION, setting = SettingsName.ALLOW_ALL_THE_TIME),
     MICROPHONE(UserTextKey.SETUP_ITEM_MICROPHONE),
     NOTIFICATIONS(UserTextKey.SETUP_ITEM_NOTIFICATIONS),
-    BATTERY_UNRESTRICTED(UserTextKey.SETUP_ITEM_BATTERY_UNRESTRICTED),
+    BATTERY_UNRESTRICTED(UserTextKey.SETUP_ITEM_BATTERY_UNRESTRICTED, setting = SettingsName.UNRESTRICTED),
     KEEP_WHEN_UNUSED(UserTextKey.SETUP_ITEM_KEEP_WHEN_UNUSED),
-    SAMSUNG_NEVER_SLEEPING(UserTextKey.SETUP_ITEM_SAMSUNG_NEVER_SLEEPING),
+    SAMSUNG_NEVER_SLEEPING(UserTextKey.SETUP_ITEM_SAMSUNG_NEVER_SLEEPING, setting = SettingsName.SAMSUNG_NEVER_SLEEPING_APPS),
     /** MIUI starts no app on its own without it, not even after a reboot (ISSUE-DEC13.5-O237 F5). */
-    XIAOMI_AUTOSTART(UserTextKey.SETUP_ITEM_XIAOMI_AUTOSTART),
+    XIAOMI_AUTOSTART(UserTextKey.SETUP_ITEM_XIAOMI_AUTOSTART, setting = SettingsName.MIUI_AUTOSTART),
     NOTIFICATION_ACCESS(UserTextKey.SETUP_ITEM_NOTIFICATION_ACCESS, optional = true),
     /** The front camera as a second light meter (ISSUE-DEC1.3-O187); last, as optional items are never sent. */
     CAMERA(UserTextKey.SETUP_ITEM_CAMERA, optional = true);
 
-    /** The item's English name (ISSUE-NOV25.22-O152: [labelKey] in each phone's language). */
-    val label: String get() = labelKey.english
+    /** The item's name, its page name in the Sensor phone's system [language]. */
+    fun labelText(language: String): UserText =
+        setting?.let { UserText(labelKey, UserTextArg.setting(it, language)) } ?: UserText(labelKey)
+
+    /** The item's English name. */
+    val label: String get() = labelText("en").message()
 }
 
 /**
@@ -50,12 +51,14 @@ enum class SensorFault(val textKey: UserTextKey, val isMicrophone: Boolean = fal
  * [faults] of the running service, and [behaviourRevision], the revision of the detection settings it applies
  * (ISSUE-NOV15.2-O97). The Sensor leaves [trackerId] empty; the signaling client fills it. [sentAtMs] is the Sensor's
  * clock when the signaling client sent the report (0 from a Sensor before Nov18.12): the same report reaches the Monitor
- * by the relay connection and by push, and the later sent one wins (ISSUE-NOV10.8-O86).
+ * by the relay connection and by push, and the later sent one wins (ISSUE-NOV10.8-O86). [language] is the Sensor phone's
+ * system language, in which the Monitor quotes that phone's settings page names (ISSUE-NOV25.22-O152).
  */
 data class SensorSetupReport(
     val trackerId: String = "",
     val missing: List<SensorSetupItem> = emptyList(),
     val faults: List<SensorFault> = emptyList(),
     val behaviourRevision: Long = 0L,
-    val sentAtMs: Long = 0L
+    val sentAtMs: Long = 0L,
+    val language: String = "en"
 )

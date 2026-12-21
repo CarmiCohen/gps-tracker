@@ -107,7 +107,7 @@
     <string name="phone_setup_title">Phone Setup</string>
     <string name="phone_setup_device">Detected Device: %1$s %2$s</string>
     <string name="setup_location_title">%1$d. Location</string>
-    <string name="setup_location_text">For this phone\'s own trail, also after a reboot while the Monitor stays closed.\n1. Tap the button; the \'Location permission\' page opens. If App info opens instead, tap \'%1$s\', then \'Location\'.\n2. Choose \'Allow all the time\'.\n3. Turn on \'Use precise location\'.\n4. Press Back until you return here.</string>
+    <string name="setup_location_text">For this phone\'s own trail, also after a reboot while the Monitor stays closed.\n1. Tap the button; the \'%1$s\' page opens. If App info opens instead, tap \'%2$s\', then \'%3$s\'.\n2. Choose \'%4$s\'.\n3. Turn on \'%5$s\'.\n4. Press Back until you return here.</string>
     <string name="setup_location_button">Allow All the Time</string>
     <string name="setup_battery_title">%1$d. Battery Unrestricted</string>
     <string name="setup_battery_text">Keeps Android from putting the Monitor to sleep in the background.</string>
@@ -117,7 +117,7 @@
     <string name="setup_open_app_info">Open App Info</string>
     <string name="setup_samsung_title">%1$d. Samsung \'%2$s\'</string>
     <string name="setup_samsung_button">Open Samsung Battery</string>
-    <string name="setup_autostart_title">%1$d. Xiaomi \'Autostart\'</string>
+    <string name="setup_autostart_title">%1$d. Xiaomi \'%2$s\'</string>
     <string name="setup_autostart_text">Without it MIUI does not let the Monitor start on its own: after the phone restarts, its relay link and alarms stay off until it is opened. On the App info page:</string>
     <string name="setup_notifications_title">%1$d. Notifications</string>
     <string name="setup_notifications_text">Shows the running session and the alarms. The \'GPS Monitor\' notification page opens:</string>
@@ -126,7 +126,7 @@
     <string name="setup_dnd_text">Lets the siren sound in Do not disturb mode.</string>
     <string name="setup_dnd_button">Open Do Not Disturb Access</string>
     <string name="setup_full_screen_title">%1$d. Full-Screen Alarms</string>
-    <string name="setup_full_screen_text">Lets an alarm open its screen over the lock screen. The \'Full screen notifications\' page opens:\n1. Turn on the switch \'Allow permission\' under the GPS Monitor name.\n2. Press Back to return here.</string>
+    <string name="setup_full_screen_text">Lets an alarm open its screen over the lock screen. The \'%1$s\' page opens:\n1. Turn on the switch \'%2$s\' under the GPS Monitor name.\n2. Press Back to return here.</string>
     <string name="setup_full_screen_button">Open Full-Screen Setting</string>
     <string name="setup_overlay_title">%1$d. Appear on Top</string>
     <string name="setup_overlay_text">Lets an alarm open its screen while you use another app.</string>
@@ -142,29 +142,23 @@
     <string name="setup_status_done">Done</string>
     <string name="setup_status_missing">Missing</string>
     <string name="setup_status_check">Check yourself</string>
-    <!-- Both apps' step lists; the names in quotes are those of the phone's own settings pages -->
+    <!-- Both apps' step lists; a quoted argument is a name of the phone's own settings pages, in its system language -->
     <string name="setup_app_name_monitor">GPS Monitor</string>
     <string name="setup_app_name_sensor">GPS Sensor</string>
-    <string name="setup_row_permissions">Permissions</string>
-    <string name="setup_dnd_steps">The \'Do Not Disturb access\' list opens:\n1. Scroll to \'GPS Monitor\' and tap it.\n2. Turn on the switch \'Allow Do Not Disturb\', and tap \'Allow\' in the question.\n3. Press Back until you return here.</string>
-    <string name="setup_dnd_steps_samsung">The \'Do not disturb access\' list opens:\n1. Scroll to \'GPS Monitor\'.\n2. Turn on the switch at the end of its row, and tap \'Allow\' if a question appears.\n3. Press Back to return here.</string>
-    <string name="setup_overlay_steps">The \'Display over other apps\' list opens:\n1. Scroll to \'GPS Monitor\' and tap it.\n2. Turn on the switch \'Allow display over other apps\'.\n3. Press Back until you return here.</string>
-    <string name="setup_overlay_steps_samsung">The \'Appear on top\' list opens:\n1. Scroll to \'GPS Monitor\'.\n2. Turn on the switch at the end of its row.\n3. Press Back to return here.</string>
-    <string name="setup_row_app_permissions">App permissions</string>
-    <string name="setup_keep_steps">1. Find the row \'Pause app activity if unused\' (on Samsung \'%1$s\', in the first group of rows).\n2. Turn its switch off.\n3. Press Back to return here.\n</string>
-    <string name="setup_keep_steps_miui">1. Tap \'App permissions\' and scroll to the bottom (\'Unused apps\').\n2. Turn off the switch \'Remove permissions and free up space\'.\n3. Press Back until you return here.\n</string>
-    <string name="setup_battery_question">Let app always run in background?</string>
-    <string name="setup_battery_question_36">Stop optimizing battery usage?</string>
+    <string name="setup_dnd_steps">The \'%1$s\' list opens:\n1. Scroll to \'GPS Monitor\' and tap it.\n2. Turn on the switch \'%2$s\', and tap \'%3$s\' in the question.\n3. Press Back until you return here.</string>
+    <string name="setup_dnd_steps_samsung">The \'%1$s\' list opens:\n1. Scroll to \'GPS Monitor\'.\n2. Turn on the switch at the end of its row, and tap \'%2$s\' if a question appears.\n3. Press Back to return here.</string>
+    <string name="setup_overlay_steps">The \'%1$s\' list opens:\n1. Scroll to \'GPS Monitor\' and tap it.\n2. Turn on the switch \'%2$s\'.\n3. Press Back until you return here.</string>
+    <string name="setup_overlay_steps_samsung">The \'%1$s\' list opens:\n1. Scroll to \'GPS Monitor\'.\n2. Turn on the switch at the end of its row.\n3. Press Back to return here.</string>
+    <string name="setup_keep_steps">1. Find the row \'%1$s\' (on Samsung \'%2$s\', in the first group of rows).\n2. Turn its switch off.\n3. Press Back to return here.\n</string>
+    <string name="setup_keep_steps_miui">1. Tap \'%1$s\' and scroll to the bottom (\'%2$s\').\n2. Turn off the switch \'%3$s\'.\n3. Press Back until you return here.\n</string>
     <string name="setup_battery_question_step">1. Tap the button; a question \'%1$s\' opens.\n</string>
-    <string name="setup_battery_allow_step">2. Tap \'Allow\'.\n</string>
-    <string name="setup_battery_steps_miui">1. Tap the button; MIUI\'s battery saver page for the app opens.\n2. Tap \'No restrictions\'.\n</string>
-    <string name="setup_notification_steps">1. Turn on the top switch \'Allow notifications\'.\n2. Scroll to the bottom and tap \'Notification categories\'; turn on every switch listed.\n3. Press Back until you return here.\n</string>
-    <string name="setup_notification_steps_miui">1. Turn on the top switch \'Show notifications\'.\n2. At the bottom, under \'Notification categories\', tap each category, turn on its top switch \'Show notifications\' and press Back.\n3. Press Back until you return here.\n</string>
-    <string name="setup_autostart_steps">1. Turn on the switch \'Autostart\', and tap \'OK\' in the question about battery and memory.\n2. Press Back to return here.\nIf MIUI does not let the app read it, this item shows \'Check yourself\'.</string>
-    <string name="setup_miui_row_popup">Display pop-up windows while running in the background</string>
-    <string name="setup_miui_row_lock_screen">Show on Lock screen</string>
-    <string name="setup_miui_other_steps">1. Tap the button; the \'Other permissions\' page opens (if App info opens instead, tap \'Other permissions\').\n2. Tap \'%1$s\', then \'Always allow\' in the question.\n3. Press Back to return here.</string>
-    <string name="setup_samsung_steps">Samsung puts apps to sleep on its own. Android does not let the app read these lists, so this item always shows \'Check yourself\'. The Samsung Battery page opens:\n1. Scroll down and tap \'Background usage limits\'.\n2. Tap \'%1$s\', then the \'+\' at the top of the screen.\n3. Tick \'%2$s\' in the list and tap \'Add\'. If it is not listed, it is already Unrestricted (the battery item), which keeps it awake too.\n4. Press Back, open \'Sleeping apps\' and then \'Deep sleeping apps\'. If \'%2$s\' is listed, tap the three dots at the top, tap \'Remove\' and select it.\n5. Press Back until you return here.</string>
+    <string name="setup_battery_allow_step">2. Tap \'%1$s\'.\n</string>
+    <string name="setup_battery_steps_miui">1. Tap the button; MIUI\'s battery saver page for the app opens.\n2. Tap \'%1$s\'.\n</string>
+    <string name="setup_notification_steps">1. Turn on the top switch \'%1$s\'.\n2. Scroll to the bottom and tap \'%2$s\'; turn on every switch listed.\n3. Press Back until you return here.\n</string>
+    <string name="setup_notification_steps_miui">1. Turn on the top switch \'%1$s\'.\n2. At the bottom, under \'%2$s\', tap each category, turn on its top switch \'%1$s\' and press Back.\n3. Press Back until you return here.\n</string>
+    <string name="setup_autostart_steps">1. Turn on the switch \'%1$s\', and tap \'%2$s\' in the question about battery and memory.\n2. Press Back to return here.\nIf MIUI does not let the app read it, this item shows \'Check yourself\'.</string>
+    <string name="setup_miui_other_steps">1. Tap the button; the \'%1$s\' page opens (if App info opens instead, tap \'%1$s\').\n2. Tap \'%2$s\', then \'%3$s\' in the question.\n3. Press Back to return here.</string>
+    <string name="setup_samsung_steps">Samsung puts apps to sleep on its own. Android does not let the app read these lists, so this item always shows \'Check yourself\'. The Samsung Battery page opens:\n1. Scroll down and tap \'%3$s\'.\n2. Tap \'%1$s\', then the \'+\' at the top of the screen.\n3. Tick \'%2$s\' in the list and tap \'%4$s\'. If it is not listed, it is already Unrestricted (the battery item), which keeps it awake too.\n4. Press Back, open \'%5$s\' and then \'%6$s\'. If \'%2$s\' is listed, tap the three dots at the top, tap \'%7$s\' and select it.\n5. Press Back until you return here.</string>
 
     <!-- The Sensor's motion in the menu bar, padded to 10 monospace characters -->
     <string name="motion_moving">»MOVING«</string>
@@ -499,13 +493,13 @@
 
     <!-- The Sensor's Phone Setup items, faults and setup events. -->
     <string name="text_setup_item_precise_location">Precise Location</string>
-    <string name="text_setup_item_background_location">Location \'Allow all the time\'</string>
+    <string name="text_setup_item_background_location">Location \'%1$s\'</string>
     <string name="text_setup_item_microphone">Microphone</string>
     <string name="text_setup_item_notifications">Notifications</string>
-    <string name="text_setup_item_battery_unrestricted">Battery \'Unrestricted\'</string>
+    <string name="text_setup_item_battery_unrestricted">Battery \'%1$s\'</string>
     <string name="text_setup_item_keep_when_unused">Keep the Sensor When Unused</string>
-    <string name="text_setup_item_samsung_never_sleeping">Samsung \'Never auto sleeping apps\'</string>
-    <string name="text_setup_item_xiaomi_autostart">Xiaomi \'Autostart\'</string>
+    <string name="text_setup_item_samsung_never_sleeping">Samsung \'%1$s\'</string>
+    <string name="text_setup_item_xiaomi_autostart">Xiaomi \'%1$s\'</string>
     <string name="text_setup_item_notification_access">Notification Access (optional)</string>
     <string name="text_setup_item_camera">Camera for the Light Check (optional)</string>
     <string name="text_fault_location_needs_tap">Location is off since the Sensor phone restarted: tap its notification or open the Sensor app</string>

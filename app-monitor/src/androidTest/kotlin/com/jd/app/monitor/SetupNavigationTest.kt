@@ -12,9 +12,12 @@ import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
+import com.jd.core.shared.SettingsName.*
+import com.jd.core.shared.SettingsNames
 import com.jd.core.ui.HudState
 import com.jd.core.ui.RevolutionTheme
 import com.jd.core.ui.batteryQuestionStep
+import com.jd.core.ui.systemLanguage
 import com.jd.core.ui.texts
 import com.jd.core.ui.isXiaomi
 import org.junit.Assert.assertFalse
@@ -35,6 +38,10 @@ class SetupNavigationTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val phoneSetupTitle = "Phone Setup"
+
+    // The quoted page names in the phone's system language, the sentences in the app's (pinned English) (ISSUE-NOV25.22-O152).
+    private val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+    private val n = SettingsNames(systemLanguage(context))
 
     private fun showMap(events: List<EventEntry> = emptyList()) {
         composeRule.setContent {
@@ -81,35 +88,35 @@ class SetupNavigationTest {
         val samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
         val xiaomi = isXiaomi(Build.MANUFACTURER)
         val common = listOf(
-            "2. Choose 'Allow all the time'.",
+            "2. Choose '${n[ALLOW_ALL_THE_TIME]}'.",
             "3. Tap DONE when finished."
         )
         val byMaker = when {
             xiaomi -> listOf(
-                "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap 'App permissions', then 'Location'.",
-                "2. Tap 'No restrictions'.",
-                "2. Turn off the switch 'Remove permissions and free up space'.",
-                "1. Turn on the top switch 'Show notifications'.",
-                "2. Turn on the switch 'Allow Do Not Disturb', and tap 'Allow' in the question.",
-                "2. Turn on the switch 'Allow display over other apps'.",
-                "1. Turn on the switch 'Autostart', and tap 'OK' in the question",
-                "2. Tap 'Display pop-up windows while running in the background', then 'Always allow' in the question.",
-                "2. Tap 'Show on Lock screen', then 'Always allow' in the question."
+                "1. Tap the button; the '${n[LOCATION_PERMISSION_PAGE]}' page opens. If App info opens instead, tap '${n[MIUI_APP_PERMISSIONS]}', then '${n[LOCATION]}'.",
+                "2. Tap '${n[MIUI_NO_RESTRICTIONS]}'.",
+                "2. Turn off the switch '${n[MIUI_REMOVE_PERMISSIONS]}'.",
+                "1. Turn on the top switch '${n[MIUI_SHOW_NOTIFICATIONS]}'.",
+                "2. Turn on the switch '${n[ALLOW_DND]}', and tap '${n[ALLOW]}' in the question.",
+                "2. Turn on the switch '${n[ALLOW_DISPLAY_OVER_OTHER_APPS]}'.",
+                "1. Turn on the switch '${n[MIUI_AUTOSTART]}', and tap '${n[MIUI_OK]}' in the question",
+                "2. Tap '${n[MIUI_POPUP_ROW]}', then '${n[MIUI_ALWAYS_ALLOW]}' in the question.",
+                "2. Tap '${n[MIUI_LOCK_SCREEN_ROW]}', then '${n[MIUI_ALWAYS_ALLOW]}' in the question."
             )
             else -> listOf(
-                "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap 'Permissions', then 'Location'.",
-                batteryQuestionStep(Build.VERSION.SDK_INT, androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.texts()).trimEnd(),
-                "1. Turn on the top switch 'Allow notifications'.",
-                "2. Scroll to the bottom and tap 'Notification categories'; turn on every switch listed."
+                "1. Tap the button; the '${n[LOCATION_PERMISSION_PAGE]}' page opens. If App info opens instead, tap '${n[PERMISSIONS]}', then '${n[LOCATION]}'.",
+                batteryQuestionStep(Build.VERSION.SDK_INT, context.texts(), n).trimEnd(),
+                "1. Turn on the top switch '${n[ALLOW_NOTIFICATIONS]}'.",
+                "2. Scroll to the bottom and tap '${n[NOTIFICATION_CATEGORIES]}'; turn on every switch listed."
             )
         }
         // ISSUE-NOV29.36-O177: Samsung's lists have a switch on each row, and its sleeping-apps item is shown.
         val samsungOnly = if (!samsung) emptyList() else listOf(
             "1. Scroll to 'GPS Monitor'.\n2. Turn on the switch at the end of its row.",
-            "2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears.",
-            "1. Find the row 'Pause app activity if unused' (on Samsung 'Manage app if unused', in the first group of rows).",
-            "2. Tap 'Never auto sleeping apps', then the '+' at the top of the screen.",
-            "3. Tick 'GPS Monitor' in the list and tap 'Add'. If it is not listed, it is already Unrestricted (the battery item)"
+            "2. Turn on the switch at the end of its row, and tap '${n[ALLOW]}' if a question appears.",
+            "1. Find the row '${n[PAUSE_APP_ACTIVITY_IF_UNUSED]}' (on Samsung '${n[SAMSUNG_MANAGE_APP_IF_UNUSED]}', in the first group of rows).",
+            "2. Tap '${n[SAMSUNG_NEVER_SLEEPING_APPS]}', then the '+' at the top of the screen.",
+            "3. Tick 'GPS Monitor' in the list and tap '${n[SAMSUNG_ADD]}'. If it is not listed, it is already Unrestricted (the battery item)"
         )
         (common + byMaker + samsungOnly).forEach { step ->
             composeRule.onNodeWithText(step, substring = true).assertExists()
@@ -169,8 +176,8 @@ class SetupNavigationTest {
         composeRule.onNodeWithText("Phone Setup & Capabilities").assertDoesNotExist()
         composeRule.onNodeWithText("Test Remote Alarm Overlay").assertDoesNotExist()
         // ISSUE-NOV29.36-O176: location all the time, for the own trail after a reboot.
-        composeRule.onNodeWithText("2. Choose 'Allow all the time'.", substring = true).assertExists()
-        composeRule.onNodeWithText("Allow only while using the app", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("2. Choose '${n[ALLOW_ALL_THE_TIME]}'.", substring = true).assertExists()
+        composeRule.onNodeWithText(n[ALLOW_ONLY_WHILE_USING], substring = true).assertDoesNotExist()
         composeRule.onNodeWithText(". Location", substring = true).assertExists()
         // ISSUE-DEC2.3-O191: the overlay access, so an alarm opens its screen on a phone in use.
         composeRule.onNodeWithText(". Appear on Top", substring = true).assertExists()

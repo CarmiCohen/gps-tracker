@@ -26,9 +26,13 @@ import androidx.core.app.NotificationManagerCompat
 import com.jd.core.shared.SensorFault
 import com.jd.core.shared.SensorSetupItem
 import com.jd.core.shared.SensorSetupReport
+import com.jd.core.shared.SettingsName
+import com.jd.core.shared.SettingsNames
 import com.jd.core.ui.BrandGold
 import com.jd.core.ui.appInfoPermissionsRow
+import com.jd.core.ui.autostartSteps
 import com.jd.core.ui.batterySteps
+import com.jd.core.ui.rememberSettingsNames
 import com.jd.core.ui.Texts
 import com.jd.core.ui.rememberTexts
 import com.jd.core.ui.isXiaomi
@@ -92,12 +96,14 @@ internal data class SensorSetupStatus(
  * the running service lacks although the setup allows it. A microphone without permission is the missing Microphone
  * item, and one switched off on the Monitor is the Monitor user's own choice: neither is a fault here. A phone without
  * a light sensor is one whatever the switch: the Monitor shows it only while its light detection is on (ISSUE-NOV22.4-O130).
+ * [language] is this phone's system language, in which the Monitor quotes its settings page names (ISSUE-NOV25.22-O152).
  */
 internal fun sensorSetupReport(
     missing: List<SensorSetupItem>,
     microphone: MicrophoneState,
     refused: RefusedAccess,
     behaviourRevision: Long,
+    language: String,
     hasLightSensor: Boolean = true
 ): SensorSetupReport = SensorSetupReport(
     missing = missing,
@@ -112,7 +118,8 @@ internal fun sensorSetupReport(
         SensorFault.NO_LIGHT_SENSOR.takeUnless { hasLightSensor },
         SensorFault.CAMERA_NEEDS_TAP.takeIf { refused.camera }
     ),
-    behaviourRevision = behaviourRevision
+    behaviourRevision = behaviourRevision,
+    language = language
 )
 
 /**
@@ -181,57 +188,64 @@ internal fun rememberSensorSetupStatus(): State<SensorSetupStatus> = rememberLiv
 
 /**
  * Each item's steps on the page its button opens, as this phone's maker and Android version name them
- * (ISSUE-NOV25.25-O159; MIUI's pages read on the Redmi Note 9, ISSUE-DEC13.5-O237 F5).
+ * (ISSUE-NOV25.25-O159; MIUI's pages read on the Redmi Note 9, ISSUE-DEC13.5-O237 F5); the page names in the phone's
+ * system language ([names], ISSUE-NOV25.22-O152), the Sensor's own sentences in English.
  */
-internal fun sensorSetupSteps(item: SensorSetupItem, sdkInt: Int, manufacturer: String, texts: Texts): String {
-    val permissionsRow = appInfoPermissionsRow(manufacturer, texts)
+internal fun sensorSetupSteps(item: SensorSetupItem, sdkInt: Int, manufacturer: String, texts: Texts, names: SettingsNames): String {
+    val permissionsRow = appInfoPermissionsRow(manufacturer, names)
+    val location = names[SettingsName.LOCATION]
+    val allTheTime = names[SettingsName.ALLOW_ALL_THE_TIME]
+    val whileUsing = names[SettingsName.WHILE_USING_THE_APP]
+    val onlyWhileUsing = names[SettingsName.ALLOW_ONLY_WHILE_USING]
+    val allow = names[SettingsName.ALLOW]
     return when (item) {
         SensorSetupItem.PRECISE_LOCATION ->
             "Tracking needs precise location. On the App info page:\n" +
-                "1. Tap '$permissionsRow', then 'Location'.\n" +
-                "2. Choose 'Allow all the time' (with 'Don't allow' the switch below is grey).\n" +
-                "3. Turn on the switch 'Use precise location'.\n" +
+                "1. Tap '$permissionsRow', then '$location'.\n" +
+                "2. Choose '$allTheTime' (with '${names[SettingsName.DONT_ALLOW]}' the switch below is grey).\n" +
+                "3. Turn on the switch '${names[SettingsName.USE_PRECISE_LOCATION]}'.\n" +
                 "4. Press Back until you return here."
         SensorSetupItem.BACKGROUND_LOCATION ->
             "Lets a Sensor restarted after a reboot track at once, without a tap on its notification.\n" +
-                "1. Tap the button; the 'Location permission' page opens. If App info opens instead, tap '$permissionsRow', then 'Location'.\n" +
-                "2. Choose 'Allow all the time'.\n" +
+                "1. Tap the button; the '${names[SettingsName.LOCATION_PERMISSION_PAGE]}' page opens. If App info opens instead, tap '$permissionsRow', then '$location'.\n" +
+                "2. Choose '$allTheTime'.\n" +
                 "3. Press Back until you return here."
         SensorSetupItem.MICROPHONE ->
             "Used to detect noise. Without it the Sensor runs without noise detection.\n" +
                 "1. Tap the button; a question opens.\n" +
-                "2. Tap 'While using the app'.\n" +
-                "If Android no longer asks (refused twice), App info opens: tap '$permissionsRow', 'Microphone', then 'Allow only while using the app'."
+                "2. Tap '$whileUsing'.\n" +
+                "If Android no longer asks (refused twice), App info opens: tap '$permissionsRow', '${names[SettingsName.MICROPHONE]}', then '$onlyWhileUsing'."
         SensorSetupItem.NOTIFICATIONS ->
             "Android shows the running Sensor as a notification; after a reboot, a tap on it lets the Sensor take location and the microphone. The 'GPS Sensor' notification page opens:\n" +
-                notificationSteps(manufacturer, texts).trimEnd()
+                notificationSteps(manufacturer, texts, names).trimEnd()
         SensorSetupItem.BATTERY_UNRESTRICTED ->
-            "Keeps Android from putting the Sensor to sleep in the background.\n" + batterySteps(sdkInt, manufacturer, texts).trimEnd()
+            "Keeps Android from putting the Sensor to sleep in the background.\n" + batterySteps(sdkInt, manufacturer, texts, names).trimEnd()
         SensorSetupItem.KEEP_WHEN_UNUSED ->
             "The Sensor is rarely opened; Android would stop it after a few months. On the App info page:\n" +
-                keepWhenUnusedSteps(manufacturer, texts) +
+                keepWhenUnusedSteps(manufacturer, texts, names) +
                 "With Notification Access on (the item below), Android keeps the Sensor itself and greys out this switch; this item is then done."
-        SensorSetupItem.SAMSUNG_NEVER_SLEEPING -> samsungNeverSleepingSteps(texts.get(com.jd.core.ui.R.string.setup_app_name_sensor), texts)
+        SensorSetupItem.SAMSUNG_NEVER_SLEEPING ->
+            samsungNeverSleepingSteps(texts.get(com.jd.core.ui.R.string.setup_app_name_sensor), texts, names)
         SensorSetupItem.XIAOMI_AUTOSTART ->
             "Without it MIUI does not let the Sensor start on its own: after the phone restarts, it stays off until it is opened (with Notification Access on, Android keeps it ready and it starts anyway). On the App info page:\n" +
-                texts.get(com.jd.core.ui.R.string.setup_autostart_steps)
+                autostartSteps(texts, names)
         SensorSetupItem.NOTIFICATION_ACCESS ->
             "Lets the Sensor tell a silent notification's vibration from a knock at the highest sensitivity settings. Only the fact that a notification vibrates is used; its content is not read.\n" +
                 if (isXiaomi(manufacturer)) {
-                    "1. Tap the button; the 'Device & app notifications' list opens.\n" +
-                        "2. Under 'Not allowed', tap 'GPS Sensor'.\n" +
-                        "3. Turn on the switch 'Allow notification access', and tap 'Allow' in the question.\n" +
+                    "1. Tap the button; the '${names[SettingsName.MIUI_DEVICE_APP_NOTIFICATIONS]}' list opens.\n" +
+                        "2. Under '${names[SettingsName.MIUI_NOT_ALLOWED]}', tap 'GPS Sensor'.\n" +
+                        "3. Turn on the switch '${names[SettingsName.MIUI_ALLOW_NOTIFICATION_ACCESS]}', and tap '$allow' in the question.\n" +
                         "4. Press Back until you return here."
                 } else {
-                    "1. Tap the button; the 'Notification access' list opens.\n" +
-                        "2. Turn on the switch at the end of the 'GPS Sensor' row, and tap 'Allow' if a question appears.\n" +
+                    "1. Tap the button; the '${names[SettingsName.NOTIFICATION_ACCESS]}' list opens.\n" +
+                        "2. Turn on the switch at the end of the 'GPS Sensor' row, and tap '$allow' if a question appears.\n" +
                         "3. Press Back to return here."
                 }
         SensorSetupItem.CAMERA ->
             "This phone's light sensor reads 0 lx both in darkness and under a light too strong for it. When it does, the front camera takes one short look to tell which; no picture is kept. Without it the last light is kept, so a room going dark is not learned. Android shows a green dot while the camera looks.\n" +
                 "1. Tap the button; a question opens.\n" +
-                "2. Tap 'While using the app'.\n" +
-                "If Android no longer asks (refused twice), App info opens: tap '$permissionsRow', 'Camera', then 'Allow only while using the app'."
+                "2. Tap '$whileUsing'.\n" +
+                "If Android no longer asks (refused twice), App info opens: tap '$permissionsRow', '${names[SettingsName.CAMERA]}', then '$onlyWhileUsing'."
     }
 }
 
@@ -244,6 +258,7 @@ internal fun SensorPhoneSetupOverlay(
     val status by rememberSensorSetupStatus()
     val items = remember { sensorSetupItems(usesCameraCheck = phoneUsesCameraLightCheck(context)) }
     val texts = rememberTexts()
+    val names = rememberSettingsNames()
 
     fun open(intent: Intent) = context.startActivity(intent)
     fun appInfo() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
@@ -279,7 +294,7 @@ internal fun SensorPhoneSetupOverlay(
             items.forEachIndexed { index, item ->
                 val number = index + 1
                 val granted = status.isGranted(item)
-                val steps = sensorSetupSteps(item, Build.VERSION.SDK_INT, Build.MANUFACTURER, texts)
+                val steps = sensorSetupSteps(item, Build.VERSION.SDK_INT, Build.MANUFACTURER, texts, names)
                 when (item) {
                     SensorSetupItem.PRECISE_LOCATION, SensorSetupItem.KEEP_WHEN_UNUSED, SensorSetupItem.XIAOMI_AUTOSTART ->
                         SetupStatusItem("$number. ${item.label}", granted, steps, "Open App Info") { open(appInfo()) }

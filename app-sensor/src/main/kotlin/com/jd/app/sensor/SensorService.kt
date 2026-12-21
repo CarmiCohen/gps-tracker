@@ -669,14 +669,15 @@ class SensorService : Service(), SensorEventListener {
      */
     private fun setupSetupReporting() {
         val items = sensorSetupItems()
+        // The system language with them: the Monitor quotes this phone's settings page names in it (ISSUE-NOV25.22-O152).
         val missingItems = flow {
             while (true) {
-                emit(readSensorSetupStatus(this@SensorService).missingItems(items))
+                emit(readSensorSetupStatus(this@SensorService).missingItems(items) to com.jd.core.ui.systemLanguage(this@SensorService))
                 delay(SETUP_STATUS_CHECK_MS)
             }
         }
-        combine(missingItems, serviceStatus.microphone, serviceStatus.refusedAccess, sensorDataStore.sensorBehaviour) { missing, microphone, refused, behaviour ->
-            sensorSetupReport(missing, microphone, refused, behaviour.revision, hasLightSensor = lightMonitor.hasSensor)
+        combine(missingItems, serviceStatus.microphone, serviceStatus.refusedAccess, sensorDataStore.sensorBehaviour) { (missing, language), microphone, refused, behaviour ->
+            sensorSetupReport(missing, microphone, refused, behaviour.revision, language, hasLightSensor = lightMonitor.hasSensor)
         }
             .distinctUntilChanged()
             .onEach { setupReport.value = it }

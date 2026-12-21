@@ -30,7 +30,7 @@ class SensorSetupReportTest {
         microphone: MicrophoneState = MicrophoneState.LISTENING,
         refused: RefusedAccess = RefusedAccess(),
         revision: Long = 5L
-    ) = sensorSetupReport(missing, microphone, refused, revision)
+    ) = sensorSetupReport(missing, microphone, refused, revision, "en")
 
     @Test
     fun `a complete setup with a listening microphone reports nothing but the applied revision`() {
@@ -101,7 +101,7 @@ class SensorSetupReportTest {
     fun `a phone without a light sensor reports it last`() {
         assertEquals(
             listOf(SensorFault.MICROPHONE_SILENCED, SensorFault.NO_LIGHT_SENSOR),
-            sensorSetupReport(emptyList(), MicrophoneState.SILENCED, RefusedAccess(), 5L, hasLightSensor = false).faults
+            sensorSetupReport(emptyList(), MicrophoneState.SILENCED, RefusedAccess(), 5L, "en", hasLightSensor = false).faults
         )
         assertTrue(report().faults.isEmpty())
     }

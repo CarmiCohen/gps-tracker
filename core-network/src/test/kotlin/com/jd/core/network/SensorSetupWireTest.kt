@@ -48,6 +48,13 @@ class SensorSetupWireTest {
         assertEquals(report.copy(trackerId = "T"), SensorSetupWire.decode(JSONObject(wire.toString())))
     }
 
+    /** ISSUE-NOV25.22-O152: the Sensor phone's system language, for its quoted settings page names. */
+    @Test
+    fun `the Sensor phone's language travels`() {
+        val hebrew = report.copy(language = "iw")
+        assertEquals("iw", SensorSetupWire.decode(JSONObject(SensorSetupWire.encode("T", hebrew).toString()))!!.language)
+    }
+
     @Test
     fun `the send time travels, and a report of a Sensor before Nov18_12 has time 0`() {
         val wire = JSONObject(SensorSetupWire.encode("T", report, sentAtMs = 1_795_000_000_123L).toString())

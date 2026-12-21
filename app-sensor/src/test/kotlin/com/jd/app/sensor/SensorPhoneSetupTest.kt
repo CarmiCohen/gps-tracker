@@ -13,6 +13,7 @@ class SensorPhoneSetupTest {
 
     // The shared steps come from core-ui's strings.xml (ISSUE-NOV25.22-O152).
     private val texts = com.jd.core.ui.StringsXmlTexts(listOf(com.jd.core.ui.R.string::class.java), listOf("core-ui"))
+    private val names = com.jd.core.shared.SettingsNames.ENGLISH
 
     private val allGranted = SensorSetupStatus(
         preciseLocation = true,
@@ -89,7 +90,7 @@ class SensorPhoneSetupTest {
     /** Each step names MIUI's own page, as read on the Redmi Note 9 (MIUI 13). */
     @Test
     fun xiaomiStepsNameMiuisPages() {
-        fun steps(item: SensorSetupItem) = sensorSetupSteps(item, Build.VERSION_CODES.S, "Xiaomi", texts)
+        fun steps(item: SensorSetupItem) = sensorSetupSteps(item, Build.VERSION_CODES.S, "Xiaomi", texts, names)
         assertTrue(steps(SensorSetupItem.PRECISE_LOCATION).contains("1. Tap 'App permissions', then 'Location'."))
         assertTrue(steps(SensorSetupItem.BACKGROUND_LOCATION).contains("tap 'App permissions', then 'Location'"))
         assertTrue(steps(SensorSetupItem.MICROPHONE).contains("tap 'App permissions', 'Microphone'"))
@@ -102,12 +103,26 @@ class SensorPhoneSetupTest {
 
     @Test
     fun samsungStepsAreUnchanged() {
-        fun steps(item: SensorSetupItem) = sensorSetupSteps(item, Build.VERSION_CODES.VANILLA_ICE_CREAM, "samsung", texts)
+        fun steps(item: SensorSetupItem) = sensorSetupSteps(item, Build.VERSION_CODES.VANILLA_ICE_CREAM, "samsung", texts, names)
         assertTrue(steps(SensorSetupItem.PRECISE_LOCATION).contains("1. Tap 'Permissions', then 'Location'."))
+        assertTrue(steps(SensorSetupItem.PRECISE_LOCATION).contains("2. Choose 'Allow all the time' (with 'Don't allow' the switch below is grey)."))
+        assertTrue(steps(SensorSetupItem.MICROPHONE).contains("2. Tap 'While using the app'."))
+        assertTrue(steps(SensorSetupItem.CAMERA).contains("tap 'Permissions', 'Camera', then 'Allow only while using the app'."))
+        assertTrue(steps(SensorSetupItem.NOTIFICATION_ACCESS).contains("1. Tap the button; the 'Notification access' list opens."))
         assertTrue(steps(SensorSetupItem.BATTERY_UNRESTRICTED).endsWith("2. Tap 'Allow'."))
         assertTrue(steps(SensorSetupItem.KEEP_WHEN_UNUSED).contains("2. Turn its switch off."))
         assertTrue(steps(SensorSetupItem.NOTIFICATIONS).contains("1. Turn on the top switch 'Allow notifications'."))
         assertTrue(steps(SensorSetupItem.NOTIFICATION_ACCESS).contains("2. Turn on the switch at the end of the 'GPS Sensor' row"))
+    }
+
+    /** ISSUE-NOV25.22-O152: on a Hebrew phone the page names are its own Hebrew ones, the Sensor's sentences English. */
+    @Test
+    fun stepsQuoteThePageNamesInThePhonesSystemLanguage() {
+        fun steps(item: SensorSetupItem) =
+            sensorSetupSteps(item, Build.VERSION_CODES.VANILLA_ICE_CREAM, "samsung", texts, com.jd.core.shared.SettingsNames("iw"))
+        assertTrue(steps(SensorSetupItem.PRECISE_LOCATION).contains("1. Tap 'הרשאות', then 'מיקום'.\n2. Choose 'כן, כל הזמן' (with 'אין אישור' the switch below is grey)."))
+        assertTrue(steps(SensorSetupItem.MICROPHONE).contains("2. Tap 'בזמן השימוש באפליקציה'."))
+        assertTrue(steps(SensorSetupItem.BATTERY_UNRESTRICTED).endsWith("2. Tap 'אפשר'."))
     }
 
     @Test

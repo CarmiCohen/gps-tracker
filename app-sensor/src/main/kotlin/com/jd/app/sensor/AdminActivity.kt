@@ -408,10 +408,14 @@ fun PermissionGuard(content: @Composable () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Text("Missing: ${missing.joinToString()}")
             Spacer(Modifier.height(8.dp))
+            // The page names in the phone's system language (ISSUE-NOV25.22-O152).
+            val names = com.jd.core.ui.rememberSettingsNames()
             Text(
-                "Tap the button and allow each question. If Android no longer asks, App info opens: tap 'Permissions'; " +
-                    "under 'Location' choose 'Allow all the time' and turn on 'Use precise location'; allow 'Notifications'; " +
-                    "then press Back until you return here."
+                "Tap the button and allow each question. If Android no longer asks, App info opens: tap " +
+                    "'${com.jd.core.ui.appInfoPermissionsRow(android.os.Build.MANUFACTURER, names)}'; " +
+                    "under '${names[com.jd.core.shared.SettingsName.LOCATION]}' choose '${names[com.jd.core.shared.SettingsName.ALLOW_ALL_THE_TIME]}' " +
+                    "and turn on '${names[com.jd.core.shared.SettingsName.USE_PRECISE_LOCATION]}'; " +
+                    "allow '${names[com.jd.core.shared.SettingsName.NOTIFICATIONS]}'; then press Back until you return here."
             )
             Spacer(Modifier.height(16.dp))
             Button(onClick = { launcher.launch((requiredPermissions + OPTIONAL_MICROPHONE_PERMISSION).toTypedArray()) }) {

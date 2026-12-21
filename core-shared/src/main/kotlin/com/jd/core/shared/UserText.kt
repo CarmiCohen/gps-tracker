@@ -23,18 +23,26 @@ data class UserText(val key: String, val args: List<UserTextArg> = emptyList()) 
 }
 
 /**
- * One argument: a [value] shown as it is (a number, a time, an ID, a file name), a [text] translated in its turn, or a
- * [list] of arguments joined by [separator], else [LIST_SEPARATOR].
+ * One argument: a [value] shown as it is (a number, a time, an ID, a file name), a [text] translated in its turn, a
+ * [list] of arguments joined by [separator], else [LIST_SEPARATOR], or a [setting]: a [SettingsName] shown in the
+ * system [language] of the phone with that page, not in the showing app's.
  */
 @Serializable
 data class UserTextArg(
-    val value: String? = null, val text: UserText? = null, val list: List<UserTextArg>? = null, val separator: String? = null
+    val value: String? = null, val text: UserText? = null, val list: List<UserTextArg>? = null, val separator: String? = null,
+    val setting: String? = null, val language: String? = null
 ) {
     fun english(): String = when {
         text != null -> text.english() ?: ""
         list != null -> list.joinToString(listSeparator) { it.english() }
+        setting != null -> settingName()?.english ?: setting
         else -> value.orEmpty()
     }
+
+    /** The [setting] name in its phone's language; the name itself for one this version does not know. */
+    fun settingShown(): String = settingName()?.shown(language) ?: setting.orEmpty()
+
+    private fun settingName(): SettingsName? = SettingsName.entries.find { it.name == setting }
 
     val listSeparator: String get() = separator ?: LIST_SEPARATOR
 
@@ -43,6 +51,7 @@ data class UserTextArg(
         fun of(text: UserText): UserTextArg = UserTextArg(text = text)
         fun of(key: UserTextKey): UserTextArg = UserTextArg(text = UserText(key))
         fun list(items: List<UserTextArg>, separator: String? = null): UserTextArg = UserTextArg(list = items, separator = separator)
+        fun setting(name: SettingsName, language: String): UserTextArg = UserTextArg(setting = name.name, language = language)
 
         /** Texts joined by `; `, as a list of whole clauses. */
         fun clauses(items: List<UserText>): UserTextArg = list(items.map(::of), CLAUSE_SEPARATOR)
@@ -305,13 +314,13 @@ enum class UserTextKey(val english: String) {
 
     // The Sensor's Phone Setup items and faults (SensorSetupItem, SensorFault) and its setup events.
     SETUP_ITEM_PRECISE_LOCATION("Precise Location"),
-    SETUP_ITEM_BACKGROUND_LOCATION("Location 'Allow all the time'"),
+    SETUP_ITEM_BACKGROUND_LOCATION("Location '%1\$s'"),
     SETUP_ITEM_MICROPHONE("Microphone"),
     SETUP_ITEM_NOTIFICATIONS("Notifications"),
-    SETUP_ITEM_BATTERY_UNRESTRICTED("Battery 'Unrestricted'"),
+    SETUP_ITEM_BATTERY_UNRESTRICTED("Battery '%1\$s'"),
     SETUP_ITEM_KEEP_WHEN_UNUSED("Keep the Sensor When Unused"),
-    SETUP_ITEM_SAMSUNG_NEVER_SLEEPING("Samsung '$SAMSUNG_NEVER_SLEEPING_LIST'"),
-    SETUP_ITEM_XIAOMI_AUTOSTART("Xiaomi 'Autostart'"),
+    SETUP_ITEM_SAMSUNG_NEVER_SLEEPING("Samsung '%1\$s'"),
+    SETUP_ITEM_XIAOMI_AUTOSTART("Xiaomi '%1\$s'"),
     SETUP_ITEM_NOTIFICATION_ACCESS("Notification Access (optional)"),
     SETUP_ITEM_CAMERA("Camera for the Light Check (optional)"),
     FAULT_LOCATION_NEEDS_TAP("Location is off since the Sensor phone restarted: tap its notification or open the Sensor app"),
