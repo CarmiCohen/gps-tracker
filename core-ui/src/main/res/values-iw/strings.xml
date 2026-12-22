@@ -257,7 +257,7 @@
     <string name="text_named_noise_detection_off">זיהוי הרעש בחיישן %1$s כבוי</string>
     <string name="text_siren_stopped_after">הסירנה נעצרה אחרי %1$s שנ׳</string>
     <string name="text_siren_silenced">הסירנה הושתקה</string>
-    <string name="text_alarm_screen_not_opened">מסך האזעקה לא נפתח: \'הצגה מעל אפליקציות אחרות\' כבוי (Phone Setup)</string>
+    <string name="text_alarm_screen_not_opened">מסך האזעקה לא נפתח: \'הצגה מעל אפליקציות אחרות\' כבוי (הגדרת הטלפון)</string>
     <string name="text_monitor_id_changed">מזהה המוניטור שונה מ-%1$s ל-%2$s</string>
     <string name="text_home_point_added">נקודת בית נוספה</string>
     <string name="text_home_point_removed">נקודת הבית %1$s הוסרה</string>
@@ -537,7 +537,7 @@
     <string name="text_info_not_measuring">לא מודד</string>
     <string name="text_info_not_optimized">לא מוגבל (פטור)</string>
     <string name="text_info_optimized">מוגבל (עלול להיעצר)</string>
-    <string name="text_info_battery_charging">%1$s %%, בטעינה</string>
+    <string name="text_info_battery_charging">%1$s%%, בטעינה</string>
     <string name="text_info_no_fix">אין קיבוע</string>
     <string name="text_info_gps_value">%1$s, לפני %2$s</string>
     <string name="text_info_ago">לפני %1$s</string>

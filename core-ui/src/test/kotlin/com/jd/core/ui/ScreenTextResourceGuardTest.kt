@@ -71,4 +71,19 @@ class ScreenTextResourceGuardTest {
 
         assertEquals(emptyList<String>(), found)
     }
+
+    /** A text with arguments comes through `textResource` or `Texts`, which keep a value's order on a right-to-left screen. */
+    private val unisolatedArgs = Regex("\\b(?:stringResource|getString)\\(R\\.string\\.\\w+,")
+
+    @Test
+    fun noTextWithArgumentsBypassesTheIsolation() {
+        assertTrue(unisolatedArgs.containsMatchIn("""Text(stringResource(R.string.teach_title, name))"""))
+        assertTrue(unisolatedArgs.containsMatchIn("""context.getString(R.string.marker_home, 1)"""))
+        assertFalse(unisolatedArgs.containsMatchIn("""Text(stringResource(R.string.cancel))"""))
+        val found = modules.flatMap(::sources).filter { it.name != "Texts.kt" }.flatMap { file ->
+            file.readLines().mapIndexedNotNull { i, line -> if (unisolatedArgs.containsMatchIn(line)) "${file.name}:${i + 1}" else null }
+        }
+
+        assertEquals(emptyList<String>(), found)
+    }
 }

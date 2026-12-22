@@ -89,7 +89,7 @@ fun GraphsOverlay(
     val notes = @Composable {
         state.focusMs?.let {
             Text(
-                stringResource(R.string.graphs_around_event, SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault()).format(Date(it))),
+                textResource(R.string.graphs_around_event, SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault()).format(Date(it))),
                 color = Color.White,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(top = 4.dp)
@@ -99,14 +99,14 @@ fun GraphsOverlay(
         ServiceStopList(state.serviceStops, texts) { timeFormat.format(Date(it)) }
         if (state.monitorOffMs > 0) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                Legend(stringResource(R.string.graphs_monitor_off_period, durationText(state.monitorOffMs)), MONITOR_OFF_COLOR)
+                Legend(textResource(R.string.graphs_monitor_off_period, durationText(state.monitorOffMs)), MONITOR_OFF_COLOR)
             }
         }
     }
     // The screen follows the app's direction, each text its own letters' (a summary of numbers reads left to right on
     // a right-to-left screen); the graphs' time axis runs left to right in either (ISSUE-NOV25.22-O152).
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900, contentColor = Color.White) {
-        ProvideTextStyle(LocalTextStyle.current.copy(textDirection = TextDirection.Content)) {
+        ProvideTextStyle(LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr)) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
                 if (maxWidth > maxHeight) {
                     Row(modifier = Modifier.fillMaxSize()) {
@@ -192,7 +192,7 @@ private fun ServiceStopList(stops: List<ServiceStop>, texts: Texts, timeText: (L
     if (stops.isEmpty()) return
     Column(modifier = Modifier.padding(top = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Legend(if (stops.size == 1) stringResource(R.string.graphs_stopped_once) else stringResource(R.string.graphs_stopped_times, stops.size), STOPPED_COLOR)
+            Legend(if (stops.size == 1) stringResource(R.string.graphs_stopped_once) else textResource(R.string.graphs_stopped_times, stops.size), STOPPED_COLOR)
         }
         stops.takeLast(MAX_STOPS_LISTED).reversed().forEach {
             Text(it.describeText(timeText).display(texts), color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp, modifier = Modifier.padding(start = 11.dp))

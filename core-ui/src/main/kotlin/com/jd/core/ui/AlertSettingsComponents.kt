@@ -205,7 +205,7 @@ fun AlertManagementOverlay(
                 onUpdateAlertSettings(draftAlertSettings.copy(sitAlert = it))
             }
             Text(
-                stringResource(R.string.placement_link, draftAlertSettings.activePlacement().label),
+                textResource(R.string.placement_link, draftAlertSettings.activePlacement().label),
                 color = BrandGold, fontSize = 13.sp,
                 modifier = Modifier.fillMaxWidth().clickable { showPlacements = true }.padding(start = 12.dp, top = 4.dp, bottom = 10.dp)
             )
@@ -384,7 +384,7 @@ private fun AlarmStyleSection(title: String, members: String, style: AlarmStyle,
             modifier = Modifier.padding(horizontal = 8.dp),
             colors = SliderDefaults.colors(thumbColor = StatusOrange, activeTrackColor = StatusOrange)
         )
-        Text(stringResource(R.string.sound_style_share, (style.volume * 100).toInt()), color = Slate500, fontSize = 11.sp)
+        Text(textResource(R.string.sound_style_share, (style.volume * 100).toInt()), color = Slate500, fontSize = 11.sp)
     }
 }
 
@@ -465,7 +465,7 @@ fun SensitivitySlider(
 ) {
     var position by remember(value) { mutableFloatStateOf(value) }
     Column(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, bottom = 8.dp)) {
-        Text(text = stringResource(R.string.slider_alert_above, label, limitLabel(position)), color = Slate500, fontSize = 11.sp)
+        Text(text = textResource(R.string.slider_alert_above, label, limitLabel(position)), color = Slate500, fontSize = 11.sp)
         Slider(
             value = position,
             onValueChange = { position = it },

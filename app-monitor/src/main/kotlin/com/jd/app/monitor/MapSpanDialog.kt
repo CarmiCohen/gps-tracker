@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.jd.core.ui.textResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -74,7 +75,7 @@ fun MapSpanDialog(choice: MapSpanChoice, onChoice: (MapSpanChoice) -> Unit, onDi
                         modifier = Modifier.padding(start = 8.dp))
                 }
                 if (count.isNotEmpty() && entered == null) {
-                    Text(stringResource(R.string.span_enter_range, MAP_SPAN_MAX_COUNT), style = MaterialTheme.typography.bodySmall,
+                    Text(textResource(R.string.span_enter_range, MAP_SPAN_MAX_COUNT), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error)
                 }
                 val texts = com.jd.core.ui.rememberTexts()

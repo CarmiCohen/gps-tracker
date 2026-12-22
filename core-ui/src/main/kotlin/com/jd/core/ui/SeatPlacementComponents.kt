@@ -110,10 +110,10 @@ fun SeatPlacementOverlay(
         if (placement == null) SideEffect { pendingDeleteId = null }
         else AlertDialog(
             onDismissRequest = { pendingDeleteId = null },
-            title = { Text(stringResource(R.string.placement_delete_title, placement.name)) },
+            title = { Text(textResource(R.string.placement_delete_title, placement.name)) },
             text = {
                 Text(
-                    if (placement.id == active.id) stringResource(R.string.placement_delete_in_use, settings.seatPlacements.first { it.id != id }.name)
+                    if (placement.id == active.id) textResource(R.string.placement_delete_in_use, settings.seatPlacements.first { it.id != id }.name)
                     else stringResource(R.string.placement_delete_not_in_use)
                 )
             },
@@ -161,7 +161,7 @@ private fun PlacementRow(
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Text(
-                if (isActive) stringResource(R.string.placement_type_in_use, placement.type.label) else placement.type.label,
+                if (isActive) textResource(R.string.placement_type_in_use, placement.type.label) else placement.type.label,
                 color = Slate500, fontSize = 11.sp
             )
         }
@@ -246,7 +246,7 @@ fun DriveQuestionDialog(
                         onClick = { onChoose(placement) },
                         colors = ButtonDefaults.buttonColors(containerColor = MonitorPurple),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.drive_question_use, placement.name), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    ) { Text(textResource(R.string.drive_question_use, placement.name), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
         },

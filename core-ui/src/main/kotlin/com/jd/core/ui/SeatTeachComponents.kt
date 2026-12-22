@@ -79,9 +79,9 @@ fun SeatTeachOverlay(
     var commandState by remember { mutableStateOf<String?>(null) }
     val command: (String) -> Unit = { name ->
         val shown = name.replaceFirstChar { it.uppercase() }
-        commandState = context.getString(R.string.teach_command_sending, shown)
+        commandState = context.texts().get(R.string.teach_command_sending, shown)
         onTeach(SeatTeachRequest.command(placement.id, name)) { ok ->
-            commandState = if (ok) context.getString(R.string.teach_command_sent, shown) else notSent
+            commandState = if (ok) context.texts().get(R.string.teach_command_sent, shown) else notSent
         }
     }
 
@@ -104,9 +104,9 @@ fun SeatTeachOverlay(
 
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900) {
         Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-            OverlayHeader(title = stringResource(R.string.teach_title, placement.name), color = MonitorPurple, onClose = onClose)
+            OverlayHeader(title = textResource(R.string.teach_title, placement.name), color = MonitorPurple, onClose = onClose)
             Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.teach_note, (SeatTeach.SNAP_MS / 1000).toInt()), color = Slate500, fontSize = 11.sp)
+            Text(textResource(R.string.teach_note, (SeatTeach.SNAP_MS / 1000).toInt()), color = Slate500, fontSize = 11.sp)
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.teach_movements), color = BrandGold, fontWeight = FontWeight.Bold)
             // One button per line: the S21FE's large font (ISSUE-NOV25.11-O141).

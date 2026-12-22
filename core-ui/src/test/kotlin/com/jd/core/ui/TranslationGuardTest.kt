@@ -19,9 +19,6 @@ class TranslationGuardTest {
     /** Modules whose every English string has its Hebrew one. */
     private val translated = listOf("app-monitor", "core-ui")
 
-    /** The translated chunks of a module not yet complete: every string whose name starts so has its Hebrew one. */
-    private val translatedPrefixes = mapOf<String, List<String>>()
-
     private val placeholder = Regex("%(\\d+\\$)?[-#+ 0,(]*\\d*(\\.\\d+)?[a-zA-Z%]")
 
     private fun strings(module: String, folder: String): Map<String, String>? {
@@ -71,25 +68,19 @@ class TranslationGuardTest {
         assertEquals(emptyList<String>(), missing)
     }
 
+    /** A text sending the user to one of the app's pages names it by the page's title, in each language. */
     @Test
-    fun aTranslatedChunkHasEveryStringInHebrew() {
-        val missing = translatedPrefixes.flatMap { (module, prefixes) ->
-            val hebrew = requireNotNull(strings(module, "values-iw")) { "No Hebrew strings in $module" }
-            requireNotNull(strings(module, "values")).keys
-                .filter { name -> prefixes.any(name::startsWith) && name !in hebrew }
-                .map { "$module: $it" }
-        }
-
-        assertEquals(emptyList<String>(), missing)
-    }
-
-    /** The drive question sends the user to the seat placement page by its title, in each language. */
-    @Test
-    fun theDriveQuestionNamesThePlacementPageByItsTitle() {
+    fun aTextNamesItsPageByThePageTitle() {
+        val pageOfText = mapOf(
+            "text_drive_no_car_seat" to "placement_title",
+            "text_alarm_screen_not_opened" to "phone_setup_title",
+        )
         listOf("values", "values-iw").forEach { folder ->
             val texts = requireNotNull(strings("core-ui", folder))
-            val title = requireNotNull(texts["placement_title"])
-            assertTrue("$folder: ${texts["text_drive_no_car_seat"]}", texts.getValue("text_drive_no_car_seat").contains(title))
+            pageOfText.forEach { (text, page) ->
+                val title = requireNotNull(texts[page])
+                assertTrue("$folder: ${texts[text]}", texts.getValue(text).contains(title))
+            }
         }
     }
 }

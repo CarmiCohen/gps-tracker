@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.jd.core.ui.textResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -357,7 +358,7 @@ fun PairingWizard(
     val pairingProblem = when {
         text.isEmpty() -> null
         !ForensicIdentity.isValid(text) -> stringResource(R.string.pairing_id_blank)
-        ForensicIdentity.monitorIdProblem(monitorId, text) != null -> stringResource(R.string.pairing_id_is_own, monitorId)
+        ForensicIdentity.monitorIdProblem(monitorId, text) != null -> textResource(R.string.pairing_id_is_own, monitorId)
         else -> null
     }
     var relayUrlInput by rememberSaveable(relayUrl) { mutableStateOf(relayUrl) }
@@ -396,7 +397,7 @@ fun PairingWizard(
         Spacer(modifier = Modifier.height(16.dp))
         
         TextButton(onClick = { showRelayConfig = !showRelayConfig }) {
-            Text(if (showRelayConfig) stringResource(R.string.pairing_hide_relay) else stringResource(R.string.relay_url_value, relayUrl))
+            Text(if (showRelayConfig) stringResource(R.string.pairing_hide_relay) else textResource(R.string.relay_url_value, relayUrl))
         }
 
         if (showRelayConfig) {
@@ -441,7 +442,7 @@ fun PairingWizard(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        Text(text = stringResource(R.string.pairing_version, getAppVersionName(LocalContext.current)), fontSize = 12.sp, color = Color.Gray)
+        Text(text = textResource(R.string.pairing_version, getAppVersionName(LocalContext.current)), fontSize = 12.sp, color = Color.Gray)
     }
     }
     }
@@ -591,7 +592,7 @@ fun MonitorScreen(
     pendingHomeRemoval?.let { index ->
         AlertDialog(
             onDismissRequest = { pendingHomeRemoval = null },
-            title = { Text(stringResource(R.string.home_remove_title, index + 1)) },
+            title = { Text(textResource(R.string.home_remove_title, index + 1)) },
             text = { Text(stringResource(R.string.home_remove_text)) },
             confirmButton = {
                 Button(
@@ -615,7 +616,7 @@ fun MonitorScreen(
     pendingUnpair?.let { action ->
         AlertDialog(
             onDismissRequest = { pendingUnpair = null },
-            title = { Text(stringResource(R.string.unpair_title, trackerId)) },
+            title = { Text(textResource(R.string.unpair_title, trackerId)) },
             text = { Text(stringResource(action.consequence)) },
             confirmButton = {
                 Button(
@@ -870,7 +871,7 @@ fun MonitorScreen(
                 position = center
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                 icon = homeMarkerIcon(context)
-                title = context.getString(R.string.marker_home, index + 1)
+                title = context.texts().get(R.string.marker_home, index + 1)
                 setOnMarkerClickListener { marker, _ ->
                     if (isEditingHome) pendingHomeRemoval = index else marker.showInfoWindow()
                     true
@@ -907,7 +908,7 @@ fun MonitorScreen(
                 position = GeoPoint(jump.lat, jump.lng)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                 icon = jumpMarkerIcon(context)
-                title = context.getString(R.string.marker_jump, jump.status)
+                title = context.texts().get(R.string.marker_jump, jump.status)
                 snippet = context.getString(
                     R.string.marker_jump_snippet,
                     java.text.DateFormat.getDateTimeInstance().format(java.util.Date(jump.timestamp)), jump.accuracy.toInt()
@@ -1191,13 +1192,13 @@ fun MonitorScreen(
                                 }
                             )
                         } else {
-                            SetupIdentityRow(stringResource(R.string.setup_monitor_id, monitorId), stringResource(R.string.setup_edit)) {
+                            SetupIdentityRow(textResource(R.string.setup_monitor_id, monitorId), stringResource(R.string.setup_edit)) {
                                 monitorIdInput = monitorId
                                 isEditingMonitorId = true
                             }
                         }
                         // Unpairing asks first (ISSUE-NOV5.2-O15).
-                        SetupIdentityRow(stringResource(R.string.setup_sensor_id, trackerId), stringResource(R.string.setup_unpair), actionColor = com.jd.core.ui.StatusRed) {
+                        SetupIdentityRow(textResource(R.string.setup_sensor_id, trackerId), stringResource(R.string.setup_unpair), actionColor = com.jd.core.ui.StatusRed) {
                             showSetupDialog = false
                             requestUnpair()
                         }
@@ -1218,7 +1219,7 @@ fun MonitorScreen(
                                 }
                             )
                         } else {
-                            SetupIdentityRow(stringResource(R.string.relay_url_value, relayUrl), stringResource(R.string.setup_edit)) {
+                            SetupIdentityRow(textResource(R.string.relay_url_value, relayUrl), stringResource(R.string.setup_edit)) {
                                 relayUrlInput = relayUrl
                                 isEditingRelayUrl = true
                             }
@@ -1227,7 +1228,7 @@ fun MonitorScreen(
                     // The daily trail archive saves nothing until its folder is picked (ISSUE-NOV25.22-O145).
                     SetupIdentityGroup {
                         SetupIdentityRow(
-                            stringResource(R.string.setup_daily_trails, archiveFolder ?: stringResource(R.string.setup_daily_trails_not_saved)),
+                            textResource(R.string.setup_daily_trails, archiveFolder ?: stringResource(R.string.setup_daily_trails_not_saved)),
                             stringResource(if (archiveFolder == null) R.string.setup_choose else R.string.setup_change)
                         ) {
                             onPickArchiveFolder()
@@ -1240,7 +1241,7 @@ fun MonitorScreen(
                         var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
                         SetupIdentityGroup {
                             SetupIdentityRow(
-                                stringResource(R.string.setup_language, language.locale?.let(::languageName) ?: stringResource(R.string.setup_language_phone)),
+                                textResource(R.string.setup_language, language.locale?.let(::languageName) ?: stringResource(R.string.setup_language_phone)),
                                 stringResource(R.string.setup_change),
                                 modifier = Modifier.testTag(LANGUAGE_ROW_TAG)
                             ) {
@@ -1258,7 +1259,7 @@ fun MonitorScreen(
                             )
                         }
                     }
-                    Text(stringResource(R.string.setup_app_version, getAppVersionName(LocalContext.current)))
+                    Text(textResource(R.string.setup_app_version, getAppVersionName(LocalContext.current)))
                     // The relay state is on the Info screen and the SRV LED only (SIMP-NOV15.5-S1).
                     Text(sensorSetupStatusText(sensorSetup, setupWarnings.size, com.jd.core.ui.rememberTexts()))
                     Text(sensorBehaviourStatusText(sensorSetup, alertSettings.sensorRevision, com.jd.core.ui.rememberTexts()))
@@ -1532,7 +1533,7 @@ fun HomePointEditor(
                 }
             ) {
                 Text(
-                    stringResource(R.string.home_edit_count, geofence.points.size),
+                    textResource(R.string.home_edit_count, geofence.points.size),
                     fontWeight = FontWeight.Bold,
                     color = com.jd.core.ui.SensorGreen,
                     fontSize = 13.sp,
@@ -1561,7 +1562,7 @@ fun HomePointEditor(
                         IconButton(onClick = { onRemovePoint(index) }, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 Icons.Default.Close,
-                                contentDescription = stringResource(R.string.home_remove_point, index + 1),
+                                contentDescription = textResource(R.string.home_remove_point, index + 1),
                                 tint = com.jd.core.ui.StatusRed
                             )
                         }

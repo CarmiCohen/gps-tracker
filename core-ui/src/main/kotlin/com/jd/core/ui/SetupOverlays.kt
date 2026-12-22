@@ -299,7 +299,7 @@ fun PhoneSetupOverlay(
                 color = BrandGold,
                 onClose = onClose,
                 fontSize = 22.sp,
-                subtitle = stringResource(R.string.phone_setup_device, manufacturer, model)
+                subtitle = textResource(R.string.phone_setup_device, manufacturer, model)
             )
 
             Spacer(Modifier.height(16.dp))
@@ -312,7 +312,7 @@ fun PhoneSetupOverlay(
                 when (item) {
                     MonitorSetupItem.LOCATION -> SetupStatusItem(
                         granted = granted,
-                        title = stringResource(R.string.setup_location_title, n),
+                        title = textResource(R.string.setup_location_title, n),
                         // All the time: the session started after a reboot records the own trail with the app closed (ISSUE-NOV29.36-O176).
                         description = monitorLocationSteps(Build.MANUFACTURER, texts, names),
                         buttonText = stringResource(R.string.setup_location_button),
@@ -320,7 +320,7 @@ fun PhoneSetupOverlay(
                     )
                     MonitorSetupItem.BATTERY_UNRESTRICTED -> SetupStatusItem(
                         granted = granted,
-                        title = stringResource(R.string.setup_battery_title, n),
+                        title = textResource(R.string.setup_battery_title, n),
                         description = stringResource(R.string.setup_battery_text) + "\n" +
                             batterySteps(Build.VERSION.SDK_INT, Build.MANUFACTURER, texts, names).trimEnd(),
                         buttonText = stringResource(R.string.setup_battery_button),
@@ -329,7 +329,7 @@ fun PhoneSetupOverlay(
                     // O177: a Monitor left unopened for months would otherwise lose its permissions or be put to sleep.
                     MonitorSetupItem.KEEP_WHEN_UNUSED -> SetupStatusItem(
                         granted = granted,
-                        title = stringResource(R.string.setup_keep_title, n),
+                        title = textResource(R.string.setup_keep_title, n),
                         description = stringResource(R.string.setup_keep_text) + "\n" +
                             keepWhenUnusedSteps(Build.MANUFACTURER, texts, names).trimEnd(),
                         buttonText = stringResource(R.string.setup_open_app_info),
@@ -337,21 +337,21 @@ fun PhoneSetupOverlay(
                     )
                     MonitorSetupItem.SAMSUNG_NEVER_SLEEPING -> SetupStatusItem(
                         granted = granted,
-                        title = stringResource(R.string.setup_samsung_title, n, names[SettingsName.SAMSUNG_NEVER_SLEEPING_APPS]),
+                        title = textResource(R.string.setup_samsung_title, n, names[SettingsName.SAMSUNG_NEVER_SLEEPING_APPS]),
                         description = samsungNeverSleepingSteps(stringResource(R.string.setup_app_name_monitor), texts, names),
                         buttonText = stringResource(R.string.setup_samsung_button),
                         onClick = { onOpenSamsungBattery?.invoke() }
                     )
                     MonitorSetupItem.XIAOMI_AUTOSTART -> SetupStatusItem(
                         granted = granted,
-                        title = stringResource(R.string.setup_autostart_title, n, names[SettingsName.MIUI_AUTOSTART]),
+                        title = textResource(R.string.setup_autostart_title, n, names[SettingsName.MIUI_AUTOSTART]),
                         description = stringResource(R.string.setup_autostart_text) + "\n" + autostartSteps(texts, names),
                         buttonText = stringResource(R.string.setup_open_app_info),
                         onClick = { onOpenAppInfo?.invoke() }
                     )
                     MonitorSetupItem.NOTIFICATIONS -> SetupStatusItem(
                         granted = granted,
-                        title = stringResource(R.string.setup_notifications_title, n),
+                        title = textResource(R.string.setup_notifications_title, n),
                         description = stringResource(R.string.setup_notifications_text) + "\n" +
                             notificationSteps(Build.MANUFACTURER, texts, names).trimEnd(),
                         buttonText = stringResource(R.string.setup_notifications_button),
@@ -359,14 +359,14 @@ fun PhoneSetupOverlay(
                     )
                     MonitorSetupItem.DND_ACCESS -> SetupStatusItem(
                         granted = granted,
-                        title = stringResource(R.string.setup_dnd_title, n),
+                        title = textResource(R.string.setup_dnd_title, n),
                         description = stringResource(R.string.setup_dnd_text) + " " + dndAccessSteps(Build.MANUFACTURER, texts, names),
                         buttonText = stringResource(R.string.setup_dnd_button),
                         onClick = onOpenDndSettings
                     )
                     MonitorSetupItem.FULL_SCREEN_INTENT -> SetupStatusItem(
                         granted = granted,
-                        title = stringResource(R.string.setup_full_screen_title, n),
+                        title = textResource(R.string.setup_full_screen_title, n),
                         description = stringResource(
                             R.string.setup_full_screen_text, names[SettingsName.FULL_SCREEN_NOTIFICATIONS], names[SettingsName.ALLOW_PERMISSION]
                         ),
@@ -376,7 +376,7 @@ fun PhoneSetupOverlay(
                     // O191: on a phone in use, Android opens the alarm screen only for an app allowed to appear on top.
                     MonitorSetupItem.OVERLAY -> SetupStatusItem(
                         granted = granted,
-                        title = stringResource(R.string.setup_overlay_title, n),
+                        title = textResource(R.string.setup_overlay_title, n),
                         description = stringResource(R.string.setup_overlay_text) + " " + overlaySteps(Build.MANUFACTURER, texts, names),
                         buttonText = stringResource(R.string.setup_overlay_button),
                         onClick = { onOpenOverlaySettings?.invoke() }
@@ -384,7 +384,7 @@ fun PhoneSetupOverlay(
                     // O237 F6: MIUI drops a background app's screen start, and keeps it off the lock screen, without its own switches.
                     MonitorSetupItem.XIAOMI_BACKGROUND_POPUP -> SetupStatusItem(
                         granted = granted,
-                        title = stringResource(R.string.setup_popup_title, n),
+                        title = textResource(R.string.setup_popup_title, n),
                         description = stringResource(R.string.setup_popup_text) + "\n" +
                             miuiOtherPermissionSteps(SettingsName.MIUI_POPUP_ROW, texts, names),
                         buttonText = stringResource(R.string.setup_other_permissions_button),
@@ -392,7 +392,7 @@ fun PhoneSetupOverlay(
                     )
                     MonitorSetupItem.XIAOMI_LOCK_SCREEN -> SetupStatusItem(
                         granted = granted,
-                        title = stringResource(R.string.setup_lock_screen_title, n),
+                        title = textResource(R.string.setup_lock_screen_title, n),
                         description = stringResource(R.string.setup_lock_screen_text) + "\n" +
                             miuiOtherPermissionSteps(SettingsName.MIUI_LOCK_SCREEN_ROW, texts, names),
                         buttonText = stringResource(R.string.setup_other_permissions_button),
@@ -400,8 +400,8 @@ fun PhoneSetupOverlay(
                     )
                     MonitorSetupItem.HOME_POINTS -> SetupStatusItem(
                         granted = granted,
-                        title = stringResource(R.string.setup_home_points_title, n),
-                        description = stringResource(R.string.setup_home_points_text, homePointsCount),
+                        title = textResource(R.string.setup_home_points_title, n),
+                        description = textResource(R.string.setup_home_points_text, homePointsCount),
                         buttonText = stringResource(R.string.setup_home_points_button),
                         onClick = {
                             onClose()

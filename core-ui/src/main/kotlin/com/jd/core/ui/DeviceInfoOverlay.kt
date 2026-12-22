@@ -61,14 +61,14 @@ fun DeviceInfoOverlay(title: String, state: InfoScreenState, onClose: () -> Unit
     }
 }
 
-/** A value such as "4.2 V" reads left to right on a right-to-left screen, a Hebrew one right to left. */
-private val ContentDirection = TextStyle(textDirection = TextDirection.Content)
+/** A value such as "4.2 V" or "32.6, 35.3" (no letters) reads left to right on a right-to-left screen, a Hebrew one right to left. */
+private val ContentDirection = TextStyle(textDirection = TextDirection.ContentOrLtr)
 
 @Composable
 private fun SectionTitle(section: InfoSection, texts: Texts) {
     val title = section.titleText.display(texts)
     Text(
-        if (section.isStale) androidx.compose.ui.res.stringResource(R.string.info_section_old, title) else title,
+        if (section.isStale) textResource(R.string.info_section_old, title) else title,
         color = if (section.isStale) Slate500 else MonitorPurple,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
@@ -91,14 +91,16 @@ internal fun InfoLineRow(line: InfoLine, isStale: Boolean, texts: Texts, onOpenS
     ) {
         // The short label keeps its own width on one line; the value takes the rest and wraps if needed (ISSUE-NOV25.25-O160).
         Text(line.labelText.display(texts), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1, softWrap = false, style = ContentDirection, modifier = Modifier.padding(end = 8.dp))
-        val chevron = if (LocalLayoutDirection.current == LayoutDirection.Rtl) "  ‹" else "  ›"
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val chevron = if (rtl) "  ‹" else "  ›"
         Text(
             line.valueText.display(texts) + if (opens) chevron else "",
             style = ContentDirection,
             color = if (isStale) Slate500 else toneColor(line.tone),
             fontSize = 12.sp,
             fontWeight = if (line.tone == InfoTone.WARN || line.tone == InfoTone.BAD) FontWeight.Bold else FontWeight.Normal,
-            textAlign = TextAlign.End,
+            // At the screen's end whatever the value's own direction (TextAlign.End follows the text's).
+            textAlign = if (rtl) TextAlign.Left else TextAlign.Right,
             modifier = Modifier.weight(1f)
         )
     }
@@ -113,7 +115,7 @@ private fun SatelliteListDialog(satellites: List<SatelliteReading>, isPending: B
         title = {
             Text(
                 if (isPending) androidx.compose.ui.res.stringResource(R.string.satellites_title)
-                else androidx.compose.ui.res.stringResource(R.string.satellites_count, satellites.count { it.usedInFix }, satellites.size)
+                else textResource(R.string.satellites_count, satellites.count { it.usedInFix }, satellites.size)
             )
         },
         text = {

@@ -307,7 +307,7 @@ private fun EventDetail(event: EventEntry, onClose: () -> Unit, onShowGraphs: ()
                 fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace
             )
-            Text(stringResource(R.string.events_source_level, stringResource(sourceLabel(event.source)), stringResource(levelLabel(event.level))), color = levelColor(event.level), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(textResource(R.string.events_source_level, stringResource(sourceLabel(event.source)), stringResource(levelLabel(event.level))), color = levelColor(event.level), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(event.message, fontSize = 13.sp)
             TextButton(onClick = onShowGraphs, contentPadding = PaddingValues(horizontal = 0.dp)) {
                 Icon(GraphsIcon, contentDescription = null, tint = MonitorPurple, modifier = Modifier.size(16.dp))
@@ -341,7 +341,7 @@ internal fun EventChip(label: String, isOn: Boolean, modifier: Modifier = Modifi
             label,
             color = if (isOn || isMarked) color else Color.White.copy(alpha = 0.7f),
             fontSize = 12.sp,
-            style = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+            style = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr),
             maxLines = 1,
             softWrap = false
         )
@@ -374,13 +374,13 @@ private fun shareEvents(context: Context, events: List<EventEntry>, period: View
         val send = Intent(Intent.ACTION_SEND)
             .setType("text/plain")
             .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.events_export_subject, period.label))
+            .putExtra(Intent.EXTRA_SUBJECT, context.texts().get(R.string.events_export_subject, period.label))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(Intent.createChooser(send, context.getString(R.string.events_export_chooser)))
     } catch (e: ActivityNotFoundException) {
         Toast.makeText(context, R.string.events_export_no_app, Toast.LENGTH_LONG).show()
     } catch (e: Exception) {
-        Toast.makeText(context, context.getString(R.string.events_export_failed, e.message), Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.texts().get(R.string.events_export_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
     }
 }
 

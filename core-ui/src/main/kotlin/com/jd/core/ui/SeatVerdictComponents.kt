@@ -61,7 +61,7 @@ private fun SpanVerdict(event: EventEntry, label: MotionLabel, feedback: SeatFee
             }
         }
         state?.let { Text(it, color = if (it == notSent) StatusRed else Slate500, fontSize = 12.sp) }
-        feedback.verdictOn(event.id)?.let { Text(stringResource(R.string.verdict_sensor_answer, it.shownText(texts)), color = StatusGreen, fontSize = 12.sp) }
+        feedback.verdictOn(event.id)?.let { Text(textResource(R.string.verdict_sensor_answer, it.shownText(texts)), color = StatusGreen, fontSize = 12.sp) }
     }
 }
 
