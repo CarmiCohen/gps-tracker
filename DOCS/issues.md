@@ -31,7 +31,7 @@ Take one item at a time and display it before fixing it (Rule 1); read its secti
 | 107 | ISSUE-DEC13.7-O240 | A height panel in the Monitor's Graphs (user request 2026-12-13); design discussion open | `/effort medium`; a Sensor phone with a barometer |
 | 108 | ISSUE-DEC17.7-O252 | A satellite map background on the Monitor (user request 2026-12-16): four options, recommendation Esri World Imagery behind a map button | For the future; `/effort medium` |
 | 110 | ISSUE-DEC17.8-O254 | The vehicle loaded onto a truck (user question 2026-12-17): a slow, smooth lift is missed without a barometer; the magnetometer as a new signal; the lift in a sitting period alarms since Dec17.9 | Design discussion; `/effort high`; a field test on the tractor |
-| 112 | ISSUE-DEC22.7-O264 | Chase mode: after a breach on a low battery, the Sensor runs only its location (user 2026-12-22) | Design discussion; `/effort high` |
+| 112 | ISSUE-DEC22.7-O264 | Chase mode: after a breach on a low battery, the Sensor runs only its location (user 2026-12-22); in the same session the Monitor's one-phone graphs get their phone's colour (O266 limit 5, user 2026-12-22) | Design discussion; `/effort high` |
 
 ## Open Gaps
 High and Medium only; the Low ones (mostly "limits": what a finished fix gives up) are in `DOCS/issue_details.md` under Open Gaps. Active warning: Compose `SnapshotStateList` lock verification (monitored).
