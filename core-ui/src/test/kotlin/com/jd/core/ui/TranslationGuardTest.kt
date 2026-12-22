@@ -19,6 +19,11 @@ class TranslationGuardTest {
     /** Modules whose every English string has its Hebrew one. */
     private val translated = listOf("app-monitor")
 
+    /** The translated chunks of a module not yet complete: every string whose name starts so has its Hebrew one. */
+    private val translatedPrefixes = mapOf(
+        "core-ui" to listOf("alerts_", "slider_", "sound_", "events_", "info_", "satellites_", "graphs_", "text_")
+    )
+
     private val placeholder = Regex("%(\\d+\\$)?[-#+ 0,(]*\\d*(\\.\\d+)?[a-zA-Z%]")
 
     private fun strings(module: String, folder: String): Map<String, String>? {
@@ -63,6 +68,18 @@ class TranslationGuardTest {
         val missing = translated.flatMap { module ->
             val hebrew = requireNotNull(strings(module, "values-iw")) { "No Hebrew strings in $module" }
             requireNotNull(strings(module, "values")).keys.filter { it !in hebrew }.map { "$module: $it" }
+        }
+
+        assertEquals(emptyList<String>(), missing)
+    }
+
+    @Test
+    fun aTranslatedChunkHasEveryStringInHebrew() {
+        val missing = translatedPrefixes.flatMap { (module, prefixes) ->
+            val hebrew = requireNotNull(strings(module, "values-iw")) { "No Hebrew strings in $module" }
+            requireNotNull(strings(module, "values")).keys
+                .filter { name -> prefixes.any(name::startsWith) && name !in hebrew }
+                .map { "$module: $it" }
         }
 
         assertEquals(emptyList<String>(), missing)

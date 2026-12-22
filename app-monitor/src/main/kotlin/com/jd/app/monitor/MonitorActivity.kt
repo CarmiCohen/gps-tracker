@@ -1233,18 +1233,29 @@ fun MonitorScreen(
                             onPickArchiveFolder()
                         }
                     }
-                    // The app's language is Android's per-app language, set on its own settings page (ISSUE-NOV25.22-O152).
+                    // The app's language is Android's per-app language, chosen in the Monitor's own dialog (ISSUE-DEC21.6-O259).
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                         val context = LocalContext.current
+                        val language = appLanguage(context)
+                        var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
                         SetupIdentityGroup {
                             SetupIdentityRow(
-                                stringResource(R.string.setup_language, appLanguageName(context) ?: stringResource(R.string.setup_language_phone)),
-                                stringResource(R.string.setup_change)
+                                stringResource(R.string.setup_language, language.locale?.let(::languageName) ?: stringResource(R.string.setup_language_phone)),
+                                stringResource(R.string.setup_change),
+                                modifier = Modifier.testTag(LANGUAGE_ROW_TAG)
                             ) {
-                                context.startActivity(
-                                    Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))
-                                )
+                                showLanguageDialog = true
                             }
+                        }
+                        if (showLanguageDialog) {
+                            LanguageDialog(
+                                current = language,
+                                onChoose = {
+                                    showLanguageDialog = false
+                                    if (it != language) setAppLanguage(context, it)
+                                },
+                                onDismiss = { showLanguageDialog = false }
+                            )
                         }
                     }
                     Text(stringResource(R.string.setup_app_version, getAppVersionName(LocalContext.current)))
@@ -1327,11 +1338,12 @@ private fun SetupIdentityGroup(content: @Composable ColumnScope.() -> Unit) {
 private fun SetupIdentityRow(
     text: String,
     action: String,
+    modifier: Modifier = Modifier,
     actionColor: Color? = null,
     onAction: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {

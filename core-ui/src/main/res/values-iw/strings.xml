@@ -1,6 +1,87 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The shared screens' texts in Hebrew (ISSUE-NOV25.22-O152); the names and placeholders match values/strings.xml. -->
 <resources>
+    <!-- Alerts & Sensors setup -->
+    <string name="alerts_title">הגדרות התראות וחיישנים</string>
+    <string name="alerts_bulk_controls">פעולות לכולם</string>
+    <string name="alerts_all_on">הפעל הכול</string>
+    <string name="alerts_reset_all">אפס הכול</string>
+    <string name="alerts_master_controls">בקרות ראשיות</string>
+    <string name="alerts_siren">סירנה</string>
+    <string name="alerts_red_alert_screen">מסך התראה אדום</string>
+    <string name="alerts_master_note">סירנה: הסירנה נשמעת באזעקות. מסך התראה אדום: אזעקות קופצות על כל המסך; אחרת רק ההתראה מציגה אותן. מתג למטה שכבוי משבית את האזעקה שלו: בלי סירנה, בלי התראה אדומה, רק שורה באירועים.</string>
+    <string name="alerts_heading_link">אזעקות תקשורת וקישור</string>
+    <string name="alerts_local_internet">אין אינטרנט מקומי</string>
+    <string name="alerts_relay_connection">שרת הממסר מנותק</string>
+    <string name="alerts_peer_connection">החיבור לעמית מנותק</string>
+    <string name="alerts_signal_loss">אובדן אות GNSS</string>
+    <string name="alerts_jammer">זיהוי שיבוש / קפיצת GPS</string>
+    <string name="alerts_heading_location">אזעקות מיקום וגדר</string>
+    <string name="alerts_geofence">פריצת גדר</string>
+    <string name="alerts_gps_stall">עצירת נתוני GPS</string>
+    <string name="alerts_time_gap">פער זמן ארוך בנתונים</string>
+    <string name="alerts_heading_power">אזעקות חשמל ותקינות המכשיר</string>
+    <string name="alerts_power">החשמל נותק</string>
+    <string name="alerts_low_battery">סוללה חלשה (&lt;20%)</string>
+    <string name="alerts_battery_health">התרוקנות סוללה מהירה</string>
+    <string name="alerts_high_temperature">טמפרטורת מכשיר גבוהה (&gt;46°C)</string>
+    <string name="alerts_heading_integrity">אזעקות תקינות המערכת</string>
+    <string name="alerts_storage_low">מעט מקום אחסון</string>
+    <string name="alerts_heading_traffic">מונה תעבורת הממסר</string>
+    <string name="alerts_traffic_note">נשלח לחיישן, שסופר את החודש: אירוע אזהרה ואירוע אזעקה כשתעבורת הממסר מגיעה לחלקים האלה מהמכסה החודשית של שירות האירוח.</string>
+    <string name="alerts_traffic_limit">מכסה חודשית (MB)</string>
+    <string name="alerts_traffic_reset_day">החודש מתחיל ביום</string>
+    <string name="alerts_traffic_warning">אזהרה ב־(%)</string>
+    <string name="alerts_traffic_alarm">אזעקה ב־(%)</string>
+    <string name="alerts_heading_tamper_suspicion">חשד לחבלה</string>
+    <string name="alerts_tamper_suspected">חשד לחבלה (ראיות משולבות)</string>
+    <string name="alerts_tamper_threshold">סף ניקוד חבלה</string>
+    <string name="alerts_tamper_note">בתוך 3 דק׳ כל סוג חיישן מקבל נקודה אחת, התראות חוזרות נקודה אחת, ניתוק החיישן מיד אחריהן 2. סירנה אחת לכל אירוע, ושוב רק כשהוא גדל.</string>
+    <string name="alerts_heading_sensors">חיישני התנועה של החיישן</string>
+    <string name="alerts_sensors_note">נשלח לחיישן: כל החיישנים פועלים תמיד; חיישן שכבוי לא מעורר כאן אזעקה (רק שורה באירועים) אבל נספר לחשד לחבלה. המחוונים קובעים את הספים.</string>
+    <string name="alerts_sit">חיישן ישיבה / מושב תפוס</string>
+    <string name="alerts_vibration">חיישן חבלה / רטט</string>
+    <string name="alerts_vibration_threshold">סף רטט</string>
+    <string name="alerts_tilt">חיישן זווית הטיה</string>
+    <string name="alerts_tilt_threshold">סף הטיה</string>
+    <string name="alerts_use_microphone">שימוש במיקרופון (זיהוי רעש)</string>
+    <string name="alerts_noise">חיישן רעש / מיקרופון</string>
+    <string name="alerts_noise_threshold">סף רעש</string>
+    <string name="alerts_light">חיישן אור סביבה</string>
+    <string name="alerts_light_threshold">סף אור</string>
+    <string name="alerts_lift">חיישן הרמה / שינוי גובה</string>
+    <string name="slider_alert_above">%1$s: התראה מעל %2$s</string>
+    <string name="slider_less_sensitive">פחות רגיש</string>
+    <string name="slider_more_sensitive">יותר רגיש</string>
+
+    <!-- Siren & audio setup -->
+    <string name="sound_title">הגדרות סירנה ושמע</string>
+    <string name="sound_test_output">בדיקת השמע</string>
+    <string name="sound_test">בדוק את הסירנה</string>
+    <string name="sound_stop_test">עצור את בדיקת הסירנה</string>
+    <string name="sound_heading_type">צליל הסירנה</string>
+    <string name="sound_type_siren">סירנה</string>
+    <string name="sound_type_chimes">פעמונים</string>
+    <string name="sound_type_pulse">פעימות</string>
+    <string name="sound_heading_behaviors">התנהגות השמע והסירנה</string>
+    <string name="sound_vibration">רטט המכשיר</string>
+    <string name="sound_override_silence">עקיפת נא לא להפריע / מצב שקט</string>
+    <string name="sound_max_volume">אלץ עוצמת שמע מרבית</string>
+    <string name="sound_heading_volume_mode">אופן קביעת העוצמה</string>
+    <string name="sound_volume_system">מערכת</string>
+    <string name="sound_volume_custom">מותאם</string>
+    <string name="sound_heading_custom_volume">עוצמת סירנה מותאמת</string>
+    <string name="sound_volume_value">עוצמה: %1$d%% %2$s</string>
+    <string name="sound_max_overridden">(נעקף בעוצמה המרבית)</string>
+    <string name="sound_system_volume_note">בשימוש עוצמת ערוץ השעון המעורר של המערכת.</string>
+    <string name="sound_state_alarms">אזעקות מצב</string>
+    <string name="sound_state_alarms_members">חיבור, חשמל, סוללה, טמפרטורה, GPS</string>
+    <string name="sound_event_alarms">אזעקות אירוע</string>
+    <string name="sound_event_alarms_members">ישיבה, תנועה, רעש, אור, קפיצת GPS, גדר</string>
+    <string name="sound_style_sound">צליל</string>
+    <string name="sound_style_vibration">רטט</string>
+    <string name="sound_style_share">חלק מעוצמת הסירנה: %1$d%%</string>
+
     <!-- Events -->
     <string name="events_title">אירועים</string>
     <plurals name="events_count">

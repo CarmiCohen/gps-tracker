@@ -20,7 +20,7 @@ import com.jd.core.shared.TrafficPlan
 import com.jd.core.shared.activePlacement
 import com.jd.core.shared.lightLimitLabel
 import com.jd.core.shared.noiseLimitLabel
-import com.jd.core.shared.tamperLimitLabel
+import com.jd.core.shared.tamperLimitText
 import com.jd.core.shared.tiltLimitLabel
 import com.jd.core.shared.vibrationLimitLabel
 
@@ -56,6 +56,7 @@ fun AlertManagementOverlay(
         )
         return
     }
+    val texts = rememberTexts()
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = Slate900
@@ -188,7 +189,7 @@ fun AlertManagementOverlay(
                 SensitivitySlider(
                     label = stringResource(R.string.alerts_tamper_threshold),
                     value = draftAlertSettings.tamperSensitivity,
-                    limitLabel = ::tamperLimitLabel,
+                    limitLabel = { tamperLimitText(it).display(texts) },
                     onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(tamperSensitivity = it)) }
                 )
             }
