@@ -128,9 +128,19 @@ data class GraphScreenState(
     /** The Sensor's distance from the home points, after [sitting] (ISSUE-NOV30.1-O180). */
     val homeDistance: GraphPanel? = null,
     /** The Sensor's service stops, shaded in [sitting] and [homeDistance]. */
-    val sensorStoppedSpans: List<GraphSpan> = emptyList()
+    val sensorStoppedSpans: List<GraphSpan> = emptyList(),
+    /**
+     * The period [startMs]..[endMs] was built for. The time axis takes its tick step from here, never from the period
+     * just chosen on screen: that one changes a frame or more before this state is rebuilt, and its step over the old
+     * span made tens of thousands of tick labels (ISSUE-DEC22.10-O268: 7 d to 1 min, 60 480 a graph, an ANR).
+     */
+    val period: ViewPeriod = ViewPeriod.DAY
 ) {
     val note: String? get() = noteText?.message()
+
+    /** The time axis ticks of this state's own period and span; [offsetMs] gives the phone's UTC offset at a time. */
+    fun ticks(offsetMs: (Long) -> Int = { java.util.TimeZone.getDefault().getOffset(it) }): List<GraphTick> =
+        graphTicks(period, startMs, endMs, offsetMs)
 
     /** Where [focusMs] falls in the period, as a share of its width; null without one or outside the period. */
     val focusFraction: Float?
@@ -603,7 +613,8 @@ fun sensorGraphScreen(
         sensorStoppedSpans = spans,
         noteText = if (samples.isEmpty()) UserText(UserTextKey.GRAPHS_NOTE_NO_SAMPLES) else null,
         focusMs = focusMs,
-        serviceStops = stops
+        serviceStops = stops,
+        period = period
     )
 }
 
@@ -655,7 +666,8 @@ fun monitorGraphScreen(
         // made the line too long for a phone.
         connectionStrip = if (period.isShort) null else strip,
         monitorOffSpans = monitorOffSpans(monitorOff, startMs, endMs),
-        monitorOffMs = monitorOffMs
+        monitorOffMs = monitorOffMs,
+        period = period
     )
 }
 

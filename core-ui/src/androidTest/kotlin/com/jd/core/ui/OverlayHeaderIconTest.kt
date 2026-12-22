@@ -39,7 +39,7 @@ class OverlayHeaderIconTest {
     fun graphsShowItsMenuIcon() {
         composeRule.setContent {
             RevolutionTheme {
-                GraphsOverlay(title = "GRAPHS", state = GraphScreenState(startMs = 0L, endMs = 3_600_000L), period = ViewPeriod.HOUR, onPeriod = {}, onClose = {})
+                GraphsOverlay(title = "GRAPHS", state = GraphScreenState(startMs = 0L, endMs = 3_600_000L, period = ViewPeriod.HOUR), period = ViewPeriod.HOUR, onPeriod = {}, onClose = {})
             }
         }
         assertIconBeforeTitle("GRAPHS")

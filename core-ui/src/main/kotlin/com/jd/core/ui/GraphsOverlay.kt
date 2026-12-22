@@ -49,7 +49,6 @@ import com.jd.core.shared.SittingPanel
 import com.jd.core.shared.SeatGraphState
 import com.jd.core.shared.axisLabel
 import com.jd.core.shared.durationText
-import com.jd.core.shared.graphTicks
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -76,13 +75,16 @@ fun GraphsOverlay(
     onClose: () -> Unit,
     onNow: () -> Unit = {}
 ) {
+    // The axis and times follow the period the state was built for, not [period], the chip just tapped: the state
+    // arrives a frame or more later, and the new step over the old span made tens of thousands of ticks (ISSUE-DEC22.10-O268).
+    val shown = state.period
     // A period centred on an older event needs its date as well.
-    val withDate = period.durationMs >= DAY_MS || state.focusMs != null
+    val withDate = shown.durationMs >= DAY_MS || state.focusMs != null
     val timeFormat = remember(withDate) { SimpleDateFormat(if (withDate) "dd/MM HH:mm" else "HH:mm", Locale.getDefault()) }
     // Ticks and their labels on the time axis (ISSUE-NOV25.17-O143): clock times, days on 7 d.
-    val ticks = remember(period, state.startMs, state.endMs) { graphTicks(period, state.startMs, state.endMs) }
-    val tickFormat = remember(period) {
-        val pattern = when (period) {
+    val ticks = remember(shown, state.startMs, state.endMs) { state.ticks() }
+    val tickFormat = remember(shown) {
+        val pattern = when (shown) {
             ViewPeriod.WEEK -> "dd/MM"
             ViewPeriod.MINUTE -> "HH:mm:ss"
             else -> "HH:mm"

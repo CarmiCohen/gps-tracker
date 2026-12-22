@@ -111,6 +111,23 @@ class GraphsTest {
     }
 
     @Test
+    fun `every screen carries the period it was built for, so its axis has a handful of ticks`() {
+        // ISSUE-DEC22.10-O268: the axis follows the state's own period, never the chip just tapped.
+        val utc: (Long) -> Int = { 0 }
+        ViewPeriod.entries.forEach { period ->
+            listOf(null, nowMs - ViewPeriod.WEEK.durationMs).forEach { focus ->
+                val sensor = sensorGraphScreen(emptyList(), period, nowMs, focusMs = focus)
+                val monitor = monitorGraphScreen(emptyList(), emptyList(), period, nowMs, focusMs = focus)
+                listOf(sensor, monitor).forEach { screen ->
+                    assertEquals(period, screen.period)
+                    assertTrue("$period, focus $focus: ${screen.ticks(utc).size} ticks", screen.ticks(utc).size in 1..8)
+                }
+            }
+        }
+        assertTrue("The empty state before the first build has none", GraphScreenState().ticks(utc).isEmpty())
+    }
+
+    @Test
     fun `the Sensor's screen has the four agreed sections`() {
         val screen = sensorGraphScreen(listOf(sample(1, GraphField.VIBRATION_G to 0.1)), ViewPeriod.DAY, nowMs)
         assertEquals(listOf("MOTION", "GNSS", "CONNECTION", "PHONE HEALTH"), screen.sections.map { it.title })

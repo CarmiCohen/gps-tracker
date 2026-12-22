@@ -55,7 +55,9 @@ class GraphsDirectionTest {
             maxY = 7.5f,
             summaryText = plainText("0.4 g")
         )
-        val state = GraphScreenState(startMs = 0L, endMs = 3_600_000L, sections = listOf(GraphSection(plainText("תנועה"), listOf(panel))))
+        val state = GraphScreenState(
+            startMs = 0L, endMs = 3_600_000L, sections = listOf(GraphSection(plainText("תנועה"), listOf(panel))), period = ViewPeriod.HOUR
+        )
         // Hebrew whatever the phone's language, so the title is Hebrew (רטט).
         val base = InstrumentationRegistry.getInstrumentation().targetContext
         val config = Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag("iw")) }
