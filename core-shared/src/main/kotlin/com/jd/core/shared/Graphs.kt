@@ -446,14 +446,25 @@ fun sensorGraphSections(): List<GraphSectionSpec> = sensorOnlySections { UserTex
     GraphSectionSpec(UserText(UserTextKey.GRAPHS_PHONE_HEALTH), listOf(batterySpec, temperatureSpec))
 )
 
+/** [spec] with its main lines in [tone], the colour of the one phone it shows on a Monitor (ISSUE-DEC22.7-O266). */
+private fun ofPhone(spec: GraphPanelSpec, tone: GraphTone): GraphPanelSpec =
+    spec.copy(lines = spec.lines.map { if (it.tone == GraphTone.MAIN) it.copy(tone = tone) else it })
+
+private fun ofSensor(section: GraphSectionSpec): GraphSectionSpec = section.copy(panels = section.panels.map { ofPhone(it, GraphTone.SENSOR) })
+
 /**
  * A Monitor's graphs: the Sensor's motion and GNSS, titled with the Sensor, then the connection and phone health of
- * both phones, the graphs measuring the same on both combined (ISSUE-DEC22.7-O266).
+ * both phones, the graphs measuring the same on both combined; each graph's main line in its phone's colour (ISSUE-DEC22.7-O266).
  */
-fun monitorGraphSections(): List<GraphSectionSpec> = sensorOnlySections { userText(UserTextKey.GRAPHS_SENSOR_SECTION, it) } + listOf(
+fun monitorGraphSections(): List<GraphSectionSpec> = sensorOnlySections { userText(UserTextKey.GRAPHS_SENSOR_SECTION, it) }.map(::ofSensor) + listOf(
     GraphSectionSpec(
         UserText(UserTextKey.GRAPHS_CONNECTION),
-        listOf(bothPhones(relayLinkUpSpec), bothPhones(latencySpec), rowsOfflineSpec, sensorRowsSpec)
+        listOf(
+            bothPhones(relayLinkUpSpec),
+            bothPhones(latencySpec),
+            ofPhone(rowsOfflineSpec, GraphTone.SENSOR),
+            ofPhone(sensorRowsSpec, GraphTone.MONITOR)
+        )
     ),
     GraphSectionSpec(UserText(UserTextKey.GRAPHS_PHONE_HEALTH), listOf(bothPhones(batterySpec), bothPhones(temperatureSpec)))
 )

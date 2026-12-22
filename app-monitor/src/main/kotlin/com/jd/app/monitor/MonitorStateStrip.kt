@@ -31,7 +31,7 @@ import com.jd.core.ui.CappedFontScale
 import com.jd.core.ui.Texts
 
 /** How a chip of the map's state strip is drawn (ISSUE-DEC1.2-O185). */
-enum class ChipStyle { ALARM, NEW_EVENT, SITTING, MOVING, RECENT, MORE }
+enum class ChipStyle { ALARM, NEW_EVENT, CHASE, SITTING, MOVING, RECENT, MORE }
 
 data class StateChip(val label: String, val style: ChipStyle)
 
@@ -76,13 +76,22 @@ val AlarmType.chipLabel: Int
 
 /**
  * The map's state chips, most important first (ISSUE-DEC1.2-O185): the state alarms holding, in priority order; the
- * event alarms not yet acknowledged; `SITTING 12m` while an acknowledged sit holds; `MOVING` while the Sensor is heard
+ * event alarms not yet acknowledged; `CHASE` while the Sensor runs only its location ([isChaseMode], ISSUE-DEC22.7-O264);
+ * `SITTING 12m` while an acknowledged sit holds; `MOVING` while the Sensor is heard
  * moving; then the event alarms of the last [RECENT_EVENT_MS], newest first, read from the Events log because an
  * acknowledged event leaves the alarm book. At most [STATE_STRIP_MAX_CHIPS], then `+N`. With both signals just fallen,
  * offline and GPS loss show one `JAMMED?` (ISSUE-DEC1.2-O184), none beside a pending jamming alarm's own. A recent
  * event alarm raised before [seenAtMs], the strip's last tap that opened Events, is seen and hidden (ISSUE-DEC19.0-O255).
  */
-fun stateChips(book: AlarmBook, events: List<EventEntry>, isMoving: Boolean, nowMs: Long, texts: Texts, seenAtMs: Long = 0L): List<StateChip> {
+fun stateChips(
+    book: AlarmBook,
+    events: List<EventEntry>,
+    isMoving: Boolean,
+    nowMs: Long,
+    texts: Texts,
+    seenAtMs: Long = 0L,
+    isChaseMode: Boolean = false
+): List<StateChip> {
     val newEvents = book.alarms.filter { it.type.isEvent && !it.isAcknowledged }.sortedBy { it.type.ordinal }
     val sit = book.alarms.firstOrNull { it.type == AlarmType.SIT_ALERT && it.isActive && it.isAcknowledged }
     val shownTypes = newEvents.map { it.type }.toSet() + listOfNotNull(sit?.type)
@@ -93,6 +102,7 @@ fun stateChips(book: AlarmBook, events: List<EventEntry>, isMoving: Boolean, now
         stateLabels.distinct().filter { !(alreadyJammed && it == AlarmType.JAMMING_SUSPECTED.chipLabel) }
             .forEach { add(StateChip(texts.get(it), ChipStyle.ALARM)) }
         newEvents.forEach { add(StateChip(texts.get(it.type.chipLabel), ChipStyle.NEW_EVENT)) }
+        if (isChaseMode) add(StateChip(texts.get(R.string.chip_chase), ChipStyle.CHASE))
         sit?.let { add(StateChip(texts.get(R.string.chip_sitting, (nowMs - it.raisedAtMs).coerceAtLeast(0) / 60_000), ChipStyle.SITTING)) }
         if (isMoving) add(StateChip(texts.get(R.string.chip_moving), ChipStyle.MOVING))
         recentEventAlarms(events, nowMs, seenAtMs).filter { it !in shownTypes }
@@ -160,6 +170,7 @@ fun StateStrip(chips: List<StateChip>, onTap: () -> Unit, modifier: Modifier = M
 private val ChipStyle.background: Color
     get() = when (this) {
         ChipStyle.ALARM, ChipStyle.NEW_EVENT -> com.jd.core.ui.StatusRed
+        ChipStyle.CHASE -> com.jd.core.ui.BrandGold
         ChipStyle.SITTING -> com.jd.core.ui.StatusOrange
         ChipStyle.MOVING -> com.jd.core.ui.SensorGreen
         ChipStyle.RECENT -> Color.DarkGray
@@ -169,6 +180,6 @@ private val ChipStyle.background: Color
 private val ChipStyle.textColor: Color
     get() = when (this) {
         ChipStyle.RECENT -> Color.LightGray
-        ChipStyle.SITTING -> Color.Black
+        ChipStyle.SITTING, ChipStyle.CHASE -> Color.Black
         else -> Color.White
     }

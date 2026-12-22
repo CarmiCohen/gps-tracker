@@ -113,7 +113,7 @@ internal fun sensorSetupReport(
             MicrophoneState.NEEDS_APP_OPEN -> SensorFault.MICROPHONE_NEEDS_TAP
             MicrophoneState.SILENCED -> SensorFault.MICROPHONE_SILENCED
             MicrophoneState.UNAVAILABLE -> SensorFault.MICROPHONE_UNAVAILABLE
-            MicrophoneState.OFF, MicrophoneState.NO_PERMISSION, MicrophoneState.LISTENING, MicrophoneState.TURNED_OFF -> null
+            MicrophoneState.OFF, MicrophoneState.NO_PERMISSION, MicrophoneState.LISTENING, MicrophoneState.TURNED_OFF, MicrophoneState.CHASE_PAUSED -> null
         },
         SensorFault.NO_LIGHT_SENSOR.takeUnless { hasLightSensor },
         SensorFault.CAMERA_NEEDS_TAP.takeIf { refused.camera }

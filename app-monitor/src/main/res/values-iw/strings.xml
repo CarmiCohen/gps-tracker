@@ -66,6 +66,7 @@
     <string name="chip_mic_off">מיקרופון כבוי</string>
     <string name="chip_sitting">יושב %1$d דק׳</string>
     <string name="chip_moving">בתנועה</string>
+    <string name="chip_chase">מרדף</string>
     <string name="map_waiting">ממתין לנתונים...</string>
     <string name="map_toggle_controls">הצג או הסתר את פקדי המפה</string>
     <string name="map_in">הגדלה</string>

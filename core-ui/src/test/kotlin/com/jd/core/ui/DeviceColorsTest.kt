@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.dp
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.GraphTone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -83,7 +84,10 @@ class DeviceColorsTest {
         // The tones that share a graph: one phone's lines, or both phones' (ISSUE-DEC22.7-O266), each with a limit.
         val groups = listOf(
             listOf(GraphTone.MAIN, GraphTone.SECOND, GraphTone.LIMIT),
-            listOf(GraphTone.SENSOR, GraphTone.MONITOR, GraphTone.LIMIT)
+            listOf(GraphTone.SENSOR, GraphTone.MONITOR, GraphTone.LIMIT),
+            // A Monitor's one-phone graphs: the main line in its phone's colour, the second and limit lines unchanged.
+            listOf(GraphTone.SENSOR, GraphTone.SECOND, GraphTone.LIMIT),
+            listOf(GraphTone.MONITOR, GraphTone.SECOND, GraphTone.LIMIT)
         )
         assertEquals(GraphTone.entries.toSet(), groups.flatten().toSet())
         groups.forEach { group ->
@@ -97,8 +101,18 @@ class DeviceColorsTest {
     @Test
     fun bothPhonesLinesShowWhereTheyOverlap() {
         // ISSUE-DEC22.7-O266: at the same value (both links up) the Monitor's line on top must leave the Sensor's visible.
-        assertTrue(graphLineWidth(GraphTone.SENSOR) - graphLineWidth(GraphTone.MONITOR) >= 4.dp)
-        assertTrue("one phone's graphs keep their thin lines", graphLineWidth(GraphTone.MAIN) < graphLineWidth(GraphTone.MONITOR))
+        assertTrue(graphLineWidth(GraphTone.SENSOR, true) - graphLineWidth(GraphTone.MONITOR, true) >= 4.dp)
+        assertTrue("one phone's graphs keep their thin lines", graphLineWidth(GraphTone.MAIN, false) < graphLineWidth(GraphTone.MONITOR, true))
+    }
+
+    @Test
+    fun aOnePhoneGraphInItsPhonesColourKeepsThinLines() {
+        // ISSUE-DEC22.7-O266: the Sensor's green in its Motion or GNSS graph is not the wide line of a graph of both.
+        assertEquals(graphLineWidth(GraphTone.MAIN, false), graphLineWidth(GraphTone.SENSOR, false))
+        assertEquals(graphLineWidth(GraphTone.MAIN, false), graphLineWidth(GraphTone.MONITOR, false))
+        assertTrue(isBothPhones(listOf(GraphTone.SENSOR, GraphTone.MONITOR)))
+        assertFalse(isBothPhones(listOf(GraphTone.SENSOR, GraphTone.SECOND, GraphTone.LIMIT)))
+        assertFalse(isBothPhones(listOf(GraphTone.MONITOR, GraphTone.SECOND, GraphTone.LIMIT)))
     }
 
     @Test

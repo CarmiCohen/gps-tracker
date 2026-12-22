@@ -551,9 +551,10 @@ private fun DrawScope.drawPanel(panel: GraphPanel) {
     }
     val range = panel.maxY - panel.minY
     // Lines kept inside the graph by half the widest stroke, so a value at the top or bottom shows its full width.
-    val inset = (panel.lines.maxOfOrNull { graphLineWidth(it.tone).toPx() } ?: 0f) / 2f
+    val isBoth = isBothPhones(panel.lines.map { it.tone })
+    val inset = (panel.lines.maxOfOrNull { graphLineWidth(it.tone, isBoth).toPx() } ?: 0f) / 2f
     fun y(value: Float) = size.height - inset - (value - panel.minY) / range * (size.height - 2 * inset)
-    panel.lines.forEach { line -> drawGraphLine(line, step, ::y) }
+    panel.lines.forEach { line -> drawGraphLine(line, graphLineWidth(line.tone, isBoth).toPx(), step, ::y) }
 }
 
 /** Times shaded in [color] (a Sensor service stop, the Monitor off); at least a pixel wide, so a short one in a week shows. */
@@ -596,7 +597,7 @@ private fun DrawScope.drawFocus(fraction: Float) {
     )
 }
 
-private fun DrawScope.drawGraphLine(line: GraphLine, step: Float, y: (Float) -> Float) {
+private fun DrawScope.drawGraphLine(line: GraphLine, width: Float, step: Float, y: (Float) -> Float) {
     val color = toneColor(line.tone)
     val path = Path()
     var isDrawing = false
@@ -615,7 +616,7 @@ private fun DrawScope.drawGraphLine(line: GraphLine, step: Float, y: (Float) -> 
         path,
         color,
         style = Stroke(
-            width = graphLineWidth(line.tone).toPx(),
+            width = width,
             pathEffect = if (line.tone == GraphTone.LIMIT) PathEffect.dashPathEffect(floatArrayOf(8f, 6f)) else null
         )
     )
@@ -631,13 +632,18 @@ internal fun toneColor(tone: GraphTone): Color = when (tone) {
 
 /**
  * The Sensor's line in a graph of both phones is wider, drawn first: where both phones have the same value (both links
- * up all the time) its green shows on both sides of the Monitor's purple (ISSUE-DEC22.7-O266).
+ * up all the time) its green shows on both sides of the Monitor's purple (ISSUE-DEC22.7-O266). A graph of one phone,
+ * its main line in that phone's colour, keeps thin lines.
  */
-internal fun graphLineWidth(tone: GraphTone): androidx.compose.ui.unit.Dp = when (tone) {
-    GraphTone.SENSOR -> 7.dp
-    GraphTone.MONITOR -> 3.dp
+internal fun graphLineWidth(tone: GraphTone, isBothPhones: Boolean): androidx.compose.ui.unit.Dp = when {
+    !isBothPhones -> 1.5.dp
+    tone == GraphTone.SENSOR -> 7.dp
+    tone == GraphTone.MONITOR -> 3.dp
     else -> 1.5.dp
 }
+
+/** A graph holding a line of each phone (ISSUE-DEC22.7-O266). */
+internal fun isBothPhones(tones: List<GraphTone>): Boolean = GraphTone.SENSOR in tones && GraphTone.MONITOR in tones
 
 /** A band in its phone's colour in a graph of both phones (ISSUE-DEC22.7-O266), otherwise the charging green. */
 internal fun bandColor(tone: GraphTone): Color = when (tone) {

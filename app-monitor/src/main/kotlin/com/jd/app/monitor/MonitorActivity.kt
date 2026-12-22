@@ -1013,8 +1013,11 @@ fun MonitorScreen(
             // The last strip tap that opened Events: the recent chips before it are seen (ISSUE-DEC19.0-O255).
             var stripSeenAtMs by rememberSaveable { mutableStateOf(0L) }
             val texts = com.jd.core.ui.rememberTexts()
-            val chips = remember(alarmBook, events, remoteHudState.trackerState, remoteHudState.isPeerActive, stripNowMs, stripSeenAtMs, texts) {
-                stateChips(alarmBook, events, remoteHudState.isPeerActive && remoteHudState.trackerState == "MOVING", stripNowMs, texts, stripSeenAtMs)
+            val chips = remember(alarmBook, events, remoteHudState.trackerState, remoteHudState.isPeerActive, remoteHudState.isChaseMode, stripNowMs, stripSeenAtMs, texts) {
+                stateChips(
+                    alarmBook, events, remoteHudState.isPeerActive && remoteHudState.trackerState == "MOVING", stripNowMs, texts, stripSeenAtMs,
+                    isChaseMode = remoteHudState.isChaseMode
+                )
             }
             Box(
                 modifier = Modifier

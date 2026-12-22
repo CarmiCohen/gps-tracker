@@ -415,6 +415,10 @@
     <string name="text_gps_fix_again">קיבוע ה-GPS שוב עדכני</string>
     <string name="text_home_again">שוב בבית: %1$s מ׳ מנקודת הבית הקרובה</string>
     <string name="text_breach_ended_no_home">פריצת הגדר הסתיימה: לא הוגדר אזור בית</string>
+    <string name="text_chase_mode_on">מצב מרדף פעיל: סוללה %1$s %%, רק המיקום פועל, מיקום כל %2$s שנ׳</string>
+    <string name="text_chase_mode_step">מצב מרדף: סוללה %1$s %%, מיקום כל %2$s שנ׳</string>
+    <string name="text_chase_mode_off_home">מצב מרדף הסתיים: שוב בבית, כל הגילוי פועל</string>
+    <string name="text_chase_mode_off_power">מצב מרדף הסתיים: מחובר לחשמל, כל הגילוי פועל</string>
 
     <!-- The Sensor's alarms; a detail is the detector's own measurement line. -->
     <string name="text_geofence_breach">פריצת גדר: %1$s מ׳ מנקודת הבית הקרובה (רדיוס %2$s מ׳, דיוק %3$s מ׳)</string>
@@ -567,6 +571,7 @@
     <string name="text_microphone_silenced">מושתק על ידי המערכת</string>
     <string name="text_microphone_unavailable">לא זמין</string>
     <string name="text_microphone_turned_off">כבוי (לא בשימוש המוניטור)</string>
+    <string name="text_info_chase_paused">מושהה (מצב מרדף)</string>
 
     <!-- Seat placements and the after-drive question -->
     <string name="placement_title">מיקום במושב</string>

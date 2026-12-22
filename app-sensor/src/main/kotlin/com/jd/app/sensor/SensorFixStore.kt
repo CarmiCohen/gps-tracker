@@ -3,6 +3,7 @@ package com.jd.app.sensor
 import android.location.Location
 import android.os.SystemClock
 import com.jd.core.shared.MovementTracker
+import com.jd.core.ui.FIX_CURRENT_MS
 import com.jd.core.ui.FixReading
 import com.jd.core.ui.isFixFresh
 import com.jd.core.ui.toFixReading
@@ -35,10 +36,11 @@ class SensorFixStore @Inject constructor() {
 
     /**
      * [location] while it is still the current position by the one freshness rule (`isFixFresh`, SIMP-NOV7.21-S1),
-     * null once it is older: the telemetry then sends `NO_FIX`, and the HUD drops its speed at the same age.
+     * null once it is older: the telemetry then sends `NO_FIX`, and the HUD drops its speed at the same age. Chase mode's
+     * slower fixes stay current for longer ([currentMs], ISSUE-DEC22.7-O264).
      */
-    fun currentLocation(nowElapsedNanos: Long = SystemClock.elapsedRealtimeNanos()): Location? =
-        location?.takeIf { isFixFresh(it.elapsedRealtimeNanos, nowElapsedNanos) }
+    fun currentLocation(nowElapsedNanos: Long = SystemClock.elapsedRealtimeNanos(), currentMs: Long = FIX_CURRENT_MS): Location? =
+        location?.takeIf { isFixFresh(it.elapsedRealtimeNanos, nowElapsedNanos, currentMs) }
 
     private val satelliteFix = MutableStateFlow<Long?>(null)
 

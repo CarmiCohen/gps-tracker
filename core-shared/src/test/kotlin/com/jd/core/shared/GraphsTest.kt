@@ -253,6 +253,28 @@ class GraphsTest {
     }
 
     @Test
+    fun `the Monitor's one-phone graphs draw their main line in that phone's colour, the others unchanged`() {
+        // ISSUE-DEC22.7-O266: purple means the Monitor, so the Sensor's own graphs are green, Sensor rows purple.
+        val screen = monitorGraphScreen(emptyList(), emptyList(), ViewPeriod.HOUR, nowMs)
+        val sensorOnly = screen.sections.dropLast(2).flatMap { it.panels }
+        assertTrue(sensorOnly.isNotEmpty())
+        sensorOnly.forEach { panel ->
+            assertEquals(panel.title, GraphTone.SENSOR, panel.lines.first().tone)
+            assertTrue(panel.title, panel.lines.drop(1).all { it.tone == GraphTone.SECOND || it.tone == GraphTone.LIMIT })
+        }
+        val satellites = sensorOnly.single { it.title == "Satellites" }
+        assertEquals(listOf(GraphTone.SENSOR, GraphTone.SECOND), satellites.lines.map { it.tone })
+        val connection = screen.sections.single { it.title == "CONNECTION" }.panels
+        assertEquals(listOf(GraphTone.SENSOR), connection.single { it.title == "Rows held offline" }.lines.map { it.tone })
+        assertEquals(
+            listOf(GraphTone.MONITOR, GraphTone.SECOND, GraphTone.LIMIT),
+            connection.single { it.title == "Sensor rows" }.lines.map { it.tone }
+        )
+        // The Sensor app's own graphs keep the main colour.
+        assertTrue(sensorGraphScreen(emptyList(), ViewPeriod.HOUR, nowMs).sections.all { section -> section.panels.all { it.lines.first().tone == GraphTone.MAIN } })
+    }
+
+    @Test
     fun `the graphs of an event are centred on its time, but never run past now`() {
         assertEquals(nowMs, graphPeriodEndMs(ViewPeriod.HOUR, nowMs, null))
         assertEquals(nowMs - 90 * minute, graphPeriodEndMs(ViewPeriod.HOUR, nowMs, nowMs - 120 * minute))

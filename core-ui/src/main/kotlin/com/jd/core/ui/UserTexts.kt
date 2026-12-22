@@ -325,6 +325,10 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.GPS_FIX_AGAIN -> R.string.text_gps_fix_again
     UserTextKey.HOME_AGAIN -> R.string.text_home_again
     UserTextKey.BREACH_ENDED_NO_HOME -> R.string.text_breach_ended_no_home
+    UserTextKey.CHASE_MODE_ON -> R.string.text_chase_mode_on
+    UserTextKey.CHASE_MODE_STEP -> R.string.text_chase_mode_step
+    UserTextKey.CHASE_MODE_OFF_HOME -> R.string.text_chase_mode_off_home
+    UserTextKey.CHASE_MODE_OFF_POWER -> R.string.text_chase_mode_off_power
     UserTextKey.GEOFENCE_BREACH -> R.string.text_geofence_breach
     UserTextKey.VIOLATION_DETECTED -> R.string.text_violation_detected
     UserTextKey.JAMMING_SUSPECTED -> R.string.text_jamming_suspected
@@ -455,6 +459,7 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.MICROPHONE_SILENCED -> R.string.text_microphone_silenced
     UserTextKey.MICROPHONE_UNAVAILABLE -> R.string.text_microphone_unavailable
     UserTextKey.MICROPHONE_TURNED_OFF -> R.string.text_microphone_turned_off
+    UserTextKey.INFO_CHASE_PAUSED -> R.string.text_info_chase_paused
     UserTextKey.GRAPHS_MOTION -> R.string.text_graphs_motion
     UserTextKey.GRAPHS_GNSS -> R.string.text_graphs_gnss
     UserTextKey.GRAPHS_CONNECTION -> R.string.text_graphs_connection

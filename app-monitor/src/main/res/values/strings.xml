@@ -66,6 +66,7 @@
     <string name="chip_mic_off">MIC OFF</string>
     <string name="chip_sitting">SITTING %1$dm</string>
     <string name="chip_moving">MOVING</string>
+    <string name="chip_chase">CHASE</string>
     <string name="map_waiting">Waiting for Telemetry...</string>
     <string name="map_toggle_controls">Toggle Map Controls</string>
     <string name="map_in">Zoom in</string>

@@ -618,6 +618,7 @@ object LocationRowWire {
             if (update.heldBackAlerts > 0) put("held", update.heldBackAlerts) // ISSUE-NOV25.9-O140
             update.isHomeBreached?.let { put("breach", it) } // ISSUE-DEC2.11-O194
             update.pacedFromSeq?.let { put("pf", it) } // SIMP-NOV22.8-S2
+            if (update.isChaseMode) put("chase", true) // ISSUE-DEC22.7-O264
             // The jamming check's signals (ISSUE-DEC1.2-O184); left out while not known.
             update.gnssCn0DbHz?.let { put("gnssCn0", it.toDouble()) }
             update.cellDbm?.let { put("cellDbm", it) }
@@ -661,7 +662,8 @@ object LocationRowWire {
             // Absent before Dec7.0, from backfill, and while not known (ISSUE-DEC1.2-O184).
             gnssCn0DbHz = if (data.has("gnssCn0")) data.optDouble("gnssCn0").toFloat() else null,
             cellDbm = if (data.has("cellDbm")) data.optInt("cellDbm") else null,
-            isCellNoService = data.optBoolean("cellNone", false)
+            isCellNoService = data.optBoolean("cellNone", false),
+            isChaseMode = data.optBoolean("chase", false) // ISSUE-DEC22.7-O264
         )
     }
 

@@ -49,6 +49,16 @@ class StateChipsTest {
     }
 
     @Test
+    fun chaseModeShowsAfterTheAlarmsAndBeforeMoving() {
+        // ISSUE-DEC22.7-O264.
+        val book = AlarmBook(listOf(alarm(AlarmType.GEOFENCE_BREACH)))
+        val chips = stateChips(book, emptyList(), isMoving = true, nowMs = now, texts = texts, isChaseMode = true)
+        assertEquals(listOf(ChipStyle.ALARM, ChipStyle.CHASE, ChipStyle.MOVING), chips.map { it.style })
+        assertEquals("CHASE", chips[1].label)
+        assertEquals(listOf(ChipStyle.ALARM, ChipStyle.MOVING), stateChips(book, emptyList(), true, now, texts).map { it.style })
+    }
+
+    @Test
     fun anUnacknowledgedSitIsANewEventNotSitting() {
         val book = AlarmBook(listOf(alarm(AlarmType.SIT_ALERT, acknowledged = false)))
         assertEquals(listOf(StateChip("SIT", ChipStyle.NEW_EVENT)), stateChips(book, emptyList(), false, now, texts))

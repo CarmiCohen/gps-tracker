@@ -117,14 +117,16 @@ enum class MicrophoneState {
     /** The phone has no usable microphone, or it failed. */
     UNAVAILABLE,
     /** The Monitor does not use the microphone, so it stays closed (ISSUE-NOV25.9-O140). */
-    TURNED_OFF;
+    TURNED_OFF,
+    /** Closed to save the battery in chase mode (ISSUE-DEC22.7-O264). */
+    CHASE_PAUSED;
 
     /**
      * The running service cannot detect noise, which every telemetry row tells the Monitor (ISSUE-NOV8.103-O60).
      * [OFF] is not reported: the service is stopped, or is starting and has not opened the microphone yet. [TURNED_OFF]
      * is the Monitor user's own choice, not a fault to warn about (ISSUE-NOV10.8-O83).
      */
-    val isNoiseDetectionOff: Boolean get() = this != OFF && this != LISTENING && this != TURNED_OFF
+    val isNoiseDetectionOff: Boolean get() = this != OFF && this != LISTENING && this != TURNED_OFF && this != CHASE_PAUSED
 }
 
 /**
@@ -158,7 +160,9 @@ data class MotionState(
     val isRunning: Boolean = false,
     val isArmed: Boolean = false,
     val hasBarometer: Boolean = false,
-    val isVibrationArmed: Boolean = false
+    val isVibrationArmed: Boolean = false,
+    /** The motion sensors are closed to save the battery in chase mode (ISSUE-DEC22.7-O264). */
+    val isChasePaused: Boolean = false
 )
 
 /** The motion kinds inhibited on the Monitor (ISSUE-DEC6.1-O205), in the order of the line's title (ISSUE-NOV15.2-O97); they are still detected (ISSUE-NOV25.9-O140). */
@@ -176,6 +180,7 @@ fun switchedOffMotionKinds(behaviour: SensorBehaviour): List<UserTextKey> = list
 fun motionStatusText(state: MotionState, behaviour: SensorBehaviour = SensorBehaviour()): UserText {
     val restS = com.jd.core.shared.MOTION_ARM_AFTER_STILL_MS / 1000
     val text = when {
+        state.isChasePaused -> return UserText(UserTextKey.INFO_CHASE_PAUSED)
         !state.isRunning -> return UserText(UserTextKey.INFO_OFF)
         state.isArmed && state.isVibrationArmed -> UserText(if (state.hasBarometer) UserTextKey.MOTION_ARMED_BAROMETER else UserTextKey.MOTION_ARMED)
         state.isArmed -> userText(UserTextKey.MOTION_TILT_ARMED, restS)
@@ -196,6 +201,7 @@ fun microphoneStatusText(state: MicrophoneState): UserText = UserText(
         MicrophoneState.SILENCED -> UserTextKey.MICROPHONE_SILENCED
         MicrophoneState.UNAVAILABLE -> UserTextKey.MICROPHONE_UNAVAILABLE
         MicrophoneState.TURNED_OFF -> UserTextKey.MICROPHONE_TURNED_OFF
+        MicrophoneState.CHASE_PAUSED -> UserTextKey.INFO_CHASE_PAUSED
     }
 )
 

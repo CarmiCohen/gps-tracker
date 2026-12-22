@@ -167,7 +167,9 @@ data class TrackerReading(
     /** The jamming check's signals (ISSUE-DEC1.2-O184), live rows only; see [LocationUpdate]. */
     val gnssCn0DbHz: Float? = null,
     val cellDbm: Int? = null,
-    val isCellNoService: Boolean = false
+    val isCellNoService: Boolean = false,
+    /** The Sensor runs only its location to save its battery during a breach (ISSUE-DEC22.7-O264). */
+    val isChaseMode: Boolean = false
 ) {
     /** A charger is connected; without the plugged-in flag, charging is the best guess. */
     val hasPower: Boolean get() = isPluggedIn ?: isCharging
@@ -192,7 +194,8 @@ fun LocationUpdate.toTrackerReading(receivedAtMs: Long) =
         isHomeBreached = isHomeBreached,
         gnssCn0DbHz = gnssCn0DbHz,
         cellDbm = cellDbm,
-        isCellNoService = isCellNoService
+        isCellNoService = isCellNoService,
+        isChaseMode = isChaseMode
     )
 
 /** A sitting period's end as the Sensor measured it (ISSUE-NOV29.4-O173): how long the person sat, and when, Monitor time. */

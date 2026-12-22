@@ -403,6 +403,11 @@ enum class UserTextKey(val english: String) {
     GPS_FIX_AGAIN("GPS fix current again"),
     HOME_AGAIN("Home again: %1\$s m from the nearest home point"),
     BREACH_ENDED_NO_HOME("Geofence breach ended: no home area set"),
+    // Chase mode (ISSUE-DEC22.7-O264).
+    CHASE_MODE_ON("Chase mode on: battery %1\$s %%, only the location runs, a fix every %2\$s s"),
+    CHASE_MODE_STEP("Chase mode: battery %1\$s %%, a fix every %2\$s s"),
+    CHASE_MODE_OFF_HOME("Chase mode off: home again, all detection runs"),
+    CHASE_MODE_OFF_POWER("Chase mode off: on outside power, all detection runs"),
 
     // The Sensor's alarms; a %1$s detail is the detector's own measurement line.
     GEOFENCE_BREACH("Geofence breach: %1\$s m from the nearest home point (radius %2\$s m, accuracy %3\$s m)"),
@@ -547,6 +552,7 @@ enum class UserTextKey(val english: String) {
     MICROPHONE_SILENCED("Silenced by the system"),
     MICROPHONE_UNAVAILABLE("Not available"),
     MICROPHONE_TURNED_OFF("Off (not used by the Monitor)"),
+    INFO_CHASE_PAUSED("Paused (chase mode)"),
 
     // The Graphs screens: section and panel titles, line labels, summaries and notes; units stay symbols.
     GRAPHS_MOTION("MOTION"),

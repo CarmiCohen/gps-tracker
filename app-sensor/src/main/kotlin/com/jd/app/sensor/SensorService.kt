@@ -121,6 +121,10 @@ class SensorService : Service(), SensorEventListener {
     private var geofenceState = SentinelLogic.GeofenceState.UNKNOWN // Sensing loop only.
     @Volatile private var geofenceChanged = false
     private val homeBreach = HomeBreach() // Sensing loop only (ISSUE-DEC2.11-O194).
+    // Chase mode (ISSUE-DEC22.7-O264): only the location runs; its step is null while off. Changed by the sensing loop alone.
+    private val chaseMode = ChaseMode()
+    private val chaseRows = ChaseRowBatch()
+    @Volatile private var chaseStepMs: Long? = null
     // Noise, light, tilt, lift and vibration found on their own threads, and the loop's geofence and movement findings,
     // each sent by a sensing tick with the current position, one per tick (SIMP-NOV8.103-S1).
     private val pendingAlarms = PendingAlarms()
@@ -528,6 +532,10 @@ class SensorService : Service(), SensorEventListener {
     /** Listens while the microphone is used and the foreground service holds the microphone type. */
     private fun updateMicrophone(isNoiseOn: Boolean, canUseMicrophone: Boolean) {
         when {
+            chaseMode.isOn -> {
+                acousticMonitor.stop()
+                serviceStatus.setMicrophone(MicrophoneState.CHASE_PAUSED)
+            }
             !isNoiseOn -> {
                 acousticMonitor.stop()
                 serviceStatus.setMicrophone(MicrophoneState.TURNED_OFF)
@@ -652,7 +660,7 @@ class SensorService : Service(), SensorEventListener {
                 }
                 if (isFirstRead || behaviour.useMicrophone != previous.useMicrophone) withContext(Dispatchers.Main) { applyAccess() }
                 // Light needs no permission: it always runs, from the first read of the stored behaviour (ISSUE-NOV25.9-O140).
-                if (isFirstRead) {
+                if (isFirstRead && !chaseMode.isOn) {
                     lightMonitor.start()
                     if (!lightMonitor.hasSensor) SystemLogger.w("Light", "No light sensor: light detection cannot run")
                 }
@@ -954,11 +962,13 @@ class SensorService : Service(), SensorEventListener {
         )
     }
 
+    /** A fix every 5 s, or as fast as one a second; in chase mode one per [chaseStepMs] (ISSUE-DEC22.7-O264). A new request replaces the last. */
     private fun startLocationUpdates() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
 
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 5000L)
-            .setMinUpdateIntervalMillis(1000L)
+        val step = chaseStepMs
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, step ?: 5000L)
+            .setMinUpdateIntervalMillis(step ?: 1000L)
             .build()
 
         try {
@@ -989,7 +999,7 @@ class SensorService : Service(), SensorEventListener {
     private fun refreshSamplingRate(preempt: Boolean = true) {
         val speed = fixStore.location?.takeIf { it.hasSpeed() }?.speed ?: 0f
         val isAlarmed = SensingEngine.isInAlarmWindow(lastAlarmElapsedMs, SystemClock.elapsedRealtime())
-        val newInterval = SensingEngine.getOptimalIntervalMs(
+        val newInterval = chaseStepMs ?: SensingEngine.getOptimalIntervalMs(
             currentTemp = lastTempCelsius,
             batteryLevel = lastBatteryLevel,
             isMoving = fixStore.isMoving, // Debounced, not one fix's speed (ISSUE-NOV25.25-O162).
@@ -1047,7 +1057,10 @@ class SensorService : Service(), SensorEventListener {
 
     private fun publishMotion() {
         serviceStatus.setMotion(
-            MotionState(isRunning = true, isArmed = motionSentinel.isArmed, hasBarometer = hasBarometer, isVibrationArmed = motionSentinel.isVibrationArmed)
+            MotionState(
+                isRunning = true, isArmed = motionSentinel.isArmed, hasBarometer = hasBarometer,
+                isVibrationArmed = motionSentinel.isVibrationArmed, isChasePaused = chaseMode.isOn // A late event in chase mode.
+            )
         )
     }
 
@@ -1147,13 +1160,14 @@ class SensorService : Service(), SensorEventListener {
                     SystemLogger.i("Motion", "Sitting period end sent on row ${update.sequenceId}: seated ${update.sitForMs} ms, ended ${update.sitAgoMs} ms ago")
                 }
                 
-                // A fix older than FIX_CURRENT_MS is no longer the current position: send NO_FIX without one.
-                val currentFix = fixStore.currentLocation()
+                // A fix older than FIX_CURRENT_MS (chase mode: its step and a margin) is no longer the current position: send NO_FIX without one.
+                val fixCurrentMs = chaseStepMs?.let(ChaseMode::chaseFixCurrentMs) ?: FIX_CURRENT_MS
+                val currentFix = fixStore.currentLocation(currentMs = fixCurrentMs)
                 if (currentFix == null) update.status = NO_FIX_STATUS
                 if ((currentFix == null) != isReportingNoFix) {
                     isReportingNoFix = currentFix == null
                     if (isReportingNoFix) {
-                        eventLog.record(EventLevel.WARNING, userText(UserTextKey.NO_GPS_FIX, FIX_CURRENT_MS / 1000))
+                        eventLog.record(EventLevel.WARNING, userText(UserTextKey.NO_GPS_FIX, fixCurrentMs / 1000))
                     } else {
                         eventLog.record(EventLevel.INFO, UserText(UserTextKey.GPS_FIX_AGAIN))
                     }
@@ -1204,6 +1218,8 @@ class SensorService : Service(), SensorEventListener {
                 }
 
                 update.isHomeBreached = homeBreach.isBreached
+                if (applyChaseMode()) update.isCritical = true // The Monitor learns of the change at once.
+                update.isChaseMode = chaseMode.isOn
                 val movement = validation?.takeIf { it.status != SentinelLogic.SentinelStatus.VALID }?.let {
                     PendingAlarms.Alarm(it.status.name, userText(UserTextKey.VIOLATION_DETECTED, it.status, it.reason))
                 }
@@ -1228,7 +1244,9 @@ class SensorService : Service(), SensorEventListener {
                     SystemLogger.i("SensorService", "Rows: ${if (isWatched) "every row, a Monitor is on screen" else "one per 10 s, no Monitor on screen"} (Monitor in room: $isMonitorInRoom)")
                     wasWatched = isWatched
                 }
-                if (rowPacing.shouldSend(update, isRelayConnected, isMonitorInRoom, isWatched, nowElapsedMs)) {
+                if (chaseMode.isOn) {
+                    chaseRows.offer(update.snapshot(), nowElapsedMs, currentIntervalMs).forEach { signalingClient.sendTelemetry(it) }
+                } else if (rowPacing.shouldSend(update, isRelayConnected, isMonitorInRoom, isWatched, nowElapsedMs)) {
                     signalingClient.sendTelemetry(update)
                 }
                 refreshSamplingRate(preempt = false) // An alarm starts the window at once; its end is seen within a second.
@@ -1242,6 +1260,59 @@ class SensorService : Service(), SensorEventListener {
                 PoolRegistry.locationUpdatePool.release(update)
             }
         }
+    }
+
+    /**
+     * Enters or leaves chase mode and follows its battery steps (ISSUE-DEC22.7-O264); true when it started or ended, so
+     * the row goes at once. Entering closes every detector but the location's; leaving sends the rows still held and
+     * opens them again. Sensing loop only.
+     */
+    private suspend fun applyChaseMode(): Boolean {
+        val battery = lastBatteryLevel
+        val change = chaseMode.update(homeBreach.isBreached, battery, hasPower = lastIsCharging || lastIsPluggedIn)
+        val step = if (chaseMode.isOn) ChaseMode.chaseIntervalMs(battery) else null
+        if (change == null && step == chaseStepMs) return false
+        chaseStepMs = step
+        when (change) {
+            ChaseMode.Change.STARTED -> {
+                withContext(Dispatchers.Main) { pauseDetection(); startLocationUpdates() }
+                eventLog.record(EventLevel.INFO, userText(UserTextKey.CHASE_MODE_ON, battery ?: 0, step!! / 1000))
+            }
+            ChaseMode.Change.ENDED_HOME, ChaseMode.Change.ENDED_POWER -> {
+                chaseRows.drain().forEach { signalingClient.sendTelemetry(it) }
+                withContext(Dispatchers.Main) { resumeDetection(); startLocationUpdates() }
+                eventLog.record(
+                    EventLevel.INFO,
+                    UserText(if (change == ChaseMode.Change.ENDED_HOME) UserTextKey.CHASE_MODE_OFF_HOME else UserTextKey.CHASE_MODE_OFF_POWER)
+                )
+            }
+            null -> {
+                withContext(Dispatchers.Main) { startLocationUpdates() }
+                eventLog.record(EventLevel.INFO, userText(UserTextKey.CHASE_MODE_STEP, battery ?: 0, step!! / 1000))
+            }
+        }
+        SystemLogger.i("SensorService", "Chase mode: ${change ?: "step"}, battery ${battery ?: "unknown"}%, fix every ${step?.let { "${it / 1000} s" } ?: "5 s (normal)"}")
+        refreshSamplingRate(preempt = false)
+        return change != null
+    }
+
+    /** Chase mode: the motion sensors, light and microphone closed; location, GNSS status and cell signal stay. Main thread. */
+    private fun pauseDetection() {
+        sensorManager.unregisterListener(this)
+        ownVibrationWatch?.stop()
+        ownVibrationWatch = null
+        motionThread?.quitSafely()
+        motionThread = null
+        lightMonitor.stop()
+        updateMicrophone(sensorBehaviour.useMicrophone, hasMicrophoneType)
+        serviceStatus.setMotion(serviceStatus.motion.value.copy(isChasePaused = true))
+    }
+
+    /** The end of chase mode: every detector opens as at the service's start. Main thread. */
+    private fun resumeDetection() {
+        registerSensors()
+        lightMonitor.start()
+        applyAccess()
     }
 
     /**

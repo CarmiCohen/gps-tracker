@@ -583,7 +583,8 @@ class MonitorViewModel @Inject constructor(
             tempCelsius = latest?.tempCelsius,
             accuracyMeters = latest?.accuracy ?: 0f,
             telemetryAgeSec = ageSec,
-            sequenceId = latest?.sequenceId ?: 0L
+            sequenceId = latest?.sequenceId ?: 0L,
+            isChaseMode = isTrackerPresent && latest?.isChaseMode == true
         )
     }
         .atUiRate()

@@ -580,6 +580,10 @@
     <string name="text_gps_fix_again">GPS fix current again</string>
     <string name="text_home_again">Home again: %1$s m from the nearest home point</string>
     <string name="text_breach_ended_no_home">Geofence breach ended: no home area set</string>
+    <string name="text_chase_mode_on">Chase mode on: battery %1$s %%, only the location runs, a fix every %2$s s</string>
+    <string name="text_chase_mode_step">Chase mode: battery %1$s %%, a fix every %2$s s</string>
+    <string name="text_chase_mode_off_home">Chase mode off: home again, all detection runs</string>
+    <string name="text_chase_mode_off_power">Chase mode off: on outside power, all detection runs</string>
 
     <!-- The Sensor's alarms; a detail is the detector's own measurement line. -->
     <string name="text_geofence_breach">Geofence breach: %1$s m from the nearest home point (radius %2$s m, accuracy %3$s m)</string>
@@ -724,6 +728,7 @@
     <string name="text_microphone_silenced">Silenced by the system</string>
     <string name="text_microphone_unavailable">Not available</string>
     <string name="text_microphone_turned_off">Off (not used by the Monitor)</string>
+    <string name="text_info_chase_paused">Paused (chase mode)</string>
 
     <!-- The Graphs screens' texts by key; units stay symbols. -->
     <string name="text_graphs_motion">MOTION</string>

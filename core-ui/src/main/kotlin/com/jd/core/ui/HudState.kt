@@ -35,7 +35,8 @@ data class HudState(
     val satsView: Int = 0,
     val accuracyMeters: Float = 0f,
     val telemetryAgeSec: Long = -1L,
-    val sequenceId: Long = 0L
+    val sequenceId: Long = 0L,
+    val isChaseMode: Boolean = false // the heard Sensor runs only its location (ISSUE-DEC22.7-O264)
 ) {
     /** The speed number alone; [HudStatusBar] draws [SPEED_UNIT] after it in a tiny font. */
     val speedNumberText: String

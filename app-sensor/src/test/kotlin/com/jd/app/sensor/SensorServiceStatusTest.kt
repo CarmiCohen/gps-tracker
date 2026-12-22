@@ -85,6 +85,14 @@ class SensorServiceStatusTest {
         assertFalse(MicrophoneState.LISTENING.isNoiseDetectionOff)
     }
 
+    /** ISSUE-DEC22.7-O264: chase mode closes the microphone and motion sensors on purpose, so the Monitor gets no mic-off alarm. */
+    @Test
+    fun chaseModePausesMicrophoneAndMotionWithoutAFault() {
+        assertFalse(MicrophoneState.CHASE_PAUSED.isNoiseDetectionOff)
+        assertEquals("Paused (chase mode)", microphoneStatusText(MicrophoneState.CHASE_PAUSED).message())
+        assertEquals("Paused (chase mode)", motionStatusText(MotionState(isRunning = true, isArmed = true, isChasePaused = true)).message())
+    }
+
     /** Chapter 163 (ISSUE-NOV8.103-O60): what a background start was refused picks the tap-to-enable notification. */
     @Test
     fun refusedAccessPicksTheRestartNotificationAndClearsWhenStopped() {

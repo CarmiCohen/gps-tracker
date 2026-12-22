@@ -13,5 +13,5 @@ const val FIX_CURRENT_MS = 15_000L
  * `SystemClock.elapsedRealtimeNanos` values (`Location.elapsedRealtimeNanos` for the fix), so a wall clock change
  * cannot make an old fix look fresh. A fix stamped in the future (clock source mismatch) counts as fresh.
  */
-fun isFixFresh(fixElapsedNanos: Long, nowElapsedNanos: Long): Boolean =
-    nowElapsedNanos - fixElapsedNanos < FIX_CURRENT_MS * 1_000_000L
+fun isFixFresh(fixElapsedNanos: Long, nowElapsedNanos: Long, currentMs: Long = FIX_CURRENT_MS): Boolean =
+    nowElapsedNanos - fixElapsedNanos < currentMs * 1_000_000L

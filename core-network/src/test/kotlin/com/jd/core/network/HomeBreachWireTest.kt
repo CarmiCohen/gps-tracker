@@ -19,4 +19,13 @@ class HomeBreachWireTest {
         assertFalse(backfill.has("breach"))
         assertNull(LocationRowWire.decode(backfill).isHomeBreached)
     }
+
+    @Test
+    fun `chase mode travels on live rows only, left out while off`() {
+        // ISSUE-DEC22.7-O264.
+        val chase = LocationUpdate(deviceId = "T", timestamp = 1L, isChaseMode = true)
+        assertEquals(true, LocationRowWire.decode(LocationRowWire.encode(chase, "T", live = true)).isChaseMode)
+        assertFalse(LocationRowWire.encode(chase.copy(isChaseMode = false), "T", live = true).has("chase"))
+        assertFalse(LocationRowWire.decode(LocationRowWire.encode(chase, "T", live = false)).isChaseMode)
+    }
 }
