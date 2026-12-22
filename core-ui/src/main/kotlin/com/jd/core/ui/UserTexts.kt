@@ -467,8 +467,6 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.GRAPHS_SENSOR_SECTION -> R.string.text_graphs_sensor_section
     UserTextKey.GRAPHS_SENSOR_LINE -> R.string.text_graphs_sensor_line
     UserTextKey.GRAPHS_MONITOR_LINE -> R.string.text_graphs_monitor_line
-    UserTextKey.GRAPHS_SENSOR_CHARGING -> R.string.text_graphs_sensor_charging
-    UserTextKey.GRAPHS_MONITOR_CHARGING -> R.string.text_graphs_monitor_charging
     UserTextKey.GRAPHS_PHONE_SUMMARIES -> R.string.text_graphs_phone_summaries
     UserTextKey.GRAPHS_VIBRATION -> R.string.text_graphs_vibration
     UserTextKey.GRAPHS_TILT -> R.string.text_graphs_tilt

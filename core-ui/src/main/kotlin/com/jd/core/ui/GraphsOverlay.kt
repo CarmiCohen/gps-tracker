@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -48,6 +47,7 @@ import com.jd.core.shared.GraphTone
 import com.jd.core.shared.SitGraphState
 import com.jd.core.shared.SittingPanel
 import com.jd.core.shared.SeatGraphState
+import com.jd.core.shared.axisLabel
 import com.jd.core.shared.durationText
 import com.jd.core.shared.graphTicks
 import java.text.SimpleDateFormat
@@ -146,7 +146,7 @@ fun GraphsOverlay(
                             notes()
                         }
                         Spacer(Modifier.width(8.dp))
-                        GraphList(state, tickLabels, texts, Modifier.weight(1f).fillMaxHeight())
+                        GraphList(state, tickLabels, texts, isSummaryOpen, Modifier.weight(1f).fillMaxHeight())
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxSize()) {
@@ -166,7 +166,7 @@ fun GraphsOverlay(
                             }
                         }
                         notes()
-                        GraphList(state, tickLabels, texts, Modifier.weight(1f).fillMaxWidth())
+                        GraphList(state, tickLabels, texts, isSummaryOpen, Modifier.weight(1f).fillMaxWidth())
                     }
                 }
             }
@@ -174,15 +174,18 @@ fun GraphsOverlay(
     }
 }
 
-/** The connection strip, Sitting, Distance from home points, then each section's panels, scrolling (ISSUE-NOV30.1-O180). */
+/**
+ * The connection strip, Sitting, Distance from home points, then each section's panels, scrolling (ISSUE-NOV30.1-O180).
+ * [isKeyShown]: the Summary button is on, so the seat strip's colour key shows too (ISSUE-DEC22.10-O267).
+ */
 @Composable
-private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, String>>, texts: Texts, modifier: Modifier) {
+private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, String>>, texts: Texts, isKeyShown: Boolean, modifier: Modifier) {
     LazyColumn(modifier = modifier) {
         state.connectionStrip?.let { strip ->
             item(key = "connection-strip") { ConnectionStripView(strip, state.monitorOffSpans, state.focusFraction, tickLabels, texts) }
         }
         state.sitting?.let { sitting ->
-            item(key = "sitting") { SittingPanelView(sitting, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts) }
+            item(key = "sitting") { SittingPanelView(sitting, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts, isKeyShown) }
         }
         state.homeDistance?.let { panel ->
             item(key = "home-distance") { GraphPanelView(panel, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts) }
@@ -278,7 +281,8 @@ private fun TimeAxis(content: @Composable ColumnScope.() -> Unit) {
 
 /**
  * The Sitting panel (ISSUE-NOV30.1-O180): a strip of the seat at each point above the breathing band across the
- * gravity and its dashed limit, with a line where each sitting period began and ended.
+ * gravity and its dashed limit, with a line where each sitting period began and ended. The strip's colour key, up to
+ * ten entries over three lines, shows only with [isKeyShown] (ISSUE-DEC22.10-O267).
  */
 @Composable
 private fun SittingPanelView(
@@ -287,7 +291,8 @@ private fun SittingPanelView(
     monitorOffSpans: List<GraphSpan>,
     focusFraction: Float?,
     tickLabels: List<Pair<Float, String>>,
-    texts: Texts
+    texts: Texts,
+    isKeyShown: Boolean
 ) {
     GraphPanelView(
         panel = sitting.breath,
@@ -297,7 +302,7 @@ private fun SittingPanelView(
         tickLabels = tickLabels,
         texts = texts,
         summary = sitting.summaryText.display(texts),
-        extraLegend = SitGraphState.entries.map { stringResource(it.label) to sitColor(it) } +
+        extraLegend = if (!isKeyShown) emptyList() else SitGraphState.entries.map { stringResource(it.label) to sitColor(it) } +
             listOf(stringResource(R.string.graphs_sit_begins) to SIT_START_COLOR, stringResource(R.string.graphs_sit_ends) to SIT_END_COLOR) +
             if (sitting.hasDecoder) SeatGraphState.entries.map { stringResource(it.label) to seatColor(it) } else emptyList(),
         // The seat decoder's strip under the fixed rules' (ISSUE-DEC1.6-O188), its sits and stand-ups marked in it.
@@ -399,7 +404,10 @@ private fun GraphPanelView(
         if (panel.lines.size > 1 || panel.bands.isNotEmpty() || extraLegend.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
                 panel.lines.forEach { Legend(it.labelText.display(texts), toneColor(it.tone)) }
-                panel.bands.forEach { Legend(it.labelText.display(texts), bandColor(it.tone)) }
+                // Bands sharing a label (both phones charging, ISSUE-DEC22.10-O267) are keyed once, in a neutral colour.
+                panel.bands.groupBy { it.labelText }.forEach { (label, bands) ->
+                    Legend(label.display(texts), if (bands.size > 1) SHARED_BAND_KEY_COLOR else bandColor(bands.first().tone))
+                }
                 extraLegend.forEach { (label, color) -> Legend(label, color) }
             }
         }
@@ -410,9 +418,9 @@ private fun GraphPanelView(
                     if (strip2 != null) Spacer(Modifier.height(STRIP_HEIGHT + STRIP_GAP))
                     Column(modifier = Modifier.height(GRAPH_HEIGHT), verticalArrangement = Arrangement.SpaceBetween) {
                         // Three equal labels spaced between: the middle one sits at the middle grid line (ISSUE-NOV25.22-O144).
-                        Text(axisText(panel.maxY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
-                        Text(axisText(panel.midY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
-                        Text(axisText(panel.minY), color = Slate500, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                        AxisLabel(panel.maxY)
+                        AxisLabel(panel.midY)
+                        AxisLabel(panel.minY)
                     }
                 }
                 Spacer(Modifier.width(4.dp))
@@ -443,6 +451,12 @@ private fun GraphPanelView(
             }
         }
     }
+}
+
+/** A scale label in the normal font with even-width digits: the monospace font spread its digits apart (ISSUE-DEC22.10-O267). */
+@Composable
+private fun AxisLabel(value: Float) {
+    Text(axisLabel(value), color = Slate500, fontSize = 9.sp, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
 }
 
 /**
@@ -651,13 +665,6 @@ internal fun bandColor(tone: GraphTone): Color = when (tone) {
     else -> BAND_COLOR
 }
 
-private fun axisText(value: Float): String =
-    when {
-        value == value.toLong().toFloat() || kotlin.math.abs(value) >= 100f -> value.toLong().toString()
-        kotlin.math.abs(value) >= 1f -> "%.1f".format(Locale.US, value)
-        else -> "%.2f".format(Locale.US, value)
-    }
-
 /** The menu's Graphs button: Material's "show chart" line, which the core icon set lacks. */
 val GraphsIcon: ImageVector = materialIcon(name = "Filled.ShowChart") {
     materialPath {
@@ -682,6 +689,7 @@ private val SIT_END_COLOR = StatusOrange
 /** The least room between two tick labels (ISSUE-NOV26.29-O165). */
 private val TICK_LABEL_GAP = 8.dp
 private val BAND_COLOR = StatusGreen
+private val SHARED_BAND_KEY_COLOR = Color.White.copy(alpha = 0.35f)
 private const val BAND_ALPHA = 0.18f
 internal val STOPPED_COLOR = Slate500
 

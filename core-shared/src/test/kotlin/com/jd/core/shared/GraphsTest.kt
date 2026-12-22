@@ -58,7 +58,8 @@ class GraphsTest {
         val panel = graphPanel(battery, samples, nowMs - 3_600_000L, nowMs, 60)
         assertEquals(0f, panel.minY)
         assertEquals(100f, panel.maxY)
-        assertEquals("Newest 65 % · range 64 % to 66 %", panel.summary)
+        // ISSUE-DEC22.10-O267: the unit is in the title only.
+        assertEquals("Newest 65 · range 64 to 66", panel.summary)
         // A sample covers the minute before its time: 3, 2 and 1 minutes old are points 56, 57 and 58 of 60.
         assertEquals(listOf(false, true, true, false), panel.bands.single().points.subList(56, 60))
         assertTrue(panel.hasData)
@@ -93,8 +94,9 @@ class GraphsTest {
             noise, listOf(sample(1, GraphField.NOISE_DBFS to -70, GraphField.NOISE_LIMIT_DBFS to -42)), nowMs - 3_600_000L, nowMs, 60
         )
         assertEquals(listOf(-42f), new.lines.single { it.label == "Limit" }.points.filterNotNull())
-        assertEquals(-42f, new.maxY)
-        assertEquals("Newest -70.0 dBFS · range -70.0 dBFS", new.summary)
+        // ISSUE-DEC22.10-O267: the scale's top is the round step above the limit.
+        assertEquals(-40f, new.maxY)
+        assertEquals("Newest -70.0 · range -70.0", new.summary)
     }
 
     @Test
@@ -105,7 +107,7 @@ class GraphsTest {
         val panel = graphPanel(
             noise, listOf(sample(2, GraphField.NOISE_DBFS to -70), sample(1, GraphField.NOISE_DBFS to -40)), nowMs - 3_600_000L, nowMs, 60
         )
-        assertEquals(-55f, panel.midY)
+        assertEquals("-70 to -40 on a round scale: -80, -60, -40 (ISSUE-DEC22.10-O267)", -60f, panel.midY)
     }
 
     @Test
@@ -196,13 +198,13 @@ class GraphsTest {
         assertEquals(UserText(UserTextKey.GRAPHS_BATTERY), battery.titleText)
         assertEquals(listOf(UserText(UserTextKey.GRAPHS_SENSOR_LINE), UserText(UserTextKey.GRAPHS_MONITOR_LINE)), battery.lines.map { it.labelText })
         assertEquals(
-            listOf(UserText(UserTextKey.GRAPHS_SENSOR_CHARGING), UserText(UserTextKey.GRAPHS_MONITOR_CHARGING)),
+            listOf(UserText(UserTextKey.GRAPHS_CHARGING), UserText(UserTextKey.GRAPHS_CHARGING)),
             battery.bands.map { it.labelText }
         )
         assertEquals(
             userText(
                 UserTextKey.GRAPHS_PHONE_SUMMARIES,
-                userText(UserTextKey.GRAPHS_NEWEST, "65 %", plainText("65 %")),
+                userText(UserTextKey.GRAPHS_NEWEST, "65", plainText("65")),
                 UserText(UserTextKey.GRAPHS_NO_DATA_IN_PERIOD)
             ),
             battery.summaryText
@@ -239,7 +241,7 @@ class GraphsTest {
         assertEquals(listOf(GraphTone.SENSOR, GraphTone.MONITOR), battery.bands.map { it.tone })
         assertEquals("The Sensor's band: charging 2 minutes ago", listOf(true, false), battery.bands[0].points.subList(57, 59))
         assertTrue("The Monitor's band: not charging", battery.bands[1].points.none { it })
-        assertEquals("Sensor: Newest 40 % · range 40 %\nMonitor: Newest 90 % · range 90 %", battery.summary)
+        assertEquals("Sensor: Newest 40 · range 40\nMonitor: Newest 90 · range 90", battery.summary)
         assertEquals(listOf(listOf(30f), listOf(25f)), panel("PHONE HEALTH", "Temperature").lines.map { it.points.filterNotNull() })
         val latency = panel("CONNECTION", "Latency")
         assertEquals(listOf(listOf(300f), listOf(120f)), latency.lines.map { it.points.filterNotNull() })

@@ -562,8 +562,6 @@ enum class UserTextKey(val english: String) {
     GRAPHS_SENSOR_SECTION("SENSOR - %1\$s"),
     GRAPHS_SENSOR_LINE("Sensor"),
     GRAPHS_MONITOR_LINE("Monitor"),
-    GRAPHS_SENSOR_CHARGING("Sensor charging"),
-    GRAPHS_MONITOR_CHARGING("Monitor charging"),
     GRAPHS_PHONE_SUMMARIES("Sensor: %1\$s\nMonitor: %2\$s"),
     GRAPHS_VIBRATION("Vibration"),
     GRAPHS_TILT("Tilt"),

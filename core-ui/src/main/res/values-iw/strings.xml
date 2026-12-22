@@ -658,8 +658,6 @@
     <string name="text_graphs_sensor_section">חיישן - %1$s</string>
     <string name="text_graphs_sensor_line">חיישן</string>
     <string name="text_graphs_monitor_line">מוניטור</string>
-    <string name="text_graphs_sensor_charging">חיישן בטעינה</string>
-    <string name="text_graphs_monitor_charging">מוניטור בטעינה</string>
     <string name="text_graphs_phone_summaries">חיישן: %1$s\nמוניטור: %2$s</string>
     <string name="text_graphs_vibration">רטט</string>
     <string name="text_graphs_tilt">הטיה</string>

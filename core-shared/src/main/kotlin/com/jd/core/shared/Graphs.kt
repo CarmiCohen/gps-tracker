@@ -422,7 +422,7 @@ private val sensorRowsSpec = GraphPanelSpec(
 
 /**
  * [spec]'s graph of both phones (ISSUE-DEC22.7-O266): its first line once from each phone, each in its phone's colour,
- * and each band (charging) once per phone.
+ * and each band (charging) once per phone, under the band's own label so the key names it once (ISSUE-DEC22.10-O267).
  */
 private fun bothPhones(spec: GraphPanelSpec): GraphPanelSpec {
     val field = spec.lines.first().field
@@ -433,8 +433,8 @@ private fun bothPhones(spec: GraphPanelSpec): GraphPanelSpec {
         ),
         bands = spec.bands.flatMap { band ->
             listOf(
-                GraphBandSpec(band.field, UserTextKey.GRAPHS_SENSOR_CHARGING, GraphTone.SENSOR, GraphSource.SENSOR),
-                GraphBandSpec(band.field, UserTextKey.GRAPHS_MONITOR_CHARGING, GraphTone.MONITOR, GraphSource.MONITOR)
+                band.copy(tone = GraphTone.SENSOR, source = GraphSource.SENSOR),
+                band.copy(tone = GraphTone.MONITOR, source = GraphSource.MONITOR)
             )
         }
     )
@@ -538,8 +538,9 @@ fun graphPanel(
     fun from(source: GraphSource) = if (source == GraphSource.MONITOR) ownSamples else samples
     val lines = spec.lines.map { GraphLine(UserText(it.label), it.tone, graphPoints(from(it.source), it.field, startMs, endMs, count, intervalMs)) }
     val values = lines.flatMap { line -> line.points.filterNotNull() }
-    val minY = listOfNotNull(spec.floor, values.minOrNull()).minOrNull() ?: 0f
-    val maxY = (listOfNotNull(spec.ceiling, values.maxOrNull()).maxOrNull() ?: minY).let { if (it > minY) it else minY + 1f }
+    val low = listOfNotNull(spec.floor, values.minOrNull()).minOrNull() ?: 0f
+    val high = listOfNotNull(spec.ceiling, values.maxOrNull()).maxOrNull() ?: low
+    val scale = graphScale(low, high, wholeSteps = spec.lines.all { it.field.decimals == 0 })
     return GraphPanel(
         titleText = UserText(spec.titleKey),
         unit = spec.unit,
@@ -547,8 +548,8 @@ fun graphPanel(
         bands = spec.bands.map { band ->
             GraphBand(UserText(band.label), band.tone, graphPoints(from(band.source), band.field, startMs, endMs, count, intervalMs).map { (it ?: 0f) > 0f })
         },
-        minY = minY,
-        maxY = maxY,
+        minY = scale.minY,
+        maxY = scale.maxY,
         summaryText = panelSummary(spec, lines)
     )
 }
@@ -556,17 +557,17 @@ fun graphPanel(
 /** The first line's summary; in a graph of both phones each phone's, the Sensor's first (ISSUE-DEC22.7-O266). */
 private fun panelSummary(spec: GraphPanelSpec, lines: List<GraphLine>): UserText =
     if (spec.lines.size == 2 && spec.lines.map { it.source }.toSet().size == 2) {
-        userText(UserTextKey.GRAPHS_PHONE_SUMMARIES, lineSummary(spec, spec.lines[0], lines[0]), lineSummary(spec, spec.lines[1], lines[1]))
+        userText(UserTextKey.GRAPHS_PHONE_SUMMARIES, lineSummary(spec.lines[0], lines[0]), lineSummary(spec.lines[1], lines[1]))
     } else {
-        lineSummary(spec, spec.lines.first(), lines.first())
+        lineSummary(spec.lines.first(), lines.first())
     }
 
-/** Numbers with their unit are plain values. */
-private fun lineSummary(spec: GraphPanelSpec, lineSpec: GraphLineSpec, line: GraphLine): UserText {
+/** Plain numbers: the unit is in the panel's title, and repeated after each number it wrapped the line (ISSUE-DEC22.10-O267). */
+private fun lineSummary(lineSpec: GraphLineSpec, line: GraphLine): UserText {
     val values = line.points.filterNotNull()
     if (values.isEmpty()) return UserText(UserTextKey.GRAPHS_NO_DATA_IN_PERIOD)
     val decimals = lineSpec.field.decimals
-    fun text(value: Float) = "%.${decimals}f".format(Locale.US, value) + if (spec.unit.isEmpty()) "" else " ${spec.unit}"
+    fun text(value: Float) = "%.${decimals}f".format(Locale.US, value)
     val low = values.min()
     val high = values.max()
     val range = if (low == high) plainText(text(low)) else userText(UserTextKey.GRAPHS_RANGE, text(low), text(high))

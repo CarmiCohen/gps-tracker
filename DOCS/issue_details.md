@@ -70,6 +70,9 @@ User question 2026-12-22. **Stage 1, done in Dec22.9** (user decisions 2026-12-2
 ### ISSUE-DEC22.7-O264 limits (Low) - What chase mode stage 1 gives up (Dec22.9)
 (1) The Sensor's partial wake lock stays held: releasing it could save more but might stall the row loop; needs a battery measurement on the A15. (2) Graphs sampling and Info answers keep running (small cost). (3) After chase mode the motion detectors start as at the service's start and re-arm after 30 s of rest; a lift right after a move home is not proven free of a false alarm. (4) The Sensor app's own HUD still drops its speed after 15 s, so in chase mode below 50 % it shows no speed between fixes. (5) Not yet seen live: needs a breach with the A15 below 90 % and unplugged (chapter 282.2).
 
+### ISSUE-DEC22.10-O267 (row 113) - A graph's scale that a spike does not flatten
+Seen on the S21FE 2026-12-22: in Latency the Monitor's one 9555 ms minute sets the scale to 10k, so the usual 200 to 600 ms of both phones is a flat line at the bottom; Distance from home (2000 m against a usual 3 to 34 m), Light and Accuracy do the same. **User decision 2026-12-22**: the scale fits the usual values (the average, not the extremes), and a spike above it is drawn as a dashed line (e.g. a dashed mark up to the top edge, its value kept in the summary's range). **To decide**: the measure of "usual" (e.g. a high percentile of the period's points, so a sustained rise still rescales) and which graphs it applies to (limit lines stay in view; percent graphs keep 0 to 100). Builds on Dec22.10's round scale (`graphScale` in `GraphScale.kt`). **Needs**: `/effort medium`; a look on the S21FE.
+
 
 ## Active Warning
 
@@ -223,6 +226,9 @@ On 2026-12-22 the A15's Sensor reported lifts of about 40, 39 and 36 cm (14:53:1
 
 ### ISSUE-DEC22.7-O266 limits (Low) - What the Monitor's graphs of both phones give up (Dec22.8)
 (1) The Sensor app's own Graphs still show only its phone, with purple lines and the green charging band; they are to follow the Monitor's later (user 2026-12-22). (2) A Sensor service stop shades every Monitor section gray, also over the Monitor's own lines and its Sensor rows graph. (3) The Monitor's battery and temperature start with Dec22.8: older times show only the Sensor's line. (4) The Sensor's line in a graph of both is 7 dp under the Monitor's 3 dp, so that at equal values both colours show; a fast-changing Sensor line looks bolder than the Monitor's.
+
+### ISSUE-DEC22.10-O267 limits (Low) - What the Dec22.10 Graphs tidy-up gives up
+(1) The Seat strip's colour key shows only with the Summary button on; without it the strip's colours are unexplained. (2) A range keeps the word "to" ("216 to 579"), not a dash, since a dash between negative values (noise) reads badly. (3) A round scale may leave up to about half the height unused (e.g. 21 to 60 satellites drawn 0 to 80). (4) The summary still covers a graph's first line only: in Sensor rows the live line (2 to 60) while the axis also holds the backfilled minutes (up to 9999).
 
 ## Strategic Simplification Ideas
 

@@ -738,8 +738,6 @@
     <string name="text_graphs_sensor_section">SENSOR - %1$s</string>
     <string name="text_graphs_sensor_line">Sensor</string>
     <string name="text_graphs_monitor_line">Monitor</string>
-    <string name="text_graphs_sensor_charging">Sensor charging</string>
-    <string name="text_graphs_monitor_charging">Monitor charging</string>
     <string name="text_graphs_phone_summaries">Sensor: %1$s\nMonitor: %2$s</string>
     <string name="text_graphs_vibration">Vibration</string>
     <string name="text_graphs_tilt">Tilt</string>
