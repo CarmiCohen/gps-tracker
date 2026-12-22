@@ -374,7 +374,7 @@ enum class UserTextKey(val english: String) {
     UNKNOWN("unknown"),
 
     // The Sensor's detection settings (sensorBehaviourLines).
-    DETECTION_SETTINGS_APPLIED("Detection settings applied (rev %1\$s): %2\$s"),
+    DETECTION_SETTINGS_APPLIED("Detection settings applied (%1\$s): %2\$s"),
     BEHAVIOUR_SIT("Sit: %1\$s, placement %2\$s"),
     BEHAVIOUR_LIMIT("%1\$s: %2\$s, alert above %3\$s"),
     BEHAVIOUR_LIFT("Lift: %1\$s"),
@@ -496,7 +496,8 @@ enum class UserTextKey(val english: String) {
     INFO_ON("On"),
     INFO_OFF("Off"),
     INFO_NONE("None"),
-    INFO_REVISION("rev %1\$s"),
+    INFO_SETTINGS_SAVED("saved %1\$s"),
+    INFO_SETTINGS_DEFAULTS("defaults, never saved"),
     INFO_TRAFFIC_OF("%1\$s of %2\$s (%3\$s%%)"),
     INFO_CONNECTED("Connected"),
     INFO_DISCONNECTED("Disconnected"),
@@ -592,7 +593,6 @@ enum class UserTextKey(val english: String) {
     GRAPHS_SEATED_SHARE("Seated or moving %1\$s%% of the known time · %2\$s sits"),
     GRAPHS_DECODER_SHARE("%1\$s · decoder: occupied %2\$s%% · %3\$s sits"),
     GRAPHS_CONNECTED_SHARE("Connected %1\$s%% of the known time"),
-    GRAPHS_WITH_MONITOR_OFF("%1\$s · Monitor off %2\$s"),
     GRAPHS_NOTE_NO_SAMPLES("No samples yet: the Sensor takes one a minute while its service runs"),
     GRAPHS_NOTE_NO_SENSOR_SAMPLES("No Sensor samples yet: they are asked for while this screen is open and the Sensor is online"),
     GRAPHS_NOTE_SENSOR_SAMPLE_OLD("Newest Sensor sample %1\$s ago"),

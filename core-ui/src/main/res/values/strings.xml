@@ -209,6 +209,8 @@
     <string name="graphs_connected">Connected</string>
     <string name="graphs_not_connected">Not or partly</string>
     <string name="graphs_monitor_off">Monitor off</string>
+    <string name="graphs_summary">Summary</string>
+    <string name="graphs_key_no_data">Empty: no samples at that time</string>
     <string name="graphs_sit_begins">Sit begins</string>
     <string name="graphs_sit_ends">Sit ends</string>
     <string name="graphs_sit_empty">Empty</string>
@@ -549,7 +551,7 @@
     <string name="text_unknown">unknown</string>
 
     <!-- The Sensor's detection settings. -->
-    <string name="text_detection_settings_applied">Detection settings applied (rev %1$s): %2$s</string>
+    <string name="text_detection_settings_applied">Detection settings applied (%1$s): %2$s</string>
     <string name="text_behaviour_sit">Sit: %1$s, placement %2$s</string>
     <string name="text_behaviour_limit">%1$s: %2$s, alert above %3$s</string>
     <string name="text_behaviour_lift">Lift: %1$s</string>
@@ -671,7 +673,8 @@
     <string name="text_info_on">On</string>
     <string name="text_info_off">Off</string>
     <string name="text_info_none">None</string>
-    <string name="text_info_revision">rev %1$s</string>
+    <string name="text_info_settings_saved">saved %1$s</string>
+    <string name="text_info_settings_defaults">defaults, never saved</string>
     <string name="text_info_traffic_of">%1$s of %2$s (%3$s%%)</string>
     <string name="text_info_connected">Connected</string>
     <string name="text_info_disconnected">Disconnected</string>
@@ -767,7 +770,6 @@
     <string name="text_graphs_seated_share">Seated or moving %1$s%% of the known time · %2$s sits</string>
     <string name="text_graphs_decoder_share">%1$s · decoder: occupied %2$s%% · %3$s sits</string>
     <string name="text_graphs_connected_share">Connected %1$s%% of the known time</string>
-    <string name="text_graphs_with_monitor_off">%1$s · Monitor off %2$s</string>
     <string name="text_graphs_note_no_samples">No samples yet: the Sensor takes one a minute while its service runs</string>
     <string name="text_graphs_note_no_sensor_samples">No Sensor samples yet: they are asked for while this screen is open and the Sensor is online</string>
     <string name="text_graphs_note_sensor_sample_old">Newest Sensor sample %1$s ago</string>

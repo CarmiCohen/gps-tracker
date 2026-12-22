@@ -587,11 +587,9 @@ fun monitorGraphScreen(
         },
         focusMs = focusMs,
         serviceStops = stops,
-        connectionStrip = when {
-            period.isShort -> null
-            monitorOffMs > 0 -> strip.copy(summaryText = userText(UserTextKey.GRAPHS_WITH_MONITOR_OFF, strip.summaryText, durationText(monitorOffMs)))
-            else -> strip
-        },
+        // The Monitor's off time is told once, in the screen's notes (ISSUE-DEC22.7-O265): in the strip's summary too it
+        // made the line too long for a phone.
+        connectionStrip = if (period.isShort) null else strip,
         monitorOffSpans = monitorOffSpans(monitorOff, startMs, endMs),
         monitorOffMs = monitorOffMs
     )

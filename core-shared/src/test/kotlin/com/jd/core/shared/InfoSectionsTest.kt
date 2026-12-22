@@ -66,6 +66,16 @@ class InfoSectionsTest {
     }
 
     @Test
+    fun `the detection settings line shows when they were saved, or that they are the defaults`() {
+        // ISSUE-DEC22.7-O263: a revision is the save time in ms, so it is shown as a clock time, not a raw number.
+        val savedAt = now - 60_000L // A minute, so no time zone puts it on another day.
+        val line = sensorInfoSections(info.copy(behaviourRevision = savedAt)).line("SERVICE", "Detection settings")
+        assertEquals("saved ${clockText(savedAt, now)}", line.value)
+        assertEquals("defaults, never saved", sensorInfoSections(info.copy(behaviourRevision = 0L)).line("SERVICE", "Detection settings").value)
+        assertEquals("saved 2026-11-01 10:00".length, settingsSavedText(now - 40L * 86_400_000L, now).message().length)
+    }
+
+    @Test
     fun `chapter 240 - the connection names the Monitor heard last`() {
         // ISSUE-NOV22.7-O135: also from the Sensor's Info JSON, which a Sensor before Nov22.7 sends without the field.
         assertEquals("M1", sensorInfoSections(info.copy(lastMonitorId = "M1")).line("CONNECTION", "Last Monitor ID").value)

@@ -1,7 +1,14 @@
 package com.jd.core.ui
 
+import android.content.res.Configuration
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.test.platform.app.InstrumentationRegistry
+import com.jd.core.shared.UserText
+import com.jd.core.shared.UserTextKey
+import java.util.Locale
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -39,7 +46,8 @@ class GraphsDirectionTest {
     @Before
     fun show() {
         val panel = GraphPanel(
-            titleText = plainText("רטט"),
+            // A title from strings.xml, as on a real screen: a plain value would be isolated (ISSUE-NOV25.22-O152).
+            titleText = UserText(UserTextKey.GRAPHS_VIBRATION),
             unit = "g",
             lines = listOf(GraphLine(plainText("שיא"), GraphTone.MAIN, listOf(0.2f, 0.4f))),
             band = emptyList(),
@@ -49,9 +57,17 @@ class GraphsDirectionTest {
             summaryText = plainText("0.4 g")
         )
         val state = GraphScreenState(startMs = 0L, endMs = 3_600_000L, sections = listOf(GraphSection(plainText("תנועה"), listOf(panel))))
+        // Hebrew whatever the phone's language, so the title is Hebrew (רטט).
+        val base = InstrumentationRegistry.getInstrumentation().targetContext
+        val config = Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag("iw")) }
+        val hebrew = base.createConfigurationContext(config)
         composeRule.setContent {
             RevolutionTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                CompositionLocalProvider(
+                    LocalContext provides hebrew,
+                    LocalConfiguration provides config,
+                    LocalLayoutDirection provides LayoutDirection.Rtl
+                ) {
                     GraphsOverlay(title = "גרפים", state = state, period = ViewPeriod.HOUR, onPeriod = {}, onClose = {})
                 }
             }
@@ -60,7 +76,8 @@ class GraphsDirectionTest {
 
     private fun direction(text: String): ResolvedTextDirection {
         val layouts = mutableListOf<TextLayoutResult>()
-        composeRule.onNodeWithText(text).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+        // Substring: on a Hebrew phone a plain value is wrapped in direction isolates (ISSUE-NOV25.22-O152).
+        composeRule.onNodeWithText(text, substring = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
         return layouts.single().getParagraphDirection(0)
     }
 
@@ -68,9 +85,12 @@ class GraphsDirectionTest {
     fun theTitleStandsAtTheRightAndTheSummaryReadsLeftToRight() {
         assertEquals(ResolvedTextDirection.Rtl, direction("רטט (g)"))
         assertEquals(ResolvedTextDirection.Ltr, direction("0.4 g"))
+        val width = composeRule.onRoot().getBoundsInRoot().right
         val title = composeRule.onNodeWithText("רטט (g)").getBoundsInRoot()
-        val summary = composeRule.onNodeWithText("0.4 g").getBoundsInRoot()
-        assertTrue("title right of the summary", title.left >= summary.right)
+        val summary = composeRule.onNodeWithText("0.4 g", substring = true).getBoundsInRoot()
+        assertTrue("title at the right, was at ${title.left} of $width", title.left > width / 2)
+        // ISSUE-DEC22.7-O265: the summary on its own line under the title.
+        assertTrue("summary under the title", summary.top >= title.bottom)
     }
 
     @Test

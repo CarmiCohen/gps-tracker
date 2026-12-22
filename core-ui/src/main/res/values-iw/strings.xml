@@ -386,7 +386,7 @@
     <string name="text_unknown">לא ידוע</string>
 
     <!-- The Sensor's detection settings. -->
-    <string name="text_detection_settings_applied">הגדרות הזיהוי הוחלו (גרסה %1$s): %2$s</string>
+    <string name="text_detection_settings_applied">הגדרות הזיהוי הוחלו (%1$s): %2$s</string>
     <string name="text_behaviour_sit">ישיבה: %1$s, מיקום %2$s</string>
     <string name="text_behaviour_limit">%1$s: %2$s, התראה מעל %3$s</string>
     <string name="text_behaviour_lift">הרמה: %1$s</string>
@@ -516,7 +516,8 @@
     <string name="text_info_on">פועל</string>
     <string name="text_info_off">כבוי</string>
     <string name="text_info_none">אין</string>
-    <string name="text_info_revision">גרסה %1$s</string>
+    <string name="text_info_settings_saved">נשמרו %1$s</string>
+    <string name="text_info_settings_defaults">ברירת מחדל, לא נשמרו</string>
     <string name="text_info_traffic_of">%1$s מתוך %2$s (%3$s%%)</string>
     <string name="text_info_connected">מחובר</string>
     <string name="text_info_disconnected">מנותק</string>
@@ -630,6 +631,8 @@
     <string name="graphs_connected">מחובר</string>
     <string name="graphs_not_connected">לא או חלקית</string>
     <string name="graphs_monitor_off">מוניטור כבוי</string>
+    <string name="graphs_summary">תקציר</string>
+    <string name="graphs_key_no_data">ריק: אין דגימות בזמן הזה</string>
     <string name="graphs_sit_begins">תחילת ישיבה</string>
     <string name="graphs_sit_ends">סוף ישיבה</string>
     <string name="graphs_sit_empty">ריק</string>
@@ -687,7 +690,6 @@
     <string name="text_graphs_seated_share">יושב או בתנועה %1$s%% מהזמן הידוע · %2$s ישיבות</string>
     <string name="text_graphs_decoder_share">%1$s · מפענח: תפוס %2$s%% · %3$s ישיבות</string>
     <string name="text_graphs_connected_share">מחובר %1$s%% מהזמן הידוע</string>
-    <string name="text_graphs_with_monitor_off">%1$s · מוניטור כבוי %2$s</string>
     <string name="text_graphs_note_no_samples">עדיין אין דגימות: החיישן לוקח אחת בדקה כל עוד השירות שלו פועל</string>
     <string name="text_graphs_note_no_sensor_samples">עדיין אין דגימות מהחיישן: הן מתבקשות כל עוד המסך הזה פתוח והחיישן מחובר</string>
     <string name="text_graphs_note_sensor_sample_old">דגימת החיישן האחרונה לפני %1$s</string>

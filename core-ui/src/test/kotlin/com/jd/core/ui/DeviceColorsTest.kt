@@ -1,6 +1,7 @@
 package com.jd.core.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.GraphTone
 import org.junit.Assert.assertEquals
@@ -51,8 +52,23 @@ class DeviceColorsTest {
         val brown = Color(0xFFD2691E)
         assertEquals(brown, GraphsBrown)
         assertEquals(brown, MapToolBrown)
-        assertEquals(GraphsBrown, MONITOR_OFF_COLOR)
-        assertTrue(hueDistance(MONITOR_OFF_COLOR, toneColor(GraphTone.MAIN)) >= 90f)
+    }
+
+    @Test
+    fun monitorOffHasNoHueAndIsFarLighterThanTheStoppedGray() {
+        // ISSUE-DEC22.7-O265: the brown was taken for the strip's red; light stripes cannot be.
+        val c = MONITOR_OFF_COLOR
+        val saturation = (max(c.red, max(c.green, c.blue)) - min(c.red, min(c.green, c.blue))) / max(c.red, max(c.green, c.blue))
+        assertTrue("saturation $saturation", saturation < 0.15f)
+        assertTrue(c.luminance() - STOPPED_COLOR.luminance() >= 0.5f)
+        assertTrue(c.luminance() - Rose500.luminance() >= 0.4f)
+    }
+
+    @Test
+    fun aMonitorOffSpanOfAPixelStillGetsAStripe() {
+        // ISSUE-DEC22.7-O265: stripes start a height left of the span, so every column of it is crossed.
+        assertTrue(hatchLineStarts(100f, 101f, 20f, 10f).isNotEmpty())
+        assertEquals(listOf(-20f, -10f, 0f, 10f, 20f, 30f), hatchLineStarts(0f, 40f, 20f, 10f))
     }
 
     @Test

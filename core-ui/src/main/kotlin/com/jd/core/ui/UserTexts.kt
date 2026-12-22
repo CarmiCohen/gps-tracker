@@ -406,7 +406,8 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.INFO_ON -> R.string.text_info_on
     UserTextKey.INFO_OFF -> R.string.text_info_off
     UserTextKey.INFO_NONE -> R.string.text_info_none
-    UserTextKey.INFO_REVISION -> R.string.text_info_revision
+    UserTextKey.INFO_SETTINGS_SAVED -> R.string.text_info_settings_saved
+    UserTextKey.INFO_SETTINGS_DEFAULTS -> R.string.text_info_settings_defaults
     UserTextKey.INFO_TRAFFIC_OF -> R.string.text_info_traffic_of
     UserTextKey.INFO_CONNECTED -> R.string.text_info_connected
     UserTextKey.INFO_DISCONNECTED -> R.string.text_info_disconnected
@@ -498,7 +499,6 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.GRAPHS_SEATED_SHARE -> R.string.text_graphs_seated_share
     UserTextKey.GRAPHS_DECODER_SHARE -> R.string.text_graphs_decoder_share
     UserTextKey.GRAPHS_CONNECTED_SHARE -> R.string.text_graphs_connected_share
-    UserTextKey.GRAPHS_WITH_MONITOR_OFF -> R.string.text_graphs_with_monitor_off
     UserTextKey.GRAPHS_NOTE_NO_SAMPLES -> R.string.text_graphs_note_no_samples
     UserTextKey.GRAPHS_NOTE_NO_SENSOR_SAMPLES -> R.string.text_graphs_note_no_sensor_samples
     UserTextKey.GRAPHS_NOTE_SENSOR_SAMPLE_OLD -> R.string.text_graphs_note_sensor_sample_old

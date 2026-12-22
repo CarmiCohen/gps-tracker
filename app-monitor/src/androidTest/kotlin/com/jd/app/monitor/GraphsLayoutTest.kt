@@ -3,9 +3,12 @@ package com.jd.app.monitor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -45,7 +48,8 @@ class GraphsLayoutTest {
             )
         ),
         noteText = plainText("A note"),
-        focusMs = ViewPeriod.DAY.durationMs / 2
+        focusMs = ViewPeriod.DAY.durationMs / 2,
+        monitorOffMs = 3_600_000L
     )
 
     private fun show(width: Dp, height: Dp) {
@@ -70,6 +74,28 @@ class GraphsLayoutTest {
         }
         // The panels start near the top, not below the periods.
         assertTrue("Panel top ${panel.top}", panel.top < bounds("7 d").top)
+    }
+
+    @Test
+    fun theSummaryButtonShowsTheKeyAndMonitorOffWhileTheNoteAndEventStay() {
+        // ISSUE-DEC22.7-O265: the notes took a third of a portrait screen; the warning and the event time stay.
+        show(360.dp, 760.dp)
+        composeRule.onNodeWithText("A note").assertExists()
+        composeRule.onNodeWithText("Around the event", substring = true).assertExists()
+        composeRule.onAllNodesWithText("Empty: no samples", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("Monitor off", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithText("Summary").performClick()
+        composeRule.onNodeWithText("Empty: no samples", substring = true).assertExists()
+        composeRule.onNodeWithText("Monitor off", substring = true).assertExists()
+    }
+
+    @Test
+    fun aLineIsAsHighAsItsTextNotTheThemes24Sp() {
+        // ISSUE-DEC22.7-O265: the theme's 24 sp line height spread the seat legend's rows far apart.
+        show(360.dp, 760.dp)
+        val note = bounds("A note")
+        // 4 dp padding above one 11 sp line: 18 dp at 1.25 em, 28 dp at the theme's 24 sp.
+        assertTrue("note height ${note.bottom - note.top}", note.bottom - note.top < 22.dp)
     }
 
     @Test

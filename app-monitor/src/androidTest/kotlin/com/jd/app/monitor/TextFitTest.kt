@@ -112,7 +112,7 @@ class TextFitTest {
     fun infoLabelsStayOnOneLineInPortrait() {
         val lines = listOf(
             InfoLine(UserTextKey.INFO_DISTANCE_TO_SENSOR, plainText("1.23 km")),
-            InfoLine(UserTextKey.INFO_DETECTION_SETTINGS, userText(UserTextKey.INFO_REVISION, 12)),
+            InfoLine(UserTextKey.INFO_DETECTION_SETTINGS, userText(UserTextKey.INFO_SETTINGS_SAVED, "2026-12-22 14:05")),
             InfoLine(UserTextKey.INFO_SATELLITES, userText(UserTextKey.INFO_SATELLITES_USED, 12, 30), opensSatellites = true)
         )
         composeRule.setContent {

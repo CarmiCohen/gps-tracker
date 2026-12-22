@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
@@ -32,6 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.sp
 import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.ConnectionStrip
@@ -56,7 +59,8 @@ import java.util.Locale
  * built by core-shared (`sensorGraphScreen`, `monitorGraphScreen`). A gap in a line is a time without samples; where
  * the Sensor's service was stopped its graphs are shaded gray and the stops are listed with their reasons
  * (ISSUE-NOV15.6-O100 part 3), so a remaining gap means the Monitor did not receive those samples yet. On a Monitor the
- * times it did not run itself are brown in the connection strip and shaded brown in every graph (ISSUE-DEC6.3-O207). A limit line is
+ * times it did not run itself are light stripes in the connection strip and in every graph (ISSUE-DEC6.3-O207,
+ * ISSUE-DEC22.7-O265: a pattern, not a colour, so it is not taken for red and shows over the gray). A limit line is
  * dashed red, and the battery's green background marks charging. Opened from an event, the period is centred on the
  * event's time, marked by a dashed white line, and [onNow] returns to the period ending now (part 4). When wider than
  * tall the header, periods, notes and service stops form a side column beside the graphs, as in the Events list
@@ -86,6 +90,12 @@ fun GraphsOverlay(
     }
     val tickLabels = remember(ticks, tickFormat) { ticks.map { it.fraction to tickFormat.format(Date(it.timeMs)) } }
     val texts = rememberTexts()
+    // The key, service stops and Monitor off time behind the Summary button, so the graphs get the screen
+    // (ISSUE-DEC22.7-O265); the event time and a stale-data warning stay, as the graphs mislead without them.
+    var isSummaryOpen by rememberSaveable { mutableStateOf(false) }
+    val summaryButton: @Composable RowScope.() -> Unit = {
+        EventChip(stringResource(R.string.graphs_summary), isOn = isSummaryOpen, onClick = { isSummaryOpen = !isSummaryOpen })
+    }
     val notes = @Composable {
         state.focusMs?.let {
             Text(
@@ -96,17 +106,24 @@ fun GraphsOverlay(
             )
         }
         state.noteText?.let { Text(it.display(texts), color = BrandGold, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)) }
-        ServiceStopList(state.serviceStops, texts) { timeFormat.format(Date(it)) }
-        if (state.monitorOffMs > 0) {
+        if (isSummaryOpen) {
+            // The key of the graphs' backgrounds (ISSUE-DEC22.7-O265): empty, gray and striped, each in its own look.
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                Legend(textResource(R.string.graphs_monitor_off_period, durationText(state.monitorOffMs)), MONITOR_OFF_COLOR)
+                ShadingLegend(stringResource(R.string.graphs_key_no_data), Shading.EMPTY)
+            }
+            ServiceStopList(state.serviceStops, texts) { timeFormat.format(Date(it)) }
+            if (state.monitorOffMs > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                    ShadingLegend(textResource(R.string.graphs_monitor_off_period, durationText(state.monitorOffMs)), Shading.MONITOR_OFF)
+                }
             }
         }
     }
     // The screen follows the app's direction, each text its own letters' (a summary of numbers reads left to right on
     // a right-to-left screen); the graphs' time axis runs left to right in either (ISSUE-NOV25.22-O152).
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900, contentColor = Color.White) {
-        ProvideTextStyle(LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr)) {
+        // Lines as high as their own text (ISSUE-DEC22.7-O265): the theme's 24 sp spread the legends wide apart.
+        ProvideTextStyle(LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr, lineHeight = 1.25.em)) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
                 if (maxWidth > maxHeight) {
                     Row(modifier = Modifier.fillMaxSize()) {
@@ -114,7 +131,7 @@ fun GraphsOverlay(
                             modifier = Modifier.width(SIDE_COLUMN_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp)
+                            OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, actions = summaryButton)
                             ViewPeriod.entries.chunked(2).forEach { pair ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     pair.forEach { option ->
@@ -132,7 +149,7 @@ fun GraphsOverlay(
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp)
+                        OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, actions = summaryButton)
                         // Six periods: scrolls sideways where the phone is too narrow for them.
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -192,7 +209,7 @@ private fun ServiceStopList(stops: List<ServiceStop>, texts: Texts, timeText: (L
     if (stops.isEmpty()) return
     Column(modifier = Modifier.padding(top = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Legend(if (stops.size == 1) stringResource(R.string.graphs_stopped_once) else textResource(R.string.graphs_stopped_times, stops.size), STOPPED_COLOR)
+            ShadingLegend(if (stops.size == 1) stringResource(R.string.graphs_stopped_once) else textResource(R.string.graphs_stopped_times, stops.size), Shading.STOPPED)
         }
         stops.takeLast(MAX_STOPS_LISTED).reversed().forEach {
             Text(it.describeText(timeText).display(texts), color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp, modifier = Modifier.padding(start = 11.dp))
@@ -220,15 +237,11 @@ private fun ConnectionStripView(
             .background(Color.White.copy(alpha = 0.03f), RoundedCornerShape(6.dp))
             .padding(6.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.graphs_connection), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(8.dp))
-            Text(strip.summaryText.display(texts), color = Slate500, fontSize = 11.sp, modifier = Modifier.weight(1f))
-        }
+        PanelHeader(stringResource(R.string.graphs_connection), strip.summaryText.display(texts))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
             Legend(stringResource(R.string.graphs_connected), StatusGreen)
             Legend(stringResource(R.string.graphs_not_connected), Rose500)
-            if (monitorOffSpans.isNotEmpty()) Legend(stringResource(R.string.graphs_monitor_off), MONITOR_OFF_COLOR)
+            if (monitorOffSpans.isNotEmpty()) ShadingLegend(stringResource(R.string.graphs_monitor_off), Shading.MONITOR_OFF)
         }
         TimeAxis {
             Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT)) {
@@ -243,7 +256,9 @@ private fun ConnectionStripView(
                     // A hair wider than a point, so neighbours join without seams.
                     drawRect(color, topLeft = Offset(index * step, 0f), size = Size(step + 0.5f, size.height))
                 }
-                drawSpans(monitorOffSpans, MONITOR_OFF_COLOR)
+                // The link is not known while the Monitor was off: its points are covered.
+                drawSpans(monitorOffSpans, Slate900)
+                drawHatch(monitorOffSpans, MONITOR_OFF_COLOR)
                 drawTicks(tickLabels)
                 focusFraction?.let { drawFocus(it) }
             }
@@ -304,7 +319,7 @@ private fun SittingPanelView(
                 if (state != null) drawRect(sitColor(state), topLeft = Offset(index * step, 0f), size = Size(step + 0.5f, size.height))
             }
             drawSpans(stoppedSpans, STOPPED_COLOR)
-            drawSpans(monitorOffSpans, MONITOR_OFF_COLOR)
+            drawHatch(monitorOffSpans, MONITOR_OFF_COLOR)
         },
         overlay = {
             drawMarks(sitting.starts, SIT_START_COLOR)
@@ -379,11 +394,7 @@ private fun GraphPanelView(
             .background(Color.White.copy(alpha = 0.03f), RoundedCornerShape(6.dp))
             .padding(6.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(panel.titleText.display(texts) + if (panel.unit.isEmpty()) "" else " (${panel.unit})", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(8.dp))
-            Text(summary, color = Slate500, fontSize = 11.sp, modifier = Modifier.weight(1f))
-        }
+        PanelHeader(panel.titleText.display(texts) + if (panel.unit.isEmpty()) "" else " (${panel.unit})", summary)
         if (panel.lines.size > 1 || panel.band.isNotEmpty() || extraLegend.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
                 panel.lines.forEach { Legend(it.labelText.display(texts), toneColor(it.tone)) }
@@ -416,7 +427,7 @@ private fun GraphPanelView(
                     Box(modifier = Modifier.fillMaxWidth().height(GRAPH_HEIGHT)) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             drawSpans(stoppedSpans, STOPPED_COLOR.copy(alpha = 0.3f))
-                            drawSpans(monitorOffSpans, MONITOR_OFF_COLOR.copy(alpha = 0.3f))
+                            drawHatch(monitorOffSpans, MONITOR_OFF_COLOR.copy(alpha = 0.45f))
                             drawTicks(tickLabels)
                             drawPanel(panel)
                             overlay()
@@ -490,6 +501,36 @@ private fun Legend(label: String, color: Color) {
     }
 }
 
+/**
+ * A panel's title, its summary on a full-width line under it (ISSUE-DEC22.7-O265): beside the title it had only the
+ * remaining width and broke into fragments.
+ */
+@Composable
+private fun PanelHeader(title: String, summary: String) {
+    Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    if (summary.isNotEmpty()) Text(summary, color = Slate500, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+}
+
+/** The graphs' background shadings, keyed by a swatch drawn as the graphs draw them (ISSUE-DEC22.7-O265). */
+private enum class Shading { EMPTY, STOPPED, MONITOR_OFF }
+
+@Composable
+private fun ShadingLegend(label: String, shading: Shading) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(width = 14.dp, height = 9.dp)) {
+            drawRect(Color.White.copy(alpha = 0.06f))
+            when (shading) {
+                Shading.EMPTY -> Unit
+                Shading.STOPPED -> drawRect(STOPPED_COLOR.copy(alpha = 0.3f))
+                Shading.MONITOR_OFF -> drawHatch(listOf(GraphSpan(0f, 1f)), MONITOR_OFF_COLOR.copy(alpha = 0.45f))
+            }
+            drawRect(Color.White.copy(alpha = 0.3f), style = Stroke(width = 1f))
+        }
+        Spacer(Modifier.width(3.dp))
+        Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp)
+    }
+}
+
 private fun DrawScope.drawPanel(panel: GraphPanel) {
     val count = panel.lines.firstOrNull()?.points?.size ?: return
     if (count == 0) return
@@ -514,6 +555,26 @@ private fun DrawScope.drawSpans(spans: List<GraphSpan>, color: Color) {
         drawRect(color, topLeft = Offset(left, 0f), size = Size(maxOf(1f, (span.end - span.start) * size.width), size.height))
     }
 }
+
+/** Times striped in [color] (the Monitor off, ISSUE-DEC22.7-O265); a span too narrow for a stripe still shows a pixel. */
+private fun DrawScope.drawHatch(spans: List<GraphSpan>, color: Color) {
+    val gap = HATCH_GAP.toPx()
+    val stroke = 1.dp.toPx()
+    spans.forEach { span ->
+        val left = span.start * size.width
+        val right = left + maxOf(1f, (span.end - span.start) * size.width)
+        drawRect(color.copy(alpha = color.alpha * 0.25f), topLeft = Offset(left, 0f), size = Size(right - left, size.height))
+        clipRect(left = left, right = right) {
+            hatchLineStarts(left, right, size.height, gap).forEach { x ->
+                drawLine(color, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = stroke)
+            }
+        }
+    }
+}
+
+/** The bottom x of each 45-degree stripe crossing [left] to [right] at a height of [height], [gap] apart. */
+internal fun hatchLineStarts(left: Float, right: Float, height: Float, gap: Float): List<Float> =
+    generateSequence(left - height) { it + gap }.takeWhile { it < right }.toList()
 
 /** The time of the event the Graphs were opened from (ISSUE-NOV15.6-O100 part 4). */
 private fun DrawScope.drawFocus(fraction: Float) {
@@ -589,9 +650,13 @@ private val SIT_END_COLOR = StatusOrange
 /** The least room between two tick labels (ISSUE-NOV26.29-O165). */
 private val TICK_LABEL_GAP = 8.dp
 private val BAND_COLOR = StatusGreen
-private val STOPPED_COLOR = Slate500
+internal val STOPPED_COLOR = Slate500
 
-/** The Monitor not running, the same brown in the strip and every graph (ISSUE-DEC6.3-O207); no line or band uses it. */
-internal val MONITOR_OFF_COLOR = GraphsBrown
+/**
+ * The Monitor not running, the same light stripes in the strip and every graph (ISSUE-DEC6.3-O207, ISSUE-DEC22.7-O265):
+ * without a hue, so no line, band or strip colour is taken for it.
+ */
+internal val MONITOR_OFF_COLOR = Color(0xFFE2E8F0)
+private val HATCH_GAP = 5.dp
 private const val MAX_STOPS_LISTED = 3
 private const val DAY_MS = 24 * 3_600_000L

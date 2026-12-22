@@ -358,14 +358,15 @@ class GraphsTest {
     }
 
     @Test
-    fun `the Monitor's screen shades its off time in every graph and the strip says it, the Sensor's has none`() {
+    fun `the Monitor's screen shades its off time in every graph and tells it once, the Sensor's has none`() {
         val own = (30 downTo 1).flatMap { ownSamples(it) }
         val screen = monitorGraphScreen(emptyList(), own, ViewPeriod.HOUR, nowMs)
         assertEquals(29 * minute, screen.monitorOffMs)
         assertEquals(1, screen.monitorOffSpans.size)
         assertEquals(0f, screen.monitorOffSpans.single().start)
         assertEquals(29f / 60f, screen.monitorOffSpans.single().end, 0.0001f)
-        assertEquals("No data in this period · Monitor off 29 min 0 s", screen.connectionStrip!!.summary)
+        // ISSUE-DEC22.7-O265: the off time is in the notes (monitorOffMs), not repeated in the strip's summary.
+        assertEquals("No data in this period", screen.connectionStrip!!.summary)
         assertNull("The off time is not known in the strip's points", screen.connectionStrip.points.first())
 
         val sensor = sensorGraphScreen(emptyList(), ViewPeriod.HOUR, nowMs)

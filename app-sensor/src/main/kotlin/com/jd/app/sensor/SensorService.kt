@@ -647,7 +647,7 @@ class SensorService : Service(), SensorEventListener {
                 if (!isFirstRead && behaviour.revision != previous.revision) {
                     eventLog.record(
                         EventLevel.INFO,
-                        userText(UserTextKey.DETECTION_SETTINGS_APPLIED, behaviour.revision, UserTextArg.clauses(sensorBehaviourTexts(behaviour)))
+                        userText(UserTextKey.DETECTION_SETTINGS_APPLIED, settingsSavedText(behaviour.revision), UserTextArg.clauses(sensorBehaviourTexts(behaviour)))
                     )
                 }
                 if (isFirstRead || behaviour.useMicrophone != previous.useMicrophone) withContext(Dispatchers.Main) { applyAccess() }

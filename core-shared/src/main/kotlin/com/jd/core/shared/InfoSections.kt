@@ -65,8 +65,15 @@ private fun serviceLines(info: SensorInfo, now: Long) = listOf(
     else InfoLine(INFO_SERVICE_LABEL, UserText(INFO_STOPPED), InfoTone.BAD),
     InfoLine(INFO_MOTION, info.motion, if (info.isMotionArmed) InfoTone.GOOD else InfoTone.WARN),
     InfoLine(INFO_MICROPHONE, info.microphone, if (info.isMicrophoneFaulty) InfoTone.WARN else InfoTone.NORMAL),
-    InfoLine(INFO_DETECTION_SETTINGS, userText(INFO_REVISION, info.behaviourRevision))
+    InfoLine(INFO_DETECTION_SETTINGS, settingsSavedText(info.behaviourRevision, now))
 )
+
+/**
+ * A detection settings revision as its save time (ISSUE-DEC22.7-O263): a revision is the Monitor's clock at the save,
+ * 0 the defaults never saved.
+ */
+fun settingsSavedText(revision: Long, now: Long = System.currentTimeMillis()): UserText =
+    if (revision <= 0L) UserText(INFO_SETTINGS_DEFAULTS) else userText(INFO_SETTINGS_SAVED, clockText(revision, now))
 
 private fun connectionLines(info: SensorInfo, now: Long) = linkLines(info.link, now) + listOf(
     InfoLine(INFO_MONITOR_ONLINE, yesNo(info.isMonitorOnline), if (info.isMonitorOnline) InfoTone.GOOD else InfoTone.WARN),
