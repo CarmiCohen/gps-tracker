@@ -7,6 +7,7 @@ import com.jd.core.shared.EventSource
 import com.jd.core.shared.GeofenceConfig
 import com.jd.core.shared.HomePoint
 import com.jd.core.shared.LIFT_ALERT_STATUS
+import com.jd.core.shared.SeatType
 import com.jd.core.shared.TILT_ALERT_STATUS
 import com.jd.core.shared.UserText
 import com.jd.core.shared.UserTextKey
@@ -401,18 +402,31 @@ class MonitorEventsTest {
         }
     }
 
-    /** ISSUE-NOV25.22-O152: the alarm screen's line by key, the tracker's ID in its own title pattern, English unchanged. */
+    /**
+     * ISSUE-NOV25.22-O152: the alarm screen's line by key, the tracker's ID in its own title pattern. An ended alarm
+     * tells its time, not "since" (ISSUE-DEC22.6-O262).
+     */
     @Test
     fun `the alarm screen line names the tracker by key`() {
-        val since = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(0L))
-        for (type in AlarmType.entries) {
+        val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(0L))
+        for (type in AlarmType.entries.filter { it != AlarmType.SIT_ALERT }) {
             for (isActive in listOf(true, false)) {
                 val alarm = Alarm(type, raisedAtMs = 0L, isActive = isActive, isAcknowledged = false)
-                val cleared = if (isActive) "" else " (cleared)"
-                assertEquals("${type.title.replaceFirst("Tracker", "Tracker T1")} since $since$cleared", alarm.description("T1", texts))
-                assertEquals("${type.title} since $since$cleared", alarm.description(null, texts))
+                val whenText = if (isActive) "since $time" else "at $time (event ended)"
+                assertEquals("${type.title.replaceFirst("Tracker", "Tracker T1")} $whenText", alarm.description("T1", texts))
+                assertEquals("${type.title} $whenText", alarm.description(null, texts))
             }
         }
+    }
+
+    /** ISSUE-DEC22.6-O262: the sit alarm says touch or sit, on the kind of seat the Sensor is placed on. */
+    @Test
+    fun `the sit alarm line names the seat`() {
+        val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(0L))
+        val sit = Alarm(AlarmType.SIT_ALERT, raisedAtMs = 0L, isActive = false, isAcknowledged = false)
+        assertEquals("Tracker T1 touch or sit on the chair at $time (event ended)", sit.description("T1", texts))
+        assertEquals("Tracker T1 touch or sit on the car seat at $time (event ended)", sit.description("T1", texts, SeatType.CAR_SEAT))
+        assertEquals("Tracker touch or sit detected at $time (event ended)", sit.description(null, texts))
     }
 
     private val texts = com.jd.core.ui.StringsXmlTexts(listOf(com.jd.core.ui.R.string::class.java), listOf("core-ui"))

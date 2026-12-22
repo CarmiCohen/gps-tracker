@@ -212,6 +212,9 @@ A new alarm type removes the alarm notification and posts it again, so SystemUI 
 ### ISSUE-DEC22.4-O261 (Low, with O188 on hold) - Possible false lifts of a Sensor lying still
 On 2026-12-22 the A15's Sensor reported lifts of about 40, 39 and 36 cm (14:53:18, 14:57:09, 15:02:47), a sit (15:02:35) and a lift at 15:48:33 while the A15 lay on the desk, as far as known (only adb commands ran on it at 15:48; the user is asked whether it was moved at 14:53 to 15:03). If confirmed, the accelerometer lift (`MotionSentinel`, integration from the first motion over 0.35 m/s²) fires on a phone at rest, a recognition problem to solve inside the lift and sit work (O188), not by a constant.
 
+### ISSUE-DEC22.6-O262 limits (Low) - The Dec22.6 look and wording changes
+(1) IDs: any characters were already allowed (lowercase, Hebrew) and pass the relay as plain strings (rooms; push by token); since Dec22.6 the HUD shows them as typed. They stay case-sensitive (`ForensicIdentityTest`: "IDs differ by case"), so a Sensor `s-a15` and a Monitor following `S-A15` never meet; case-insensitive IDs would need one canonical form in the relay's rooms, the push registry and every ID comparison (user's choice (a) of 2026-12-22, open). (2) The default English language is set once per install, on Android 13 and newer only (the per-app language); on Android 12 and older the Monitor follows the phone, and Setup has no language row there. The Sensor has no language choice and follows the phone. (3) The sit alarm names the kind of the active placement now, not the one when the sit happened. (4) Not yet seen on a phone in Hebrew: the alarm lines' order with the commas, the app name under ALARM, the zoom icons, the brighter System Idle.
+
 ## Strategic Simplification Ideas
 
 None open.

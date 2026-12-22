@@ -156,10 +156,15 @@ class UnpairConfirmationTest {
         composeRule.onNodeWithText("Version: $version").assertDoesNotExist()
     }
 
-    /** ISSUE-NOV17.7-O108: the map has a FENCE button, and tapping it twice leaves the map usable. */
+    /**
+     * ISSUE-NOV17.7-O108: the map has a FENCE button, and tapping it twice leaves the map usable. The map buttons are
+     * hidden until the wheel shows them (ISSUE-DEC22.6-O262).
+     */
     @Test
     fun theFenceButtonToggles() {
         showMonitorScreen()
+        composeRule.onNodeWithText("FENCE").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Toggle Map Controls").performClick()
         composeRule.onNodeWithText("FENCE").performClick()
         composeRule.onNodeWithText("FENCE").performClick()
         composeRule.onNodeWithText("FENCE").assertExists()

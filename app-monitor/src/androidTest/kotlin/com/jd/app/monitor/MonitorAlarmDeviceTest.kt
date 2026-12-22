@@ -6,6 +6,8 @@ import android.content.Context
 import android.media.AudioManager
 import android.media.AudioTrack
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -118,9 +120,11 @@ class MonitorAlarmDeviceTest {
         }
 
         composeRule.onNodeWithText("ALARM").assertExists()
+        // The app's launcher name tells which Monitor copy alarms (ISSUE-DEC22.6-O262).
+        composeRule.onNodeWithTag(ALARM_APP_NAME_TAG).assertTextEquals(com.jd.core.ui.appListName(context))
         composeRule.onNodeWithText(pending[0].description("T", context.texts())).assertExists()
         assertTrue(pending[0].descriptionText("T").english()!!.startsWith("Tracker T power disconnected since "))
-        assertTrue(pending[1].descriptionText("T").english()!!.endsWith("(cleared)"))
+        assertTrue(pending[1].descriptionText("T").english()!!.endsWith("(event ended)"))
         composeRule.onNodeWithText("ACKNOWLEDGE ALARM").performClick()
         assertEquals(1, acknowledged)
     }

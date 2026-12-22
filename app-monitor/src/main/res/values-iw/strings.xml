@@ -68,8 +68,8 @@
     <string name="chip_moving">בתנועה</string>
     <string name="map_waiting">ממתין לנתונים...</string>
     <string name="map_toggle_controls">הצג או הסתר את פקדי המפה</string>
-    <string name="map_in">קרב</string>
-    <string name="map_out">רחק</string>
+    <string name="map_in">הגדלה</string>
+    <string name="map_out">הקטנה</string>
     <string name="map_sensor">חיישן</string>
     <string name="map_local">מקומי</string>
     <string name="map_home">בית</string>

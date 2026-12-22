@@ -55,6 +55,8 @@ class MonitorApp : Application(), Configuration.Provider {
             }
         }
 
+        // English until the user picks another language in Setup (ISSUE-DEC22.6-O262).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) applyDefaultLanguage(this)
         createMonitorNotificationChannels(this)
         TrailPruningWorker.schedule(this)
     }

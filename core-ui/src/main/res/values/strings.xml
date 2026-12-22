@@ -306,7 +306,7 @@
     <string name="text_alarm_local_internet_offline">Monitor internet lost</string>
     <string name="text_alarm_gps_signal_loss">Tracker GPS signal loss</string>
     <string name="text_alarm_jamming_suspected">Tracker jamming suspected</string>
-    <string name="text_alarm_sit_alert">Tracker sit detected</string>
+    <string name="text_alarm_sit_alert">Tracker touch or sit detected</string>
     <string name="text_alarm_gps_jump">Tracker GPS jump</string>
     <string name="text_alarm_geofence_breach">Geofence boundary breach</string>
     <string name="text_alarm_acoustic_alert">Tracker noise detected</string>
@@ -402,7 +402,7 @@
     <string name="text_evidence_repeats">repeated alerts</string>
     <string name="text_evidence_offline">offline right after</string>
     <string name="text_alarm_since">%1$s since %2$s</string>
-    <string name="text_alarm_since_cleared">%1$s since %2$s (cleared)</string>
+    <string name="text_alarm_at_ended">%1$s at %2$s (event ended)</string>
     <string name="text_named_tracker_forced_offline">Tracker %1$s disconnected by force</string>
     <string name="text_named_tracker_offline">Tracker %1$s no connection</string>
     <string name="text_named_power_disconnected">Tracker %1$s power disconnected</string>
@@ -410,7 +410,7 @@
     <string name="text_named_high_temperature">Tracker %1$s temperature high</string>
     <string name="text_named_gps_signal_loss">Tracker %1$s GPS signal loss</string>
     <string name="text_named_jamming_suspected">Tracker %1$s jamming suspected</string>
-    <string name="text_named_sit_alert">Tracker %1$s sit detected</string>
+    <string name="text_named_sit_alert">Tracker %1$s touch or sit on the %2$s</string>
     <string name="text_named_gps_jump">Tracker %1$s GPS jump</string>
     <string name="text_named_acoustic_alert">Tracker %1$s noise detected</string>
     <string name="text_named_light_alert">Tracker %1$s light detected</string>

@@ -151,7 +151,7 @@ class AdminActivity : ComponentActivity() {
                                 .clickable { isLocked = false },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("System Idle", color = Color.Gray.copy(alpha = 0.2f))
+                            Text("System Idle", color = idleTextColor(MaterialTheme.colorScheme.onBackground))
                             Box(Modifier.align(Alignment.TopCenter)) { duplicateBanner() }
                         }
                     } else if (trackerId == ForensicIdentity.PENDING_ID) {
@@ -284,6 +284,14 @@ class AdminActivity : ComponentActivity() {
 
 /** The type the file picker gives the exported settings file. */
 const val SETTINGS_FILE_MIME_TYPE = "application/json"
+
+/**
+ * The locked screen's "System Idle": quiet, yet readable in a dark or light theme (ISSUE-DEC22.6-O262), so the text
+ * color follows the theme's and is only dimmed.
+ */
+fun idleTextColor(onBackground: Color): Color = onBackground.copy(alpha = IDLE_TEXT_ALPHA)
+
+const val IDLE_TEXT_ALPHA = 0.6f
 
 /** Starts [SensorService], or sends a running one a new start command. */
 fun startSensorService(context: android.content.Context) {

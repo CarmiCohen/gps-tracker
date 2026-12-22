@@ -60,8 +60,9 @@ class HudStateTest {
             telemetryAgeSec = 0
         )
 
-        assertEquals("VIEWER", state.idText)
-        assertEquals("T", HudState(selfId = "t").idText)
+        assertEquals("viewer", state.idText)
+        assertEquals("An ID is shown as typed", "s-a15", HudState(selfId = "s-a15").idText)
+        assertEquals("A Hebrew ID is kept", "חיישן", HudState(selfId = "חיישן").idText)
         assertEquals("100% 30° ±5.0m 0s", state.telemetryText)
     }
 

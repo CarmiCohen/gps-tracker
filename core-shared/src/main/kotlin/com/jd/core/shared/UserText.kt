@@ -114,7 +114,7 @@ enum class UserTextKey(val english: String) {
     ALARM_LOCAL_INTERNET_OFFLINE("Monitor internet lost"),
     ALARM_GPS_SIGNAL_LOSS("Tracker GPS signal loss"),
     ALARM_JAMMING_SUSPECTED("Tracker jamming suspected"),
-    ALARM_SIT_ALERT("Tracker sit detected"),
+    ALARM_SIT_ALERT("Tracker touch or sit detected"),
     ALARM_GPS_JUMP("Tracker GPS jump"),
     ALARM_GEOFENCE_BREACH("Geofence boundary breach"),
     ALARM_ACOUSTIC_ALERT("Tracker noise detected"),
@@ -218,9 +218,9 @@ enum class UserTextKey(val english: String) {
     EVIDENCE_REPEATS("repeated alerts"),
     EVIDENCE_OFFLINE("offline right after"),
 
-    // The Monitor's alarm screen: an alarm since its time; the tracker's titles with its ID.
+    // The Monitor's alarm screen: an alarm since its time, or at it once ended (ISSUE-DEC22.6-O262); the tracker's titles with its ID.
     ALARM_SINCE("%1\$s since %2\$s"),
-    ALARM_SINCE_CLEARED("%1\$s since %2\$s (cleared)"),
+    ALARM_AT_ENDED("%1\$s at %2\$s (event ended)"),
     NAMED_TRACKER_FORCED_OFFLINE("Tracker %1\$s disconnected by force"),
     NAMED_TRACKER_OFFLINE("Tracker %1\$s no connection"),
     NAMED_POWER_DISCONNECTED("Tracker %1\$s power disconnected"),
@@ -228,7 +228,7 @@ enum class UserTextKey(val english: String) {
     NAMED_HIGH_TEMPERATURE("Tracker %1\$s temperature high"),
     NAMED_GPS_SIGNAL_LOSS("Tracker %1\$s GPS signal loss"),
     NAMED_JAMMING_SUSPECTED("Tracker %1\$s jamming suspected"),
-    NAMED_SIT_ALERT("Tracker %1\$s sit detected"),
+    NAMED_SIT_ALERT("Tracker %1\$s touch or sit on the %2\$s"),
     NAMED_GPS_JUMP("Tracker %1\$s GPS jump"),
     NAMED_ACOUSTIC_ALERT("Tracker %1\$s noise detected"),
     NAMED_LIGHT_ALERT("Tracker %1\$s light detected"),

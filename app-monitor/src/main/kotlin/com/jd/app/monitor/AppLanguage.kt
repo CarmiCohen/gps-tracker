@@ -48,6 +48,25 @@ fun setAppLanguage(context: Context, language: AppLanguage) {
     context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(language.tags)
 }
 
+/**
+ * The language a Monitor's first start sets (ISSUE-DEC22.6-O262): English, not the phone's, unless a language was
+ * already chosen; null once the default was applied, so a later choice of the phone's language stays.
+ */
+fun firstStartLanguage(isDefaultApplied: Boolean, current: AppLanguage): AppLanguage? =
+    if (!isDefaultApplied && current == AppLanguage.PHONE) AppLanguage.ENGLISH else null
+
+private const val LANGUAGE_PREFS = "app_language"
+private const val DEFAULT_APPLIED_KEY = "default_applied"
+
+/** Applies [firstStartLanguage] once per install; called before any activity starts. */
+@RequiresApi(33)
+fun applyDefaultLanguage(context: Context) {
+    val prefs = context.getSharedPreferences(LANGUAGE_PREFS, Context.MODE_PRIVATE)
+    val isApplied = prefs.getBoolean(DEFAULT_APPLIED_KEY, false)
+    firstStartLanguage(isApplied, appLanguage(context))?.let { setAppLanguage(context, it) }
+    if (!isApplied) prefs.edit().putBoolean(DEFAULT_APPLIED_KEY, true).apply()
+}
+
 /** A language's name in itself, capitalised: "English", "עברית". */
 fun languageName(locale: Locale): String = locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
 

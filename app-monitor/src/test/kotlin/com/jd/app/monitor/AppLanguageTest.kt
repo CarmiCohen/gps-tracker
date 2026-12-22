@@ -32,4 +32,12 @@ class AppLanguageTest {
         assertEquals(AppLanguage.HEBREW, AppLanguage.of("iw-IL"))
         assertEquals(AppLanguage.PHONE, AppLanguage.of("fr-FR"))
     }
+
+    /** ISSUE-DEC22.6-O262: the Monitor starts in English, not the phone's language, and a later choice stays. */
+    @Test
+    fun theFirstStartIsEnglishUnlessALanguageWasChosen() {
+        assertEquals(AppLanguage.ENGLISH, firstStartLanguage(isDefaultApplied = false, current = AppLanguage.PHONE))
+        assertNull("Chosen before", firstStartLanguage(isDefaultApplied = false, current = AppLanguage.HEBREW))
+        assertNull("Phone's chosen later", firstStartLanguage(isDefaultApplied = true, current = AppLanguage.PHONE))
+    }
 }

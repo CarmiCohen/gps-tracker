@@ -146,7 +146,7 @@ class MotionAlarmTest {
     @Test
     fun `a sit status raises the sit alarm, switched by its own setting`() {
         assertEquals(listOf(AlarmType.SIT_ALERT), pendingFor(SIT_ALERT_STATUS))
-        assertEquals("Tracker sit detected", AlarmType.SIT_ALERT.title)
+        assertEquals("Tracker touch or sit detected", AlarmType.SIT_ALERT.title)
         // Switched off: inhibited, not pending (ISSUE-DEC6.1-O205).
         assertRaisedInhibited(AlarmType.SIT_ALERT, SIT_ALERT_STATUS, AlertSettings(sitAlert = false))
         assertFalse(AlertSettings(sitAlert = false).sounds(AlarmType.SIT_ALERT))

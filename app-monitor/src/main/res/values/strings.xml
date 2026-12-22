@@ -68,8 +68,8 @@
     <string name="chip_moving">MOVING</string>
     <string name="map_waiting">Waiting for Telemetry...</string>
     <string name="map_toggle_controls">Toggle Map Controls</string>
-    <string name="map_in">IN</string>
-    <string name="map_out">OUT</string>
+    <string name="map_in">Zoom in</string>
+    <string name="map_out">Zoom out</string>
     <string name="map_sensor">SENSOR</string>
     <string name="map_local">LOCAL</string>
     <string name="map_home">HOME</string>

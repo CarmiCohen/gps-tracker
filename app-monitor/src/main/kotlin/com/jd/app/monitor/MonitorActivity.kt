@@ -35,6 +35,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import com.jd.core.shared.activePlacement
+import androidx.compose.ui.semantics.semantics
 import com.jd.core.ui.textResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -198,7 +201,12 @@ class MonitorActivity : ComponentActivity() {
                 } else MapUnderAlarm(
                     // With the Red alert screen box unchecked, the alarm notification opens it (ISSUE-DEC6.1-O204).
                     isAlarmShown = alarmBook.pending.isNotEmpty() && alarmBook.isAlertScreenOn,
-                    alarm = { AlarmAlertScreen(alarmBook.pending, trackerId, onAcknowledge = viewModel::acknowledgeAlarms, onSilence = viewModel::silenceSiren) }
+                    alarm = {
+                        AlarmAlertScreen(
+                            alarmBook.pending, trackerId, onAcknowledge = viewModel::acknowledgeAlarms, onSilence = viewModel::silenceSiren,
+                            seat = alertSettings.activePlacement().type
+                        )
+                    }
                 ) { Column(Modifier.fillMaxSize()) {
                     // Above the map and its overlays, so it never covers an overlay's header (ISSUE-DEC15.4-O243).
                     duplicateSensor?.let { notice ->
@@ -524,7 +532,8 @@ fun MonitorScreen(
     val context = LocalContext.current
     // Phone Setup item 1 (ISSUE-NOV29.36-O176): the request opens this app's Location permission page.
     val backgroundLocationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    var isMapButtonsVisible by rememberSaveable { mutableStateOf(true) }
+    // The map opens clean, its buttons behind the wheel (ISSUE-DEC22.6-O262).
+    var isMapButtonsVisible by rememberSaveable { mutableStateOf(false) }
     // The FENCE button shows or hides the geofence circles (ISSUE-NOV17.7-O108); editing Home Points always shows them.
     var isFenceVisible by rememberSaveable { mutableStateOf(true) }
     // Jump and OUT markers each have a show/hide button, as before the split (ISSUE-NOV25.22-O149).
@@ -1053,8 +1062,8 @@ fun MonitorScreen(
             if (isMapButtonsVisible) {
                 val mapButton: @Composable (MapButton) -> Unit = { button ->
                     when (button) {
-                        MapButton.ZOOM_IN -> MapToolButton(label = stringResource(R.string.map_in), symbol = "+", onClick = { mapView.controller.zoomIn() }, color = com.jd.core.ui.MapToolBrown)
-                        MapButton.ZOOM_OUT -> MapToolButton(label = stringResource(R.string.map_out), symbol = "-", onClick = { mapView.controller.zoomOut() }, color = com.jd.core.ui.MapToolBrown)
+                        MapButton.ZOOM_IN -> MapToolButton(icon = MapZoomIcons.ZoomIn, label = stringResource(R.string.map_in), onClick = { mapView.controller.zoomIn() }, color = com.jd.core.ui.MapToolBrown, showLabel = false)
+                        MapButton.ZOOM_OUT -> MapToolButton(icon = MapZoomIcons.ZoomOut, label = stringResource(R.string.map_out), onClick = { mapView.controller.zoomOut() }, color = com.jd.core.ui.MapToolBrown, showLabel = false)
                         MapButton.SENSOR -> MapToolButton(icon = Icons.Default.Place, label = stringResource(R.string.map_sensor), onClick = {
                             followMode = MapFollowMode.TRACKER
                             sensorPosition?.let { mapView.controller.setCenter(GeoPoint(it.lat, it.lng)) }
@@ -1475,10 +1484,19 @@ private fun MapButtonRows(rows: List<List<MapButton>>, button: @Composable (MapB
 
 /**
  * A map button: transparent with an outline, so the map shows through; filled with [color] while [selected],
- * so the chosen mode or shown layer is visible (ISSUE-DEC13.2-O235).
+ * so the chosen mode or shown layer is visible (ISSUE-DEC13.2-O235). Without [showLabel] the icon alone is drawn, larger,
+ * and [label] only describes it (the zoom buttons, ISSUE-DEC22.6-O262).
  */
 @Composable
-fun MapToolButton(icon: ImageVector? = null, symbol: String? = null, label: String, onClick: () -> Unit, color: Color, selected: Boolean = false) {
+fun MapToolButton(
+    icon: ImageVector? = null,
+    symbol: String? = null,
+    label: String,
+    onClick: () -> Unit,
+    color: Color,
+    selected: Boolean = false,
+    showLabel: Boolean = true
+) {
     val outline = com.jd.core.ui.MapToolBrown
     val contentColor = if (selected) Color.White else color
     CappedFontScale {
@@ -1487,13 +1505,15 @@ fun MapToolButton(icon: ImageVector? = null, symbol: String? = null, label: Stri
                 .size(MAP_BUTTON_SIZE)
                 .background(if (selected) color else Color.Transparent, RoundedCornerShape(8.dp))
                 .border(1.dp, outline, RoundedCornerShape(8.dp))
-                .selectable(selected = selected, onClick = onClick),
+                .selectable(selected = selected, onClick = onClick)
+                .then(if (showLabel) Modifier else Modifier.semantics { contentDescription = label }),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val iconSize = if (showLabel) 24.dp else 34.dp
                 if (symbol != null) Text(symbol, color = contentColor, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.height(26.dp))
-                else if (icon != null) Icon(icon, null, tint = contentColor, modifier = Modifier.size(24.dp))
-                Text(label, color = if (selected) Color.White else outline, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                else if (icon != null) Icon(icon, null, tint = contentColor, modifier = Modifier.size(iconSize))
+                if (showLabel) Text(label, color = if (selected) Color.White else outline, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

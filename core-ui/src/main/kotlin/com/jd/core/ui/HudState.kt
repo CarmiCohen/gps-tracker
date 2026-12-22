@@ -46,10 +46,10 @@ data class HudState(
 
     /**
      * The ID of the phone this HUD describes, alone (Nov19.3; was `This phone: V` / `Sensor: T`, ISSUE-NOV17.7-O105):
-     * the line's color already tells which phone it is.
+     * the line's color already tells which phone it is. Shown as typed: lowercase and Hebrew IDs stay so (ISSUE-DEC22.6-O262).
      */
     val idText: String
-        get() = selfId.take(6).uppercase()
+        get() = selfId.take(6)
 
     /**
      * No icons and no labels (Nov19.6; icons since ISSUE-NOV17.7-O106): the `%`, `°`, `±` and `s` tell the values

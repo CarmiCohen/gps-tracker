@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -59,6 +60,20 @@ class MapToolButtonTest {
         zoomIn.assertIsNotSelected()
         zoomIn.performClick()
         zoomIn.assertIsNotSelected()
+        assertEquals(1, clicks)
+    }
+
+    /** ISSUE-DEC22.6-O262: a zoom button is its magnifier alone; its name only describes it. */
+    @Test
+    fun aZoomButtonShowsNoTextAndIsNamedForTalkBack() {
+        var clicks = 0
+        composeRule.setContent {
+            RevolutionTheme {
+                MapToolButton(icon = MapZoomIcons.ZoomIn, label = "Zoom in", onClick = { clicks++ }, color = Color.Magenta, showLabel = false)
+            }
+        }
+        composeRule.onNodeWithText("Zoom in").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Zoom in").performClick()
         assertEquals(1, clicks)
     }
 }

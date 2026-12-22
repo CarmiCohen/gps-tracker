@@ -17,14 +17,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.jd.core.ui.appListName
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jd.core.shared.DEFAULT_SEAT_PLACEMENT
+import com.jd.core.shared.SeatType
 import com.jd.core.shared.UserText
 import com.jd.core.shared.UserTextArg
 import com.jd.core.shared.UserTextKey
@@ -38,17 +44,21 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * "Tracker T1 tilted since 14:03:12", or "... (cleared)" once an event alarm's condition no longer holds; by key
- * (ISSUE-NOV25.22-O152), a tracker's title naming its ID in its own pattern.
+ * "Tracker T1 tilted since 14:03:12", or "... at 14:03:12 (event ended)" once an event alarm's condition no longer
+ * holds (ISSUE-DEC22.6-O262); by key (ISSUE-NOV25.22-O152), a tracker's title naming its ID in its own pattern. The
+ * sit alarm names the kind of [seat] the Sensor is placed on.
  */
-fun Alarm.descriptionText(trackerId: String?): UserText {
-    val since = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(raisedAtMs))
-    val named = trackerId?.let { id -> type.namedTitleKey()?.let { userText(it, id) } }
+fun Alarm.descriptionText(trackerId: String?, seat: SeatType = DEFAULT_SEAT_PLACEMENT.type): UserText {
+    val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(raisedAtMs))
+    val named = trackerId?.let { id ->
+        type.namedTitleKey()?.let { key -> if (type == AlarmType.SIT_ALERT) userText(key, id, seat.kindKey) else userText(key, id) }
+    }
     val title = named?.let { UserTextArg.of(it) } ?: UserTextArg.of(type.titleKey)
-    return userText(if (isActive) UserTextKey.ALARM_SINCE else UserTextKey.ALARM_SINCE_CLEARED, title, since)
+    return userText(if (isActive) UserTextKey.ALARM_SINCE else UserTextKey.ALARM_AT_ENDED, title, time)
 }
 
-fun Alarm.description(trackerId: String?, texts: Texts): String = descriptionText(trackerId).display(texts)
+fun Alarm.description(trackerId: String?, texts: Texts, seat: SeatType = DEFAULT_SEAT_PLACEMENT.type): String =
+    descriptionText(trackerId, seat).display(texts)
 
 /** The title with the tracker's ID, for the titles naming the tracker. */
 private fun AlarmType.namedTitleKey(): UserTextKey? = when (this) {
@@ -70,12 +80,21 @@ private fun AlarmType.namedTitleKey(): UserTextKey? = when (this) {
     AlarmType.TAMPER_SUSPECTED, AlarmType.RELAY_DISCONNECTED, AlarmType.LOCAL_INTERNET_OFFLINE, AlarmType.GEOFENCE_BREACH -> null
 }
 
+/** The tag of the alarm screen's app name, for tests. */
+const val ALARM_APP_NAME_TAG = "alarm_app_name"
+
 /**
  * The full-screen alarm. It stays until [onAcknowledge]; [onSilence] only stops the siren, so the alarms can be
  * read first. It scrolls, so the buttons stay reachable with many alarms or in landscape (ISSUE-DEC1.6-O188).
  */
 @Composable
-fun AlarmAlertScreen(pending: List<Alarm>, trackerId: String?, onAcknowledge: () -> Unit, onSilence: () -> Unit = {}) {
+fun AlarmAlertScreen(
+    pending: List<Alarm>,
+    trackerId: String?,
+    onAcknowledge: () -> Unit,
+    onSilence: () -> Unit = {},
+    seat: SeatType = DEFAULT_SEAT_PLACEMENT.type
+) {
     val texts = rememberTexts()
     Surface(modifier = Modifier.fillMaxSize(), color = StatusRed) {
         // Centred while it fits, scrolled when it does not.
@@ -85,10 +104,18 @@ fun AlarmAlertScreen(pending: List<Alarm>, trackerId: String?, onAcknowledge: ()
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(stringResource(R.string.alarm_title), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = Color.White)
+            // The app's launcher name tells which Monitor copy alarms (ISSUE-DEC22.6-O262).
+            val context = LocalContext.current
+            Text(
+                remember(context) { appListName(context) },
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                modifier = Modifier.testTag(ALARM_APP_NAME_TAG)
+            )
             Spacer(Modifier.height(24.dp))
             pending.forEach { alarm ->
                 Text(
-                    alarm.description(trackerId, texts),
+                    alarm.description(trackerId, texts, seat),
                     color = Color.White,
                     fontSize = 18.sp,
                     textAlign = TextAlign.Center,
