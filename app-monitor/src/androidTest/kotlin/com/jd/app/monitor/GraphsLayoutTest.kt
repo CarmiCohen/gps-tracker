@@ -41,7 +41,7 @@ class GraphsLayoutTest {
                 plainText("SENSOR"),
                 listOf(
                     GraphPanel(
-                        plainText("Battery"), "%", listOf(GraphLine(plainText("Level"), GraphTone.MAIN, listOf(50f, 60f))), emptyList(), null, 0f, 100f,
+                        plainText("Battery"), "%", listOf(GraphLine(plainText("Level"), GraphTone.MAIN, listOf(50f, 60f))), emptyList(), 0f, 100f,
                         plainText("60%")
                     )
                 )

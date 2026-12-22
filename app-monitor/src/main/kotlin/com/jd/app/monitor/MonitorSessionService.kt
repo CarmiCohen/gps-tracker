@@ -187,7 +187,7 @@ class MonitorSessionService : Service() {
                 var previousMs = 0L
                 graphSampleTimes().collect { timeMs ->
                     val link = signalingClient.linkStats.value
-                    graphs.own.add(monitorGraphSample(timeMs, linkUpPercent(previousLink, previousMs, link, timeMs), link.latencyMs, repository.takeRowCounts()))
+                    graphs.own.add(monitorGraphSample(timeMs, linkUpPercent(previousLink, previousMs, link, timeMs), link.latencyMs, repository.takeRowCounts(), com.jd.core.ui.readBattery(this@MonitorSessionService)))
                     previousLink = link
                     previousMs = timeMs
                 }

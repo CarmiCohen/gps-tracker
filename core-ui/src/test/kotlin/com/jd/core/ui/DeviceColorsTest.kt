@@ -2,6 +2,7 @@ package com.jd.core.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.GraphTone
 import org.junit.Assert.assertEquals
@@ -79,9 +80,32 @@ class DeviceColorsTest {
 
     @Test
     fun theLinesOfOneGraphAreFarApart() {
-        val tones = GraphTone.entries.map(::toneColor)
-        for (i in tones.indices) for (j in i + 1 until tones.size) {
-            assertTrue("tones $i and $j too close", hueDistance(tones[i], tones[j]) >= 30f)
+        // The tones that share a graph: one phone's lines, or both phones' (ISSUE-DEC22.7-O266), each with a limit.
+        val groups = listOf(
+            listOf(GraphTone.MAIN, GraphTone.SECOND, GraphTone.LIMIT),
+            listOf(GraphTone.SENSOR, GraphTone.MONITOR, GraphTone.LIMIT)
+        )
+        assertEquals(GraphTone.entries.toSet(), groups.flatten().toSet())
+        groups.forEach { group ->
+            val tones = group.map(::toneColor)
+            for (i in tones.indices) for (j in i + 1 until tones.size) {
+                assertTrue("${group[i]} and ${group[j]} too close", hueDistance(tones[i], tones[j]) >= 30f)
+            }
         }
+    }
+
+    @Test
+    fun bothPhonesLinesShowWhereTheyOverlap() {
+        // ISSUE-DEC22.7-O266: at the same value (both links up) the Monitor's line on top must leave the Sensor's visible.
+        assertTrue(graphLineWidth(GraphTone.SENSOR) - graphLineWidth(GraphTone.MONITOR) >= 4.dp)
+        assertTrue("one phone's graphs keep their thin lines", graphLineWidth(GraphTone.MAIN) < graphLineWidth(GraphTone.MONITOR))
+    }
+
+    @Test
+    fun eachPhonesChargingBandIsInItsColor() {
+        // ISSUE-DEC22.7-O266: the charging green beside the Sensor's green would not tell the phones apart.
+        assertEquals(SensorGreen, bandColor(GraphTone.SENSOR))
+        assertEquals(MonitorPurple, bandColor(GraphTone.MONITOR))
+        assertEquals(StatusGreen, bandColor(GraphTone.MAIN))
     }
 }

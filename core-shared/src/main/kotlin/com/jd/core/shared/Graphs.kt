@@ -10,22 +10,37 @@ import java.util.Locale
  * core-ui's `GraphsOverlay`.
  */
 
-/** The colour role of a graph line; core-ui chooses the colour. */
-enum class GraphTone { MAIN, SECOND, LIMIT }
+/** The colour role of a graph line; core-ui chooses the colour. [SENSOR] and [MONITOR]: a phone's line in a graph of both (ISSUE-DEC22.7-O266). */
+enum class GraphTone { MAIN, SECOND, LIMIT, SENSOR, MONITOR }
 
-data class GraphLineSpec(val field: GraphField, val label: UserTextKey, val tone: GraphTone = GraphTone.MAIN)
+/** Whose samples a line or band is drawn from: on a Monitor its graphs of both phones take its own for [MONITOR]. */
+enum class GraphSource { SENSOR, MONITOR }
+
+data class GraphLineSpec(
+    val field: GraphField,
+    val label: UserTextKey,
+    val tone: GraphTone = GraphTone.MAIN,
+    val source: GraphSource = GraphSource.SENSOR
+)
+
+/** A shaded background where [field] is above 0 (charging). */
+data class GraphBandSpec(
+    val field: GraphField,
+    val label: UserTextKey,
+    val tone: GraphTone = GraphTone.MAIN,
+    val source: GraphSource = GraphSource.SENSOR
+)
 
 /**
  * One graph: its [lines] share the unit and the vertical scale, which runs from [floor] and to [ceiling] when given and
- * otherwise follows the values. Where [bandField] is above 0 the background is shaded (charging).
+ * otherwise follows the values. Each of [bands] shades the background where its field is above 0.
  */
 data class GraphPanelSpec(
     val titleKey: UserTextKey,
     /** A symbol, as the HUD's units: not translated. */
     val unit: String,
     val lines: List<GraphLineSpec>,
-    val bandField: GraphField? = null,
-    val bandLabel: UserTextKey? = null,
+    val bands: List<GraphBandSpec> = emptyList(),
     val floor: Float? = null,
     val ceiling: Float? = null,
     /** In the short periods drawn from the per-second samples, one point a second (ISSUE-NOV30.1-O180). */
@@ -44,16 +59,18 @@ data class GraphLine(val labelText: UserText, val tone: GraphTone, val points: L
     val label: String get() = labelText.message()
 }
 
+/** Where a background band is shaded, one entry per point. */
+data class GraphBand(val labelText: UserText, val tone: GraphTone, val points: List<Boolean>)
+
 data class GraphPanel(
     val titleText: UserText,
     val unit: String,
     val lines: List<GraphLine>,
-    /** Where the band is shaded, one entry per point; empty without a band. */
-    val band: List<Boolean>,
-    val bandLabelText: UserText?,
+    /** Several bands share the graph's height, one above the other without a gap (ISSUE-DEC22.7-O266). */
+    val bands: List<GraphBand>,
     val minY: Float,
     val maxY: Float,
-    /** The first line's newest value and its range over the period, or a note that there is none. */
+    /** The first line's newest value and its range over the period, or a note that there is none; in a graph of both phones each phone's. */
     val summaryText: UserText
 ) {
     val title: String get() = titleText.message()
@@ -376,9 +393,73 @@ private val relayLinkUpSpec =
 private val latencySpec =
     GraphPanelSpec(UserTextKey.GRAPHS_LATENCY, "ms", listOf(GraphLineSpec(GraphField.LATENCY_MS, UserTextKey.GRAPHS_ROUND_TRIP)), floor = 0f)
 
-/** The Sensor's graphs, in both apps; on the Monitor ([onMonitor]) their titles name the Sensor. */
-fun sensorGraphSections(onMonitor: Boolean = false): List<GraphSectionSpec> {
-    fun title(key: UserTextKey) = if (onMonitor) userText(UserTextKey.GRAPHS_SENSOR_SECTION, key) else UserText(key)
+private val rowsOfflineSpec =
+    GraphPanelSpec(UserTextKey.GRAPHS_ROWS_OFFLINE, "", listOf(GraphLineSpec(GraphField.QUEUED_ROWS, UserTextKey.GRAPHS_HELD)), floor = 0f)
+
+private val batterySpec = GraphPanelSpec(
+    UserTextKey.GRAPHS_BATTERY,
+    "%",
+    listOf(GraphLineSpec(GraphField.BATTERY_PERCENT, UserTextKey.GRAPHS_LEVEL)),
+    listOf(GraphBandSpec(GraphField.CHARGING, UserTextKey.GRAPHS_CHARGING)),
+    floor = 0f,
+    ceiling = 100f
+)
+
+private val temperatureSpec =
+    GraphPanelSpec(UserTextKey.GRAPHS_TEMPERATURE, "°C", listOf(GraphLineSpec(GraphField.TEMPERATURE_C, UserTextKey.GRAPHS_BATTERY)))
+
+/** The paired Sensor's rows as the Monitor received them: the Monitor's own samples. */
+private val sensorRowsSpec = GraphPanelSpec(
+    UserTextKey.GRAPHS_SENSOR_ROWS,
+    "",
+    listOf(
+        GraphLineSpec(GraphField.ROWS_LIVE, UserTextKey.GRAPHS_LIVE_A_MINUTE, source = GraphSource.MONITOR),
+        GraphLineSpec(GraphField.ROWS_BACKFILLED, UserTextKey.GRAPHS_BACKFILLED_A_MINUTE, GraphTone.SECOND, GraphSource.MONITOR),
+        GraphLineSpec(GraphField.ROWS_MISSING, UserTextKey.GRAPHS_MISSING, GraphTone.LIMIT, GraphSource.MONITOR)
+    ),
+    floor = 0f
+)
+
+/**
+ * [spec]'s graph of both phones (ISSUE-DEC22.7-O266): its first line once from each phone, each in its phone's colour,
+ * and each band (charging) once per phone.
+ */
+private fun bothPhones(spec: GraphPanelSpec): GraphPanelSpec {
+    val field = spec.lines.first().field
+    return spec.copy(
+        lines = listOf(
+            GraphLineSpec(field, UserTextKey.GRAPHS_SENSOR_LINE, GraphTone.SENSOR, GraphSource.SENSOR),
+            GraphLineSpec(field, UserTextKey.GRAPHS_MONITOR_LINE, GraphTone.MONITOR, GraphSource.MONITOR)
+        ),
+        bands = spec.bands.flatMap { band ->
+            listOf(
+                GraphBandSpec(band.field, UserTextKey.GRAPHS_SENSOR_CHARGING, GraphTone.SENSOR, GraphSource.SENSOR),
+                GraphBandSpec(band.field, UserTextKey.GRAPHS_MONITOR_CHARGING, GraphTone.MONITOR, GraphSource.MONITOR)
+            )
+        }
+    )
+}
+
+/** The Sensor app's own graphs. */
+fun sensorGraphSections(): List<GraphSectionSpec> = sensorOnlySections { UserText(it) } + listOf(
+    GraphSectionSpec(UserText(UserTextKey.GRAPHS_CONNECTION), listOf(relayLinkUpSpec, latencySpec, rowsOfflineSpec)),
+    GraphSectionSpec(UserText(UserTextKey.GRAPHS_PHONE_HEALTH), listOf(batterySpec, temperatureSpec))
+)
+
+/**
+ * A Monitor's graphs: the Sensor's motion and GNSS, titled with the Sensor, then the connection and phone health of
+ * both phones, the graphs measuring the same on both combined (ISSUE-DEC22.7-O266).
+ */
+fun monitorGraphSections(): List<GraphSectionSpec> = sensorOnlySections { userText(UserTextKey.GRAPHS_SENSOR_SECTION, it) } + listOf(
+    GraphSectionSpec(
+        UserText(UserTextKey.GRAPHS_CONNECTION),
+        listOf(bothPhones(relayLinkUpSpec), bothPhones(latencySpec), rowsOfflineSpec, sensorRowsSpec)
+    ),
+    GraphSectionSpec(UserText(UserTextKey.GRAPHS_PHONE_HEALTH), listOf(bothPhones(batterySpec), bothPhones(temperatureSpec)))
+)
+
+/** The sections only a Sensor measures, each titled by [title]. */
+private fun sensorOnlySections(title: (UserTextKey) -> UserText): List<GraphSectionSpec> {
     return listOf(
         GraphSectionSpec(
             title(UserTextKey.GRAPHS_MOTION),
@@ -401,51 +482,9 @@ fun sensorGraphSections(onMonitor: Boolean = false): List<GraphSectionSpec> {
                 ),
                 GraphPanelSpec(UserTextKey.GRAPHS_MEAN_SIGNAL, "dB-Hz", listOf(GraphLineSpec(GraphField.SIGNAL_DBHZ, UserTextKey.GRAPHS_USED_SATELLITES)), floor = 0f)
             )
-        ),
-        GraphSectionSpec(
-            title(UserTextKey.GRAPHS_CONNECTION),
-            listOf(
-                relayLinkUpSpec,
-                latencySpec,
-                GraphPanelSpec(UserTextKey.GRAPHS_ROWS_OFFLINE, "", listOf(GraphLineSpec(GraphField.QUEUED_ROWS, UserTextKey.GRAPHS_HELD)), floor = 0f)
-            )
-        ),
-        GraphSectionSpec(
-            title(UserTextKey.GRAPHS_PHONE_HEALTH),
-            listOf(
-                GraphPanelSpec(
-                    UserTextKey.GRAPHS_BATTERY,
-                    "%",
-                    listOf(GraphLineSpec(GraphField.BATTERY_PERCENT, UserTextKey.GRAPHS_LEVEL)),
-                    GraphField.CHARGING,
-                    UserTextKey.GRAPHS_CHARGING,
-                    floor = 0f,
-                    ceiling = 100f
-                ),
-                GraphPanelSpec(UserTextKey.GRAPHS_TEMPERATURE, "°C", listOf(GraphLineSpec(GraphField.TEMPERATURE_C, UserTextKey.GRAPHS_BATTERY)))
-            )
         )
     )
 }
-
-/** The Monitor's own connection, below the Sensor's graphs. */
-val monitorGraphSection = GraphSectionSpec(
-    UserText(UserTextKey.GRAPHS_MONITOR_CONNECTION),
-    listOf(
-        relayLinkUpSpec,
-        latencySpec,
-        GraphPanelSpec(
-            UserTextKey.GRAPHS_SENSOR_ROWS,
-            "",
-            listOf(
-                GraphLineSpec(GraphField.ROWS_LIVE, UserTextKey.GRAPHS_LIVE_A_MINUTE),
-                GraphLineSpec(GraphField.ROWS_BACKFILLED, UserTextKey.GRAPHS_BACKFILLED_A_MINUTE, GraphTone.SECOND),
-                GraphLineSpec(GraphField.ROWS_MISSING, UserTextKey.GRAPHS_MISSING, GraphTone.LIMIT)
-            ),
-            floor = 0f
-        )
-    )
-)
 
 /** Per-second samples and their point count, for a short period's [GraphPanelSpec.hasSeconds] panels (ISSUE-NOV30.1-O180). */
 data class GraphSeconds(val samples: List<GraphSample>, val count: Int)
@@ -461,27 +500,32 @@ fun graphSection(
     endMs: Long,
     count: Int,
     stoppedSpans: List<GraphSpan> = emptyList(),
-    seconds: GraphSeconds? = null
+    seconds: GraphSeconds? = null,
+    /** A Monitor's own samples, for the lines of [GraphSource.MONITOR]. */
+    ownSamples: List<GraphSample> = emptyList()
 ): GraphSection = GraphSection(
     spec.titleText,
     if (seconds != null) {
         spec.panels.filter { it.hasSeconds }
             .map { graphPanel(it, seconds.samples, startMs, endMs, seconds.count, GRAPH_SECOND_INTERVAL_MS) }
     } else {
-        spec.panels.map { graphPanel(it, samples, startMs, endMs, count) }
+        spec.panels.map { graphPanel(it, samples, startMs, endMs, count, ownSamples = ownSamples) }
     },
     stoppedSpans
 )
 
+/** [samples] are the Sensor's, [ownSamples] a Monitor's own, each line and band drawn from its [GraphSource]'s. */
 fun graphPanel(
     spec: GraphPanelSpec,
     samples: List<GraphSample>,
     startMs: Long,
     endMs: Long,
     count: Int,
-    intervalMs: Long = GRAPH_SAMPLE_INTERVAL_MS
+    intervalMs: Long = GRAPH_SAMPLE_INTERVAL_MS,
+    ownSamples: List<GraphSample> = emptyList()
 ): GraphPanel {
-    val lines = spec.lines.map { GraphLine(UserText(it.label), it.tone, graphPoints(samples, it.field, startMs, endMs, count, intervalMs)) }
+    fun from(source: GraphSource) = if (source == GraphSource.MONITOR) ownSamples else samples
+    val lines = spec.lines.map { GraphLine(UserText(it.label), it.tone, graphPoints(from(it.source), it.field, startMs, endMs, count, intervalMs)) }
     val values = lines.flatMap { line -> line.points.filterNotNull() }
     val minY = listOfNotNull(spec.floor, values.minOrNull()).minOrNull() ?: 0f
     val maxY = (listOfNotNull(spec.ceiling, values.maxOrNull()).maxOrNull() ?: minY).let { if (it > minY) it else minY + 1f }
@@ -489,19 +533,28 @@ fun graphPanel(
         titleText = UserText(spec.titleKey),
         unit = spec.unit,
         lines = lines,
-        band = spec.bandField?.let { field -> graphPoints(samples, field, startMs, endMs, count, intervalMs).map { (it ?: 0f) > 0f } } ?: emptyList(),
-        bandLabelText = spec.bandLabel?.let { UserText(it) },
+        bands = spec.bands.map { band ->
+            GraphBand(UserText(band.label), band.tone, graphPoints(from(band.source), band.field, startMs, endMs, count, intervalMs).map { (it ?: 0f) > 0f })
+        },
         minY = minY,
         maxY = maxY,
-        summaryText = panelSummary(spec, lines.first())
+        summaryText = panelSummary(spec, lines)
     )
 }
 
+/** The first line's summary; in a graph of both phones each phone's, the Sensor's first (ISSUE-DEC22.7-O266). */
+private fun panelSummary(spec: GraphPanelSpec, lines: List<GraphLine>): UserText =
+    if (spec.lines.size == 2 && spec.lines.map { it.source }.toSet().size == 2) {
+        userText(UserTextKey.GRAPHS_PHONE_SUMMARIES, lineSummary(spec, spec.lines[0], lines[0]), lineSummary(spec, spec.lines[1], lines[1]))
+    } else {
+        lineSummary(spec, spec.lines.first(), lines.first())
+    }
+
 /** Numbers with their unit are plain values. */
-private fun panelSummary(spec: GraphPanelSpec, line: GraphLine): UserText {
+private fun lineSummary(spec: GraphPanelSpec, lineSpec: GraphLineSpec, line: GraphLine): UserText {
     val values = line.points.filterNotNull()
     if (values.isEmpty()) return UserText(UserTextKey.GRAPHS_NO_DATA_IN_PERIOD)
-    val decimals = spec.lines.first().field.decimals
+    val decimals = lineSpec.field.decimals
     fun text(value: Float) = "%.${decimals}f".format(Locale.US, value) + if (spec.unit.isEmpty()) "" else " ${spec.unit}"
     val low = values.min()
     val high = values.max()
@@ -543,7 +596,7 @@ fun sensorGraphScreen(
 }
 
 /**
- * A Monitor's Graphs screen: the paired Sensor's samples it received ([sensorSamples]), then its own connection, over
+ * A Monitor's Graphs screen: the paired Sensor's samples it received ([sensorSamples]) and its own ([ownSamples]), over
  * the period ending [nowMs] or centred on [focusMs]. The Sensor's service stops come from the events in this phone's
  * log ([events]) received from the paired Sensor [trackerId]: its newest ones, and with each answer of samples the
  * starts and stops among them (ISSUE-NOV15.6-O100 part 7). The note tells how old the newest Sensor sample is, since the
@@ -573,8 +626,7 @@ fun monitorGraphScreen(
     return GraphScreenState(
         startMs = startMs,
         endMs = endMs,
-        sections = (sensorGraphSections(onMonitor = true).map { graphSection(it, sensorSamples, startMs, endMs, count, spans, seconds) } +
-            graphSection(monitorGraphSection, ownSamples, startMs, endMs, count, seconds = seconds?.copy(samples = emptyList())))
+        sections = monitorGraphSections().map { graphSection(it, sensorSamples, startMs, endMs, count, spans, seconds, ownSamples) }
             .filter { it.panels.isNotEmpty() },
         // The minute-only panels are left out of the short periods, as the sections' (ISSUE-DEC16.6-O247).
         sitting = if (period.isShort) null else sittingPanel(sensorSamples, startMs, endMs, count),

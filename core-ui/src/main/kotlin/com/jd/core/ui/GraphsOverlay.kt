@@ -61,7 +61,8 @@ import java.util.Locale
  * (ISSUE-NOV15.6-O100 part 3), so a remaining gap means the Monitor did not receive those samples yet. On a Monitor the
  * times it did not run itself are light stripes in the connection strip and in every graph (ISSUE-DEC6.3-O207,
  * ISSUE-DEC22.7-O265: a pattern, not a colour, so it is not taken for red and shows over the gray). A limit line is
- * dashed red, and the battery's green background marks charging. Opened from an event, the period is centred on the
+ * dashed red, and the battery's green background marks charging. On a Monitor the graphs measuring the same on both
+ * phones show each phone's line in its colour, a charging band per phone (ISSUE-DEC22.7-O266). Opened from an event, the period is centred on the
  * event's time, marked by a dashed white line, and [onNow] returns to the period ending now (part 4). When wider than
  * tall the header, periods, notes and service stops form a side column beside the graphs, as in the Events list
  * (ISSUE-NOV25.25-O161).
@@ -131,7 +132,7 @@ fun GraphsOverlay(
                             modifier = Modifier.width(SIDE_COLUMN_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, actions = summaryButton)
+                            OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, icon = GraphsIcon, iconTint = GraphsBrown, actions = summaryButton)
                             ViewPeriod.entries.chunked(2).forEach { pair ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     pair.forEach { option ->
@@ -149,7 +150,7 @@ fun GraphsOverlay(
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, actions = summaryButton)
+                        OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, icon = GraphsIcon, iconTint = GraphsBrown, actions = summaryButton)
                         // Six periods: scrolls sideways where the phone is too narrow for them.
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -395,10 +396,10 @@ private fun GraphPanelView(
             .padding(6.dp)
     ) {
         PanelHeader(panel.titleText.display(texts) + if (panel.unit.isEmpty()) "" else " (${panel.unit})", summary)
-        if (panel.lines.size > 1 || panel.band.isNotEmpty() || extraLegend.isNotEmpty()) {
+        if (panel.lines.size > 1 || panel.bands.isNotEmpty() || extraLegend.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
                 panel.lines.forEach { Legend(it.labelText.display(texts), toneColor(it.tone)) }
-                if (panel.band.isNotEmpty()) Legend(panel.bandLabelText?.display(texts).orEmpty(), BAND_COLOR)
+                panel.bands.forEach { Legend(it.labelText.display(texts), bandColor(it.tone)) }
                 extraLegend.forEach { (label, color) -> Legend(label, color) }
             }
         }
@@ -535,16 +536,23 @@ private fun DrawScope.drawPanel(panel: GraphPanel) {
     val count = panel.lines.firstOrNull()?.points?.size ?: return
     if (count == 0) return
     val step = size.width / count
-    // Charging: a shaded strip behind each charging point.
-    panel.band.forEachIndexed { index, isOn ->
-        if (isOn) drawRect(BAND_COLOR.copy(alpha = 0.18f), topLeft = Offset(index * step, 0f), size = Size(step, size.height))
+    // Charging: a shaded strip behind each charging point; several bands (both phones, ISSUE-DEC22.7-O266) share the
+    // height, one above the other without a gap, in the order of their legend.
+    val bandHeight = if (panel.bands.isEmpty()) 0f else size.height / panel.bands.size
+    panel.bands.forEachIndexed { row, band ->
+        val color = bandColor(band.tone).copy(alpha = BAND_ALPHA)
+        band.points.forEachIndexed { index, isOn ->
+            if (isOn) drawRect(color, topLeft = Offset(index * step, row * bandHeight), size = Size(step, bandHeight))
+        }
     }
     // Top, middle and bottom grid lines.
     listOf(0f, size.height / 2f, size.height).forEach { y ->
         drawLine(Color.White.copy(alpha = 0.08f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
     }
     val range = panel.maxY - panel.minY
-    fun y(value: Float) = size.height - (value - panel.minY) / range * size.height
+    // Lines kept inside the graph by half the widest stroke, so a value at the top or bottom shows its full width.
+    val inset = (panel.lines.maxOfOrNull { graphLineWidth(it.tone).toPx() } ?: 0f) / 2f
+    fun y(value: Float) = size.height - inset - (value - panel.minY) / range * (size.height - 2 * inset)
     panel.lines.forEach { line -> drawGraphLine(line, step, ::y) }
 }
 
@@ -607,7 +615,7 @@ private fun DrawScope.drawGraphLine(line: GraphLine, step: Float, y: (Float) -> 
         path,
         color,
         style = Stroke(
-            width = 1.5.dp.toPx(),
+            width = graphLineWidth(line.tone).toPx(),
             pathEffect = if (line.tone == GraphTone.LIMIT) PathEffect.dashPathEffect(floatArrayOf(8f, 6f)) else null
         )
     )
@@ -617,6 +625,24 @@ internal fun toneColor(tone: GraphTone): Color = when (tone) {
     GraphTone.MAIN -> MonitorPurple
     GraphTone.SECOND -> Color(0xFF60A5FA) // light blue: far from the purple main line (ISSUE-NOV19.2-O123)
     GraphTone.LIMIT -> Rose500
+    GraphTone.SENSOR -> SensorGreen
+    GraphTone.MONITOR -> MonitorPurple
+}
+
+/**
+ * The Sensor's line in a graph of both phones is wider, drawn first: where both phones have the same value (both links
+ * up all the time) its green shows on both sides of the Monitor's purple (ISSUE-DEC22.7-O266).
+ */
+internal fun graphLineWidth(tone: GraphTone): androidx.compose.ui.unit.Dp = when (tone) {
+    GraphTone.SENSOR -> 7.dp
+    GraphTone.MONITOR -> 3.dp
+    else -> 1.5.dp
+}
+
+/** A band in its phone's colour in a graph of both phones (ISSUE-DEC22.7-O266), otherwise the charging green. */
+internal fun bandColor(tone: GraphTone): Color = when (tone) {
+    GraphTone.SENSOR, GraphTone.MONITOR -> toneColor(tone)
+    else -> BAND_COLOR
 }
 
 private fun axisText(value: Float): String =
@@ -650,6 +676,7 @@ private val SIT_END_COLOR = StatusOrange
 /** The least room between two tick labels (ISSUE-NOV26.29-O165). */
 private val TICK_LABEL_GAP = 8.dp
 private val BAND_COLOR = StatusGreen
+private const val BAND_ALPHA = 0.18f
 internal val STOPPED_COLOR = Slate500
 
 /**

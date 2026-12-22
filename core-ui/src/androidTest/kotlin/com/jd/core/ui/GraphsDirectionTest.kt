@@ -50,8 +50,7 @@ class GraphsDirectionTest {
             titleText = UserText(UserTextKey.GRAPHS_VIBRATION),
             unit = "g",
             lines = listOf(GraphLine(plainText("שיא"), GraphTone.MAIN, listOf(0.2f, 0.4f))),
-            band = emptyList(),
-            bandLabelText = null,
+            bands = emptyList(),
             minY = 0f,
             maxY = 7.5f,
             summaryText = plainText("0.4 g")
