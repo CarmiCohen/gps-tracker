@@ -3,6 +3,8 @@ package com.jd.app.monitor
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.os.SystemClock
+import android.service.notification.StatusBarNotification
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jd.core.network.ForensicIdentityManager
@@ -14,7 +16,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,7 +38,18 @@ class SensorSetupNoticeDeviceTest {
 
     private fun setupNotification() = notifications.activeNotifications.singleOrNull { it.id == SENSOR_SETUP_NOTIFICATION_ID }
 
-    private fun shownText() = setupNotification()?.notification?.extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+    private fun text(n: StatusBarNotification?) = n?.notification?.extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+
+    /** The system server applies notify and cancel asynchronously: wait until the list shows the expected state. */
+    private fun awaitShown(what: String, ok: (StatusBarNotification?) -> Boolean): StatusBarNotification? {
+        val end = SystemClock.uptimeMillis() + 5_000
+        while (true) {
+            val n = setupNotification()
+            if (ok(n)) return n
+            if (SystemClock.uptimeMillis() > end) fail("$what; shown: ${text(n)}")
+            SystemClock.sleep(20)
+        }
+    }
 
     @Before
     fun setUp() = runBlocking {
@@ -60,7 +73,7 @@ class SensorSetupNoticeDeviceTest {
     fun aNewWarningIsNotifiedOnceAndAFixedSetupRemovesIt() = runBlocking {
         val missing = SensorSetupReport(trackerId = "T", missing = listOf(SensorSetupItem.BATTERY_UNRESTRICTED), sentAtMs = 1_000L)
         reports.take(missing, "relay")
-        val first = setupNotification()
+        val first = awaitShown("posted") { it != null }
         assertEquals(MonitorApp.SETUP_CHANNEL_ID, first?.notification?.channelId)
         assertEquals(setOf("Battery 'Unrestricted': missing"), dataStore.notifiedSetupWarnings.first())
 
@@ -69,14 +82,14 @@ class SensorSetupNoticeDeviceTest {
 
         val worse = missing.copy(faults = listOf(SensorFault.LOCATION_NEEDS_TAP), sentAtMs = 2_000L)
         reports.take(worse, "push")
-        assertTrue("A new warning posts the list again: ${shownText()}", shownText()!!.contains(SensorFault.LOCATION_NEEDS_TAP.text))
+        awaitShown("A new warning posts the list again") { text(it)?.contains(SensorFault.LOCATION_NEEDS_TAP.text) == true }
         assertEquals(2, dataStore.notifiedSetupWarnings.first().size)
 
         reports.take(missing.copy(sentAtMs = 1_500L), "push") // Held while the phone dozed.
         assertEquals("The older copy is ignored", worse, reports.latest.value)
 
         reports.take(SensorSetupReport(trackerId = "T", sentAtMs = 3_000L), "relay")
-        assertNull("A fixed setup removes the notification", setupNotification())
+        awaitShown("A fixed setup removes the notification") { it == null }
         assertEquals(emptySet<String>(), dataStore.notifiedSetupWarnings.first())
     }
 

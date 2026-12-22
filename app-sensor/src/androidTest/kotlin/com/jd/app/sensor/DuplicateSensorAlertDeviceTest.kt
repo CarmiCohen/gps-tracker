@@ -3,6 +3,8 @@ package com.jd.app.sensor
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.os.SystemClock
+import android.service.notification.StatusBarNotification
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,8 +21,8 @@ import com.jd.core.ui.DuplicateSensorBanner
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +50,19 @@ class DuplicateSensorAlertDeviceTest {
 
     private fun shown() = notifications.activeNotifications.singleOrNull { it.id == DUPLICATE_SENSOR_NOTIFICATION_ID }
 
+    private fun title(n: StatusBarNotification?) = n?.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+
+    /** The system server applies notify and cancel asynchronously: wait until the list shows the expected state. */
+    private fun awaitShown(what: String, ok: (StatusBarNotification?) -> Boolean): StatusBarNotification? {
+        val end = SystemClock.uptimeMillis() + 5_000
+        while (true) {
+            val n = shown()
+            if (ok(n)) return n
+            if (SystemClock.uptimeMillis() > end) fail("$what; shown: ${title(n)}")
+            SystemClock.sleep(20)
+        }
+    }
+
     @After
     fun tearDown() = notifications.cancel(DUPLICATE_SENSOR_NOTIFICATION_ID)
 
@@ -60,21 +75,21 @@ class DuplicateSensorAlertDeviceTest {
     @Test
     fun aWarningIsPostedUpdatedAndRemoved() {
         announceDuplicateSensorChange(context, eventLog, DuplicateSensorChange.Raised(DuplicateSensorNotice("T", 2)))
-        val raised = shown()
+        val raised = awaitShown("posted") { it != null }
         assertNotNull("posted", raised)
         assertEquals(SensorApp.DUPLICATE_CHANNEL_ID, raised!!.notification.channelId)
         assertTrue("stays until the end", raised.isOngoing)
-        assertEquals("2 phones are the Sensor 'T'", raised.notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals("2 phones are the Sensor 'T'", title(raised))
         assertEquals(EventLevel.WARNING, events.single().first)
 
         announceDuplicateSensorChange(context, eventLog, DuplicateSensorChange.Changed(DuplicateSensorNotice("T", 3)))
-        assertEquals("3 phones are the Sensor 'T'", shown()!!.notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        awaitShown("updated to 3") { title(it) == "3 phones are the Sensor 'T'" }
 
         announceDuplicateSensorChange(context, eventLog, DuplicateSensorChange.None)
         assertEquals("nothing to announce: no event", 2, events.size)
 
         announceDuplicateSensorChange(context, eventLog, DuplicateSensorChange.Cleared("T"))
-        assertNull("the end removes it", shown())
+        awaitShown("the end removes it") { it == null }
         assertEquals(EventLevel.INFO, events.last().first)
     }
 
