@@ -17,15 +17,10 @@ class TranslationGuardTest {
     private val modules = listOf("app-monitor", "core-ui")
 
     /** Modules whose every English string has its Hebrew one. */
-    private val translated = listOf("app-monitor")
+    private val translated = listOf("app-monitor", "core-ui")
 
     /** The translated chunks of a module not yet complete: every string whose name starts so has its Hebrew one. */
-    private val translatedPrefixes = mapOf(
-        "core-ui" to listOf(
-            "alerts_", "slider_", "sound_", "events_", "info_", "satellites_", "graphs_", "text_",
-            "placement_", "drive_question_", "teach_", "verdict_"
-        )
-    )
+    private val translatedPrefixes = mapOf<String, List<String>>()
 
     private val placeholder = Regex("%(\\d+\\$)?[-#+ 0,(]*\\d*(\\.\\d+)?[a-zA-Z%]")
 

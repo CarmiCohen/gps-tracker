@@ -694,4 +694,87 @@
     <string name="text_graphs_stop_for">%1$s למשך %2$s: %3$s</string>
     <string name="text_graphs_stop_until_now">%1$s עד עכשיו: %2$s</string>
     <string name="text_graphs_stopped_on_sensor">נעצר בטלפון החיישן</string>
+
+    <!-- Common buttons -->
+    <string name="cancel">ביטול</string>
+    <string name="close">סגור</string>
+    <string name="clear">נקה</string>
+    <string name="delete">מחק</string>
+    <string name="save">שמור</string>
+    <string name="remove">הסר</string>
+
+    <!-- Clean setup and the settings file -->
+    <string name="clean_title">תחזוקה והגדרה נקייה</string>
+    <string name="clean_settings_file">קובץ הגדרות (שומר את ההגדרות גם אחרי התקנה מחדש)</string>
+    <string name="clean_export">ייצא הגדרות לקובץ</string>
+    <string name="clean_import">ייבא הגדרות מקובץ</string>
+    <string name="clean_maintenance">פעולות תחזוקה</string>
+    <string name="clean_clear_home_points">נקה נקודות בית וגדר</string>
+    <string name="clean_reset_stats">אפס את הסטטיסטיקה התפעולית</string>
+    <string name="clean_full_init">אתחול מלא של המערכת</string>
+    <string name="import_title">לייבא הגדרות?</string>
+    <string name="import_text">ההגדרות והצימוד שבקובץ מחליפים את אלה של הטלפון הזה. ייבא רק קובץ שיוצא מהאפליקציה הזו; קובץ שמיובא בטלפון אחר הופך אותו להעתק של הטלפון הזה.</string>
+    <string name="import_choose_file">בחר קובץ</string>
+
+    <!-- The Monitor's Phone Setup; a quoted argument is a name of the phone's own settings pages, in its system language -->
+    <string name="phone_setup_title">הגדרת הטלפון</string>
+    <string name="phone_setup_device">מכשיר שזוהה: %1$s %2$s</string>
+    <string name="setup_location_title">%1$d. מיקום</string>
+    <string name="setup_location_text">למסלול של הטלפון הזה עצמו, גם אחרי הפעלה מחדש כשהמוניטור נשאר סגור.\n1. הקש על הכפתור; הדף \'%1$s\' נפתח. אם במקומו נפתח דף פרטי האפליקציה, הקש \'%2$s\' ואז \'%3$s\'.\n2. בחר \'%4$s\'.\n3. הפעל את \'%5$s\'.\n4. לחץ על חזרה עד שתחזור לכאן.</string>
+    <string name="setup_location_button">אפשר כל הזמן</string>
+    <string name="setup_battery_title">%1$d. סוללה ללא הגבלה</string>
+    <string name="setup_battery_text">מונע מאנדרואיד להרדים את המוניטור ברקע.</string>
+    <string name="setup_battery_button">אפשר ללא הגבלה</string>
+    <string name="setup_keep_title">%1$d. שמירת המוניטור כשלא בשימוש</string>
+    <string name="setup_keep_text">אם המוניטור לא נפתח כמה חודשים, אנדרואיד יסיר את ההרשאות שלו. בדף פרטי האפליקציה:</string>
+    <string name="setup_open_app_info">פתח את פרטי האפליקציה</string>
+    <string name="setup_samsung_title">%1$d. Samsung \'%2$s\'</string>
+    <string name="setup_samsung_button">פתח את הסוללה של Samsung</string>
+    <string name="setup_autostart_title">%1$d. Xiaomi \'%2$s\'</string>
+    <string name="setup_autostart_text">בלי זה MIUI לא מאפשר למוניטור לעלות מעצמו: אחרי שהטלפון מופעל מחדש, הקישור לממסר וההתראות שלו כבויים עד שפותחים אותו. בדף פרטי האפליקציה:</string>
+    <string name="setup_notifications_title">%1$d. התראות</string>
+    <string name="setup_notifications_text">מציג את המעקב הפעיל ואת ההתראות. דף ההתראות של \'GPS Monitor\' נפתח:</string>
+    <string name="setup_notifications_button">פתח את הגדרות ההתראות</string>
+    <string name="setup_dnd_title">%1$d. גישה ל\'נא לא להפריע\'</string>
+    <string name="setup_dnd_text">מאפשר לסירנה להישמע במצב \'נא לא להפריע\'.</string>
+    <string name="setup_dnd_button">פתח גישה ל\'נא לא להפריע\'</string>
+    <string name="setup_full_screen_title">%1$d. התראות במסך מלא</string>
+    <string name="setup_full_screen_text">מאפשר להתראה לפתוח את המסך שלה מעל מסך הנעילה. הדף \'%1$s\' נפתח:\n1. הפעל את המתג \'%2$s\' תחת השם GPS Monitor.\n2. לחץ על חזרה כדי לחזור לכאן.</string>
+    <string name="setup_full_screen_button">פתח את הגדרת המסך המלא</string>
+    <string name="setup_overlay_title">%1$d. הצגה מעל אפליקציות</string>
+    <string name="setup_overlay_text">מאפשר להתראה לפתוח את המסך שלה בזמן שאתה משתמש באפליקציה אחרת.</string>
+    <string name="setup_overlay_button">פתח הצגה מעל אפליקציות</string>
+    <string name="setup_popup_title">%1$d. חלונות קופצים של Xiaomi</string>
+    <string name="setup_popup_text">MIUI מאפשר להתראה לפתוח את המסך שלה כשהמוניטור רץ ברקע רק עם המתג הזה, גם כשהצגה מעל אפליקציות מותרת.</string>
+    <string name="setup_other_permissions_button">פתח הרשאות אחרות</string>
+    <string name="setup_lock_screen_title">%1$d. מסך הנעילה של Xiaomi</string>
+    <string name="setup_lock_screen_text">MIUI מאפשר להתראה לפתוח את המסך שלה מעל מסך הנעילה רק עם המתג הזה.</string>
+    <string name="setup_home_points_title">%1$d. הגדרת נקודות בית וגדר</string>
+    <string name="setup_home_points_text">הגדר אזורים בטוחים במפה; הפריט הושלם כשיש לפחות נקודה אחת. נקודות בית מוגדרות כעת: %1$d.\n1. הקש על הכפתור; המפה נפתחת בעריכת נקודות הבית.\n2. הקש על המפה כדי להוסיף נקודה, או על נקודה כדי להסיר אותה.\n3. הקש סיום כשתסיים.</string>
+    <string name="setup_home_points_button">פתח את המפה</string>
+    <string name="setup_status_done">בוצע</string>
+    <string name="setup_status_missing">חסר</string>
+    <string name="setup_status_check">בדוק בעצמך</string>
+    <!-- The apps' names as the phone's settings pages list them -->
+    <string name="setup_app_name_monitor">GPS Monitor</string>
+    <string name="setup_app_name_sensor">GPS Sensor</string>
+    <string name="setup_dnd_steps">הרשימה \'%1$s\' נפתחת:\n1. גלול אל \'GPS Monitor\' והקש עליו.\n2. הפעל את המתג \'%2$s\', והקש \'%3$s\' בשאלה.\n3. לחץ על חזרה עד שתחזור לכאן.</string>
+    <string name="setup_dnd_steps_samsung">הרשימה \'%1$s\' נפתחת:\n1. גלול אל \'GPS Monitor\'.\n2. הפעל את המתג בסוף השורה שלו, והקש \'%2$s\' אם מופיעה שאלה.\n3. לחץ על חזרה כדי לחזור לכאן.</string>
+    <string name="setup_overlay_steps">הרשימה \'%1$s\' נפתחת:\n1. גלול אל \'GPS Monitor\' והקש עליו.\n2. הפעל את המתג \'%2$s\'.\n3. לחץ על חזרה עד שתחזור לכאן.</string>
+    <string name="setup_overlay_steps_samsung">הרשימה \'%1$s\' נפתחת:\n1. גלול אל \'GPS Monitor\'.\n2. הפעל את המתג בסוף השורה שלו.\n3. לחץ על חזרה כדי לחזור לכאן.</string>
+    <string name="setup_keep_steps">1. מצא את השורה \'%1$s\' (ב-Samsung \'%2$s\', בקבוצת השורות הראשונה).\n2. כבה את המתג שלה.\n3. לחץ על חזרה כדי לחזור לכאן.\n</string>
+    <string name="setup_keep_steps_miui">1. הקש \'%1$s\' וגלול לתחתית (\'%2$s\').\n2. כבה את המתג \'%3$s\'.\n3. לחץ על חזרה עד שתחזור לכאן.\n</string>
+    <string name="setup_battery_question_step">1. הקש על הכפתור; נפתחת השאלה \'%1$s\'.\n</string>
+    <string name="setup_battery_allow_step">2. הקש \'%1$s\'.\n</string>
+    <string name="setup_battery_steps_miui">1. הקש על הכפתור; דף חיסכון הסוללה של MIUI לאפליקציה נפתח.\n2. הקש \'%1$s\'.\n</string>
+    <string name="setup_notification_steps">1. הפעל את המתג העליון \'%1$s\'.\n2. גלול לתחתית והקש \'%2$s\'; הפעל כל מתג ברשימה.\n3. לחץ על חזרה עד שתחזור לכאן.\n</string>
+    <string name="setup_notification_steps_miui">1. הפעל את המתג העליון \'%1$s\'.\n2. בתחתית, תחת \'%2$s\', הקש על כל קטגוריה, הפעל את המתג העליון שלה \'%1$s\' ולחץ על חזרה.\n3. לחץ על חזרה עד שתחזור לכאן.\n</string>
+    <string name="setup_autostart_steps">1. הפעל את המתג \'%1$s\', והקש \'%2$s\' בשאלה על הסוללה והזיכרון.\n2. לחץ על חזרה כדי לחזור לכאן.\nאם MIUI לא מאפשר לאפליקציה לקרוא אותו, הפריט הזה מציג \'בדוק בעצמך\'.</string>
+    <string name="setup_miui_other_steps">1. הקש על הכפתור; הדף \'%1$s\' נפתח (אם במקומו נפתח דף פרטי האפליקציה, הקש \'%1$s\').\n2. הקש \'%2$s\', ואז \'%3$s\' בשאלה.\n3. לחץ על חזרה כדי לחזור לכאן.</string>
+    <string name="setup_samsung_steps">Samsung מרדימה אפליקציות בעצמה. אנדרואיד לא מאפשר לאפליקציה לקרוא את הרשימות האלה, ולכן הפריט הזה תמיד מציג \'בדוק בעצמך\'. דף הסוללה של Samsung נפתח:\n1. גלול למטה והקש \'%3$s\'.\n2. הקש \'%1$s\', ואז על ה-\'+\' בראש המסך.\n3. סמן את \'%2$s\' ברשימה והקש \'%4$s\'. אם היא לא ברשימה, היא כבר ללא הגבלה (פריט הסוללה), וגם זה שומר אותה ערה.\n4. לחץ על חזרה, פתח את \'%5$s\' ואז את \'%6$s\'. אם \'%2$s\' ברשימה, הקש על שלוש הנקודות למעלה, הקש \'%7$s\' ובחר בה.\n5. לחץ על חזרה עד שתחזור לכאן.</string>
+
+    <!-- The Sensor's motion in the menu bar, padded to 10 monospace characters -->
+    <string name="motion_moving">»בתנועה«</string>
+    <string name="motion_stationary">נייח</string>
+    <string name="motion_parking">חונה</string>
 </resources>
