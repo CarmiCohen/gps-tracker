@@ -76,11 +76,35 @@ class SetupStatusTest {
     /** Samsung's lists switch on each row; Android's own lists (the Redmi's) open the app's page with its switch. */
     @Test
     fun dndAndOverlayStepsFollowTheMakersList() {
-        assertTrue(dndAccessSteps("samsung", texts, names).contains("2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears."))
-        assertTrue(overlaySteps("samsung", texts, names).contains("The 'Appear on top' list opens"))
-        assertTrue(dndAccessSteps("Xiaomi", texts, names).contains("1. Scroll to 'GPS Monitor' and tap it.\n2. Turn on the switch 'Allow Do Not Disturb'"))
-        assertTrue(overlaySteps("Xiaomi", texts, names).contains("The 'Display over other apps' list opens"))
-        assertTrue(overlaySteps("Xiaomi", texts, names).contains("2. Turn on the switch 'Allow display over other apps'."))
+        assertTrue(dndAccessSteps("samsung", "GPS Monitor", texts, names).contains("2. Turn on the switch at the end of its row, and tap 'Allow' if a question appears."))
+        assertTrue(overlaySteps("samsung", "GPS Monitor", texts, names).contains("The 'Appear on top' list opens"))
+        assertTrue(dndAccessSteps("Xiaomi", "GPS Monitor", texts, names).contains("1. Scroll to 'GPS Monitor' and tap it.\n2. Turn on the switch 'Allow Do Not Disturb'"))
+        assertTrue(overlaySteps("Xiaomi", "GPS Monitor", texts, names).contains("The 'Display over other apps' list opens"))
+        assertTrue(overlaySteps("Xiaomi", "GPS Monitor", texts, names).contains("2. Turn on the switch 'Allow display over other apps'."))
+    }
+
+    /** ISSUE-DEC22.4-O253: the Monitor copy B's steps name it as Android's lists do, in both languages. */
+    @Test
+    fun theStepsNameTheAppsOwnLabel() {
+        val b = "GPS Monitor B"
+        assertTrue(dndAccessSteps("samsung", b, texts, names).contains("1. Scroll to 'GPS Monitor B'.\n"))
+        assertTrue(dndAccessSteps("Xiaomi", b, texts, names).contains("1. Scroll to 'GPS Monitor B' and tap it.\n"))
+        assertTrue(overlaySteps("samsung", b, texts, names).contains("1. Scroll to 'GPS Monitor B'.\n"))
+        assertTrue(overlaySteps("Xiaomi", b, texts, names).contains("1. Scroll to 'GPS Monitor B' and tap it.\n"))
+        assertEquals(
+            "Shows the running session and the alarms. The 'GPS Monitor B' notification page opens:",
+            texts.get(R.string.setup_notifications_text, b)
+        )
+        assertTrue(texts.get(R.string.setup_full_screen_text, "P", "S", b).contains("Turn on the switch 'S' under the GPS Monitor B name."))
+    }
+
+    /** ISSUE-DEC22.4-O253: no setup step names the app by a fixed text, which copy B would show wrongly. */
+    @Test
+    fun noStringNamesTheMonitorByAFixedText() {
+        listOf("values", "values-iw").forEach { folder ->
+            val fixed = java.io.File("src/main/res/$folder/strings.xml").readLines(Charsets.UTF_8).filter { "GPS Monitor" in it }
+            assertEquals(folder, emptyList<String>(), fixed)
+        }
     }
 
     /**
@@ -92,7 +116,7 @@ class SetupStatusTest {
         assertEquals(
             "The 'הרשאת 'נא לא להפריע'' list opens:\n1. Scroll to 'GPS Monitor'.\n" +
                 "2. Turn on the switch at the end of its row, and tap 'אפשר' if a question appears.\n3. Press Back to return here.",
-            dndAccessSteps("samsung", texts, hebrew)
+            dndAccessSteps("samsung", "GPS Monitor", texts, hebrew)
         )
         val location = monitorLocationSteps("samsung", texts, hebrew)
         assertTrue(location.contains("the 'הרשאה: מיקום' page opens. If App info opens instead, tap 'הרשאות', then 'מיקום'."))

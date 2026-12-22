@@ -120,13 +120,13 @@
     <string name="setup_autostart_title">%1$d. Xiaomi \'%2$s\'</string>
     <string name="setup_autostart_text">Without it MIUI does not let the Monitor start on its own: after the phone restarts, its relay link and alarms stay off until it is opened. On the App info page:</string>
     <string name="setup_notifications_title">%1$d. Notifications</string>
-    <string name="setup_notifications_text">Shows the running session and the alarms. The \'GPS Monitor\' notification page opens:</string>
+    <string name="setup_notifications_text">Shows the running session and the alarms. The \'%1$s\' notification page opens:</string>
     <string name="setup_notifications_button">Open Notification Settings</string>
     <string name="setup_dnd_title">%1$d. Do Not Disturb Access</string>
     <string name="setup_dnd_text">Lets the siren sound in Do not disturb mode.</string>
     <string name="setup_dnd_button">Open Do Not Disturb Access</string>
     <string name="setup_full_screen_title">%1$d. Full-Screen Alarms</string>
-    <string name="setup_full_screen_text">Lets an alarm open its screen over the lock screen. The \'%1$s\' page opens:\n1. Turn on the switch \'%2$s\' under the GPS Monitor name.\n2. Press Back to return here.</string>
+    <string name="setup_full_screen_text">Lets an alarm open its screen over the lock screen. The \'%1$s\' page opens:\n1. Turn on the switch \'%2$s\' under the %3$s name.\n2. Press Back to return here.</string>
     <string name="setup_full_screen_button">Open Full-Screen Setting</string>
     <string name="setup_overlay_title">%1$d. Appear on Top</string>
     <string name="setup_overlay_text">Lets an alarm open its screen while you use another app.</string>
@@ -142,13 +142,12 @@
     <string name="setup_status_done">Done</string>
     <string name="setup_status_missing">Missing</string>
     <string name="setup_status_check">Check yourself</string>
-    <!-- Both apps' step lists; a quoted argument is a name of the phone's own settings pages, in its system language -->
-    <string name="setup_app_name_monitor">GPS Monitor</string>
+    <!-- Both apps' step lists; a quoted argument is a name of the phone's own settings pages, in its system language; the app's name is its launcher label, so the Monitor copy B names itself (ISSUE-DEC22.4-O253) -->
     <string name="setup_app_name_sensor">GPS Sensor</string>
-    <string name="setup_dnd_steps">The \'%1$s\' list opens:\n1. Scroll to \'GPS Monitor\' and tap it.\n2. Turn on the switch \'%2$s\', and tap \'%3$s\' in the question.\n3. Press Back until you return here.</string>
-    <string name="setup_dnd_steps_samsung">The \'%1$s\' list opens:\n1. Scroll to \'GPS Monitor\'.\n2. Turn on the switch at the end of its row, and tap \'%2$s\' if a question appears.\n3. Press Back to return here.</string>
-    <string name="setup_overlay_steps">The \'%1$s\' list opens:\n1. Scroll to \'GPS Monitor\' and tap it.\n2. Turn on the switch \'%2$s\'.\n3. Press Back until you return here.</string>
-    <string name="setup_overlay_steps_samsung">The \'%1$s\' list opens:\n1. Scroll to \'GPS Monitor\'.\n2. Turn on the switch at the end of its row.\n3. Press Back to return here.</string>
+    <string name="setup_dnd_steps">The \'%1$s\' list opens:\n1. Scroll to \'%4$s\' and tap it.\n2. Turn on the switch \'%2$s\', and tap \'%3$s\' in the question.\n3. Press Back until you return here.</string>
+    <string name="setup_dnd_steps_samsung">The \'%1$s\' list opens:\n1. Scroll to \'%3$s\'.\n2. Turn on the switch at the end of its row, and tap \'%2$s\' if a question appears.\n3. Press Back to return here.</string>
+    <string name="setup_overlay_steps">The \'%1$s\' list opens:\n1. Scroll to \'%3$s\' and tap it.\n2. Turn on the switch \'%2$s\'.\n3. Press Back until you return here.</string>
+    <string name="setup_overlay_steps_samsung">The \'%1$s\' list opens:\n1. Scroll to \'%2$s\'.\n2. Turn on the switch at the end of its row.\n3. Press Back to return here.</string>
     <string name="setup_keep_steps">1. Find the row \'%1$s\' (on Samsung \'%2$s\', in the first group of rows).\n2. Turn its switch off.\n3. Press Back to return here.\n</string>
     <string name="setup_keep_steps_miui">1. Tap \'%1$s\' and scroll to the bottom (\'%2$s\').\n2. Turn off the switch \'%3$s\'.\n3. Press Back until you return here.\n</string>
     <string name="setup_battery_question_step">1. Tap the button; a question \'%1$s\' opens.\n</string>

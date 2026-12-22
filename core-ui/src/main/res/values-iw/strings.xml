@@ -733,13 +733,13 @@
     <string name="setup_autostart_title">%1$d. Xiaomi \'%2$s\'</string>
     <string name="setup_autostart_text">בלי זה MIUI לא מאפשר למוניטור לעלות מעצמו: אחרי שהטלפון מופעל מחדש, הקישור לממסר וההתראות שלו כבויים עד שפותחים אותו. בדף פרטי האפליקציה:</string>
     <string name="setup_notifications_title">%1$d. התראות</string>
-    <string name="setup_notifications_text">מציג את המעקב הפעיל ואת ההתראות. דף ההתראות של \'GPS Monitor\' נפתח:</string>
+    <string name="setup_notifications_text">מציג את המעקב הפעיל ואת ההתראות. דף ההתראות של \'%1$s\' נפתח:</string>
     <string name="setup_notifications_button">פתח את הגדרות ההתראות</string>
     <string name="setup_dnd_title">%1$d. גישה ל\'נא לא להפריע\'</string>
     <string name="setup_dnd_text">מאפשר לסירנה להישמע במצב \'נא לא להפריע\'.</string>
     <string name="setup_dnd_button">פתח גישה ל\'נא לא להפריע\'</string>
     <string name="setup_full_screen_title">%1$d. התראות במסך מלא</string>
-    <string name="setup_full_screen_text">מאפשר להתראה לפתוח את המסך שלה מעל מסך הנעילה. הדף \'%1$s\' נפתח:\n1. הפעל את המתג \'%2$s\' תחת השם GPS Monitor.\n2. לחץ על חזרה כדי לחזור לכאן.</string>
+    <string name="setup_full_screen_text">מאפשר להתראה לפתוח את המסך שלה מעל מסך הנעילה. הדף \'%1$s\' נפתח:\n1. הפעל את המתג \'%2$s\' תחת השם %3$s.\n2. לחץ על חזרה כדי לחזור לכאן.</string>
     <string name="setup_full_screen_button">פתח את הגדרת המסך המלא</string>
     <string name="setup_overlay_title">%1$d. הצגה מעל אפליקציות</string>
     <string name="setup_overlay_text">מאפשר להתראה לפתוח את המסך שלה בזמן שאתה משתמש באפליקציה אחרת.</string>
@@ -756,12 +756,11 @@
     <string name="setup_status_missing">חסר</string>
     <string name="setup_status_check">בדוק בעצמך</string>
     <!-- The apps' names as the phone's settings pages list them -->
-    <string name="setup_app_name_monitor">GPS Monitor</string>
     <string name="setup_app_name_sensor">GPS Sensor</string>
-    <string name="setup_dnd_steps">הרשימה \'%1$s\' נפתחת:\n1. גלול אל \'GPS Monitor\' והקש עליו.\n2. הפעל את המתג \'%2$s\', והקש \'%3$s\' בשאלה.\n3. לחץ על חזרה עד שתחזור לכאן.</string>
-    <string name="setup_dnd_steps_samsung">הרשימה \'%1$s\' נפתחת:\n1. גלול אל \'GPS Monitor\'.\n2. הפעל את המתג בסוף השורה שלו, והקש \'%2$s\' אם מופיעה שאלה.\n3. לחץ על חזרה כדי לחזור לכאן.</string>
-    <string name="setup_overlay_steps">הרשימה \'%1$s\' נפתחת:\n1. גלול אל \'GPS Monitor\' והקש עליו.\n2. הפעל את המתג \'%2$s\'.\n3. לחץ על חזרה עד שתחזור לכאן.</string>
-    <string name="setup_overlay_steps_samsung">הרשימה \'%1$s\' נפתחת:\n1. גלול אל \'GPS Monitor\'.\n2. הפעל את המתג בסוף השורה שלו.\n3. לחץ על חזרה כדי לחזור לכאן.</string>
+    <string name="setup_dnd_steps">הרשימה \'%1$s\' נפתחת:\n1. גלול אל \'%4$s\' והקש עליו.\n2. הפעל את המתג \'%2$s\', והקש \'%3$s\' בשאלה.\n3. לחץ על חזרה עד שתחזור לכאן.</string>
+    <string name="setup_dnd_steps_samsung">הרשימה \'%1$s\' נפתחת:\n1. גלול אל \'%3$s\'.\n2. הפעל את המתג בסוף השורה שלו, והקש \'%2$s\' אם מופיעה שאלה.\n3. לחץ על חזרה כדי לחזור לכאן.</string>
+    <string name="setup_overlay_steps">הרשימה \'%1$s\' נפתחת:\n1. גלול אל \'%3$s\' והקש עליו.\n2. הפעל את המתג \'%2$s\'.\n3. לחץ על חזרה עד שתחזור לכאן.</string>
+    <string name="setup_overlay_steps_samsung">הרשימה \'%1$s\' נפתחת:\n1. גלול אל \'%2$s\'.\n2. הפעל את המתג בסוף השורה שלו.\n3. לחץ על חזרה כדי לחזור לכאן.</string>
     <string name="setup_keep_steps">1. מצא את השורה \'%1$s\' (ב-Samsung \'%2$s\', בקבוצת השורות הראשונה).\n2. כבה את המתג שלה.\n3. לחץ על חזרה כדי לחזור לכאן.\n</string>
     <string name="setup_keep_steps_miui">1. הקש \'%1$s\' וגלול לתחתית (\'%2$s\').\n2. כבה את המתג \'%3$s\'.\n3. לחץ על חזרה עד שתחזור לכאן.\n</string>
     <string name="setup_battery_question_step">1. הקש על הכפתור; נפתחת השאלה \'%1$s\'.\n</string>

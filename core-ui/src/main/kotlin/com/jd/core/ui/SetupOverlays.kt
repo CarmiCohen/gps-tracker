@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -207,16 +208,19 @@ data class MonitorSetupStatus(
  * The Do not disturb access steps on the list its button opens: Samsung's list has a switch on each row; Android's own
  * list (MIUI's too) opens the app's page with its switch (ISSUE-DEC13.5-O237 F6).
  */
-fun dndAccessSteps(manufacturer: String, texts: Texts, names: SettingsNames): String =
+fun dndAccessSteps(manufacturer: String, appName: String, texts: Texts, names: SettingsNames): String =
     if (manufacturer.equals("samsung", ignoreCase = true))
-        texts.get(R.string.setup_dnd_steps_samsung, names[SettingsName.SAMSUNG_DND_ACCESS], names[SettingsName.ALLOW])
-    else texts.get(R.string.setup_dnd_steps, names[SettingsName.DND_ACCESS], names[SettingsName.ALLOW_DND], names[SettingsName.ALLOW])
+        texts.get(R.string.setup_dnd_steps_samsung, names[SettingsName.SAMSUNG_DND_ACCESS], names[SettingsName.ALLOW], appName)
+    else texts.get(R.string.setup_dnd_steps, names[SettingsName.DND_ACCESS], names[SettingsName.ALLOW_DND], names[SettingsName.ALLOW], appName)
 
 /** The Appear on top steps: Samsung's 'Appear on top' list has a switch on each row; Android's own list opens the app's page. */
-fun overlaySteps(manufacturer: String, texts: Texts, names: SettingsNames): String =
+fun overlaySteps(manufacturer: String, appName: String, texts: Texts, names: SettingsNames): String =
     if (manufacturer.equals("samsung", ignoreCase = true))
-        texts.get(R.string.setup_overlay_steps_samsung, names[SettingsName.SAMSUNG_APPEAR_ON_TOP])
-    else texts.get(R.string.setup_overlay_steps, names[SettingsName.DISPLAY_OVER_OTHER_APPS], names[SettingsName.ALLOW_DISPLAY_OVER_OTHER_APPS])
+        texts.get(R.string.setup_overlay_steps_samsung, names[SettingsName.SAMSUNG_APPEAR_ON_TOP], appName)
+    else texts.get(R.string.setup_overlay_steps, names[SettingsName.DISPLAY_OVER_OTHER_APPS], names[SettingsName.ALLOW_DISPLAY_OVER_OTHER_APPS], appName)
+
+/** The app's launcher label, as Android's settings lists name it: `GPS Monitor`, or `GPS Monitor B` in copy B (ISSUE-DEC22.4-O253). */
+fun appListName(context: Context): String = context.applicationInfo.loadLabel(context.packageManager).toString()
 
 /** The Monitor's Location steps: its permission page, or App info's permissions row, and the choices on it. */
 fun monitorLocationSteps(manufacturer: String, texts: Texts, names: SettingsNames): String = texts.get(
@@ -283,6 +287,8 @@ fun PhoneSetupOverlay(
     val status by rememberLiveSetupStatus(readStatus)
     val texts = rememberTexts()
     val names = rememberSettingsNames()
+    val context = LocalContext.current
+    val appName = remember(context) { appListName(context) }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -338,7 +344,7 @@ fun PhoneSetupOverlay(
                     MonitorSetupItem.SAMSUNG_NEVER_SLEEPING -> SetupStatusItem(
                         granted = granted,
                         title = textResource(R.string.setup_samsung_title, n, names[SettingsName.SAMSUNG_NEVER_SLEEPING_APPS]),
-                        description = samsungNeverSleepingSteps(stringResource(R.string.setup_app_name_monitor), texts, names),
+                        description = samsungNeverSleepingSteps(appName, texts, names),
                         buttonText = stringResource(R.string.setup_samsung_button),
                         onClick = { onOpenSamsungBattery?.invoke() }
                     )
@@ -352,7 +358,7 @@ fun PhoneSetupOverlay(
                     MonitorSetupItem.NOTIFICATIONS -> SetupStatusItem(
                         granted = granted,
                         title = textResource(R.string.setup_notifications_title, n),
-                        description = stringResource(R.string.setup_notifications_text) + "\n" +
+                        description = textResource(R.string.setup_notifications_text, appName) + "\n" +
                             notificationSteps(Build.MANUFACTURER, texts, names).trimEnd(),
                         buttonText = stringResource(R.string.setup_notifications_button),
                         onClick = onOpenNotificationSettings
@@ -360,15 +366,15 @@ fun PhoneSetupOverlay(
                     MonitorSetupItem.DND_ACCESS -> SetupStatusItem(
                         granted = granted,
                         title = textResource(R.string.setup_dnd_title, n),
-                        description = stringResource(R.string.setup_dnd_text) + " " + dndAccessSteps(Build.MANUFACTURER, texts, names),
+                        description = stringResource(R.string.setup_dnd_text) + " " + dndAccessSteps(Build.MANUFACTURER, appName, texts, names),
                         buttonText = stringResource(R.string.setup_dnd_button),
                         onClick = onOpenDndSettings
                     )
                     MonitorSetupItem.FULL_SCREEN_INTENT -> SetupStatusItem(
                         granted = granted,
                         title = textResource(R.string.setup_full_screen_title, n),
-                        description = stringResource(
-                            R.string.setup_full_screen_text, names[SettingsName.FULL_SCREEN_NOTIFICATIONS], names[SettingsName.ALLOW_PERMISSION]
+                        description = textResource(
+                            R.string.setup_full_screen_text, names[SettingsName.FULL_SCREEN_NOTIFICATIONS], names[SettingsName.ALLOW_PERMISSION], appName
                         ),
                         buttonText = stringResource(R.string.setup_full_screen_button),
                         onClick = onOpenFullScreenIntentSettings
@@ -377,7 +383,7 @@ fun PhoneSetupOverlay(
                     MonitorSetupItem.OVERLAY -> SetupStatusItem(
                         granted = granted,
                         title = textResource(R.string.setup_overlay_title, n),
-                        description = stringResource(R.string.setup_overlay_text) + " " + overlaySteps(Build.MANUFACTURER, texts, names),
+                        description = stringResource(R.string.setup_overlay_text) + " " + overlaySteps(Build.MANUFACTURER, appName, texts, names),
                         buttonText = stringResource(R.string.setup_overlay_button),
                         onClick = { onOpenOverlaySettings?.invoke() }
                     )
