@@ -58,9 +58,9 @@ fun readMonitorTrails(input: InputStream): MonitorTrailFile {
     return file
 }
 
-/** The suggested file name, such as `GPS-Monitor-trails-20261118-1530.json`. */
-fun trailFileName(nowMs: Long): String =
-    "GPS-Monitor-trails-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date(nowMs))}.json"
+/** The suggested file name, such as `GPS-Monitor-trails-20261118-1530.json`, `GPS-MonitorB-...` for copy B (O253). */
+fun trailFileName(nowMs: Long, copyLetter: String = ""): String =
+    "GPS-Monitor$copyLetter-trails-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date(nowMs))}.json"
 
 /**
  * The user cleared the stored trails of [trackerId] at [atMs] (ISSUE-NOV17.7-O107). The Sensor still holds those rows,

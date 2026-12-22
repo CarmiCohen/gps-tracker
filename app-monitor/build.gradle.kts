@@ -18,6 +18,7 @@ android {
         versionCode = providers.gradleProperty("appVersionCode").get().toInt()
         versionName = providers.gradleProperty("appVersionName").get()
 
+        manifestPlaceholders["appLabel"] = "GPS Monitor"
         testInstrumentationRunner = "com.jd.app.monitor.HiltTestRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -31,6 +32,14 @@ android {
                 enable = true
             }
             proguardFiles("proguard-rules.pro")
+        }
+        // ISSUE-DEC17.8-O253: a second Monitor beside the first on one phone, following another Sensor, with its own
+        // settings, pairing, data and notifications; its files carry the letter B (monitorCopyLetter).
+        create("releaseB") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".b"
+            manifestPlaceholders["appLabel"] = "GPS Monitor B"
+            matchingFallbacks += "release"
         }
     }
     compileOptions {

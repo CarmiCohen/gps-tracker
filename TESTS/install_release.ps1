@@ -4,15 +4,19 @@
 # The release APK is unsigned; it is signed here with the debug key, so it installs over the debug app and keeps its data.
 # Usage:   powershell -File TESTS/install_release.ps1                          (builds and installs both apps on the A15)
 #          powershell -File TESTS/install_release.ps1 -Apps monitor
+#          powershell -File TESTS/install_release.ps1 -Apps monitorB           (the second Monitor copy, ISSUE-DEC17.8-O253)
 #          powershell -File TESTS/install_release.ps1 -NoBuild                 (installs the APKs already in build/outputs)
 # The script runs assembleRelease for the named apps first, so it never installs a previous version (SIMP-NOV18.11-S1).
 # Restore the debug builds after the audit: gradlew :app-sensor:installDebug :app-monitor:installDebug
 # Exit code: 0 all installed, 1 an APK, the signer, or the install failed.
 param([string]$Serial = "R58X40GV2AR", [string[]]$Apps = @("sensor", "monitor"), [switch]$NoBuild)
 $root = Split-Path -Parent $PSScriptRoot
+# An app name is its module, with a trailing B for the Monitor's second copy, built as the releaseB build type.
+function Module([string]$app) { $app -replace 'B$', '' }
+function BuildType([string]$app) { if ($app -cmatch 'B$') { "releaseB" } else { "release" } }
 if (-not $NoBuild) {
     # Always an array: with one app a bare string is splatted wrongly and Gradle gets task ':' (Nov19.5, -Apps sensor).
-    $tasks = @($Apps | ForEach-Object { ":app-${_}:assembleRelease" })
+    $tasks = @($Apps | ForEach-Object { if ((BuildType $_) -eq "releaseB") { ":app-$(Module $_):assembleReleaseB" } else { ":app-$(Module $_):assembleRelease" } })
     & (Join-Path $root "gradlew.bat") -p $root @tasks -q
     if ($LASTEXITCODE -ne 0) { "RELEASE BUILD FAILED ($($tasks -join ' '))"; exit 1 }
 }
@@ -29,9 +33,11 @@ function Reason([string[]]$out) {
     if ($hit) { $hit } elseif ($out) { $out[-1] } else { "(no output)" }
 }
 foreach ($app in $Apps) {
-    $dir = Join-Path $root "app-$app\build\outputs\apk\release"
-    $unsigned = Join-Path $dir "app-$app-release-unsigned.apk"
-    $signed = Join-Path $dir "app-$app-release-debugkey.apk"
+    $module = Module $app
+    $type = BuildType $app
+    $dir = Join-Path $root "app-$module\build\outputs\apk\$type"
+    $unsigned = Join-Path $dir "app-$module-$type-unsigned.apk"
+    $signed = Join-Path $dir "app-$module-$type-debugkey.apk"
     if (-not (Test-Path $unsigned)) { "RELEASE $app FAILED no $unsigned (the build did not produce it)"; $exit = 1; continue }
     $out = @(& $signer sign --ks $keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out $signed $unsigned 2>&1 | Lines)
     if ($LASTEXITCODE -ne 0) { "RELEASE $app FAILED signing: $(Reason $out)"; $exit = 1; continue }

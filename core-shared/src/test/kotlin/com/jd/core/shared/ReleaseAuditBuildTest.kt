@@ -25,14 +25,16 @@ class ReleaseAuditBuildTest {
         for (path in appBuildScripts) {
             val script = read(path)
             assertFalse(Regex("""isDebuggable\s*=\s*true""").containsMatchIn(script), "$path must not make a build debuggable: the audit would measure the interpreter")
-            assertFalse("applicationIdSuffix" in script, "$path must not add an application ID suffix: the release build must install over the debug app")
+            // Only the Monitor's second copy, its own releaseB build type, has a suffix (ISSUE-DEC17.8-O253).
+            val outsideCopyB = script.substringBefore("create(\"releaseB\")") + script.substringAfter("create(\"releaseB\")", "").substringAfter("\n        }")
+            assertFalse("applicationIdSuffix" in outsideCopyB, "$path must not add an application ID suffix outside releaseB: the release build must install over the debug app")
         }
     }
 
     @Test
     fun installScriptSignsTheReleaseApkWithTheDebugKeyAndKeepsAppData() {
         val script = read("TESTS/install_release.ps1")
-        assertTrue("-release-unsigned.apk" in script, "install_release.ps1 must take the assembleRelease output")
+        assertTrue("-\$type-unsigned.apk" in script && "\"release\"" in script, "install_release.ps1 must take the assembleRelease output")
         assertTrue("debug.keystore" in script && "androiddebugkey" in script, "install_release.ps1 must sign with the debug key, the key of the installed debug app")
         assertTrue("install -r" in script, "install_release.ps1 must replace the app in place, keeping its data and pairing")
     }

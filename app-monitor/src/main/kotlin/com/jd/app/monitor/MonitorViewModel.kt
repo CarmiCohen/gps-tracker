@@ -100,7 +100,11 @@ class MonitorViewModel @Inject constructor(
     val dayFileProblems: SharedFlow<List<UserTextArg>> = _dayFileProblems.asSharedFlow()
 
     /** The name the file picker suggests for an export. */
-    fun exportFileName(): String = settingsFileName(com.jd.core.shared.MONITOR_SETTINGS_LETTER, System.currentTimeMillis())
+    fun exportFileName(): String =
+        settingsFileName(com.jd.core.shared.MONITOR_SETTINGS_LETTER + copyLetter, System.currentTimeMillis())
+
+    /** Empty for the first Monitor, `B` for a second copy on this phone (ISSUE-DEC17.8-O253). */
+    private val copyLetter = monitorCopyLetter(context.packageName)
 
     /**
      * [savedTo] is the shown path when the file went straight to the GPS-Tracker folder (Nov19.3). The event is a
@@ -136,7 +140,7 @@ class MonitorViewModel @Inject constructor(
     }
 
     /** The name the file picker suggests for the map's SAVE (ISSUE-NOV17.7-O107). */
-    fun suggestedTrailFileName(): String = trailFileName(System.currentTimeMillis())
+    fun suggestedTrailFileName(): String = trailFileName(System.currentTimeMillis(), copyLetter)
 
     fun saveTrails(uri: Uri, savedTo: String? = null) {
         viewModelScope.launch {

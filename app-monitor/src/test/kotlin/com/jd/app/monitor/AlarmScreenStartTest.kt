@@ -106,4 +106,24 @@ class AlarmScreenStartTest {
         val after = book(pending(AlarmType.GEOFENCE_BREACH))
         assertEquals(AlarmScreenStart.OPEN, alarmScreenStart(before, after, isInUse = true, canAppearOnTop = true))
     }
+
+    /**
+     * ISSUE-DEC22.4-O260: on a locked phone only a notification posted, not an update, opens the alarm screen, so a type
+     * joining pending alarms posts the notification anew; a change of the same pending types updates it in place.
+     */
+    @Test
+    fun aTypeJoiningPendingAlarmsPostsTheNotificationAnew() {
+        val tilt = book(pending(AlarmType.TILT_ALERT))
+        assertTrue(notificationPostedAnew(none, tilt))
+        assertTrue(notificationPostedAnew(tilt, book(pending(AlarmType.TILT_ALERT), pending(AlarmType.POWER_DISCONNECTED))))
+        assertTrue(notificationPostedAnew(book(acknowledged(AlarmType.TILT_ALERT)), tilt))
+    }
+
+    @Test
+    fun aChangeOfTheSamePendingAlarmsUpdatesTheNotificationInPlace() {
+        val tilt = book(pending(AlarmType.TILT_ALERT))
+        assertFalse(notificationPostedAnew(tilt, tilt))
+        assertFalse(notificationPostedAnew(tilt, none))
+        assertFalse(notificationPostedAnew(book(pending(AlarmType.TILT_ALERT), pending(AlarmType.LIFT_ALERT)), tilt))
+    }
 }

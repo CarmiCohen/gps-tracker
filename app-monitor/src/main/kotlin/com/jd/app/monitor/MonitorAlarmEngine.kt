@@ -121,7 +121,7 @@ class MonitorAlarmEngine @Inject constructor(
                     SirenEpisodeChange.END -> sirenEpisode(false, this@launch)
                     SirenEpisodeChange.NONE -> Unit
                 }
-                showNotification(book)
+                showNotification(book, postAnew = notificationPostedAnew(previous, book))
                 openAlarmScreenIfInUse(previous, book)
             }.launchIn(this)
 
@@ -228,7 +228,7 @@ class MonitorAlarmEngine @Inject constructor(
     }
 
     @SuppressLint("MissingPermission")
-    private fun showNotification(book: AlarmBook) {
+    private fun showNotification(book: AlarmBook, postAnew: Boolean) {
         val manager = NotificationManagerCompat.from(context)
         if (book.pending.isEmpty()) {
             manager.cancel(ALARM_NOTIFICATION_ID)
@@ -254,6 +254,7 @@ class MonitorAlarmEngine @Inject constructor(
             .setContentIntent(openAlarm)
             .apply { if (book.isAlertScreenOn) setFullScreenIntent(openAlarm, true) }
             .build()
+        if (postAnew) manager.cancel(ALARM_NOTIFICATION_ID)
         manager.notify(ALARM_NOTIFICATION_ID, notification)
     }
 
@@ -276,6 +277,14 @@ fun sirenEpisodeChange(previous: AlarmBook, book: AlarmBook): SirenEpisodeChange
     previous.needsSiren && !book.needsSiren -> SirenEpisodeChange.END
     else -> SirenEpisodeChange.NONE
 }
+
+/**
+ * Whether the alarm notification is removed and posted anew (ISSUE-DEC22.4-O260): with an alarm type newly pending.
+ * SystemUI launches the full-screen alarm screen only for a notification posted, never for an update, so a type joining
+ * pending alarms would reach a locked phone with the siren but without its screen. The other changes (the texts, each
+ * second) update the notification in place.
+ */
+fun notificationPostedAnew(previous: AlarmBook, book: AlarmBook): Boolean = book.newlyPendingTypes(previous).isNotEmpty()
 
 /** What the engine does with the alarm screen when the book changes (ISSUE-DEC2.3-O191). */
 enum class AlarmScreenStart { NONE, OPEN, NO_ACCESS }
