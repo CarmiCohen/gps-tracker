@@ -21,7 +21,10 @@ class TranslationGuardTest {
 
     /** The translated chunks of a module not yet complete: every string whose name starts so has its Hebrew one. */
     private val translatedPrefixes = mapOf(
-        "core-ui" to listOf("alerts_", "slider_", "sound_", "events_", "info_", "satellites_", "graphs_", "text_")
+        "core-ui" to listOf(
+            "alerts_", "slider_", "sound_", "events_", "info_", "satellites_", "graphs_", "text_",
+            "placement_", "drive_question_", "teach_", "verdict_"
+        )
     )
 
     private val placeholder = Regex("%(\\d+\\$)?[-#+ 0,(]*\\d*(\\.\\d+)?[a-zA-Z%]")
@@ -83,5 +86,15 @@ class TranslationGuardTest {
         }
 
         assertEquals(emptyList<String>(), missing)
+    }
+
+    /** The drive question sends the user to the seat placement page by its title, in each language. */
+    @Test
+    fun theDriveQuestionNamesThePlacementPageByItsTitle() {
+        listOf("values", "values-iw").forEach { folder ->
+            val texts = requireNotNull(strings("core-ui", folder))
+            val title = requireNotNull(texts["placement_title"])
+            assertTrue("$folder: ${texts["text_drive_no_car_seat"]}", texts.getValue("text_drive_no_car_seat").contains(title))
+        }
     }
 }

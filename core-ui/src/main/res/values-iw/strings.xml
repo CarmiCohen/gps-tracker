@@ -434,7 +434,7 @@
     <!-- The Monitor's question after a drive and its event. -->
     <string name="text_drive_question_title">נראה שהחיישן ברכב: להחליף מיקום?</string>
     <string name="text_drive_question">הוא נסע ועומד בחניה מאז %1$s. בשימוש: %2$s. %3$s</string>
-    <string name="text_drive_no_car_seat">עדיין אין מיקום של מושב רכב: הוסף אחד במסך SEAT PLACEMENT.</string>
+    <string name="text_drive_no_car_seat">עדיין אין מיקום של מושב רכב: הוסף אחד במסך מיקום במושב.</string>
     <string name="text_drive_placement_tells">המיקום שנבחר אומר לחיישן באיזה מושב הוא נמצא.</string>
     <string name="text_drive_parked">נראה שהחיישן ברכב: בחניה מאז %1$s, מיקום %2$s</string>
 
@@ -566,6 +566,59 @@
     <string name="text_microphone_silenced">מושתק על ידי המערכת</string>
     <string name="text_microphone_unavailable">לא זמין</string>
     <string name="text_microphone_turned_off">כבוי (לא בשימוש המוניטור)</string>
+
+    <!-- Seat placements and the after-drive question -->
+    <string name="placement_title">מיקום במושב</string>
+    <string name="placement_note">בחר היכן טלפון החיישן מוסתר עכשיו. רכב שחונה בבית עדיין משתמש במיקום של מושב הרכב. נשלח לחיישן.</string>
+    <string name="placement_link">מיקום: %1$s ›</string>
+    <string name="placement_add_button">הוסף מיקום</string>
+    <string name="placement_delete_title">למחוק את %1$s?</string>
+    <string name="placement_delete_in_use">הוא בשימוש: %1$s יהפוך לפעיל.</string>
+    <string name="placement_delete_not_in_use">הוא לא בשימוש.</string>
+    <string name="placement_type_in_use">%1$s, בשימוש</string>
+    <string name="placement_teach">לימוד</string>
+    <string name="placement_edit">עריכה</string>
+    <string name="placement_delete">מחיקה</string>
+    <string name="placement_add_title">הוספת מיקום</string>
+    <string name="placement_edit_title">עריכת מיקום</string>
+    <string name="placement_name_label">שם, למשל מושב הנהג</string>
+    <string name="drive_question_use">השתמש ב-%1$s</string>
+    <string name="drive_question_keep">השאר</string>
+
+    <!-- Seat teach page and verdicts -->
+    <string name="teach_title">לימוד: %1$s</string>
+    <string name="teach_note">לחץ על מה שקורה במושב בזמן שהוא קורה. החיישן לוקח את התנועה הקרובה ביותר ללחיצה (בטווח %1$d שנ׳) כדוגמה למושב הזה. אזעקות ישיבה ורטט מעוכבות כל עוד הדף הזה פתוח.</string>
+    <string name="teach_movements">תנועות</string>
+    <string name="teach_seat_now">המושב עכשיו</string>
+    <string name="teach_learning">למידה</string>
+    <string name="teach_retrain_note">אימון מלמד את מודל המושב את הדוגמאות שנלחצו עד כה. החיישן משתמש במודל החדש רק אם הוא מוצא את הישיבות והקימות המוקלטות לפחות כמו המודל שבשימוש; ביטול חוזר למודל שלפניו.</string>
+    <string name="teach_retrain">אמן מהדוגמאות הנלמדות</string>
+    <string name="teach_undo">בטל את האימון האחרון</string>
+    <string name="teach_clear">מחק את כל הדוגמאות הנלמדות</string>
+    <string name="teach_clear_title">למחוק את כל הדוגמאות הנלמדות?</string>
+    <string name="teach_answers">תשובות החיישן</string>
+    <string name="teach_taps">לחיצות</string>
+    <string name="teach_none_yet">עדיין אין.</string>
+    <string name="teach_sending">בשליחה</string>
+    <string name="teach_sent">נשלח</string>
+    <string name="teach_not_sent">לא נשלח: לא מחובר</string>
+    <string name="teach_command_sending">%1$s: בשליחה</string>
+    <string name="teach_command_sent">%1$s: נשלח; התשובה תופיע למטה</string>
+    <string name="teach_clear_note">החיישן מוחק כל דוגמה שנלמדה או נשפטה למושב הזה, כמו אחרי הקלטה מחדש שלו. המודל שבשימוש נשאר; האימון הבא משתמש רק בהקלטות. אי אפשר לבטל את זה.</string>
+    <string name="teach_no_answer">עדיין אין תשובה: החיישן עונה כ-10 שנ׳ אחרי לחיצה; אם אין תשובה בכלל, הוא לא מחובר או ישן מ-Dec9.1.</string>
+    <string name="teach_latest_answer">"התשובה האחרונה: %1$s  %2$s"</string>
+    <string name="teach_latest_none">התשובה האחרונה: עדיין אין.</string>
+    <string name="verdict_note">נכון או לא, החיישן שומר את התנועה הזו כדוגמה לאימון הבא של המושב.</string>
+    <string name="verdict_right">נכון</string>
+    <string name="verdict_wrong">לא נכון, זה היה...</string>
+    <string name="verdict_sent">נשלח; תשובת החיישן תופיע ברשימה</string>
+    <string name="verdict_sensor_answer">חיישן: %1$s</string>
+    <string name="verdict_removed">הדוגמה הוסרה</string>
+    <string name="verdict_cleared">הדוגמה נמחקה עם כל האחרות</string>
+    <string name="verdict_replaced">הוחלפה בשיפוט מאוחר יותר על אותה תנועה</string>
+    <string name="verdict_remove">הסר את הדוגמה הזו</string>
+    <string name="verdict_remove_title">להסיר את הדוגמה הזו?</string>
+    <string name="verdict_remove_text">החיישן מוחק אותה, כך שהאימון הבא לא יכלול אותה. אי אפשר לבטל את זה.</string>
 
     <!-- Graphs: the screen's own texts. -->
     <string name="graphs_around_event">סביב האירוע של %1$s</string>
