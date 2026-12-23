@@ -203,11 +203,53 @@ class MonitorLinkBackTest {
         watch.isRelayConnected.value = true
         val back = watch.awaitBook { AlarmType.RELAY_DISCONNECTED !in it.active() }
         assertEquals("No tracker alarm on the link's return", emptySet<AlarmType>(), back.active())
-        assertEquals("No false online while no row came", false, back.isTrackerOnline)
+        // ISSUE-DEC23.14-O281: the tracker's state was hidden by the Monitor's own outage, so it is kept, not set offline.
+        assertEquals("The last known state kept while no row came", true, back.isTrackerOnline)
 
         watch.now = t0 + 7 * 60_000L + 2_000L
         watch.relay.emit(row(sentAtMs = 422_000L))
         assertEquals(emptySet<AlarmType>(), watch.awaitBook { it.isTrackerOnline == true }.active())
+        watch.job.cancel()
+    }
+
+    /**
+     * ISSUE-DEC23.14-O281, the S21FE's airplane mode of 2026-12-23: 90 s with its own link down wrote "Sensor offline"
+     * after 35 s, a state the Monitor could not know. Now the Events get no Sensor line at all while it holds, and the
+     * line comes only for a silence counted after the link's return.
+     */
+    @Test
+    fun theMonitorsOwnOutageWritesNoSensorOfflineLine() = runBlocking {
+        val watch = Watch(this)
+        watch.ready()
+        val t0 = watch.now
+        watch.relay.emit(row(sentAtMs = 1_000L))
+        val online = watch.awaitBook { it.isTrackerOnline == true }
+        val since = watch.history.size
+        watch.isLocalInternet.value = false
+        watch.isRelayConnected.value = false
+        watch.settle()
+        for (afterMs in listOf(TRACKER_PRESENT_MS, 90_000L)) {
+            watch.now = t0 + afterMs
+            watch.ticks.emit(Unit)
+            watch.settle()
+        }
+        val linkBack = t0 + 90_000L
+        watch.isLocalInternet.value = true
+        watch.isRelayConnected.value = true
+        watch.settle()
+        watch.now = linkBack + TRACKER_PRESENT_MS - 1
+        watch.ticks.emit(Unit)
+        watch.settle()
+        val books = listOf(online) + watch.history.drop(since)
+        books.forEach { assertEquals("Kept online through the outage and the link's grace", true, it.isTrackerOnline) }
+        val sensorLines = books.zipWithNext().flatMap { (before, after) -> alarmEvents(before, after, watch.now) }
+            .filter { it.text?.key == com.jd.core.shared.UserTextKey.SENSOR_OFFLINE.name }
+        assertEquals("No Sensor offline line", emptyList<LoggedEvent>(), sensorLines)
+
+        watch.now = linkBack + TRACKER_PRESENT_MS
+        watch.ticks.emit(Unit)
+        val silent = watch.awaitBook { it.isTrackerOnline == false }
+        assertTrue("Then the silence counts", AlarmType.TRACKER_OFFLINE in silent.active())
         watch.job.cancel()
     }
 

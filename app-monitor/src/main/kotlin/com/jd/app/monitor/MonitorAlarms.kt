@@ -357,6 +357,7 @@ data class Alarm(
  *
  * [isTrackerOnline] tells whether the tracker is heard, whatever the alarm settings, so the Events log records its
  * going offline and returning also with the alarm muted (ISSUE-NOV15.4-O98 part 2); null until it is first heard.
+ * Unchanged while the Monitor's own link hides the tracker's state (ISSUE-DEC23.14-O281).
  * [sitEnd] is the sitting period's end the newest row reports, for the sit alarm's end (ISSUE-NOV29.4-O173).
  * [tamperFinding] is the evidence of the newest tamper suspicion raised or grown (ISSUE-NOV25.9-O140).
  * [isJammingSuspected]: the newest rows show the satellites and the cellular network fallen together (ISSUE-DEC1.2-O184),
@@ -530,8 +531,16 @@ fun alarmBooks(
             linkBackAtMs = next.linkBackAtMs,
             isOldBreachHeld = next.isOldBreachHeld
         )
+        // ISSUE-DEC23.14-O281: unheard only as the silence alarm counts it; while the Monitor's own link is down or
+        // just back the tracker's state is unknown, so the last known state is kept and no Events line is written.
         val isHeard = isTrackerHeard(next.reading, watchingSinceMs, nowMs, next.silence?.cause)
-        val isOnline = if (isHeard) true else next.book.isTrackerOnline?.let { false }
+        val isSilent = next.isRelayConnected && next.isLocalInternet &&
+            !isTrackerHeard(next.reading, watchingSinceMs, nowMs, next.silence?.cause, next.linkBackAtMs)
+        val isOnline = when {
+            isHeard -> true
+            isSilent -> next.book.isTrackerOnline?.let { false }
+            else -> next.book.isTrackerOnline
+        }
         val isOffline = AlarmType.TRACKER_OFFLINE in holding || AlarmType.TRACKER_FORCED_OFFLINE in holding
         val (tamper, finding) = next.tamper.onLink(isOffline, nowMs)
             .evaluate(nowMs, tamperLimitForSensitivity(alertSettings.tamperSensitivity))
