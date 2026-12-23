@@ -225,9 +225,12 @@ class MonitorEventsTest {
         assertEquals(5, events.shown(ViewPeriod.HOUR, EventFilter.ALL, nowMs, details).size)
     }
 
-    /** SIMP-NOV25.0-S1: one row per alarm that has both ended and been acknowledged. */
+    /**
+     * SIMP-NOV25.0-S1, ISSUE-DEC23.19-O284: one row per lasting alarm that ended, acknowledged or not; an event alarm
+     * has no length, so only its acknowledgement joins it.
+     */
     @Test
-    fun `an alarm both ended and acknowledged gets one summary line, any other keeps its own`() {
+    fun `an ended or acknowledged alarm gets one summary line, any other keeps its own`() {
         fun event(id: String, atMs: Long, level: EventLevel, message: String, source: EventSource = EventSource.MONITOR) =
             EventEntry(id, atMs, source, level, message)
         val lift = AlarmType.LIFT_ALERT.title
@@ -247,8 +250,10 @@ class MonitorEventsTest {
         )
         assertEquals(
             mapOf(
-                "lift-1" to "Alarm: $lift, ended t5, acknowledged t4",
-                "tilt-1" to "Alarm: $tilt, ended t9, acknowledged t4"
+                "lift-1" to "Alarm: $lift, acknowledged t4",
+                "tilt-1" to "Alarm: $tilt, acknowledged t4",
+                "power" to "Alarm: $power, for 1 s",
+                "lift-2" to "Alarm: $lift, acknowledged t10"
             ),
             finishedAlarmTexts(events, activeTypes = setOf(AlarmType.LIFT_ALERT)) { "t$it" }.english()
         )
@@ -273,17 +278,28 @@ class MonitorEventsTest {
         )
         assertEquals(
             mapOf(
-                "power-1" to "Alarm: $power, ended t185000 after 3 min 4 s, acknowledged t2000",
-                "battery" to "Alarm: $battery, ended t196000 after 10 s, acknowledged t197000",
+                "power-1" to "Alarm: $power, for 3 min 4 s, acknowledged t2000",
+                "battery" to "Alarm: $battery, until t196000, acknowledged t197000", // No length recorded.
                 "power-2" to "Alarm: $power, still active, acknowledged t201000"
             ),
             finishedAlarmTexts(events, setOf(AlarmType.POWER_DISCONNECTED)) { "t$it" }.english()
         )
         assertEquals(
-            "Not active: the newest keeps its own text",
-            setOf("power-1", "battery"),
-            finishedAlarmTexts(events) { "t$it" }.keys
+            "Not active: the newest gives only its acknowledgement",
+            "Alarm: $power, acknowledged t201000",
+            finishedAlarmTexts(events) { "t$it" }.english()["power-2"]
         )
+    }
+
+    /** ISSUE-DEC23.19-O284: an alarm of 15 min or more reads `until` its end's time, acknowledged or not. */
+    @Test
+    fun `a long alarm reads until its end's time`() {
+        val power = AlarmType.POWER_DISCONNECTED.title
+        val events = listOf(
+            EventEntry("power", 0L, EventSource.MONITOR, EventLevel.ALARM, alarmMessage(AlarmType.POWER_DISCONNECTED)),
+            EventEntry("ended", 900_000L, EventSource.MONITOR, EventLevel.DETAIL, "Ended: $power, for 15 min 0 s")
+        )
+        assertEquals(mapOf("power" to "Alarm: $power, until t900000"), finishedAlarmTexts(events) { "t$it" }.english())
     }
 
     /** ISSUE-NOV29.4-O173: the sit's end gives the Sensor's length and is dated to the stand-up, found minutes later. */
@@ -331,8 +347,8 @@ class MonitorEventsTest {
         )
         assertEquals(
             mapOf(
-                "sit-1" to "Alarm: $sit, ended t721000 after 12 min 5 s, acknowledged t60000",
-                "sit-2" to "Alarm: $sit, ended t910000, acknowledged t920000",
+                "sit-1" to "Alarm: $sit, for 12 min 5 s, acknowledged t60000",
+                "sit-2" to "Alarm: $sit, until t910000, acknowledged t920000",
                 "sit-3" to "Alarm: $sit, still active, acknowledged t1010000"
             ),
             finishedAlarmTexts(events, setOf(AlarmType.SIT_ALERT)) { "t$it" }.english()
@@ -362,7 +378,7 @@ class MonitorEventsTest {
         assertNull(events[4].alarmType())
         assertNull("A Sensor event is not the Monitor's alarm", events[0].copy(source = EventSource.SENSOR).alarmType())
         assertEquals(
-            mapOf("lift-1" to "Alarm: An older wording, ended t${t + 2}, acknowledged t${t + 1}"),
+            mapOf("lift-1" to "Alarm: An older wording, acknowledged t${t + 1}"),
             finishedAlarmTexts(events) { "t$it" }.english()
         )
         val sensorLift = EventEntry("s-lift", t, EventSource.SENSOR, EventLevel.ALARM, "Sensor lift", trackerId = "T", kind = LIFT_ALERT_STATUS)
@@ -407,7 +423,7 @@ class MonitorEventsTest {
             entry("power-ended", 61_000L, ended)
         )
         val summary = finishedAlarmTexts(events) { "t$it" }.getValue("power")
-        assertEquals("Alarm: ${power.title}, ended t61000 after 1 min 0 s, acknowledged t2000", summary.shown(texts))
+        assertEquals("Alarm: ${power.title}, for 1 min 0 s, acknowledged t2000", summary.shown(texts))
         assertEquals(summary.english(), summary.shown(texts))
 
         val outside = AlarmBook().update(setOf(AlarmType.GEOFENCE_BREACH), settings, nowMs = 0L).acknowledge(nowMs = 0L)

@@ -15,6 +15,8 @@ import com.jd.core.shared.activePlacement
 import com.jd.core.shared.durationText
 import com.jd.core.shared.lightLimitLabel
 import com.jd.core.shared.noiseLimitLabel
+import com.jd.core.shared.spanText
+import com.jd.core.shared.textArg
 import com.jd.core.shared.tamperLimitText
 import com.jd.core.shared.tiltLimitLabel
 import com.jd.core.shared.userText
@@ -161,14 +163,14 @@ fun echoedSensorAlarms(events: List<EventEntry>): Set<String> {
 }
 
 /**
- * The one-line text of a Monitor alarm (SIMP-NOV25.0-S1), by event id: one both ended and acknowledged reads
- * `Alarm: <type>, ended hh:mm, acknowledged hh:mm`, a lasting alarm's end with its length (ISSUE-NOV25.22-O147:
- * `ended hh:mm after 3 min 5 s`, the recorded end's length, the sit's since ISSUE-NOV29.4-O173); the newest lasting
- * alarm ([AlarmType.lasts]) of its type whose condition is among [activeTypes] reads
- * `Alarm: <type>, still active`, with its acknowledgement if given. Its end and acknowledgement are the first of each,
- * for its type, after it and before the next alarm of that type; any other alarm keeps its own text. Display only:
- * under Alarms and Main the list shows this text, under All the separate events as recorded. The parts are read from
- * the events' texts by key (ISSUE-NOV25.22-O152), an event recorded before them from its English message.
+ * The one-line text of a Monitor alarm (SIMP-NOV25.0-S1), by event id: a lasting alarm that ended reads as a span
+ * (ISSUE-DEC23.19-O284, [spanText]): `Alarm: <type>, for 3 min 5 s` (the recorded end's length, the sit's since
+ * ISSUE-NOV29.4-O173) or `, until hh:mm`, acknowledged or not; any other ([AlarmType.lasts] false) has no length
+ * and keeps its text. Either adds `, acknowledged hh:mm` when acknowledged. The newest lasting alarm
+ * ([AlarmType.lasts]) of its type whose condition is among [activeTypes] reads `Alarm: <type>, still active`, with its
+ * acknowledgement if given. Its end and acknowledgement are the first of each, for its type, after it and before the
+ * next alarm of that type. Display only: under Alarms and Main the list shows this text, under All the separate events
+ * as recorded. The parts are read from the events' texts by key (ISSUE-NOV25.22-O152), else the English message.
  */
 fun finishedAlarmTexts(
     events: List<EventEntry>,
@@ -184,21 +186,20 @@ fun finishedAlarmTexts(
         val after = later.takeWhile { it.level != EventLevel.ALARM || it.alarmType() != type }
         val ended = after.firstOrNull { it.level == EventLevel.DETAIL && it.alarmType() == type }
         val acknowledged = after.firstOrNull { it.level == EventLevel.DETAIL && type in it.acknowledgedTypes() }
-        val alarmText = alarm.text?.let { UserTextArg.of(it) } ?: UserTextArg.of(alarm.message)
+        val alarmText = alarm.textArg()
         fun withAcknowledgement(text: UserText): UserText =
             acknowledged?.let { userText(UserTextKey.SUMMARY_ACKNOWLEDGED, text, formatTime(it.timestampMs)) } ?: text
         when {
-            ended != null && acknowledged != null -> {
-                val length = ended.recordedLength()
-                    ?: durationText(ended.timestampMs - alarm.timestampMs).takeIf { !type.isEvent } // Before O147.
-                val endedAt = formatTime(ended.timestampMs)
-                result[alarm.id] = withAcknowledgement(
-                    if (length == null) userText(UserTextKey.SUMMARY_ENDED, alarmText, endedAt)
-                    else userText(UserTextKey.SUMMARY_ENDED_AFTER, alarmText, endedAt, length)
+            ended != null && type.lasts -> result[alarm.id] = withAcknowledgement(
+                spanText(
+                    alarmText, ended.timestampMs - alarm.timestampMs, formatTime(ended.timestampMs),
+                    length = ended.recordedLength()
                 )
-            }
+            )
             ended == null && type.lasts && type in activeTypes && after.size == later.size ->
                 result[alarm.id] = withAcknowledgement(userText(UserTextKey.SUMMARY_STILL_ACTIVE, alarmText))
+            acknowledged != null ->
+                result[alarm.id] = userText(UserTextKey.SUMMARY_ACKNOWLEDGED, alarmText, formatTime(acknowledged.timestampMs))
         }
     }
     return result

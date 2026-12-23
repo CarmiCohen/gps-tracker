@@ -339,10 +339,12 @@
     <string name="text_alarm_ended">Ended: %1$s</string>
     <string name="text_alarm_ended_for">Ended: %1$s, for %2$s</string>
     <string name="text_alarms_acknowledged">Acknowledged: %1$s</string>
-    <string name="text_summary_ended">%1$s, ended %2$s</string>
-    <string name="text_summary_ended_after">%1$s, ended %2$s after %3$s</string>
     <string name="text_summary_still_active">%1$s, still active</string>
     <string name="text_summary_acknowledged">%1$s, acknowledged %2$s</string>
+    <string name="text_span_for">%1$s, for %2$s</string>
+    <string name="text_span_until">%1$s, until %2$s</string>
+    <string name="text_span_for_then">%1$s, for %2$s; %3$s</string>
+    <string name="text_span_until_then">%1$s, until %2$s; %3$s</string>
     <string name="text_sensor_online">Sensor online</string>
     <string name="text_sensor_offline">Sensor offline: nothing received for %1$s s or the relay reported it silent</string>
     <string name="text_relay_connected">Relay connected</string>

@@ -166,10 +166,12 @@
     <string name="text_alarm_ended">הסתיימה: %1$s</string>
     <string name="text_alarm_ended_for">הסתיימה: %1$s, אחרי %2$s</string>
     <string name="text_alarms_acknowledged">אושרו: %1$s</string>
-    <string name="text_summary_ended">%1$s, הסתיימה %2$s</string>
-    <string name="text_summary_ended_after">%1$s, הסתיימה %2$s אחרי %3$s</string>
     <string name="text_summary_still_active">%1$s, עדיין פעילה</string>
     <string name="text_summary_acknowledged">%1$s, אושרה %2$s</string>
+    <string name="text_span_for">%1$s, למשך %2$s</string>
+    <string name="text_span_until">%1$s, עד %2$s</string>
+    <string name="text_span_for_then">%1$s, למשך %2$s; %3$s</string>
+    <string name="text_span_until_then">%1$s, עד %2$s; %3$s</string>
     <string name="text_sensor_online">החיישן מחובר</string>
     <string name="text_sensor_offline">החיישן לא מחובר: לא התקבל דבר במשך %1$s שנ׳ או שהממסר דיווח שהוא שקט</string>
     <string name="text_relay_connected">הממסר מחובר</string>

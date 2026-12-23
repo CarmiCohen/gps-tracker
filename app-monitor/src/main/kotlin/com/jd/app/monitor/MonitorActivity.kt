@@ -679,11 +679,12 @@ fun MonitorScreen(
 
     if (pages.top == MonitorPage.EVENTS) {
         overlayStates.SaveableStateProvider(EVENTS_STATE_KEY) {
+            val spans = remember(events) { com.jd.core.shared.eventSpans(events) } // ISSUE-DEC23.19-O284
             com.jd.core.ui.EventLogOverlay(
                 events = events,
                 showSource = true,
-                detailIds = remember(events) { sensorEventIds(events) }, // ISSUE-DEC23.18-O283
-                summaries = remember(events, activeAlarms) { finishedAlarmTexts(events, activeAlarms) }, // SIMP-NOV25.0-S1, O147
+                detailIds = remember(events) { sensorEventIds(events) + spans.detailIds }, // ISSUE-DEC23.18-O283, O284
+                summaries = remember(events, activeAlarms) { spans.summaries + finishedAlarmTexts(events, activeAlarms) }, // SIMP-NOV25.0-S1, O284
                 initialFilter = eventsFilter,
                 onSeatVerdict = onSeatVerdict,
                 onClear = onClearEvents,

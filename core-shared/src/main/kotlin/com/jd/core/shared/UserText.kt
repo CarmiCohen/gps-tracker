@@ -136,10 +136,14 @@ enum class UserTextKey(val english: String) {
     ALARM_ENDED("Ended: %1\$s"),
     ALARM_ENDED_FOR("Ended: %1\$s, for %2\$s"),
     ALARMS_ACKNOWLEDGED("Acknowledged: %1\$s"),
-    SUMMARY_ENDED("%1\$s, ended %2\$s"),
-    SUMMARY_ENDED_AFTER("%1\$s, ended %2\$s after %3\$s"),
     SUMMARY_STILL_ACTIVE("%1\$s, still active"),
     SUMMARY_ACKNOWLEDGED("%1\$s, acknowledged %2\$s"),
+
+    // A start and its end merged into one line (ISSUE-DEC23.19-O284): %1$s is the start's text.
+    SPAN_FOR("%1\$s, for %2\$s"),
+    SPAN_UNTIL("%1\$s, until %2\$s"),
+    SPAN_FOR_THEN("%1\$s, for %2\$s; %3\$s"),
+    SPAN_UNTIL_THEN("%1\$s, until %2\$s; %3\$s"),
 
     // The Monitor's link and Home Points events.
     SENSOR_ONLINE("Sensor online"),

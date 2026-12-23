@@ -223,10 +223,14 @@ class AdminActivity : ComponentActivity() {
                                 )
                             } else if (top == SensorPage.EVENTS) {
                                 val events by viewModel.events.collectAsStateWithLifecycle()
+                                // ISSUE-DEC23.19-O284: a start and its end as one line.
+                                val spans = remember(events) { com.jd.core.shared.eventSpans(events) }
                                 overlayStates.SaveableStateProvider(EVENTS_STATE_KEY) {
                                     com.jd.core.ui.EventLogOverlay(
                                         events = events,
                                         showSource = false,
+                                        detailIds = spans.detailIds,
+                                        summaries = spans.summaries,
                                         onClear = viewModel::clearEvents,
                                         onClose = closePage,
                                         onShowGraphs = { timeMs ->

@@ -83,6 +83,9 @@ User report 2026-12-23 (with O269). Noise and light compare with the few seconds
 ## Open Gaps
 The sit limits (O155, O163 learning, O173) stay below as sub-sections of O188 (Work Queue).
 
+### ISSUE-DEC23.19-O284 limits (Low) - A start and its end as one line (Dec23.19)
+Both apps' Events show a start and its end as one line under Main and Alarms (`eventSpans`, `finishedAlarmTexts`, display only): under 15 min `<start>, for <length>`, else `<start>, until hh:mm`; the end only under All; relay drops, No Monitor and No GPS fix under 30 s only under All; Sensor offline, alarms, duplicate Sensor, chase mode and the service's stop always under Main; chase mode's step lines only under All (user decisions 2026-12-23). Limits: a start not yet ended keeps its own line (no `since`); a duplicate Sensor's changed phone count is only under All; `until` gives only hh:mm, so a span over a day is not dated; an end with no start (a `Relay connected` at start-up) stays under Main; on the Monitor only its own pairs merge (the Sensor's events are under All, as recorded); not yet seen on a phone.
+
 ### ISSUE-DEC23.18-O283 limits (Low) - Sensor events listed under All only (Dec23.18)
 On the Monitor every event received from the Sensor (alarms, connection, service start and stop, chase command, battery and the rest) is listed only under All (`sensorEventIds`, user request 2026-12-23, user decision: alarms included). Limits: a Sensor alarm the Monitor did not answer (its type's On box cleared, or learned after the alarm window) shows only under All, the Monitor's own `Detected: ... (alarm off)` line standing for it; a Sensor-only event with no Monitor line of its own (e.g. the Sensor's service stopped by the user) no longer reaches Main; `echoedSensorAlarms` kept with its tests, though unused by the app (user decision); not yet seen on a phone.
 

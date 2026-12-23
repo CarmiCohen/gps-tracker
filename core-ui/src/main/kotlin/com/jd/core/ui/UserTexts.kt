@@ -83,10 +83,12 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.ALARM_ENDED -> R.string.text_alarm_ended
     UserTextKey.ALARM_ENDED_FOR -> R.string.text_alarm_ended_for
     UserTextKey.ALARMS_ACKNOWLEDGED -> R.string.text_alarms_acknowledged
-    UserTextKey.SUMMARY_ENDED -> R.string.text_summary_ended
-    UserTextKey.SUMMARY_ENDED_AFTER -> R.string.text_summary_ended_after
     UserTextKey.SUMMARY_STILL_ACTIVE -> R.string.text_summary_still_active
     UserTextKey.SUMMARY_ACKNOWLEDGED -> R.string.text_summary_acknowledged
+    UserTextKey.SPAN_FOR -> R.string.text_span_for
+    UserTextKey.SPAN_UNTIL -> R.string.text_span_until
+    UserTextKey.SPAN_FOR_THEN -> R.string.text_span_for_then
+    UserTextKey.SPAN_UNTIL_THEN -> R.string.text_span_until_then
     UserTextKey.SENSOR_ONLINE -> R.string.text_sensor_online
     UserTextKey.SENSOR_OFFLINE -> R.string.text_sensor_offline
     UserTextKey.RELAY_CONNECTED -> R.string.text_relay_connected
