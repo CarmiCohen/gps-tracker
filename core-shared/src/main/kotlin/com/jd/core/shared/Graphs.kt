@@ -144,7 +144,14 @@ data class GraphScreenState(
 
     /** Where [focusMs] falls in the period, as a share of its width; null without one or outside the period. */
     val focusFraction: Float?
-        get() = focusMs?.takeIf { endMs > startMs && it in startMs..endMs }?.let { (it - startMs).toFloat() / (endMs - startMs) }
+        get() = focusMs?.let(::fractionOf)
+
+    /** Where [timeMs] falls in the period, as a share of its width; null outside the period. */
+    fun fractionOf(timeMs: Long): Float? =
+        timeMs.takeIf { endMs > startMs && it in startMs..endMs }?.let { ((it - startMs).toDouble() / (endMs - startMs)).toFloat() }
+
+    /** The time at [fraction] of the period's width, kept inside the period: the graphs' cursor (ISSUE-DEC23.7-O276). */
+    fun timeAt(fraction: Float): Long = startMs + ((endMs - startMs) * fraction.coerceIn(0f, 1f).toDouble()).toLong()
 }
 
 /**

@@ -324,6 +324,20 @@ class GraphsTest {
         assertNull(sensorGraphScreen(emptyList(), ViewPeriod.HOUR, nowMs).focusFraction)
     }
 
+    // ISSUE-DEC23.7-O276: the graphs' cursor is kept as a time, drawn at its share of the period.
+
+    @Test
+    fun `the cursor's time and its place in the period map onto each other and stay inside the period`() {
+        val screen = GraphScreenState(startMs = nowMs - 7 * 24 * 60 * minute, endMs = nowMs)
+        val timeMs = screen.timeAt(0.3f)
+        assertEquals(0.3f, screen.fractionOf(timeMs)!!, 0.0001f)
+        assertEquals(screen.startMs, screen.timeAt(-0.2f))
+        assertEquals(screen.endMs, screen.timeAt(1.5f))
+        assertEquals(1f, screen.fractionOf(nowMs)!!, 0f)
+        assertNull("A time outside the period has no place", screen.fractionOf(nowMs + 1))
+        assertNull("An empty period has no place", GraphScreenState(startMs = nowMs, endMs = nowMs).fractionOf(nowMs))
+    }
+
     // Chapter 202 (ISSUE-NOV15.6-O100 part 7, Nov17.2): only the paired Sensor's stops, and all of them in its samples.
 
     @Test

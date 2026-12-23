@@ -89,6 +89,9 @@ The idea: the speaker plays an inaudible tone (about 18 to 22 kHz) and the same 
 ### ISSUE-DEC23.6-O275 (Low) - core-ui phone tests with English literals fail on a Hebrew phone (Dec23.6)
 `PhoneSetupStatusButtonsTest` looks for English texts (`Allow All the Time`, `Missing`) and fails 2/2 on the A15 since its system language is Hebrew (seen 2026-12-23); other core-ui phone tests may do the same. Fix: read the texts from resources, as `MicrophoneSettingsTest` does, or pin the test's locale.
 
+### ISSUE-DEC23.7-O276 limits (Low) - What the Graphs' cursor and compact view give up (Dec23.7)
+(1) In the compact view the connection strip has no title (its 10 dp have no room) and the legends are gone; each graph's title sits inside it at the top left and may cover the line's first points there. (2) The cursor shows its time only, not each graph's value at it. (3) A tap is taken about 300 ms late, after the double tap's wait. (4) The gold cursor crosses the seat strip, whose Unconfirmed colour is gold too. (5) Seen in phone tests only; not yet with real data on the S21FE or in landscape.
+
 ### ISSUE-DEC23.2-O272 limits (Low) - What the Sensor's two languages give up (Dec23.3)
 (1) The language row is in the Setup dialog on Android 13 and newer only; on Android 12 and older (the Redmi) the Sensor stays English. (2) The event texts the Sensor records only for itself (seat teaching, light and camera checks, the service's own details) stay English, as on the Monitor. (3) A running service's notification texts change at its next notification; the channel names follow at once only while the app process lives. (4) `ScreenTextResourceGuardTest` does not catch a literal inside `if (...) "A" else "B"` or in an argument it does not list (as `actionLabel =`); this version's were moved by hand. (5) Hebrew seen on the A15 (console, Setup dialog) only; the Configuration, Phone Setup and ID-choice pages and the S21FE not yet.
 

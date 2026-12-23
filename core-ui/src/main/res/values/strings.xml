@@ -224,6 +224,8 @@
     <string name="graphs_not_connected">Not or partly</string>
     <string name="graphs_monitor_off">Monitor off</string>
     <string name="graphs_summary">Summary</string>
+    <string name="graphs_details">Details</string>
+    <string name="graphs_cursor">Cursor %1$s</string>
     <string name="graphs_key_no_data">Empty: no samples at that time</string>
     <string name="graphs_sit_begins">Sit begins</string>
     <string name="graphs_sit_ends">Sit ends</string>

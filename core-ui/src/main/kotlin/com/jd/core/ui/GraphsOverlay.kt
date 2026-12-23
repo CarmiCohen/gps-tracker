@@ -1,7 +1,10 @@
 package com.jd.core.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -25,12 +28,17 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -65,7 +73,8 @@ import java.util.Locale
  * phones show each phone's line in its colour, a charging band per phone (ISSUE-DEC22.7-O266). Opened from an event, the period is centred on the
  * event's time, marked by a dashed white line, and [onNow] returns to the period ending now (part 4). When wider than
  * tall the header, periods, notes and service stops form a side column beside the graphs, as in the Events list
- * (ISSUE-NOV25.25-O161).
+ * (ISSUE-NOV25.25-O161). A touch on a graph sets a cursor, a gold dashed line at one time across all graphs, and shows
+ * them compact, without their texts, so more fit on a page (ISSUE-DEC23.7-O276).
  */
 @Composable
 fun GraphsOverlay(
@@ -101,8 +110,35 @@ fun GraphsOverlay(
     val summaryButton: @Composable RowScope.() -> Unit = {
         EventChip(stringResource(R.string.graphs_summary), isOn = isSummaryOpen, onClick = { isSummaryOpen = !isSummaryOpen })
     }
+    // The cursor (ISSUE-DEC23.7-O276), kept as a time so it stays on its moment while a live period moves on. The
+    // first touch on a graph also opens the compact view; the Details chip, a double tap or Back close it.
+    var isCompact by rememberSaveable { mutableStateOf(false) }
+    var cursorMs by rememberSaveable { mutableStateOf<Long?>(null) }
+    val cursorFraction = cursorMs?.let { state.fractionOf(it) }
+    val cursorFormat = remember(shown, withDate) {
+        val pattern = when {
+            shown.durationMs >= DAY_MS -> "dd/MM HH:mm"
+            withDate -> "dd/MM HH:mm:ss"
+            else -> "HH:mm:ss"
+        }
+        SimpleDateFormat(pattern, Locale.getDefault())
+    }
+    val detailsChip: @Composable (Modifier) -> Unit = { modifier ->
+        if (isCompact) EventChip(stringResource(R.string.graphs_details), isOn = false, modifier = modifier, onClick = { isCompact = false })
+    }
+    val cursorText = @Composable {
+        cursorMs?.takeIf { cursorFraction != null }?.let {
+            Text(
+                textResource(R.string.graphs_cursor, cursorFormat.format(Date(it))),
+                color = CURSOR_COLOR,
+                fontSize = 11.sp,
+                modifier = Modifier.testTag(GRAPH_CURSOR_TAG)
+            )
+        }
+    }
     val notes = @Composable {
-        state.focusMs?.let {
+        // In the compact view the cursor's time takes the event time's line.
+        state.focusMs?.takeIf { !isCompact }?.let {
             Text(
                 textResource(R.string.graphs_around_event, SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault()).format(Date(it))),
                 color = Color.White,
@@ -129,6 +165,16 @@ fun GraphsOverlay(
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900, contentColor = Color.White) {
         // Lines as high as their own text (ISSUE-DEC22.7-O265): the theme's 24 sp spread the legends wide apart.
         ProvideTextStyle(LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr, lineHeight = 1.25.em)) {
+            val frame = GraphFrame(
+                axisWidth = rememberAxisWidth(state),
+                isCompact = isCompact,
+                cursorFraction = cursorFraction,
+                onCursor = {
+                    cursorMs = state.timeAt(it)
+                    isCompact = true
+                },
+                onDetails = { isCompact = false }
+            )
             BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
                 if (maxWidth > maxHeight) {
                     Row(modifier = Modifier.fillMaxSize()) {
@@ -149,10 +195,12 @@ fun GraphsOverlay(
                             if (state.focusMs != null) {
                                 EventChip(stringResource(R.string.graphs_now), isOn = false, modifier = Modifier.fillMaxWidth(), onClick = onNow)
                             }
+                            detailsChip(Modifier.fillMaxWidth())
+                            cursorText()
                             notes()
                         }
                         Spacer(Modifier.width(8.dp))
-                        GraphList(state, tickLabels, texts, isSummaryOpen, Modifier.weight(1f).fillMaxHeight())
+                        GraphList(state, tickLabels, texts, isSummaryOpen, frame, Modifier.weight(1f).fillMaxHeight())
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxSize()) {
@@ -171,8 +219,18 @@ fun GraphsOverlay(
                                 EventChip(stringResource(R.string.graphs_now), isOn = false, onClick = onNow)
                             }
                         }
+                        if (isCompact || cursorFraction != null) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(top = 4.dp)
+                            ) {
+                                detailsChip(Modifier)
+                                cursorText()
+                            }
+                        }
                         notes()
-                        GraphList(state, tickLabels, texts, isSummaryOpen, Modifier.weight(1f).fillMaxWidth())
+                        GraphList(state, tickLabels, texts, isSummaryOpen, frame, Modifier.weight(1f).fillMaxWidth())
                     }
                 }
             }
@@ -182,32 +240,49 @@ fun GraphsOverlay(
 
 /**
  * The connection strip, Sitting, Distance from home points, then each section's panels, scrolling (ISSUE-NOV30.1-O180).
- * [isKeyShown]: the Summary button is on, so the seat strip's colour key shows too (ISSUE-DEC22.10-O267).
+ * [isKeyShown]: the Summary button is on, so the seat strip's colour key shows too (ISSUE-DEC22.10-O267). In the
+ * compact view (ISSUE-DEC23.7-O276) without section titles, the time labels once under the list.
  */
 @Composable
-private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, String>>, texts: Texts, isKeyShown: Boolean, modifier: Modifier) {
-    LazyColumn(modifier = modifier) {
-        state.connectionStrip?.let { strip ->
-            item(key = "connection-strip") { ConnectionStripView(strip, state.monitorOffSpans, state.focusFraction, tickLabels, texts) }
-        }
-        state.sitting?.let { sitting ->
-            item(key = "sitting") { SittingPanelView(sitting, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts, isKeyShown) }
-        }
-        state.homeDistance?.let { panel ->
-            item(key = "home-distance") { GraphPanelView(panel, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts) }
-        }
-        state.sections.forEach { section ->
-            item(key = "section-${section.title}") {
-                Text(
-                    section.titleText.display(texts),
-                    color = MonitorPurple,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
-                )
+private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, String>>, texts: Texts, isKeyShown: Boolean, frame: GraphFrame, modifier: Modifier) {
+    // Composed after the header, so Back leaves the compact view before it closes the page.
+    BackHandler(enabled = frame.isCompact, onBack = frame.onDetails)
+    Column(modifier = modifier) {
+        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            state.connectionStrip?.let { strip ->
+                item(key = "connection-strip") { ConnectionStripView(strip, state.monitorOffSpans, state.focusFraction, tickLabels, texts, frame) }
             }
-            items(section.panels, key = { "${section.title}-${it.title}" }) { panel ->
-                GraphPanelView(panel, section.stoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts)
+            state.sitting?.let { sitting ->
+                item(key = "sitting") {
+                    SittingPanelView(sitting, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts, isKeyShown, frame)
+                }
+            }
+            state.homeDistance?.let { panel ->
+                item(key = "home-distance") { GraphPanelView(panel, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts, frame) }
+            }
+            state.sections.forEach { section ->
+                if (!frame.isCompact) {
+                    item(key = "section-${section.title}") {
+                        Text(
+                            section.titleText.display(texts),
+                            color = MonitorPurple,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
+                        )
+                    }
+                }
+                items(section.panels, key = { "${section.title}-${it.title}" }) { panel ->
+                    GraphPanelView(panel, section.stoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts, frame)
+                }
+            }
+        }
+        if (frame.isCompact) {
+            TimeAxis {
+                Row(modifier = Modifier.padding(horizontal = COMPACT_PADDING)) {
+                    Spacer(Modifier.width(frame.axisWidth + AXIS_GAP))
+                    Box(modifier = Modifier.weight(1f)) { TickLabels(tickLabels) }
+                }
             }
         }
     }
@@ -238,41 +313,51 @@ private fun ConnectionStripView(
     monitorOffSpans: List<GraphSpan>,
     focusFraction: Float?,
     tickLabels: List<Pair<Float, String>>,
-    texts: Texts
+    texts: Texts,
+    frame: GraphFrame
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 3.dp)
+            .padding(top = if (frame.isCompact) COMPACT_GAP else 6.dp, bottom = if (frame.isCompact) COMPACT_GAP else 3.dp)
             .background(Color.White.copy(alpha = 0.03f), RoundedCornerShape(6.dp))
-            .padding(6.dp)
+            .padding(if (frame.isCompact) COMPACT_PADDING else 6.dp)
     ) {
-        PanelHeader(stringResource(R.string.graphs_connection), strip.summaryText.display(texts))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
-            Legend(stringResource(R.string.graphs_connected), StatusGreen)
-            Legend(stringResource(R.string.graphs_not_connected), Rose500)
-            if (monitorOffSpans.isNotEmpty()) ShadingLegend(stringResource(R.string.graphs_monitor_off), Shading.MONITOR_OFF)
-        }
-        TimeAxis {
-            Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT)) {
-                drawRect(Color.White.copy(alpha = 0.06f))
-                val step = if (strip.points.isEmpty()) 0f else size.width / strip.points.size
-                strip.points.forEachIndexed { index, point ->
-                    val color = when (point) {
-                        LinkPoint.CONNECTED -> StatusGreen
-                        LinkPoint.NOT_CONNECTED -> Rose500
-                        null -> return@forEachIndexed
-                    }
-                    // A hair wider than a point, so neighbours join without seams.
-                    drawRect(color, topLeft = Offset(index * step, 0f), size = Size(step + 0.5f, size.height))
-                }
-                // The link is not known while the Monitor was off: its points are covered.
-                drawSpans(monitorOffSpans, Slate900)
-                drawHatch(monitorOffSpans, MONITOR_OFF_COLOR)
-                drawTicks(tickLabels)
-                focusFraction?.let { drawFocus(it) }
+        if (!frame.isCompact) {
+            PanelHeader(stringResource(R.string.graphs_connection), strip.summaryText.display(texts))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
+                Legend(stringResource(R.string.graphs_connected), StatusGreen)
+                Legend(stringResource(R.string.graphs_not_connected), Rose500)
+                if (monitorOffSpans.isNotEmpty()) ShadingLegend(stringResource(R.string.graphs_monitor_off), Shading.MONITOR_OFF)
             }
-            TickLabels(tickLabels)
+        }
+        // Under the graphs' plots, past their scale column, so the cursor crosses all at one time (ISSUE-DEC23.7-O276).
+        TimeAxis {
+            Row {
+                Spacer(Modifier.width(frame.axisWidth + AXIS_GAP))
+                Column(modifier = Modifier.weight(1f).cursorInput(frame)) {
+                    Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT)) {
+                        drawRect(Color.White.copy(alpha = 0.06f))
+                        val step = if (strip.points.isEmpty()) 0f else size.width / strip.points.size
+                        strip.points.forEachIndexed { index, point ->
+                            val color = when (point) {
+                                LinkPoint.CONNECTED -> StatusGreen
+                                LinkPoint.NOT_CONNECTED -> Rose500
+                                null -> return@forEachIndexed
+                            }
+                            // A hair wider than a point, so neighbours join without seams.
+                            drawRect(color, topLeft = Offset(index * step, 0f), size = Size(step + 0.5f, size.height))
+                        }
+                        // The link is not known while the Monitor was off: its points are covered.
+                        drawSpans(monitorOffSpans, Slate900)
+                        drawHatch(monitorOffSpans, MONITOR_OFF_COLOR)
+                        drawTicks(tickLabels)
+                        focusFraction?.let { drawFocus(it) }
+                        frame.cursorFraction?.let { drawCursor(it) }
+                    }
+                    if (!frame.isCompact) TickLabels(tickLabels)
+                }
+            }
         }
     }
 }
@@ -298,7 +383,8 @@ private fun SittingPanelView(
     focusFraction: Float?,
     tickLabels: List<Pair<Float, String>>,
     texts: Texts,
-    isKeyShown: Boolean
+    isKeyShown: Boolean,
+    frame: GraphFrame
 ) {
     GraphPanelView(
         panel = sitting.breath,
@@ -307,6 +393,7 @@ private fun SittingPanelView(
         focusFraction = focusFraction,
         tickLabels = tickLabels,
         texts = texts,
+        frame = frame,
         summary = sitting.summaryText.display(texts),
         extraLegend = if (!isKeyShown) emptyList() else SitGraphState.entries.map { stringResource(it.label) to sitColor(it) } +
             listOf(stringResource(R.string.graphs_sit_begins) to SIT_START_COLOR, stringResource(R.string.graphs_sit_ends) to SIT_END_COLOR) +
@@ -390,6 +477,7 @@ private fun GraphPanelView(
     focusFraction: Float?,
     tickLabels: List<Pair<Float, String>>,
     texts: Texts,
+    frame: GraphFrame,
     summary: String = panel.summaryText.display(texts),
     extraLegend: List<Pair<String, Color>> = emptyList(),
     /** Drawn in a thin strip above the graph, when given. */
@@ -399,15 +487,17 @@ private fun GraphPanelView(
     /** Drawn over the graph's lines. */
     overlay: DrawScope.() -> Unit = {}
 ) {
+    val title = panel.titleText.display(texts) + if (panel.unit.isEmpty()) "" else " (${panel.unit})"
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp)
+            .padding(vertical = if (frame.isCompact) COMPACT_GAP else 3.dp)
             .background(Color.White.copy(alpha = 0.03f), RoundedCornerShape(6.dp))
-            .padding(6.dp)
+            .padding(if (frame.isCompact) COMPACT_PADDING else 6.dp)
     ) {
-        PanelHeader(panel.titleText.display(texts) + if (panel.unit.isEmpty()) "" else " (${panel.unit})", summary)
-        if (panel.lines.size > 1 || panel.bands.isNotEmpty() || extraLegend.isNotEmpty()) {
+        // The compact view (ISSUE-DEC23.7-O276) keeps the graph only: its title inside it, the time labels under the list.
+        if (!frame.isCompact) PanelHeader(title, summary)
+        if (!frame.isCompact && (panel.lines.size > 1 || panel.bands.isNotEmpty() || extraLegend.isNotEmpty())) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
                 panel.lines.forEach { Legend(it.labelText.display(texts), toneColor(it.tone)) }
                 // Bands sharing a label (both phones charging, ISSUE-DEC22.10-O267) are keyed once, in a neutral colour.
@@ -422,21 +512,32 @@ private fun GraphPanelView(
                 Column {
                     if (strip != null) Spacer(Modifier.height(STRIP_HEIGHT + STRIP_GAP))
                     if (strip2 != null) Spacer(Modifier.height(STRIP_HEIGHT + STRIP_GAP))
-                    Column(modifier = Modifier.height(GRAPH_HEIGHT), verticalArrangement = Arrangement.SpaceBetween) {
+                    // One width for all graphs' scales, so their plots line up under the cursor (ISSUE-DEC23.7-O276).
+                    Column(
+                        modifier = Modifier.width(frame.axisWidth).height(GRAPH_HEIGHT),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                        horizontalAlignment = Alignment.End
+                    ) {
                         // Three equal labels spaced between: the middle one sits at the middle grid line (ISSUE-NOV25.22-O144).
                         AxisLabel(panel.maxY)
                         AxisLabel(panel.midY)
                         AxisLabel(panel.minY)
                     }
                 }
-                Spacer(Modifier.width(4.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                Spacer(Modifier.width(AXIS_GAP))
+                Column(modifier = Modifier.weight(1f).cursorInput(frame)) {
                     if (strip != null) {
-                        Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT), onDraw = strip)
+                        Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT)) {
+                            strip()
+                            frame.cursorFraction?.let { drawCursor(it) }
+                        }
                         Spacer(Modifier.height(STRIP_GAP))
                     }
                     if (strip2 != null) {
-                        Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT), onDraw = strip2)
+                        Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT)) {
+                            strip2()
+                            frame.cursorFraction?.let { drawCursor(it) }
+                        }
                         Spacer(Modifier.height(STRIP_GAP))
                     }
                     Box(modifier = Modifier.fillMaxWidth().height(GRAPH_HEIGHT).testTag(GRAPH_PLOT_TAG)) {
@@ -447,12 +548,25 @@ private fun GraphPanelView(
                             drawPanel(panel)
                             overlay()
                             focusFraction?.let { drawFocus(it) }
+                            frame.cursorFraction?.let { drawCursor(it) }
+                        }
+                        if (frame.isCompact) {
+                            Text(
+                                title,
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 9.sp,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .background(Slate900.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
+                                    .padding(horizontal = 3.dp)
+                            )
                         }
                         if (!panel.hasData) {
                             Text(stringResource(R.string.graphs_no_data), color = Slate500, fontSize = 11.sp, modifier = Modifier.align(Alignment.Center))
                         }
                     }
-                    TickLabels(tickLabels)
+                    if (!frame.isCompact) TickLabels(tickLabels)
                 }
             }
         }
@@ -462,7 +576,57 @@ private fun GraphPanelView(
 /** A scale label in the normal font with even-width digits: the monospace font spread its digits apart (ISSUE-DEC22.10-O267). */
 @Composable
 private fun AxisLabel(value: Float) {
-    Text(axisLabel(value), color = Slate500, fontSize = 9.sp, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
+    Text(axisLabel(value), style = axisLabelStyle(), maxLines = 1, softWrap = false)
+}
+
+@Composable
+private fun axisLabelStyle(): TextStyle = LocalTextStyle.current.copy(color = Slate500, fontSize = 9.sp, fontFeatureSettings = "tnum")
+
+/** The widest scale label of all graphs on the screen (ISSUE-DEC23.7-O276). */
+@Composable
+private fun rememberAxisWidth(state: GraphScreenState): Dp {
+    val labels = (listOfNotNull(state.sitting?.breath, state.homeDistance) + state.sections.flatMap { it.panels })
+        .flatMap { listOf(it.maxY, it.midY, it.minY) }
+        .map(::axisLabel)
+        .distinct()
+    val style = axisLabelStyle()
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(labels, style, density) {
+        with(density) { (labels.maxOfOrNull { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width } ?: 0).toDp() }
+    }
+}
+
+/**
+ * What all graphs of the screen share (ISSUE-DEC23.7-O276): their scale column's width, the compact view, and the
+ * cursor, at [cursorFraction] of the period, null when not set or outside it.
+ */
+private class GraphFrame(
+    val axisWidth: Dp,
+    val isCompact: Boolean,
+    val cursorFraction: Float?,
+    /** The cursor set at a share of the period's width; also opens the compact view. */
+    val onCursor: (Float) -> Unit,
+    val onDetails: () -> Unit
+)
+
+/** A touch on a graph sets the cursor where it lands, a drag sideways moves it, a double tap shows the details (ISSUE-DEC23.7-O276). */
+@Composable
+private fun Modifier.cursorInput(frame: GraphFrame): Modifier {
+    val current by rememberUpdatedState(frame)
+    return this
+        .pointerInput(Unit) {
+            detectTapGestures(
+                onTap = { current.onCursor(it.x / size.width) },
+                onDoubleTap = { current.onDetails() }
+            )
+        }
+        .pointerInput(Unit) {
+            detectHorizontalDragGestures(onDragStart = { current.onCursor(it.x / size.width) }) { change, _ ->
+                change.consume()
+                current.onCursor(change.position.x / size.width)
+            }
+        }
 }
 
 /**
@@ -617,6 +781,19 @@ private fun DrawScope.drawFocus(fraction: Float) {
     )
 }
 
+/** The cursor (ISSUE-DEC23.7-O276): gold and with longer dashes than the event's white line. */
+private fun DrawScope.drawCursor(fraction: Float) {
+    val x = fraction * size.width
+    val dash = 5.dp.toPx()
+    drawLine(
+        CURSOR_COLOR,
+        Offset(x, 0f),
+        Offset(x, size.height),
+        strokeWidth = 1.5.dp.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash * 0.6f))
+    )
+}
+
 /** A piece of a line between two neighbouring points; [isAbove]: one of them is above the scale's top. */
 internal data class GraphSegment(val from: Int, val to: Int, val isAbove: Boolean)
 
@@ -703,6 +880,13 @@ private val GRAPH_HEIGHT = 80.dp
 
 /** A graph's drawing area, for the phone tests. */
 const val GRAPH_PLOT_TAG = "graph_plot"
+
+/** The cursor's time above the graphs, for the phone tests. */
+const val GRAPH_CURSOR_TAG = "graph_cursor"
+internal val CURSOR_COLOR = BrandGold
+private val AXIS_GAP = 4.dp
+private val COMPACT_GAP = 1.dp
+private val COMPACT_PADDING = 3.dp
 private val STRIP_HEIGHT = 10.dp
 private val STRIP_GAP = 2.dp
 private val SIT_START_COLOR = StatusYellow
