@@ -1296,23 +1296,23 @@ fun MonitorScreen(
                     // The app's language is Android's per-app language, chosen in the Monitor's own dialog (ISSUE-DEC21.6-O259).
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                         val context = LocalContext.current
-                        val language = appLanguage(context)
+                        val language = com.jd.core.ui.appLanguage(context)
                         var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
                         SetupIdentityGroup {
                             SetupIdentityRow(
-                                textResource(R.string.setup_language, language.locale?.let(::languageName) ?: stringResource(R.string.setup_language_phone)),
+                                com.jd.core.ui.languageLineText(language),
                                 stringResource(R.string.setup_change),
-                                modifier = Modifier.testTag(LANGUAGE_ROW_TAG)
+                                modifier = Modifier.testTag(com.jd.core.ui.LANGUAGE_ROW_TAG)
                             ) {
                                 showLanguageDialog = true
                             }
                         }
                         if (showLanguageDialog) {
-                            LanguageDialog(
+                            com.jd.core.ui.LanguageDialog(
                                 current = language,
                                 onChoose = {
                                     showLanguageDialog = false
-                                    if (it != language) setAppLanguage(context, it)
+                                    if (it != language) com.jd.core.ui.setAppLanguage(context, it)
                                 },
                                 onDismiss = { showLanguageDialog = false }
                             )

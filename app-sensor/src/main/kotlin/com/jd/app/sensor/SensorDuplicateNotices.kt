@@ -12,6 +12,8 @@ import com.jd.core.shared.EventRecorder
 import com.jd.core.shared.SystemLogger
 import com.jd.core.shared.duplicateSensorClearedText
 import com.jd.core.shared.duplicateSensorText
+import com.jd.core.ui.display
+import com.jd.core.ui.texts
 
 /** The two-Sensors notification; the foreground service is 1, the restart warning 2. */
 const val DUPLICATE_SENSOR_NOTIFICATION_ID = 3
@@ -45,10 +47,11 @@ private fun notifyDuplicate(context: Context, manager: NotificationManager, noti
         Intent(context, AdminActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
-    val message = duplicateSensorText(notice).message()
+    val texts = context.texts()
+    val message = duplicateSensorText(notice).display(texts)
     val notification = NotificationCompat.Builder(context, SensorApp.DUPLICATE_CHANNEL_ID)
         .setSmallIcon(android.R.drawable.stat_sys_warning)
-        .setContentTitle("${notice.phones} phones are the Sensor '${notice.sensorId}'")
+        .setContentTitle(texts.get(R.string.sensor_duplicate_title, notice.phones, notice.sensorId))
         .setContentText(message)
         .setStyle(NotificationCompat.BigTextStyle().bigText(message))
         .setCategory(NotificationCompat.CATEGORY_ERROR)

@@ -82,6 +82,12 @@
     <string name="sound_style_vibration">Vibration</string>
     <string name="sound_style_share">Share of the siren volume: %1$d%%</string>
 
+    <!-- Each app's language choice -->
+    <string name="setup_language">Language: %1$s</string>
+    <string name="setup_language_phone">the phone\'s</string>
+    <string name="language_title">Language</string>
+    <string name="language_phone">The phone\'s language</string>
+
     <!-- Common buttons -->
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>

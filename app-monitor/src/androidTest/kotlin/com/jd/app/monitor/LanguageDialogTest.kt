@@ -15,6 +15,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jd.core.shared.AlertSettings
+import com.jd.core.ui.AppLanguage
+import com.jd.core.ui.LANGUAGE_DIALOG_TAG
+import com.jd.core.ui.LANGUAGE_ROW_TAG
+import com.jd.core.ui.appLanguage
 import com.jd.core.ui.HudState
 import com.jd.core.ui.RevolutionTheme
 import org.junit.After
@@ -76,7 +80,7 @@ class LanguageDialogTest {
     fun choosingHebrewSavesItAndTheTextsFollow() {
         openLanguageDialog()
         composeRule.onNodeWithText("עברית").performClick()
-        composeRule.waitUntil(5_000) { context.getString(R.string.language_title) == "שפה" }
+        composeRule.waitUntil(5_000) { context.getString(com.jd.core.ui.R.string.language_title) == "שפה" }
 
         assertEquals(AppLanguage.HEBREW, appLanguage(context))
     }

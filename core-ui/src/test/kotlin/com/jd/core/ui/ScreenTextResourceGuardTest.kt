@@ -7,14 +7,15 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The Monitor's and the shared screens' texts come from strings.xml, so a translation can be added (ISSUE-NOV25.22-O152):
- * no screen, dialog, notification or toast call in app-monitor or core-ui is given an English literal. Texts built by
+ * The apps' and the shared screens' texts come from strings.xml, so a translation can be added (ISSUE-NOV25.22-O152,
+ * the Sensor's since ISSUE-DEC23.2-O272): no screen, dialog, notification or toast call in app-monitor, app-sensor or
+ * core-ui is given an English literal. Texts built by
  * tested functions (setup steps, chips, HUD values) and core-shared's texts are not covered yet. Gradle does not track
  * these files as inputs of this test, so run it with --rerun.
  */
 class ScreenTextResourceGuardTest {
 
-    private val modules = listOf("app-monitor", "core-ui")
+    private val modules = listOf("app-monitor", "app-sensor", "core-ui")
 
     /** A call that puts its text on the screen, then its string literal. */
     private val screenLiteral = Regex(

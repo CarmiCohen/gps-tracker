@@ -28,6 +28,7 @@ import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
 import androidx.annotation.StringRes
 import com.jd.core.ui.CappedFontScale
+import com.jd.core.ui.ChoiceRow
 import com.jd.core.ui.Texts
 
 /** How a chip of the map's state strip is drawn (ISSUE-DEC1.2-O185). */

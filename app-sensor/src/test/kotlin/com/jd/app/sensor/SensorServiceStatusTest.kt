@@ -8,6 +8,8 @@ import org.junit.Test
 /** Chapter 138 (ISSUE-NOV6.4-O34, updated Nov7.34 for ISSUE-NOV7.2-O36): the console and the Info screen show the service's real state and uptime (the Setup dialog no longer does, SIMP-NOV15.5-S1). */
 class SensorServiceStatusTest {
 
+    private val texts = com.jd.core.ui.StringsXmlTexts(listOf(R.string::class.java), listOf("app-sensor"))
+
     @Test
     fun aNewStatusIsStopped() {
         val status = SensorServiceStatus()
@@ -96,14 +98,18 @@ class SensorServiceStatusTest {
     /** Chapter 163 (ISSUE-NOV8.103-O60): what a background start was refused picks the tap-to-enable notification. */
     @Test
     fun refusedAccessPicksTheRestartNotificationAndClearsWhenStopped() {
-        assertEquals("Tracking off - tap to enable", restartNotificationTitle(RefusedAccess(location = true, microphone = true)))
-        assertEquals("Tracking off - tap to enable", restartNotificationTitle(RefusedAccess(location = true)))
-        assertEquals("Noise detection off - tap to enable", restartNotificationTitle(RefusedAccess(microphone = true)))
-        assertEquals(null, restartNotificationTitle(RefusedAccess()))
+        assertEquals("Tracking off - tap to enable", restartNotificationTitle(RefusedAccess(location = true, microphone = true), texts))
+        assertEquals("Tracking off - tap to enable", restartNotificationTitle(RefusedAccess(location = true), texts))
+        assertEquals("Noise detection off - tap to enable", restartNotificationTitle(RefusedAccess(microphone = true), texts))
+        assertEquals(null, restartNotificationTitle(RefusedAccess(), texts))
         assertFalse(RefusedAccess().isAny)
         // ISSUE-DEC1.3-O187: the camera's light check comes last.
-        assertEquals("Light check off - tap to enable", restartNotificationTitle(RefusedAccess(camera = true)))
-        assertEquals("Noise detection off - tap to enable", restartNotificationTitle(RefusedAccess(microphone = true, camera = true)))
+        assertEquals("Light check off - tap to enable", restartNotificationTitle(RefusedAccess(camera = true), texts))
+        assertEquals("Noise detection off - tap to enable", restartNotificationTitle(RefusedAccess(microphone = true, camera = true), texts))
+        // The text under the title names what stopped.
+        assertEquals("Location and noise detection stopped when the phone restarted", restartNotificationText(RefusedAccess(location = true), texts))
+        assertEquals("The microphone stopped when the phone restarted", restartNotificationText(RefusedAccess(microphone = true, camera = true), texts))
+        assertEquals("The camera's light check stopped when the phone restarted", restartNotificationText(RefusedAccess(camera = true), texts))
         assertTrue(RefusedAccess(camera = true).isAny)
 
         val status = SensorServiceStatus()
@@ -117,8 +123,8 @@ class SensorServiceStatusTest {
     /** Chapter 163 (ISSUE-NOV8.103-O60): the "Allow all the time" line. */
     @Test
     fun backgroundLocationLineTellsWhetherARestartNeedsATap() {
-        assertEquals("Location after a restart: Automatic (allowed all the time)", backgroundLocationStatusText(true))
-        assertEquals("Location after a restart: Needs a tap on the notification", backgroundLocationStatusText(false))
+        assertEquals("Location after a restart: Automatic (allowed all the time)", backgroundLocationStatusText(true, texts))
+        assertEquals("Location after a restart: Needs a tap on the notification", backgroundLocationStatusText(false, texts))
     }
 
     /** Chapters 162 and 164 (ISSUE-NOV5.2-O11 Groups 5 and 7): the tilt, lift, and vibration line. */

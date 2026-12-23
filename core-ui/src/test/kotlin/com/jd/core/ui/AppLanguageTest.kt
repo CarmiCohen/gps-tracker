@@ -1,11 +1,11 @@
-package com.jd.app.monitor
+package com.jd.core.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.util.Locale
 
-/** The Setup's language row and dialog (ISSUE-NOV25.22-O152, ISSUE-DEC21.6-O259). */
+/** The Setup's language row and dialog of both apps (ISSUE-NOV25.22-O152, ISSUE-DEC21.6-O259, ISSUE-DEC23.2-O272). */
 class AppLanguageTest {
 
     @Test

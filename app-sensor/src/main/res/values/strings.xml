@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Sensor's own screens' texts (ISSUE-DEC23.2-O272); the shared ones are in core-ui. Names start with sensor_, so
+     none replaces a core-ui string. -->
+<resources>
+    <!-- Idle screen, two-Sensors banner -->
+    <string name="sensor_idle">System Idle</string>
+    <string name="sensor_duplicate_detail">Their rows mix. Give this phone its own ID, or stop the other phone\'s Sensor.</string>
+    <string name="sensor_change_id">Change ID</string>
+
+    <!-- Page titles -->
+    <string name="sensor_info_title">SENSOR INFO</string>
+    <string name="sensor_graphs_title">SENSOR GRAPHS</string>
+    <string name="sensor_detection_settings">DETECTION SETTINGS</string>
+
+    <!-- Permission guard -->
+    <string name="sensor_permissions_title">Permissions Required</string>
+    <string name="sensor_permissions_missing">Missing: %1$s</string>
+    <string name="sensor_permissions_text">Tap the button and allow each question. If Android no longer asks, App info opens: tap \'%1$s\'; under \'%2$s\' choose \'%3$s\' and turn on \'%4$s\'; allow \'%5$s\'; then press Back until you return here.</string>
+    <string name="sensor_permissions_grant">Grant Permissions</string>
+    <string name="sensor_permission_precise_location">Precise location</string>
+    <string name="sensor_permission_notifications">Notifications</string>
+
+    <!-- Configuration page -->
+    <string name="sensor_configuration_title">CONFIGURATION</string>
+    <string name="sensor_alarming_setup">Alarming Setup</string>
+    <string name="sensor_device_maintenance_setup">Device &amp; Maintenance Setup</string>
+    <string name="sensor_phone_setup_button">PHONE SETUP</string>
+    <string name="sensor_maintenance_button">MAINTENANCE</string>
+    <string name="sensor_relay_setup">Relay Server URL Setup</string>
+    <string name="sensor_relay_url_label">Relay URL</string>
+    <string name="sensor_relay_url_invalid">Enter a full address starting with http://, https://, ws://, or wss://</string>
+    <string name="sensor_apply_relay_url">APPLY RELAY URL</string>
+    <string name="sensor_reset_default">RESET DEFAULT</string>
+    <string name="sensor_manual_id_setup">Manual Device ID Setup</string>
+    <string name="sensor_custom_id_label">Enter Custom ID (Any non-blank chars)</string>
+    <string name="sensor_custom_id_blank">Device ID cannot be blank</string>
+    <string name="sensor_apply_custom_id">APPLY CUSTOM ID</string>
+    <string name="sensor_load_factory_defaults">LOAD FACTORY DEFAULTS</string>
+
+    <!-- Console -->
+    <string name="sensor_admin_title">SENSOR ADMIN</string>
+    <string name="sensor_admin_id">ID: %1$s…</string>
+    <string name="sensor_relay_url_value">Relay URL: %1$s</string>
+    <string name="sensor_version_value">Version: %1$s</string>
+    <string name="sensor_service_running">SERVICE: RUNNING</string>
+    <string name="sensor_service_stopped">SERVICE: STOPPED</string>
+    <string name="sensor_uptime">Uptime: %1$s</string>
+    <string name="sensor_sensing_paused">Background sensing paused</string>
+    <string name="sensor_stop_service">STOP SERVICE</string>
+    <string name="sensor_start_service">START SERVICE</string>
+    <string name="sensor_stop_title">Stop Sensor Service</string>
+    <string name="sensor_stop_text">Are you sure you want to stop background sensing? The Sensor will stop collecting and transmitting location telemetry until the phone restarts, the app is updated, or the Sensor app is opened again.</string>
+    <string name="sensor_cancel">CANCEL</string>
+    <string name="sensor_phone_setup_complete">PHONE SETUP: COMPLETE</string>
+    <string name="sensor_phone_setup_missing">PHONE SETUP: %1$d MISSING</string>
+    <string name="sensor_background_location">Location after a restart: %1$s</string>
+    <string name="sensor_background_automatic">Automatic (allowed all the time)</string>
+    <string name="sensor_background_needs_tap">Needs a tap on the notification</string>
+
+    <!-- Setup dialog -->
+    <string name="sensor_setup_title">Sensor Setup</string>
+    <string name="sensor_setup_device_id">Sensor Device ID: %1$s</string>
+    <string name="sensor_setup_last_monitor">Last Monitor ID: %1$s</string>
+    <string name="sensor_setup_no_monitor">none heard yet</string>
+    <string name="sensor_setup_app_version">App Version: %1$s</string>
+    <string name="sensor_setup_info">INFO</string>
+    <string name="sensor_setup_settings">SETTINGS</string>
+    <string name="sensor_setup_change">CHANGE</string>
+
+    <!-- First screen: the ID choice -->
+    <string name="sensor_new_title">New Sensor</string>
+    <string name="sensor_id_choice_text">The Monitor follows a Sensor by its ID, so use an ID no other Sensor uses; the first Sensor is usually \'T\'. This Sensor sends nothing until you start it. A Sensor reinstalled on this phone can take its old setup from a settings file instead.</string>
+    <string name="sensor_id_label">Sensor ID</string>
+    <string name="sensor_id_blank">The ID cannot be blank</string>
+    <string name="sensor_start_as_id">Start as This ID</string>
+    <string name="sensor_import_settings">Import Settings from File</string>
+
+    <!-- Detection settings, read-only -->
+    <string name="sensor_behaviour_set_on_monitor">Set on the Monitor (Alerts &amp; Sensors Setup) and received by relay.</string>
+    <string name="sensor_behaviour_not_received">Not received from the Monitor yet: the Sensor uses its earlier limits.</string>
+
+    <!-- Phone Setup -->
+    <string name="sensor_phone_setup_title">Sensor Phone Setup</string>
+    <string name="sensor_phone_setup_subtitle">%1$s %2$s, Android %3$s</string>
+    <string name="sensor_setup_item_title">%1$d. %2$s</string>
+    <string name="sensor_grant_microphone">Grant Microphone</string>
+    <string name="sensor_grant_notification_access">Grant Notification Access</string>
+    <string name="sensor_grant_camera">Grant Camera</string>
+    <string name="sensor_steps_precise_location">Tracking needs precise location. On the App info page:\n1. Tap \'%1$s\', then \'%2$s\'.\n2. Choose \'%3$s\' (with \'%4$s\' the switch below is grey).\n3. Turn on the switch \'%5$s\'.\n4. Press Back until you return here.</string>
+    <string name="sensor_steps_background_location">Lets a Sensor restarted after a reboot track at once, without a tap on its notification.\n1. Tap the button; the \'%1$s\' page opens. If App info opens instead, tap \'%2$s\', then \'%3$s\'.\n2. Choose \'%4$s\'.\n3. Press Back until you return here.</string>
+    <string name="sensor_steps_microphone">Used to detect noise. Without it the Sensor runs without noise detection.\n1. Tap the button; a question opens.\n2. Tap \'%1$s\'.\nIf Android no longer asks (refused twice), App info opens: tap \'%2$s\', \'%3$s\', then \'%4$s\'.</string>
+    <string name="sensor_steps_notifications_intro">Android shows the running Sensor as a notification; after a reboot, a tap on it lets the Sensor take location and the microphone. The \'%1$s\' notification page opens:\n</string>
+    <string name="sensor_steps_battery_intro">Keeps Android from putting the Sensor to sleep in the background.\n</string>
+    <string name="sensor_steps_keep_intro">The Sensor is rarely opened; Android would stop it after a few months. On the App info page:\n</string>
+    <string name="sensor_steps_keep_note">With Notification Access on (the item below), Android keeps the Sensor itself and greys out this switch; this item is then done.</string>
+    <string name="sensor_steps_autostart_intro">Without it MIUI does not let the Sensor start on its own: after the phone restarts, it stays off until it is opened (with Notification Access on, Android keeps it ready and it starts anyway). On the App info page:\n</string>
+    <string name="sensor_steps_notification_access_intro">Lets the Sensor tell a silent notification\'s vibration from a knock at the highest sensitivity settings. Only the fact that a notification vibrates is used; its content is not read.\n</string>
+    <string name="sensor_steps_notification_access_miui">1. Tap the button; the \'%1$s\' list opens.\n2. Under \'%2$s\', tap \'%3$s\'.\n3. Turn on the switch \'%4$s\', and tap \'%5$s\' in the question.\n4. Press Back until you return here.</string>
+    <string name="sensor_steps_notification_access">1. Tap the button; the \'%1$s\' list opens.\n2. Turn on the switch at the end of the \'%2$s\' row, and tap \'%3$s\' if a question appears.\n3. Press Back to return here.</string>
+    <string name="sensor_steps_camera">This phone\'s light sensor reads 0 lx both in darkness and under a light too strong for it. When it does, the front camera takes one short look to tell which; no picture is kept. Without it the last light is kept, so a room going dark is not learned. Android shows a green dot while the camera looks.\n1. Tap the button; a question opens.\n2. Tap \'%1$s\'.\nIf Android no longer asks (refused twice), App info opens: tap \'%2$s\', \'%3$s\', then \'%4$s\'.</string>
+
+    <!-- Notifications -->
+    <string name="sensor_channel_service">GPS Sensor Service Channel</string>
+    <string name="sensor_channel_warnings">GPS Sensor Warnings</string>
+    <string name="sensor_channel_duplicate">Two Sensor phones</string>
+    <string name="sensor_channel_duplicate_text">Another phone is connected under this Sensor\'s ID: their rows mix.</string>
+    <string name="sensor_duplicate_title">%1$d phones are the Sensor \'%2$s\'</string>
+    <string name="sensor_service_notification_title">System Maintenance</string>
+    <string name="sensor_service_notification_text">Integrity Monitoring Active</string>
+    <string name="sensor_restart_tracking_off">Tracking off - tap to enable</string>
+    <string name="sensor_restart_noise_off">Noise detection off - tap to enable</string>
+    <string name="sensor_restart_light_off">Light check off - tap to enable</string>
+    <string name="sensor_restart_location_text">Location and noise detection stopped when the phone restarted</string>
+    <string name="sensor_restart_microphone_text">The microphone stopped when the phone restarted</string>
+    <string name="sensor_restart_camera_text">The camera\'s light check stopped when the phone restarted</string>
+</resources>

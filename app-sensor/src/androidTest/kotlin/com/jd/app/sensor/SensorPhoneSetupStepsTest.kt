@@ -30,7 +30,9 @@ class SensorPhoneSetupStepsTest {
         val steps = mapOf(
             SensorSetupItem.PRECISE_LOCATION to "3. Turn on the switch '${n[USE_PRECISE_LOCATION]}'.",
             SensorSetupItem.BACKGROUND_LOCATION to "2. Choose '${n[ALLOW_ALL_THE_TIME]}'.",
-            SensorSetupItem.MICROPHONE to "2. Tap '${n[WHILE_USING_THE_APP]}'.",
+            // Microphone and Camera share the step "2. Tap 'While using the app'": each by its own permission row.
+            SensorSetupItem.MICROPHONE to "'${n[MICROPHONE]}', then '${n[ALLOW_ONLY_WHILE_USING]}'.",
+            SensorSetupItem.CAMERA to "'${n[CAMERA]}', then '${n[ALLOW_ONLY_WHILE_USING]}'.",
             SensorSetupItem.NOTIFICATIONS to
                 "1. Turn on the top switch '${n[if (xiaomi) MIUI_SHOW_NOTIFICATIONS else ALLOW_NOTIFICATIONS]}'.",
             SensorSetupItem.BATTERY_UNRESTRICTED to "2. Tap '${n[if (xiaomi) MIUI_NO_RESTRICTIONS else ALLOW]}'.",
@@ -42,7 +44,7 @@ class SensorPhoneSetupStepsTest {
             SensorSetupItem.NOTIFICATION_ACCESS to
                 if (xiaomi) "2. Under '${n[MIUI_NOT_ALLOWED]}', tap 'GPS Sensor'." else "1. Tap the button; the '${n[NOTIFICATION_ACCESS]}' list opens."
         )
-        sensorSetupItems().forEach { item ->
+        sensorSetupItems(usesCameraCheck = phoneUsesCameraLightCheck(context)).forEach { item ->
             composeRule.onNodeWithText(steps.getValue(item), substring = true).assertExists()
         }
     }

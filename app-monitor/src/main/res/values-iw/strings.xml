@@ -105,10 +105,6 @@
     <string name="setup_daily_trails_not_saved">לא נשמרים</string>
     <string name="setup_choose">בחר</string>
     <string name="setup_change">שנה</string>
-    <string name="setup_language">שפה: %1$s</string>
-    <string name="setup_language_phone">של הטלפון</string>
-    <string name="language_title">שפה</string>
-    <string name="language_phone">השפה של הטלפון</string>
     <string name="setup_app_version">גרסת האפליקציה: %1$s</string>
     <string name="setup_alerts">התראות</string>
     <string name="setup_siren">סירנה</string>

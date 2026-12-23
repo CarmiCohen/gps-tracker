@@ -34,6 +34,7 @@ import com.jd.core.ui.autostartSteps
 import com.jd.core.ui.batterySteps
 import com.jd.core.ui.rememberSettingsNames
 import com.jd.core.ui.Texts
+import com.jd.core.ui.display
 import com.jd.core.ui.rememberTexts
 import com.jd.core.ui.isXiaomi
 import com.jd.core.ui.keepWhenUnusedSteps
@@ -189,7 +190,7 @@ internal fun rememberSensorSetupStatus(): State<SensorSetupStatus> = rememberLiv
 /**
  * Each item's steps on the page its button opens, as this phone's maker and Android version name them
  * (ISSUE-NOV25.25-O159; MIUI's pages read on the Redmi Note 9, ISSUE-DEC13.5-O237 F5); the page names in the phone's
- * system language ([names], ISSUE-NOV25.22-O152), the Sensor's own sentences in English.
+ * system language ([names], ISSUE-NOV25.22-O152), the Sensor's own sentences in the app's language (ISSUE-DEC23.2-O272).
  */
 internal fun sensorSetupSteps(item: SensorSetupItem, sdkInt: Int, manufacturer: String, texts: Texts, names: SettingsNames): String {
     val permissionsRow = appInfoPermissionsRow(manufacturer, names)
@@ -198,54 +199,34 @@ internal fun sensorSetupSteps(item: SensorSetupItem, sdkInt: Int, manufacturer: 
     val whileUsing = names[SettingsName.WHILE_USING_THE_APP]
     val onlyWhileUsing = names[SettingsName.ALLOW_ONLY_WHILE_USING]
     val allow = names[SettingsName.ALLOW]
+    val appName = texts.get(com.jd.core.ui.R.string.setup_app_name_sensor)
     return when (item) {
-        SensorSetupItem.PRECISE_LOCATION ->
-            "Tracking needs precise location. On the App info page:\n" +
-                "1. Tap '$permissionsRow', then '$location'.\n" +
-                "2. Choose '$allTheTime' (with '${names[SettingsName.DONT_ALLOW]}' the switch below is grey).\n" +
-                "3. Turn on the switch '${names[SettingsName.USE_PRECISE_LOCATION]}'.\n" +
-                "4. Press Back until you return here."
-        SensorSetupItem.BACKGROUND_LOCATION ->
-            "Lets a Sensor restarted after a reboot track at once, without a tap on its notification.\n" +
-                "1. Tap the button; the '${names[SettingsName.LOCATION_PERMISSION_PAGE]}' page opens. If App info opens instead, tap '$permissionsRow', then '$location'.\n" +
-                "2. Choose '$allTheTime'.\n" +
-                "3. Press Back until you return here."
+        SensorSetupItem.PRECISE_LOCATION -> texts.get(
+            R.string.sensor_steps_precise_location,
+            permissionsRow, location, allTheTime, names[SettingsName.DONT_ALLOW], names[SettingsName.USE_PRECISE_LOCATION]
+        )
+        SensorSetupItem.BACKGROUND_LOCATION -> texts.get(
+            R.string.sensor_steps_background_location, names[SettingsName.LOCATION_PERMISSION_PAGE], permissionsRow, location, allTheTime
+        )
         SensorSetupItem.MICROPHONE ->
-            "Used to detect noise. Without it the Sensor runs without noise detection.\n" +
-                "1. Tap the button; a question opens.\n" +
-                "2. Tap '$whileUsing'.\n" +
-                "If Android no longer asks (refused twice), App info opens: tap '$permissionsRow', '${names[SettingsName.MICROPHONE]}', then '$onlyWhileUsing'."
+            texts.get(R.string.sensor_steps_microphone, whileUsing, permissionsRow, names[SettingsName.MICROPHONE], onlyWhileUsing)
         SensorSetupItem.NOTIFICATIONS ->
-            "Android shows the running Sensor as a notification; after a reboot, a tap on it lets the Sensor take location and the microphone. The 'GPS Sensor' notification page opens:\n" +
-                notificationSteps(manufacturer, texts, names).trimEnd()
+            texts.get(R.string.sensor_steps_notifications_intro, appName) + notificationSteps(manufacturer, texts, names).trimEnd()
         SensorSetupItem.BATTERY_UNRESTRICTED ->
-            "Keeps Android from putting the Sensor to sleep in the background.\n" + batterySteps(sdkInt, manufacturer, texts, names).trimEnd()
+            texts.get(R.string.sensor_steps_battery_intro) + batterySteps(sdkInt, manufacturer, texts, names).trimEnd()
         SensorSetupItem.KEEP_WHEN_UNUSED ->
-            "The Sensor is rarely opened; Android would stop it after a few months. On the App info page:\n" +
-                keepWhenUnusedSteps(manufacturer, texts, names) +
-                "With Notification Access on (the item below), Android keeps the Sensor itself and greys out this switch; this item is then done."
-        SensorSetupItem.SAMSUNG_NEVER_SLEEPING ->
-            samsungNeverSleepingSteps(texts.get(com.jd.core.ui.R.string.setup_app_name_sensor), texts, names)
-        SensorSetupItem.XIAOMI_AUTOSTART ->
-            "Without it MIUI does not let the Sensor start on its own: after the phone restarts, it stays off until it is opened (with Notification Access on, Android keeps it ready and it starts anyway). On the App info page:\n" +
-                autostartSteps(texts, names)
-        SensorSetupItem.NOTIFICATION_ACCESS ->
-            "Lets the Sensor tell a silent notification's vibration from a knock at the highest sensitivity settings. Only the fact that a notification vibrates is used; its content is not read.\n" +
-                if (isXiaomi(manufacturer)) {
-                    "1. Tap the button; the '${names[SettingsName.MIUI_DEVICE_APP_NOTIFICATIONS]}' list opens.\n" +
-                        "2. Under '${names[SettingsName.MIUI_NOT_ALLOWED]}', tap 'GPS Sensor'.\n" +
-                        "3. Turn on the switch '${names[SettingsName.MIUI_ALLOW_NOTIFICATION_ACCESS]}', and tap '$allow' in the question.\n" +
-                        "4. Press Back until you return here."
-                } else {
-                    "1. Tap the button; the '${names[SettingsName.NOTIFICATION_ACCESS]}' list opens.\n" +
-                        "2. Turn on the switch at the end of the 'GPS Sensor' row, and tap '$allow' if a question appears.\n" +
-                        "3. Press Back to return here."
-                }
+            texts.get(R.string.sensor_steps_keep_intro) + keepWhenUnusedSteps(manufacturer, texts, names) + texts.get(R.string.sensor_steps_keep_note)
+        SensorSetupItem.SAMSUNG_NEVER_SLEEPING -> samsungNeverSleepingSteps(appName, texts, names)
+        SensorSetupItem.XIAOMI_AUTOSTART -> texts.get(R.string.sensor_steps_autostart_intro) + autostartSteps(texts, names)
+        SensorSetupItem.NOTIFICATION_ACCESS -> texts.get(R.string.sensor_steps_notification_access_intro) +
+            if (isXiaomi(manufacturer)) texts.get(
+                R.string.sensor_steps_notification_access_miui,
+                names[SettingsName.MIUI_DEVICE_APP_NOTIFICATIONS], names[SettingsName.MIUI_NOT_ALLOWED], appName,
+                names[SettingsName.MIUI_ALLOW_NOTIFICATION_ACCESS], allow
+            )
+            else texts.get(R.string.sensor_steps_notification_access, names[SettingsName.NOTIFICATION_ACCESS], appName, allow)
         SensorSetupItem.CAMERA ->
-            "This phone's light sensor reads 0 lx both in darkness and under a light too strong for it. When it does, the front camera takes one short look to tell which; no picture is kept. Without it the last light is kept, so a room going dark is not learned. Android shows a green dot while the camera looks.\n" +
-                "1. Tap the button; a question opens.\n" +
-                "2. Tap '$whileUsing'.\n" +
-                "If Android no longer asks (refused twice), App info opens: tap '$permissionsRow', '${names[SettingsName.CAMERA]}', then '$onlyWhileUsing'."
+            texts.get(R.string.sensor_steps_camera, whileUsing, permissionsRow, names[SettingsName.CAMERA], onlyWhileUsing)
     }
 }
 
@@ -283,11 +264,11 @@ internal fun SensorPhoneSetupOverlay(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             OverlayHeader(
-                title = "Sensor Phone Setup",
+                title = androidx.compose.ui.res.stringResource(R.string.sensor_phone_setup_title),
                 color = BrandGold,
                 onClose = onClose,
                 fontSize = 22.sp,
-                subtitle = "${Build.MANUFACTURER.uppercase()} ${Build.MODEL.uppercase()}, Android ${Build.VERSION.RELEASE}"
+                subtitle = texts.get(R.string.sensor_phone_setup_subtitle, Build.MANUFACTURER.uppercase(), Build.MODEL.uppercase(), Build.VERSION.RELEASE)
             )
             Spacer(Modifier.height(16.dp))
 
@@ -295,10 +276,12 @@ internal fun SensorPhoneSetupOverlay(
                 val number = index + 1
                 val granted = status.isGranted(item)
                 val steps = sensorSetupSteps(item, Build.VERSION.SDK_INT, Build.MANUFACTURER, texts, names)
+                val title = sensorSetupItemTitle(number, item, texts, names.language)
+                fun button(id: Int) = texts.get(id)
                 when (item) {
                     SensorSetupItem.PRECISE_LOCATION, SensorSetupItem.KEEP_WHEN_UNUSED, SensorSetupItem.XIAOMI_AUTOSTART ->
-                        SetupStatusItem("$number. ${item.label}", granted, steps, "Open App Info") { open(appInfo()) }
-                    SensorSetupItem.BACKGROUND_LOCATION -> SetupStatusItem("$number. ${item.label}", granted, steps, "Allow All the Time") {
+                        SetupStatusItem(title, granted, steps, button(com.jd.core.ui.R.string.setup_open_app_info)) { open(appInfo()) }
+                    SensorSetupItem.BACKGROUND_LOCATION -> SetupStatusItem(title, granted, steps, button(com.jd.core.ui.R.string.setup_location_button)) {
                         // Android ignores the request without a first location grant: then App info.
                         val action = locationSetupAction(
                             Build.VERSION.SDK_INT,
@@ -311,28 +294,28 @@ internal fun SensorPhoneSetupOverlay(
                             LocationSetupAction.APP_INFO -> open(appInfo())
                         }
                     }
-                    SensorSetupItem.MICROPHONE -> SetupStatusItem("$number. ${item.label}", granted, steps, "Grant Microphone") {
+                    SensorSetupItem.MICROPHONE -> SetupStatusItem(title, granted, steps, button(R.string.sensor_grant_microphone)) {
                         microphoneLauncher.launch(OPTIONAL_MICROPHONE_PERMISSION)
                     }
-                    SensorSetupItem.NOTIFICATIONS -> SetupStatusItem("$number. ${item.label}", granted, steps, "Open Notification Settings") {
+                    SensorSetupItem.NOTIFICATIONS -> SetupStatusItem(title, granted, steps, button(com.jd.core.ui.R.string.setup_notifications_button)) {
                         open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                     }
-                    SensorSetupItem.BATTERY_UNRESTRICTED -> SetupStatusItem("$number. ${item.label}", granted, steps, "Allow Unrestricted") {
+                    SensorSetupItem.BATTERY_UNRESTRICTED -> SetupStatusItem(title, granted, steps, button(com.jd.core.ui.R.string.setup_battery_button)) {
                         @android.annotation.SuppressLint("BatteryLife") // The Sensor must run all the time.
                         val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
                         open(intent)
                     }
-                    SensorSetupItem.SAMSUNG_NEVER_SLEEPING -> SetupStatusItem("$number. ${item.label}", granted, steps, "Open Samsung Battery") {
+                    SensorSetupItem.SAMSUNG_NEVER_SLEEPING -> SetupStatusItem(title, granted, steps, button(com.jd.core.ui.R.string.setup_samsung_button)) {
                         try {
                             open(Intent("com.samsung.android.sm.ACTION_BATTERY"))
                         } catch (_: ActivityNotFoundException) { // Not a Samsung battery page: the general list.
                             open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                         }
                     }
-                    SensorSetupItem.NOTIFICATION_ACCESS -> SetupStatusItem("$number. ${item.label}", granted, steps, "Grant Notification Access") {
+                    SensorSetupItem.NOTIFICATION_ACCESS -> SetupStatusItem(title, granted, steps, button(R.string.sensor_grant_notification_access)) {
                         open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     }
-                    SensorSetupItem.CAMERA -> SetupStatusItem("$number. ${item.label}", granted, steps, "Grant Camera") {
+                    SensorSetupItem.CAMERA -> SetupStatusItem(title, granted, steps, button(R.string.sensor_grant_camera)) {
                         cameraLauncher.launch(OPTIONAL_CAMERA_PERMISSION)
                     }
                 }
@@ -345,6 +328,10 @@ internal fun SensorPhoneSetupOverlay(
     }
 }
 
+/** An item's title on the Phone Setup page: its number and name, a settings page name in the phone's [language]. */
+internal fun sensorSetupItemTitle(number: Int, item: SensorSetupItem, texts: Texts, language: String): String =
+    texts.get(R.string.sensor_setup_item_title, number, item.labelText(language).display(texts))
+
 /** The console's Phone Setup line. */
-internal fun phoneSetupLineText(missing: Int): String =
-    if (missing == 0) "PHONE SETUP: COMPLETE" else "PHONE SETUP: $missing MISSING"
+internal fun phoneSetupLineText(missing: Int, texts: Texts): String =
+    if (missing == 0) texts.get(R.string.sensor_phone_setup_complete) else texts.get(R.string.sensor_phone_setup_missing, missing)

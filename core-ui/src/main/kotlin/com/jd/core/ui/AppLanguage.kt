@@ -1,23 +1,32 @@
-package com.jd.app.monitor
+package com.jd.core.ui
 
 import android.app.LocaleManager
 import android.content.Context
 import android.os.LocaleList
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import java.util.Locale
 
 /**
- * The Monitor's own language (ISSUE-DEC21.6-O259): the phone's, English or Hebrew, kept as Android's per-app language
- * so the in-app dialog and Android's own page always agree. [tags] is the per-app locale list, empty for the phone's.
+ * Each app's own language (ISSUE-DEC21.6-O259, the Sensor's since ISSUE-DEC23.2-O272): the phone's, English or Hebrew,
+ * kept as Android's per-app language so the in-app dialog and Android's own page always agree. [tags] is the per-app
+ * locale list, empty for the phone's.
  */
 enum class AppLanguage(val tags: String) {
     PHONE(""),
@@ -49,7 +58,7 @@ fun setAppLanguage(context: Context, language: AppLanguage) {
 }
 
 /**
- * The language a Monitor's first start sets (ISSUE-DEC22.6-O262): English, not the phone's, unless a language was
+ * The language an app's first start sets (ISSUE-DEC22.6-O262): English, not the phone's, unless a language was
  * already chosen; null once the default was applied, so a later choice of the phone's language stays.
  */
 fun firstStartLanguage(isDefaultApplied: Boolean, current: AppLanguage): AppLanguage? =
@@ -69,6 +78,11 @@ fun applyDefaultLanguage(context: Context) {
 
 /** A language's name in itself, capitalised: "English", "עברית". */
 fun languageName(locale: Locale): String = locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
+
+/** The Setup line naming the language: "Language: English", or the phone's. */
+@Composable
+fun languageLineText(language: AppLanguage): String =
+    textResource(R.string.setup_language, language.locale?.let(::languageName) ?: stringResource(R.string.setup_language_phone))
 
 /** The tags of Setup's language row and of the language dialog, for tests. */
 const val LANGUAGE_ROW_TAG = "language_row"
@@ -90,6 +104,18 @@ fun LanguageDialog(current: AppLanguage, onChoose: (AppLanguage) -> Unit, onDism
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(com.jd.core.ui.R.string.cancel)) } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
+}
+
+/** One radio choice of a dialog, the whole row tappable. */
+@Composable
+fun ChoiceRow(label: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().selectable(selected = selected, onClick = onSelect, role = Role.RadioButton).padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(label, modifier = Modifier.padding(start = 8.dp))
+    }
 }

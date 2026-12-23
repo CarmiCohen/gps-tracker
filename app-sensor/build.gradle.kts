@@ -38,9 +38,10 @@ android {
     buildFeatures {
         compose = true
     }
-    // ISSUE-NOV25.22-O152: the Sensor stays English, also where core-ui has a translation.
+    // ISSUE-DEC23.2-O272: English and Hebrew, as the Monitor, offered in Android's per-app language settings.
     androidResources {
-        localeFilters += listOf("en")
+        generateLocaleConfig = true
+        localeFilters += listOf("en", "iw")
     }
 }
 

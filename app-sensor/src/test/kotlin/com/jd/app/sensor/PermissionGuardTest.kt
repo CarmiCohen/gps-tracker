@@ -97,7 +97,8 @@ class PermissionGuardTest {
                     Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.POST_NOTIFICATIONS,
                     Manifest.permission.FOREGROUND_SERVICE_LOCATION
-                )
+                ),
+                com.jd.core.ui.StringsXmlTexts(listOf(R.string::class.java), listOf("app-sensor"))
             )
         )
     }

@@ -717,6 +717,12 @@
     <string name="text_graphs_stop_until_now">%1$s עד עכשיו: %2$s</string>
     <string name="text_graphs_stopped_on_sensor">נעצר בטלפון החיישן</string>
 
+    <!-- Each app's language choice -->
+    <string name="setup_language">שפה: %1$s</string>
+    <string name="setup_language_phone">של הטלפון</string>
+    <string name="language_title">שפה</string>
+    <string name="language_phone">השפה של הטלפון</string>
+
     <!-- Common buttons -->
     <string name="cancel">ביטול</string>
     <string name="close">סגור</string>

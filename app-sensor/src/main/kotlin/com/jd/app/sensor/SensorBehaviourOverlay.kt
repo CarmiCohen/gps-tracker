@@ -23,12 +23,9 @@ import com.jd.core.ui.OverlayHeader
 import com.jd.core.ui.Slate500
 import com.jd.core.ui.Slate900
 import com.jd.core.ui.StatusGreen
-
-/** The line under the Sensor's read-only detection page (ISSUE-NOV10.8-O83). */
-const val SENSOR_BEHAVIOUR_SET_ON_MONITOR_NOTE = "Set on the Monitor (Alerts & Sensors Setup) and received by relay."
-
-/** Shown until the first message from the Monitor: the Sensor still uses its own earlier limits, or the defaults. */
-const val SENSOR_BEHAVIOUR_NOT_RECEIVED_NOTE = "Not received from the Monitor yet: the Sensor uses its earlier limits."
+import com.jd.core.ui.display
+import com.jd.core.ui.rememberTexts
+import androidx.compose.ui.res.stringResource
 
 /**
  * One line of the read-only page, for example `Tilt: Alarm, alert above 15°` or `Tilt: Inhibited, alert above 15°`:
@@ -61,16 +58,18 @@ internal fun SensorBehaviourOverlay(behaviour: SensorBehaviour, onClose: () -> U
             modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.Start
         ) {
-            OverlayHeader(title = "DETECTION SETTINGS", color = BrandGold, onClose = onClose)
+            OverlayHeader(title = stringResource(R.string.sensor_detection_settings), color = BrandGold, onClose = onClose)
             Spacer(Modifier.height(12.dp))
-            sensorBehaviourLines(behaviour).forEach { line ->
-                Text(line, color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(vertical = 6.dp))
+            val texts = rememberTexts()
+            sensorBehaviourTexts(behaviour).forEach { line ->
+                Text(line.display(texts), color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(vertical = 6.dp))
             }
             Spacer(Modifier.height(16.dp))
-            Text(SENSOR_BEHAVIOUR_SET_ON_MONITOR_NOTE, color = StatusGreen, fontSize = 12.sp)
+            // The line under the page (ISSUE-NOV10.8-O83); until the Monitor's first message the earlier limits stay.
+            Text(stringResource(R.string.sensor_behaviour_set_on_monitor), color = StatusGreen, fontSize = 12.sp)
             if (behaviour.revision == 0L) {
                 Spacer(Modifier.height(4.dp))
-                Text(SENSOR_BEHAVIOUR_NOT_RECEIVED_NOTE, color = Slate500, fontSize = 12.sp)
+                Text(stringResource(R.string.sensor_behaviour_not_received), color = Slate500, fontSize = 12.sp)
             }
         }
     }

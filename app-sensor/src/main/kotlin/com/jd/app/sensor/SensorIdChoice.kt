@@ -25,16 +25,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jd.core.shared.ForensicIdentity
 
 internal const val SENSOR_ID_CHOICE_TAG = "sensor_id_choice"
-
-/** The text of the first screen's explanation. */
-internal const val SENSOR_ID_CHOICE_TEXT =
-    "The Monitor follows a Sensor by its ID, so use an ID no other Sensor uses; the first Sensor is usually 'T'. " +
-        "This Sensor sends nothing until you start it. A Sensor reinstalled on this phone can take its old setup " +
-        "from a settings file instead."
 
 /**
  * The first screen of a new Sensor (ISSUE-DEC13.5-O237): it sends nothing until its user chose its ID here, or
@@ -62,16 +57,16 @@ internal fun SensorIdChoiceScreen(onStart: (String) -> Unit, onImportSettings: (
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text("New Sensor", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.sensor_new_title), style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.height(16.dp))
-                Text(SENSOR_ID_CHOICE_TEXT)
+                Text(stringResource(R.string.sensor_id_choice_text))
                 Spacer(Modifier.height(16.dp))
                 TextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("Sensor ID") },
+                    label = { Text(stringResource(R.string.sensor_id_label)) },
                     isError = !valid,
-                    supportingText = { if (!valid) Text("The ID cannot be blank") },
+                    supportingText = { if (!valid) Text(stringResource(R.string.sensor_id_blank)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -80,13 +75,13 @@ internal fun SensorIdChoiceScreen(onStart: (String) -> Unit, onImportSettings: (
                     enabled = valid,
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
                 ) {
-                    Text("Start as This ID")
+                    Text(stringResource(R.string.sensor_start_as_id))
                 }
                 OutlinedButton(
                     onClick = { confirmImport = true },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 ) {
-                    Text("Import Settings from File")
+                    Text(stringResource(R.string.sensor_import_settings))
                 }
             }
         }

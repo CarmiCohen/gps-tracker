@@ -105,10 +105,6 @@
     <string name="setup_daily_trails_not_saved">not saved</string>
     <string name="setup_choose">CHOOSE</string>
     <string name="setup_change">CHANGE</string>
-    <string name="setup_language">Language: %1$s</string>
-    <string name="setup_language_phone">the phone\'s</string>
-    <string name="language_title">Language</string>
-    <string name="language_phone">The phone\'s language</string>
     <string name="setup_app_version">App Version: %1$s</string>
     <string name="setup_alerts">ALERTS</string>
     <string name="setup_siren">SIREN</string>

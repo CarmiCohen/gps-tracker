@@ -7,6 +7,7 @@ import com.jd.core.shared.UserTextArg
 import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.andList
 import com.jd.core.shared.userText
+import com.jd.core.ui.Texts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -140,16 +141,27 @@ data class RefusedAccess(val location: Boolean = false, val microphone: Boolean 
 }
 
 /** The title of the tap-to-enable notification, or null when nothing was refused (user decision, 2026-11-09). */
-fun restartNotificationTitle(refused: RefusedAccess): String? = when {
-    refused.location -> "Tracking off - tap to enable"
-    refused.microphone -> "Noise detection off - tap to enable"
-    refused.camera -> "Light check off - tap to enable"
+fun restartNotificationTitle(refused: RefusedAccess, texts: Texts): String? = when {
+    refused.location -> texts.get(R.string.sensor_restart_tracking_off)
+    refused.microphone -> texts.get(R.string.sensor_restart_noise_off)
+    refused.camera -> texts.get(R.string.sensor_restart_light_off)
     else -> null
 }
 
+/** The text under [restartNotificationTitle]: what stopped when the phone restarted. */
+fun restartNotificationText(refused: RefusedAccess, texts: Texts): String = texts.get(
+    when {
+        refused.location -> R.string.sensor_restart_location_text
+        refused.microphone -> R.string.sensor_restart_microphone_text
+        else -> R.string.sensor_restart_camera_text
+    }
+)
+
 /** The background location line of the Sensor console ("Allow all the time", ISSUE-NOV8.103-O60). */
-fun backgroundLocationStatusText(isAllowedAllTheTime: Boolean): String = "Location after a restart: " +
-    if (isAllowedAllTheTime) "Automatic (allowed all the time)" else "Needs a tap on the notification"
+fun backgroundLocationStatusText(isAllowedAllTheTime: Boolean, texts: Texts): String = texts.get(
+    R.string.sensor_background_location,
+    texts.get(if (isAllowedAllTheTime) R.string.sensor_background_automatic else R.string.sensor_background_needs_tap)
+)
 
 /**
  * What tilt and lift (ISSUE-NOV5.2-O11 Group 5), sit (ISSUE-NOV25.22-O150) and vibration (Group 7) detection is doing.

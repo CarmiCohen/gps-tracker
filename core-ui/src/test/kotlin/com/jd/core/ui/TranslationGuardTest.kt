@@ -14,10 +14,18 @@ import org.w3c.dom.Element
  */
 class TranslationGuardTest {
 
-    private val modules = listOf("app-monitor", "core-ui")
+    private val modules = listOf("app-monitor", "app-sensor", "core-ui")
 
     /** Modules whose every English string has its Hebrew one. */
-    private val translated = listOf("app-monitor", "core-ui")
+    private val translated = listOf("app-monitor", "app-sensor", "core-ui")
+
+    /** The Sensor's names start with `sensor_`, so none replaces a core-ui string in the Sensor app (ISSUE-DEC23.2-O272). */
+    @Test
+    fun theSensorsStringsReplaceNoSharedOne() {
+        val shared = requireNotNull(strings("core-ui", "values")).keys
+        val sensor = requireNotNull(strings("app-sensor", "values")).keys
+        assertEquals(emptyList<String>(), sensor.filter { it in shared || !it.startsWith("sensor_") })
+    }
 
     private val placeholder = Regex("%(\\d+\\$)?[-#+ 0,(]*\\d*(\\.\\d+)?[a-zA-Z%]")
 

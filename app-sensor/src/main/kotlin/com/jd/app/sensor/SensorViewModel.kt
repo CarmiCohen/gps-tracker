@@ -13,7 +13,8 @@ import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.userText
 import com.jd.core.shared.userTextArg
 import com.jd.core.shared.settingsFileName
-import com.jd.core.shared.savedFileToast
+import com.jd.core.shared.savedFolder
+import com.jd.core.shared.UserText
 import com.jd.core.shared.EventLog
 import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.GraphHistory
@@ -62,10 +63,10 @@ class SensorViewModel @Inject constructor(
     /** The ID of the Monitor heard last, null while none was (ISSUE-NOV22.7-O135). */
     val lastMonitorId: StateFlow<String?> = signalingClient.monitorIdFlow
 
-    private val _transferMessages = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val _transferMessages = MutableSharedFlow<UserText>(extraBufferCapacity = 1)
 
-    /** The outcome of each settings file export or import, shown once (ISSUE-NOV10.8-O80). */
-    val transferMessages: SharedFlow<String> = _transferMessages.asSharedFlow()
+    /** The outcome of each settings file export or import, shown once (ISSUE-NOV10.8-O80), by key (ISSUE-DEC23.2-O272). */
+    val transferMessages: SharedFlow<UserText> = _transferMessages.asSharedFlow()
 
     /** The name the file picker suggests for an export. */
     fun exportFileName(): String = settingsFileName(com.jd.core.shared.SENSOR_SETTINGS_LETTER, System.currentTimeMillis())
@@ -83,7 +84,7 @@ class SensorViewModel @Inject constructor(
                 val event = (savedTo?.let { userText(UserTextKey.SENSOR_SETTINGS_EXPORTED_TO, id, next, it) }
                     ?: userText(UserTextKey.SENSOR_SETTINGS_EXPORTED, id, next))
                     .also { eventLog.record(FILE_SAVED_LEVEL, it) }
-                if (savedTo == null) event.message() else savedFileToast("Settings", savedTo)
+                if (savedTo == null) event else userText(UserTextKey.SETTINGS_SAVED_IN, savedFolder(savedTo))
             } catch (e: Exception) {
                 failed(UserTextKey.EXPORT_FAILED, e)
             }
@@ -96,7 +97,7 @@ class SensorViewModel @Inject constructor(
             val message = try {
                 val file = settingsTransfer.import(uri)
                 userText(UserTextKey.SENSOR_SETTINGS_IMPORTED, file.sensorId.toString(), file.geofence.points.size)
-                    .also { eventLog.record(EventLevel.INFO, it) }.message()
+                    .also { eventLog.record(EventLevel.INFO, it) }
             } catch (e: Exception) {
                 failed(UserTextKey.IMPORT_FAILED, e)
             }
@@ -104,9 +105,9 @@ class SensorViewModel @Inject constructor(
         }
     }
 
-    /** Records a failed file action by key; its English is the toast (the Sensor stays English). */
-    private fun failed(key: UserTextKey, e: Exception): String =
-        userText(key, e.userTextArg()).also { eventLog.record(EventLevel.WARNING, it) }.message()
+    /** Records a failed file action by key, also the toast's text. */
+    private fun failed(key: UserTextKey, e: Exception): UserText =
+        userText(key, e.userTextArg()).also { eventLog.record(EventLevel.WARNING, it) }
 
     /** This phone's events, oldest first (ISSUE-NOV10.8-O84). */
     val events: StateFlow<List<EventEntry>> = eventLog.events

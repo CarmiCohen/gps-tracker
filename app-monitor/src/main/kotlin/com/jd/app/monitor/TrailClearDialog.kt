@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.jd.core.ui.ChoiceRow
 
 /** The tag of the dialog's row count line, for tests. */
 const val TRAIL_CLEAR_COUNT_TAG = "trail_clear_count"
@@ -78,15 +79,4 @@ fun TrailClearDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(com.jd.core.ui.R.string.cancel)) } }
     )
-}
-
-@Composable
-internal fun ChoiceRow(label: String, selected: Boolean, onSelect: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().selectable(selected = selected, onClick = onSelect, role = Role.RadioButton).padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Text(label, modifier = Modifier.padding(start = 8.dp))
-    }
 }

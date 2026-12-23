@@ -11,8 +11,10 @@ import org.junit.Test
 /** Chapter 185 (ISSUE-NOV10.8-O81): the Sensor's Phone Setup lists only what the Sensor needs, for this phone. */
 class SensorPhoneSetupTest {
 
-    // The shared steps come from core-ui's strings.xml (ISSUE-NOV25.22-O152).
-    private val texts = com.jd.core.ui.StringsXmlTexts(listOf(com.jd.core.ui.R.string::class.java), listOf("core-ui"))
+    // The steps come from the Sensor's and core-ui's strings.xml (ISSUE-NOV25.22-O152, ISSUE-DEC23.2-O272).
+    private val texts = com.jd.core.ui.StringsXmlTexts(
+        listOf(R.string::class.java, com.jd.core.ui.R.string::class.java), listOf("app-sensor", "core-ui")
+    )
     private val names = com.jd.core.shared.SettingsNames.ENGLISH
 
     private val allGranted = SensorSetupStatus(
@@ -115,7 +117,7 @@ class SensorPhoneSetupTest {
         assertTrue(steps(SensorSetupItem.NOTIFICATION_ACCESS).contains("2. Turn on the switch at the end of the 'GPS Sensor' row"))
     }
 
-    /** ISSUE-NOV25.22-O152: on a Hebrew phone the page names are its own Hebrew ones, the Sensor's sentences English. */
+    /** ISSUE-NOV25.22-O152: on a Hebrew phone the page names are its own Hebrew ones, the sentences in the app's language. */
     @Test
     fun stepsQuoteThePageNamesInThePhonesSystemLanguage() {
         fun steps(item: SensorSetupItem) =
@@ -192,7 +194,25 @@ class SensorPhoneSetupTest {
 
     @Test
     fun consoleLineText() {
-        assertEquals("PHONE SETUP: COMPLETE", phoneSetupLineText(0))
-        assertEquals("PHONE SETUP: 3 MISSING", phoneSetupLineText(3))
+        assertEquals("PHONE SETUP: COMPLETE", phoneSetupLineText(0, texts))
+        assertEquals("PHONE SETUP: 3 MISSING", phoneSetupLineText(3, texts))
+    }
+
+    /** ISSUE-DEC23.2-O272: an item's title numbers its name, a page name in the phone's language. */
+    @Test
+    fun itemTitleNumbersTheItemsName() {
+        assertEquals("2. Microphone", sensorSetupItemTitle(2, SensorSetupItem.MICROPHONE, texts, "en"))
+        assertEquals(SensorSetupItem.BATTERY_UNRESTRICTED.label, sensorSetupItemTitle(5, SensorSetupItem.BATTERY_UNRESTRICTED, texts, "en").substringAfter("5. "))
+    }
+
+    /** ISSUE-DEC23.2-O272: every item's steps are whole, with no placeholder left unfilled. */
+    @Test
+    fun everyItemsStepsFillTheirPlaceholders() {
+        listOf("samsung", "Xiaomi", "Google").forEach { maker ->
+            SensorSetupItem.entries.forEach { item ->
+                val steps = sensorSetupSteps(item, Build.VERSION_CODES.VANILLA_ICE_CREAM, maker, texts, names)
+                assertFalse("$maker $item: $steps", steps.contains('%') || steps.isBlank())
+            }
+        }
     }
 }

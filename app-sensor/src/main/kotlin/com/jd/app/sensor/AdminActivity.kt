@@ -32,6 +32,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.jd.core.ui.Texts
+import com.jd.core.ui.display
+import com.jd.core.ui.rememberTexts
+import com.jd.core.ui.textResource
+import com.jd.core.ui.texts
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -105,7 +112,9 @@ class AdminActivity : ComponentActivity() {
                 ) { uri -> uri?.let(viewModel::importSettings) }
                 val exportSettings: () -> Unit = { saveSettingsFile(viewModel.exportFileName()) }
                 LaunchedEffect(Unit) {
-                    viewModel.transferMessages.collect { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+                    viewModel.transferMessages.collect {
+                        android.widget.Toast.makeText(context, it.display(context.texts()), android.widget.Toast.LENGTH_LONG).show()
+                    }
                 }
 
                 Surface(
@@ -153,8 +162,8 @@ class AdminActivity : ComponentActivity() {
                         duplicateSensor?.let { notice ->
                             com.jd.core.ui.DuplicateSensorBanner(
                                 notice = notice,
-                                detail = "Their rows mix. Give this phone its own ID, or stop the other phone's Sensor.",
-                                actionLabel = "Change ID",
+                                detail = stringResource(R.string.sensor_duplicate_detail),
+                                actionLabel = stringResource(R.string.sensor_change_id),
                                 onAction = {
                                     isLocked = false
                                     showSettings = true
@@ -170,7 +179,7 @@ class AdminActivity : ComponentActivity() {
                                 .clickable { isLocked = false },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("System Idle", color = idleTextColor(MaterialTheme.colorScheme.onBackground))
+                            Text(stringResource(R.string.sensor_idle), color = idleTextColor(MaterialTheme.colorScheme.onBackground))
                             Box(Modifier.align(Alignment.TopCenter)) { duplicateBanner() }
                         }
                     } else if (trackerId == ForensicIdentity.PENDING_ID) {
@@ -203,7 +212,7 @@ class AdminActivity : ComponentActivity() {
                             if (showInfoOverlay) {
                                 val infoScreen by viewModel.infoScreen.collectAsStateWithLifecycle()
                                 com.jd.core.ui.DeviceInfoOverlay(
-                                    title = "SENSOR INFO",
+                                    title = stringResource(R.string.sensor_info_title),
                                     state = infoScreen,
                                     onClose = { showInfoOverlay = false },
                                     pageLinks = pageLinks
@@ -212,7 +221,7 @@ class AdminActivity : ComponentActivity() {
                                 val graphScreen by viewModel.graphScreen.collectAsStateWithLifecycle()
                                 val graphPeriod by viewModel.graphPeriod.collectAsStateWithLifecycle()
                                 com.jd.core.ui.GraphsOverlay(
-                                    title = "SENSOR GRAPHS",
+                                    title = stringResource(R.string.sensor_graphs_title),
                                     state = graphScreen,
                                     period = graphPeriod,
                                     onPeriod = viewModel::setGraphPeriod,
@@ -389,10 +398,10 @@ internal fun guardNeedsAppInfo(stillRefused: List<String>, showRationale: (Strin
     stillRefused.any { permissionNeedsAppInfo(granted = false, showRationale = showRationale(it)) }
 
 /** The guard's names for the required permissions still missing (ISSUE-DEC13.4-O236). */
-internal fun guardMissingLabels(missing: List<String>): List<String> = missing.map {
+internal fun guardMissingLabels(missing: List<String>, texts: Texts): List<String> = missing.map {
     when (it) {
-        Manifest.permission.ACCESS_FINE_LOCATION -> "Precise location"
-        Manifest.permission.POST_NOTIFICATIONS -> "Notifications"
+        Manifest.permission.ACCESS_FINE_LOCATION -> texts.get(R.string.sensor_permission_precise_location)
+        Manifest.permission.POST_NOTIFICATIONS -> texts.get(R.string.sensor_permission_notifications)
         else -> it.substringAfterLast('.')
     }
 }
@@ -430,28 +439,32 @@ fun PermissionGuard(content: @Composable () -> Unit) {
     }
 
     if (stillRefused.isNotEmpty()) {
-        val missing = guardMissingLabels(stillRefused)
+        val texts = rememberTexts()
+        val missing = guardMissingLabels(stillRefused, texts)
         Column(
             modifier = Modifier.fillMaxSize().padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text("Permissions Required", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.sensor_permissions_title), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(12.dp))
-            Text("Missing: ${missing.joinToString()}")
+            Text(texts.get(R.string.sensor_permissions_missing, missing.joinToString()))
             Spacer(Modifier.height(8.dp))
             // The page names in the phone's system language (ISSUE-NOV25.22-O152).
             val names = com.jd.core.ui.rememberSettingsNames()
             Text(
-                "Tap the button and allow each question. If Android no longer asks, App info opens: tap " +
-                    "'${com.jd.core.ui.appInfoPermissionsRow(android.os.Build.MANUFACTURER, names)}'; " +
-                    "under '${names[com.jd.core.shared.SettingsName.LOCATION]}' choose '${names[com.jd.core.shared.SettingsName.ALLOW_ALL_THE_TIME]}' " +
-                    "and turn on '${names[com.jd.core.shared.SettingsName.USE_PRECISE_LOCATION]}'; " +
-                    "allow '${names[com.jd.core.shared.SettingsName.NOTIFICATIONS]}'; then press Back until you return here."
+                texts.get(
+                    R.string.sensor_permissions_text,
+                    com.jd.core.ui.appInfoPermissionsRow(android.os.Build.MANUFACTURER, names),
+                    names[com.jd.core.shared.SettingsName.LOCATION],
+                    names[com.jd.core.shared.SettingsName.ALLOW_ALL_THE_TIME],
+                    names[com.jd.core.shared.SettingsName.USE_PRECISE_LOCATION],
+                    names[com.jd.core.shared.SettingsName.NOTIFICATIONS]
+                )
             )
             Spacer(Modifier.height(16.dp))
             Button(onClick = { launcher.launch((requiredPermissions + OPTIONAL_MICROPHONE_PERMISSION).toTypedArray()) }) {
-                Text("Grant Permissions")
+                Text(stringResource(R.string.sensor_permissions_grant))
             }
         }
     } else {
@@ -483,7 +496,7 @@ fun SettingsOverlay(
             .padding(16.dp)
     ) {
         com.jd.core.ui.OverlayHeader(
-            title = "CONFIGURATION",
+            title = stringResource(R.string.sensor_configuration_title),
             color = androidx.compose.material3.LocalContentColor.current,
             onClose = onClose,
             fontSize = MaterialTheme.typography.headlineSmall.fontSize
@@ -491,17 +504,17 @@ fun SettingsOverlay(
         Spacer(modifier = Modifier.height(16.dp))
 
         // The Sensor makes no sound, so it has no siren page (ISSUE-NOV10.8-O82).
-        Text("Alarming Setup", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.sensor_alarming_setup), style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(8.dp))
         Button(
             onClick = onOpenAlertsSetup,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("DETECTION SETTINGS")
+            Text(stringResource(R.string.sensor_detection_settings))
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-        Text("Device & Maintenance Setup", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.sensor_device_maintenance_setup), style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -511,14 +524,14 @@ fun SettingsOverlay(
                 onClick = onOpenPhoneSetup,
                 modifier = Modifier.weight(1f)
             ) {
-                Text("PHONE SETUP")
+                Text(stringResource(R.string.sensor_phone_setup_button))
             }
             Button(
                 onClick = onOpenCleanSetup,
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = com.jd.core.ui.StatusRed)
             ) {
-                Text("MAINTENANCE")
+                Text(stringResource(R.string.sensor_maintenance_button))
             }
         }
 
@@ -526,7 +539,7 @@ fun SettingsOverlay(
         HorizontalDivider()
         Spacer(modifier = Modifier.height(20.dp))
 
-        Text("Relay Server URL Setup", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.sensor_relay_setup), style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(8.dp))
         TextField(
             value = relayUrlInput,
@@ -534,11 +547,11 @@ fun SettingsOverlay(
                 relayUrlInput = it
                 isRelayUrlError = it.isNotBlank() && !RelayConfig.isValid(it)
             },
-            label = { Text("Relay URL") },
+            label = { Text(stringResource(R.string.sensor_relay_url_label)) },
             isError = isRelayUrlError,
             supportingText = {
                 if (isRelayUrlError) {
-                    Text("Enter a full address starting with http://, https://, ws://, or wss://")
+                    Text(stringResource(R.string.sensor_relay_url_invalid))
                 }
             },
             modifier = Modifier.fillMaxWidth()
@@ -556,7 +569,7 @@ fun SettingsOverlay(
                 enabled = relayUrlInput.isNotBlank() && !isRelayUrlError,
                 modifier = Modifier.weight(1f)
             ) {
-                Text("APPLY RELAY URL")
+                Text(stringResource(R.string.sensor_apply_relay_url))
             }
             OutlinedButton(
                 onClick = {
@@ -566,7 +579,7 @@ fun SettingsOverlay(
                 },
                 modifier = Modifier.weight(1f)
             ) {
-                Text("RESET DEFAULT")
+                Text(stringResource(R.string.sensor_reset_default))
             }
         }
 
@@ -574,7 +587,7 @@ fun SettingsOverlay(
         HorizontalDivider()
         Spacer(modifier = Modifier.height(24.dp))
         
-        Text("Manual Device ID Setup", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.sensor_manual_id_setup), style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(8.dp))
         TextField(
             value = customId,
@@ -582,11 +595,11 @@ fun SettingsOverlay(
                 customId = it
                 isError = it.isNotEmpty() && !ForensicIdentity.isValid(it)
             },
-            label = { Text("Enter Custom ID (Any non-blank chars)") },
+            label = { Text(stringResource(R.string.sensor_custom_id_label)) },
             isError = isError,
             supportingText = {
                 if (isError) {
-                    Text("Device ID cannot be blank")
+                    Text(stringResource(R.string.sensor_custom_id_blank))
                 }
             },
             modifier = Modifier.fillMaxWidth()
@@ -601,7 +614,7 @@ fun SettingsOverlay(
             enabled = customId.isNotBlank() && !isError,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
         ) {
-            Text("APPLY CUSTOM ID")
+            Text(stringResource(R.string.sensor_apply_custom_id))
         }
 
         Spacer(modifier = Modifier.height(32.dp))
@@ -613,7 +626,7 @@ fun SettingsOverlay(
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = StatusRed)
         ) {
-            Text("LOAD FACTORY DEFAULTS")
+            Text(stringResource(R.string.sensor_load_factory_defaults))
         }
     }
 }
@@ -637,6 +650,7 @@ fun SensorAdminConsole(
     onSetupDialog: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    val texts = rememberTexts()
     var showStopConfirmDialog by rememberSaveable { mutableStateOf(false) }
     val setupStatus by rememberSensorSetupStatus() // Live: the user may change it in the system settings.
     val isAllowedAllTheTime = setupStatus.backgroundLocation
@@ -660,11 +674,11 @@ fun SensorAdminConsole(
                 // Every icon gets an equal share of the width beside the label, all of it tappable (Nov19.5, user request).
                 val share = Modifier.weight(1f)
                 // The Setup wrench in each app's own color: green here, purple on the Monitor (ISSUE-DEC16.6-O249).
-                com.jd.core.ui.MenuBarIcon(Icons.Default.Build, "Setup", com.jd.core.ui.SensorGreen, { onSetupDialog(true) }, share)
+                com.jd.core.ui.MenuBarIcon(Icons.Default.Build, stringResource(com.jd.core.ui.R.string.menu_setup), com.jd.core.ui.SensorGreen, { onSetupDialog(true) }, share)
                 // One setup icon (ISSUE-NOV17.7-O109): the Settings screen opens from the Setup dialog's SETTINGS button.
-                com.jd.core.ui.MenuBarIcon(Icons.AutoMirrored.Filled.List, "Events", com.jd.core.ui.BrandGold, onEventsClick, share)
-                com.jd.core.ui.MenuBarIcon(Icons.Default.Info, "Info", com.jd.core.ui.InfoBlue, onInfoClick, share)
-                com.jd.core.ui.MenuBarIcon(com.jd.core.ui.GraphsIcon, "Graphs", com.jd.core.ui.GraphsBrown, onGraphsClick, share)
+                com.jd.core.ui.MenuBarIcon(Icons.AutoMirrored.Filled.List, stringResource(com.jd.core.ui.R.string.menu_events), com.jd.core.ui.BrandGold, onEventsClick, share)
+                com.jd.core.ui.MenuBarIcon(Icons.Default.Info, stringResource(com.jd.core.ui.R.string.menu_info), com.jd.core.ui.InfoBlue, onInfoClick, share)
+                com.jd.core.ui.MenuBarIcon(com.jd.core.ui.GraphsIcon, stringResource(com.jd.core.ui.R.string.menu_graphs), com.jd.core.ui.GraphsBrown, onGraphsClick, share)
                 // This Sensor's STATIONARY / MOVING replaces the `SENSOR: T` header (Nov19.3); always whole (Nov19.5).
                 com.jd.core.ui.SensorMotionLabel(trackerState = hudState.trackerState, active = true)
             }
@@ -674,14 +688,14 @@ fun SensorAdminConsole(
         
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "SENSOR ADMIN",
+                text = stringResource(R.string.sensor_admin_title),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
 
-            Text(text = "ID: ${trackerId.take(12)}...", fontSize = 12.sp, color = Color.Gray)
-            Text(text = "Relay URL: $relayUrl", fontSize = 12.sp, color = Color.Gray)
-            Text(text = "Version: ${getAppVersionName(context)}", fontSize = 12.sp, color = Color.Gray)
+            Text(text = textResource(R.string.sensor_admin_id, trackerId.take(12)), fontSize = 12.sp, color = Color.Gray)
+            Text(text = textResource(R.string.sensor_relay_url_value, relayUrl), fontSize = 12.sp, color = Color.Gray)
+            Text(text = textResource(R.string.sensor_version_value, getAppVersionName(context)), fontSize = 12.sp, color = Color.Gray)
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -693,13 +707,13 @@ fun SensorAdminConsole(
                     containerColor = if (setupMissing == 0) com.jd.core.ui.SensorGreen else com.jd.core.ui.BrandGold
                 )
             ) {
-                Text(phoneSetupLineText(setupMissing))
+                Text(phoneSetupLineText(setupMissing, texts))
             }
 
             // The microphone and motion states are on the Info screen only (SIMP-NOV15.5-S1); this location line stays,
             // as Info does not show it.
             Text(
-                text = backgroundLocationStatusText(isAllowedAllTheTime),
+                text = backgroundLocationStatusText(isAllowedAllTheTime, texts),
                 fontSize = 12.sp,
                 color = if (isAllowedAllTheTime) com.jd.core.ui.SensorGreen else com.jd.core.ui.BrandGold
             )
@@ -717,13 +731,13 @@ fun SensorAdminConsole(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isServiceRunning) "SERVICE: RUNNING" else "SERVICE: STOPPED",
+                            text = stringResource(if (isServiceRunning) R.string.sensor_service_running else R.string.sensor_service_stopped),
                             fontWeight = FontWeight.Bold,
                             color = if (isServiceRunning) com.jd.core.ui.SensorGreen else StatusRed,
                             fontSize = 14.sp
                         )
                         Text(
-                            text = if (isServiceRunning) "Uptime: $serviceUptimeText" else "Background sensing paused",
+                            text = if (isServiceRunning) textResource(R.string.sensor_uptime, serviceUptimeText) else stringResource(R.string.sensor_sensing_paused),
                             fontSize = 12.sp,
                             color = Color.LightGray
                         )
@@ -733,14 +747,14 @@ fun SensorAdminConsole(
                             onClick = { showStopConfirmDialog = true },
                             colors = ButtonDefaults.buttonColors(containerColor = StatusRed)
                         ) {
-                            Text("STOP SERVICE")
+                            Text(stringResource(R.string.sensor_stop_service))
                         }
                     } else {
                         Button(
                             onClick = { startSensorService(context) },
                             colors = ButtonDefaults.buttonColors(containerColor = com.jd.core.ui.SensorGreen)
                         ) {
-                            Text("START SERVICE")
+                            Text(stringResource(R.string.sensor_start_service))
                         }
                     }
                 }
@@ -751,10 +765,8 @@ fun SensorAdminConsole(
     if (showStopConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showStopConfirmDialog = false },
-            title = { Text("Stop Sensor Service") },
-            text = {
-                Text("Are you sure you want to stop background sensing? The Sensor will stop collecting and transmitting location telemetry until the phone restarts, the app is updated, or the Sensor app is opened again.")
-            },
+            title = { Text(stringResource(R.string.sensor_stop_title)) },
+            text = { Text(stringResource(R.string.sensor_stop_text)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -766,12 +778,12 @@ fun SensorAdminConsole(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = StatusRed)
                 ) {
-                    Text("STOP SERVICE")
+                    Text(stringResource(R.string.sensor_stop_service))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showStopConfirmDialog = false }) {
-                    Text("CANCEL")
+                    Text(stringResource(R.string.sensor_cancel))
                 }
             }
         )
@@ -780,19 +792,21 @@ fun SensorAdminConsole(
     if (showSetupDialog) {
         AlertDialog(
             onDismissRequest = { onSetupDialog(false) },
-            title = { Text("Sensor Setup") }, // The detailed Info has its own screen (ISSUE-NOV10.8-O84 part 2).
+            title = { Text(stringResource(R.string.sensor_setup_title)) }, // The detailed Info has its own screen (ISSUE-NOV10.8-O84 part 2).
             text = {
-                // IDs, URL and version only: every state is on the Info screen, its one place (SIMP-NOV15.5-S1).
+                // IDs, URL, version and language only: every state is on the Info screen, its one place (SIMP-NOV15.5-S1).
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Sensor Device ID: $trackerId")
-                    Text("Last Monitor ID: ${lastMonitorId ?: "none heard yet"}") // ISSUE-NOV22.7-O135
-                    Text("Relay URL: $relayUrl")
-                    Text("App Version: ${getAppVersionName(context)}")
+                    Text(textResource(R.string.sensor_setup_device_id, trackerId))
+                    Text(textResource(R.string.sensor_setup_last_monitor, lastMonitorId ?: stringResource(R.string.sensor_setup_no_monitor))) // ISSUE-NOV22.7-O135
+                    Text(textResource(R.string.sensor_relay_url_value, relayUrl))
+                    Text(textResource(R.string.sensor_setup_app_version, getAppVersionName(context)))
+                    // The Sensor's own language, as on the Monitor (ISSUE-DEC23.2-O272).
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) SensorLanguageRow()
                 }
             },
             confirmButton = {
                 Button(onClick = { onSetupDialog(false) }) {
-                    Text("Close")
+                    Text(stringResource(com.jd.core.ui.R.string.close))
                 }
             },
             dismissButton = {
@@ -801,16 +815,45 @@ fun SensorAdminConsole(
                         onSetupDialog(false)
                         onInfoClick()
                     }) {
-                        Text("INFO")
+                        Text(stringResource(R.string.sensor_setup_info))
                     }
                     TextButton(onClick = {
                         onSetupDialog(false)
                         onSettingsClick()
                     }) {
-                        Text("SETTINGS")
+                        Text(stringResource(R.string.sensor_setup_settings))
                     }
                 }
             }
+        )
+    }
+}
+
+/**
+ * The Setup dialog's language line (ISSUE-DEC23.2-O272): Android's per-app language, chosen in the same dialog as on
+ * the Monitor; Android then recreates the screen in it.
+ */
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun SensorLanguageRow() {
+    val context = LocalContext.current
+    val language = com.jd.core.ui.appLanguage(context)
+    var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth().testTag(com.jd.core.ui.LANGUAGE_ROW_TAG),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(com.jd.core.ui.languageLineText(language), modifier = Modifier.weight(1f))
+        TextButton(onClick = { showLanguageDialog = true }) { Text(stringResource(R.string.sensor_setup_change)) }
+    }
+    if (showLanguageDialog) {
+        com.jd.core.ui.LanguageDialog(
+            current = language,
+            onChoose = {
+                showLanguageDialog = false
+                if (it != language) com.jd.core.ui.setAppLanguage(context, it)
+            },
+            onDismiss = { showLanguageDialog = false }
         )
     }
 }

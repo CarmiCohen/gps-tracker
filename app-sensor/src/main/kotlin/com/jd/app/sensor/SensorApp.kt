@@ -36,6 +36,14 @@ class SensorApp : Application() {
             }
         }
 
+        // English until the user picks another language in Setup, as on the Monitor (ISSUE-DEC23.2-O272).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) com.jd.core.ui.applyDefaultLanguage(this)
+        createNotificationChannel()
+    }
+
+    /** A new app language renames the channels on Android's notification pages. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
         createNotificationChannel()
     }
 
@@ -43,20 +51,20 @@ class SensorApp : Application() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val serviceChannel = NotificationChannel(
                 CHANNEL_ID,
-                "GPS Sensor Service Channel",
+                getString(R.string.sensor_channel_service),
                 NotificationManager.IMPORTANCE_LOW
             )
             val warningChannel = NotificationChannel(
                 WARNING_CHANNEL_ID,
-                "GPS Sensor Warnings",
+                getString(R.string.sensor_channel_warnings),
                 NotificationManager.IMPORTANCE_DEFAULT
             )
             val duplicateChannel = NotificationChannel(
                 DUPLICATE_CHANNEL_ID,
-                "Two Sensor phones",
+                getString(R.string.sensor_channel_duplicate),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Another phone is connected under this Sensor's ID: their rows mix."
+                description = getString(R.string.sensor_channel_duplicate_text)
                 enableVibration(true)
             }
             val manager = getSystemService(NotificationManager::class.java)

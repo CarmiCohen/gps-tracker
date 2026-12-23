@@ -38,6 +38,7 @@ import com.jd.core.shared.*
 import com.jd.core.ui.FIX_CURRENT_MS
 import com.jd.core.ui.getAppVersionName
 import com.jd.core.ui.readPhoneState
+import com.jd.core.ui.texts
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -562,7 +563,8 @@ class SensorService : Service(), SensorEventListener {
     /** "Tracking off" or "Noise detection off - tap to enable": the tap starts this service from a notification, which may take both. */
     private fun updateRestartNotification(refused: RefusedAccess) {
         val manager = getSystemService(NotificationManager::class.java)
-        val title = restartNotificationTitle(refused) ?: return manager.cancel(RESTART_NOTIFICATION_ID)
+        val texts = texts()
+        val title = restartNotificationTitle(refused, texts) ?: return manager.cancel(RESTART_NOTIFICATION_ID)
         val restore = PendingIntent.getForegroundService(
             this, RESTART_NOTIFICATION_ID,
             Intent(this, SensorService::class.java).setAction(ACTION_RESTORE_ACCESS),
@@ -570,13 +572,7 @@ class SensorService : Service(), SensorEventListener {
         )
         val notification = NotificationCompat.Builder(this, SensorApp.WARNING_CHANNEL_ID)
             .setContentTitle(title)
-            .setContentText(
-                when {
-                    refused.location -> "Location and noise detection stopped when the phone restarted"
-                    refused.microphone -> "The microphone stopped when the phone restarted"
-                    else -> "The camera's light check stopped when the phone restarted"
-                }
-            )
+            .setContentText(restartNotificationText(refused, texts))
             .setSmallIcon(android.R.drawable.stat_notify_error)
             .setContentIntent(restore)
             .setAutoCancel(true)
@@ -1408,8 +1404,8 @@ class SensorService : Service(), SensorEventListener {
     private fun startForegroundServiceInternal(): ForegroundStart? {
         val pendingIntent = PendingIntent.getActivity(this, 0, Intent(this, AdminActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, SensorApp.CHANNEL_ID)
-            .setContentTitle("System Maintenance")
-            .setContentText("Integrity Monitoring Active")
+            .setContentTitle(getString(R.string.sensor_service_notification_title))
+            .setContentText(getString(R.string.sensor_service_notification_text))
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
