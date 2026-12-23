@@ -132,7 +132,7 @@ fun AlertSettings.allows(type: AlarmType): Boolean = when (type) {
     AlarmType.GPS_JUMP, AlarmType.JAMMING_SUSPECTED -> jammerDetection // "Jammer / GPS Jump Detection"
     AlarmType.GEOFENCE_BREACH -> distance
     // The Sensor always detects these; a switched-off one is silent, yet tamper evidence (ISSUE-NOV25.9-O140).
-    AlarmType.ACOUSTIC_ALERT -> acousticAlert // "Acoustic / Microphone Noise Sensor"
+    AlarmType.ACOUSTIC_ALERT -> acousticAlert // "Noise Alert"
     AlarmType.LIGHT_ALERT -> lightAlert // "Ambient Light Sensor" (ISSUE-NOV22.4-O130)
     AlarmType.TILT_ALERT -> tiltAlert // "Tilt Angle Detection Sensor"
     AlarmType.LIFT_ALERT -> liftAlert // "Lift / Height Change Sensor"

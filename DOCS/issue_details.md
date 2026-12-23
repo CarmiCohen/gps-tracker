@@ -10,6 +10,7 @@
 
 ### ISSUE-NOV19.0-O122 (row 72)
 Measure the Monitor's battery use with its permanent relay connection. **Needs**: very low priority: only once the project is otherwise complete (user decision 2026-11-19).
+**Plan** (agreed 2026-12-23): the Monitor runs on the A15 and the Sensor on the Redmi, not the S21FE, whose personal use would distort the numbers (user decision 2026-12-23). (1) Baseline: Monitor force-stopped, `dumpsys batterystats --reset`, unplugged, screen off, 3 to 4 h idle, read %/h. (2) The same with the Monitor connected and the Sensor sending; also read `dumpsys batterystats --charged com.jd.app.monitor` (mAh, wake locks, wakeups, radio active time). The Monitor's cost = run 2 minus run 1, against the target of under 1%/h. (3) Optional: Wi-Fi vs mobile data only, Doze, a few alarms. (4) Under 1%/h: close the row; over 1%/h: open a new issue for the fix. `/effort low` for the runs.
 
 ### ISSUE-NOV22.10-O138 limits (Low) - What the per-group alert style gives up
 Since Nov29.8 the Monitor has two styles, not one per alarm type: state alarms and event alarms (`AlarmType.isEvent`; the sit counts as an event), each with sound, vibration and a share of the siren volume over the shared Siren & Audio settings. Several groups pending at once sound with the strongest of their styles, so a quiet group's alarm pending beside a loud one is loud. All groups share one wave type and the 30 s siren episode; each newly raised alarm starts a fresh episode, also beside older unacknowledged ones (O199, Dec3.6), so a burst of alarms sounds 30 s after the last. A group with neither sound nor vibration (also through the shared vibration switch) raises no siren. The notification is unchanged. TEST SIREN AUDIO plays the shared settings, not a group. Chapter 272.2 passed on the S21FE (Dec3.6).
@@ -81,6 +82,12 @@ User report 2026-12-23 (with O269). Noise and light compare with the few seconds
 
 ## Open Gaps
 The sit limits (O155, O163 learning, O173) stay below as sub-sections of O188 (Work Queue).
+
+### ISSUE-DEC23.6-O274 (Focus 4) - An active sonar trial on the Redmi (user request 2026-12-23)
+The idea: the speaker plays an inaudible tone (about 18 to 22 kHz) and the same phone's microphone hears its echoes; a person moving in the room changes them. The phone's own echo cancellation must be off: the `UNPROCESSED` audio source (or `VOICE_RECOGNITION`), `AcousticEchoCanceler`, `NoiseSuppressor` and `AutomaticGainControl` disabled; vendor processing may still filter, so each phone is tested. Step 1, read-only: the Redmi's `PROPERTY_SUPPORT_MIC_NEAR_ULTRASOUND`, `PROPERTY_SUPPORT_SPEAKER_NEAR_ULTRASOUND` and `PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED`. Step 2, if supported: play a tone, record, check the echo arrives unfiltered. A trial only; into JD only by the user's decision.
+
+### ISSUE-DEC23.6-O275 (Low) - core-ui phone tests with English literals fail on a Hebrew phone (Dec23.6)
+`PhoneSetupStatusButtonsTest` looks for English texts (`Allow All the Time`, `Missing`) and fails 2/2 on the A15 since its system language is Hebrew (seen 2026-12-23); other core-ui phone tests may do the same. Fix: read the texts from resources, as `MicrophoneSettingsTest` does, or pin the test's locale.
 
 ### ISSUE-DEC23.2-O272 limits (Low) - What the Sensor's two languages give up (Dec23.3)
 (1) The language row is in the Setup dialog on Android 13 and newer only; on Android 12 and older (the Redmi) the Sensor stays English. (2) The event texts the Sensor records only for itself (seat teaching, light and camera checks, the service's own details) stay English, as on the Monitor. (3) A running service's notification texts change at its next notification; the channel names follow at once only while the app process lives. (4) `ScreenTextResourceGuardTest` does not catch a literal inside `if (...) "A" else "B"` or in an argument it does not list (as `actionLabel =`); this version's were moved by hand. (5) Hebrew seen on the A15 (console, Setup dialog) only; the Configuration, Phone Setup and ID-choice pages and the S21FE not yet.

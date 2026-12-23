@@ -44,8 +44,8 @@
     <string name="alerts_vibration_threshold">Vibration Sensitivity Threshold</string>
     <string name="alerts_tilt">Tilt Angle Detection Sensor</string>
     <string name="alerts_tilt_threshold">Tilt Sensitivity Threshold</string>
-    <string name="alerts_use_microphone">Use Microphone (Noise Detection)</string>
-    <string name="alerts_noise">Acoustic / Microphone Noise Sensor</string>
+    <string name="alerts_use_microphone">Turn On Microphone (Noise Detection)</string>
+    <string name="alerts_noise">Noise Alert</string>
     <string name="alerts_noise_threshold">Noise Sensitivity Threshold</string>
     <string name="alerts_light">Ambient Light Sensor</string>
     <string name="alerts_light_threshold">Light Sensitivity Threshold</string>
@@ -393,8 +393,8 @@
     <string name="text_setting_vibration_limit">Vibration limit</string>
     <string name="text_setting_tilt_alert">Tilt Angle Detection Sensor</string>
     <string name="text_setting_tilt_limit">Tilt limit</string>
-    <string name="text_setting_use_microphone">Use Microphone</string>
-    <string name="text_setting_acoustic_alert">Acoustic / Microphone Noise Sensor</string>
+    <string name="text_setting_use_microphone">Turn On Microphone</string>
+    <string name="text_setting_acoustic_alert">Noise Alert</string>
     <string name="text_setting_noise_limit">Noise limit</string>
     <string name="text_setting_light_alert">Ambient Light Sensor</string>
     <string name="text_setting_light_limit">Light limit</string>

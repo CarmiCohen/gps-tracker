@@ -228,21 +228,7 @@ fun AlertManagementOverlay(
                 onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(tiltSensitivity = it)) }
             )
 
-            // The microphone has its own choice, for privacy; Android opens it after a restart only after a tap.
-            AlarmToggle(stringResource(R.string.alerts_use_microphone), draftAlertSettings.useMicrophone) {
-                onUpdateAlertSettings(draftAlertSettings.copy(useMicrophone = it))
-            }
-            AlarmToggle(stringResource(R.string.alerts_noise), draftAlertSettings.acousticAlert) {
-                onUpdateAlertSettings(draftAlertSettings.copy(acousticAlert = it))
-            }
-            if (draftAlertSettings.useMicrophone) {
-                SensitivitySlider(
-                    label = stringResource(R.string.alerts_noise_threshold),
-                    value = draftAlertSettings.noiseSensitivity,
-                    limitLabel = ::noiseLimitLabel,
-                    onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(noiseSensitivity = it)) }
-                )
-            }
+            MicrophoneSettings(draftAlertSettings, onUpdateAlertSettings)
             AlarmToggle(stringResource(R.string.alerts_light), draftAlertSettings.lightAlert) {
                 onUpdateAlertSettings(draftAlertSettings.copy(lightAlert = it))
             }
@@ -428,10 +414,33 @@ fun AlarmCheckbox(
     }
 }
 
+/**
+ * The microphone has its own choice, for privacy; Android opens it after a restart only after a tap.
+ * Without the microphone the Sensor cannot hear noise, so the noise alert is greyed and keeps its value (ISSUE-DEC23.6-O273).
+ */
+@Composable
+internal fun MicrophoneSettings(draftAlertSettings: AlertSettings, onUpdateAlertSettings: (AlertSettings) -> Unit) {
+    AlarmToggle(stringResource(R.string.alerts_use_microphone), draftAlertSettings.useMicrophone) {
+        onUpdateAlertSettings(draftAlertSettings.copy(useMicrophone = it))
+    }
+    AlarmToggle(stringResource(R.string.alerts_noise), draftAlertSettings.acousticAlert, enabled = draftAlertSettings.useMicrophone) {
+        onUpdateAlertSettings(draftAlertSettings.copy(acousticAlert = it))
+    }
+    if (draftAlertSettings.useMicrophone) {
+        SensitivitySlider(
+            label = stringResource(R.string.alerts_noise_threshold),
+            value = draftAlertSettings.noiseSensitivity,
+            limitLabel = ::noiseLimitLabel,
+            onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(noiseSensitivity = it)) }
+        )
+    }
+}
+
 @Composable
 fun AlarmToggle(
     label: String,
     checked: Boolean,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
@@ -441,10 +450,11 @@ fun AlarmToggle(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(text = label, color = if (enabled) Color.White else Slate500, fontSize = 13.sp, modifier = Modifier.weight(1f))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            enabled = enabled,
             colors = SwitchDefaults.colors(checkedThumbColor = StatusGreen, checkedTrackColor = MonitorPurple)
         )
     }

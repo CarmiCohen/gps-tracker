@@ -19,7 +19,7 @@ import org.junit.Test
 /**
  * Chapter 163 (ISSUE-NOV8.103-O60): a Sensor that cannot detect noise (after an unattended restart, denied, silenced, or
  * failed microphone) raises the Monitor's `Tracker noise detection off` warning, switched by
- * `Acoustic / Microphone Noise Sensor` (`AlertSettings.acousticAlert`), and the warning clears when the Sensor listens again.
+ * `Noise Alert` (`AlertSettings.acousticAlert`), and the warning clears when the Sensor listens again.
  */
 class NoiseDetectionOffAlarmTest {
 

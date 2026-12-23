@@ -44,8 +44,8 @@
     <string name="alerts_vibration_threshold">סף רטט</string>
     <string name="alerts_tilt">חיישן זווית הטיה</string>
     <string name="alerts_tilt_threshold">סף הטיה</string>
-    <string name="alerts_use_microphone">שימוש במיקרופון (זיהוי רעש)</string>
-    <string name="alerts_noise">חיישן רעש / מיקרופון</string>
+    <string name="alerts_use_microphone">הפעלת מיקרופון (זיהוי רעש)</string>
+    <string name="alerts_noise">התראה על רעש</string>
     <string name="alerts_noise_threshold">סף רעש</string>
     <string name="alerts_light">חיישן אור סביבה</string>
     <string name="alerts_light_threshold">סף אור</string>
@@ -222,8 +222,8 @@
     <string name="text_setting_vibration_limit">סף רטט</string>
     <string name="text_setting_tilt_alert">חיישן זווית הטיה</string>
     <string name="text_setting_tilt_limit">סף הטיה</string>
-    <string name="text_setting_use_microphone">שימוש במיקרופון</string>
-    <string name="text_setting_acoustic_alert">חיישן רעש / מיקרופון</string>
+    <string name="text_setting_use_microphone">הפעלת מיקרופון</string>
+    <string name="text_setting_acoustic_alert">התראה על רעש</string>
     <string name="text_setting_noise_limit">סף רעש</string>
     <string name="text_setting_light_alert">חיישן אור סביבה</string>
     <string name="text_setting_light_limit">סף אור</string>
