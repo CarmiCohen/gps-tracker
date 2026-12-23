@@ -10,6 +10,7 @@ import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.FILE_SAVED_LEVEL
+import com.jd.core.shared.SETTINGS_EVENT_LEVEL
 import com.jd.core.shared.EventLog
 import com.jd.core.shared.ForensicIdentity
 import com.jd.core.shared.ViewPeriod
@@ -131,7 +132,7 @@ class MonitorViewModel @Inject constructor(
                 // Another Sensor's samples must not mix with the imported one's (ISSUE-NOV10.8-O84 part 3).
                 if (file.trackerId != pairedBefore) graphs.clearSensor()
                 settingsImported(file.trackerId, file.geofence.points.size, file.trails.size)
-                    .also { eventLog.record(EventLevel.INFO, it) }
+                    .also { eventLog.record(SETTINGS_EVENT_LEVEL, it) }
             } catch (e: Exception) {
                 failure(UserTextKey.IMPORT_FAILED, e)
             }
@@ -210,7 +211,7 @@ class MonitorViewModel @Inject constructor(
                     runCatching { context.contentResolver.releasePersistableUriPermission(old, flags) }
                 }
                 dataStore.saveArchiveFolder(uri.toString())
-                userText(UserTextKey.ARCHIVE_FOLDER_SET, archiveFolderName(uri.toString())).also { eventLog.record(EventLevel.INFO, it) }
+                userText(UserTextKey.ARCHIVE_FOLDER_SET, archiveFolderName(uri.toString())).also { eventLog.record(SETTINGS_EVENT_LEVEL, it) }
             } catch (e: Exception) {
                 failure(UserTextKey.ARCHIVE_FOLDER_NOT_SET, e)
             }
@@ -356,7 +357,7 @@ class MonitorViewModel @Inject constructor(
             if (newId == oldId || ForensicIdentity.monitorIdProblem(newId, identityManager.targetId.first()) != null) return@launch
             identityManager.setSelfId(newId)
             repository.moveLocalTrail(oldId, newId)
-            eventLog.record(EventLevel.INFO, userText(UserTextKey.MONITOR_ID_CHANGED, oldId, newId))
+            eventLog.record(SETTINGS_EVENT_LEVEL, userText(UserTextKey.MONITOR_ID_CHANGED, oldId, newId))
         }
     }
 

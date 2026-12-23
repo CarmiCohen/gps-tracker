@@ -7,6 +7,7 @@ import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventLog
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.GeofenceConfig
+import com.jd.core.shared.SETTINGS_EVENT_LEVEL
 import com.jd.core.shared.UserText
 import com.jd.core.shared.UserTextArg
 import com.jd.core.shared.UserTextKey
@@ -236,13 +237,13 @@ fun settingsChangeEvent(before: AlertSettings, after: AlertSettings): LoggedEven
         value(after).takeIf { it != value(before) }?.let { UserTextArg.of(userText(UserTextKey.SETTING_CHANGED, label, it)) }
     }
     return changes.takeIf { it.isNotEmpty() }
-        ?.let { loggedEvent(EventLevel.INFO, userText(UserTextKey.SETTINGS_CHANGED, UserTextArg.list(it))) }
+        ?.let { loggedEvent(SETTINGS_EVENT_LEVEL, userText(UserTextKey.SETTINGS_CHANGED, UserTextArg.list(it))) }
 }
 
 /** The home radius set on this Monitor, when it changed (ISSUE-DEC4.0-O201). */
 fun radiusChangeEvent(before: GeofenceConfig, after: GeofenceConfig): LoggedEvent? =
     after.radiusMeters.toInt().takeIf { it != before.radiusMeters.toInt() }
-        ?.let { loggedEvent(EventLevel.INFO, userText(UserTextKey.HOME_RADIUS_SET, it)) }
+        ?.let { loggedEvent(SETTINGS_EVENT_LEVEL, userText(UserTextKey.HOME_RADIUS_SET, it)) }
 
 private fun onOff(isOn: Boolean): UserTextArg = UserTextArg.of(if (isOn) UserTextKey.SETTING_ON else UserTextKey.SETTING_OFF)
 

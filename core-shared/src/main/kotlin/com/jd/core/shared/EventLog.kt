@@ -82,6 +82,12 @@ const val HOME_POINTS_RECEIVED_KIND = "HOME_POINTS_RECEIVED"
  */
 val FILE_SAVED_LEVEL = EventLevel.DETAIL
 
+/**
+ * The level of a user's settings activity on this phone (a settings change, the home radius, the Monitor ID, the trail
+ * folder, an import): a DETAIL, listed under All only, so the alarms and connection events stand out (ISSUE-DEC23.17-O282).
+ */
+val SETTINGS_EVENT_LEVEL = EventLevel.DETAIL
+
 fun EventEntry.isServiceStart(): Boolean = kind == SERVICE_STARTED_KIND
 fun EventEntry.isServiceStop(): Boolean = kind == SERVICE_STOPPED_KIND
 fun EventEntry.isServiceLifecycle(): Boolean = isServiceStart() || isServiceStop()

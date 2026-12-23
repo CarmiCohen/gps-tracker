@@ -9,6 +9,7 @@ import com.jd.core.network.SignalingClient
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.FILE_SAVED_LEVEL
+import com.jd.core.shared.SETTINGS_EVENT_LEVEL
 import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.userText
 import com.jd.core.shared.userTextArg
@@ -97,7 +98,7 @@ class SensorViewModel @Inject constructor(
             val message = try {
                 val file = settingsTransfer.import(uri)
                 userText(UserTextKey.SENSOR_SETTINGS_IMPORTED, file.sensorId.toString(), file.geofence.points.size)
-                    .also { eventLog.record(EventLevel.INFO, it) }
+                    .also { eventLog.record(SETTINGS_EVENT_LEVEL, it) }
             } catch (e: Exception) {
                 failed(UserTextKey.IMPORT_FAILED, e)
             }

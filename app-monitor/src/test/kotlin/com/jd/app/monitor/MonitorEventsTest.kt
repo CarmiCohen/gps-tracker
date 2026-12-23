@@ -85,7 +85,7 @@ class MonitorEventsTest {
     fun `a settings change is recorded in one line`() {
         val changed = settings.copy(globalMute = true, tiltAlert = false, tiltSensitivity = 1.0f)
         val event = settingsChangeEvent(settings, changed)!!
-        assertEquals(EventLevel.INFO, event.level)
+        assertEquals("A settings activity is a detail (O282)", EventLevel.DETAIL, event.level)
         assertEquals("Settings: Siren off, Tilt Angle Detection Sensor off, Tilt limit ${com.jd.core.shared.tiltLimitLabel(1.0f)}", event.message)
         assertEquals("Settings: Siren on", settingsChangeEvent(changed, changed.copy(globalMute = false))!!.message)
         // ISSUE-DEC6.1-O204.
@@ -105,6 +105,7 @@ class MonitorEventsTest {
     fun `a radius change is recorded`() {
         val zero = GeofenceConfig(radiusMeters = 0.0)
         assertEquals("Settings: Home radius 150 m", radiusChangeEvent(zero, zero.copy(radiusMeters = 150.0))!!.message)
+        assertEquals(EventLevel.DETAIL, radiusChangeEvent(zero, zero.copy(radiusMeters = 150.0))!!.level)
         assertNull(radiusChangeEvent(zero, zero))
     }
 

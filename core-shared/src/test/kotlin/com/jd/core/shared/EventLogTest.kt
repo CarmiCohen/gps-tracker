@@ -219,6 +219,16 @@ class EventLogTest {
         assertEquals(emptyList<EventEntry>(), saved.forPeer())
     }
 
+    /** ISSUE-DEC23.17-O282: a user's settings activity is listed only under All, and stays on its phone. */
+    @Test
+    fun `a settings activity is listed only under All`() {
+        val changed = listOf(event("settings", ageMs = 1_000, level = SETTINGS_EVENT_LEVEL))
+        assertEquals(emptyList<String>(), changed.shown(ViewPeriod.HOUR, EventFilter.MAIN, nowMs = nowMs).map { it.id })
+        assertEquals(emptyList<String>(), changed.shown(ViewPeriod.HOUR, EventFilter.ALARMS, nowMs = nowMs).map { it.id })
+        assertEquals(listOf("settings"), changed.shown(ViewPeriod.HOUR, EventFilter.ALL, nowMs = nowMs).map { it.id })
+        assertEquals(emptyList<EventEntry>(), changed.forPeer())
+    }
+
     @Test
     fun `the Sensor sends its newest events without details`() {
         val events = (1..EventLog.PEER_EVENTS_SENT + 5).map { event("e$it", ageMs = 1_000L * (100 - it)) } +
