@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
@@ -435,7 +436,7 @@ private fun GraphPanelView(
                         Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT), onDraw = strip2)
                         Spacer(Modifier.height(STRIP_GAP))
                     }
-                    Box(modifier = Modifier.fillMaxWidth().height(GRAPH_HEIGHT)) {
+                    Box(modifier = Modifier.fillMaxWidth().height(GRAPH_HEIGHT).testTag(GRAPH_PLOT_TAG)) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             drawSpans(stoppedSpans, STOPPED_COLOR.copy(alpha = 0.3f))
                             drawHatch(monitorOffSpans, MONITOR_OFF_COLOR.copy(alpha = 0.45f))
@@ -570,7 +571,7 @@ private fun DrawScope.drawPanel(panel: GraphPanel) {
     val isBoth = isBothPhones(panel.lines.map { it.tone })
     val inset = (panel.lines.maxOfOrNull { graphLineWidth(it.tone, isBoth).toPx() } ?: 0f) / 2f
     fun y(value: Float) = size.height - inset - (value - panel.minY) / range * (size.height - 2 * inset)
-    panel.lines.forEach { line -> drawGraphLine(line, graphLineWidth(line.tone, isBoth).toPx(), step, ::y) }
+    panel.lines.forEach { line -> drawGraphLine(line, graphLineWidth(line.tone, isBoth).toPx(), step, panel.maxY, ::y) }
 }
 
 /** Times shaded in [color] (a Sensor service stop, the Monitor off); at least a pixel wide, so a short one in a week shows. */
@@ -613,29 +614,42 @@ private fun DrawScope.drawFocus(fraction: Float) {
     )
 }
 
-private fun DrawScope.drawGraphLine(line: GraphLine, width: Float, step: Float, y: (Float) -> Float) {
-    val color = toneColor(line.tone)
-    val path = Path()
-    var isDrawing = false
-    line.points.forEachIndexed { index, value ->
-        if (value == null) {
-            isDrawing = false
-            return@forEachIndexed
-        }
-        val x = (index + 0.5f) * step
-        val isAlone = line.points.getOrNull(index - 1) == null && line.points.getOrNull(index + 1) == null
-        if (isAlone) drawCircle(color, radius = 2.dp.toPx(), center = Offset(x, y(value)))
-        if (isDrawing) path.lineTo(x, y(value)) else path.moveTo(x, y(value))
-        isDrawing = true
+/** A piece of a line between two neighbouring points; [isAbove]: one of them is above the scale's top. */
+internal data class GraphSegment(val from: Int, val to: Int, val isAbove: Boolean)
+
+/** The pieces between neighbouring points of [points]; a gap (null) breaks the line. */
+internal fun graphSegments(points: List<Float?>, top: Float): List<GraphSegment> =
+    (1 until points.size).mapNotNull { index ->
+        val previous = points[index - 1] ?: return@mapNotNull null
+        val value = points[index] ?: return@mapNotNull null
+        GraphSegment(index - 1, index, previous > top || value > top)
     }
-    drawPath(
-        path,
-        color,
-        style = Stroke(
-            width = width,
-            pathEffect = if (line.tone == GraphTone.LIMIT) PathEffect.dashPathEffect(floatArrayOf(8f, 6f)) else null
-        )
-    )
+
+/**
+ * A point above [top] (a spike above the usual values, ISSUE-DEC22.10-O267) is drawn on the top edge, the pieces
+ * reaching it dashed. A limit line is dashed throughout.
+ */
+private fun DrawScope.drawGraphLine(line: GraphLine, width: Float, step: Float, top: Float, y: (Float) -> Float) {
+    val color = toneColor(line.tone)
+    val solid = Path()
+    val dashed = Path()
+    fun point(index: Int) = Offset((index + 0.5f) * step, y(minOf(line.points[index]!!, top)))
+    line.points.forEachIndexed { index, value ->
+        val isAlone = line.points.getOrNull(index - 1) == null && line.points.getOrNull(index + 1) == null
+        if (value != null && isAlone) drawCircle(color, radius = 2.dp.toPx(), center = point(index))
+    }
+    // Neighbouring pieces of one kind continue one contour, so the dashes run on instead of restarting each point.
+    var solidEnd = -1
+    var dashedEnd = -1
+    graphSegments(line.points, top).forEach { segment ->
+        val isDashed = segment.isAbove || line.tone == GraphTone.LIMIT
+        val path = if (isDashed) dashed else solid
+        if ((if (isDashed) dashedEnd else solidEnd) != segment.from) path.moveTo(point(segment.from).x, point(segment.from).y)
+        path.lineTo(point(segment.to).x, point(segment.to).y)
+        if (isDashed) dashedEnd = segment.to else solidEnd = segment.to
+    }
+    drawPath(solid, color, style = Stroke(width = width))
+    drawPath(dashed, color, style = Stroke(width = width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))))
 }
 
 internal fun toneColor(tone: GraphTone): Color = when (tone) {
@@ -683,6 +697,9 @@ val GraphsIcon: ImageVector = materialIcon(name = "Filled.ShowChart") {
 }
 
 private val GRAPH_HEIGHT = 80.dp
+
+/** A graph's drawing area, for the phone tests. */
+const val GRAPH_PLOT_TAG = "graph_plot"
 private val STRIP_HEIGHT = 10.dp
 private val STRIP_GAP = 2.dp
 private val SIT_START_COLOR = StatusYellow

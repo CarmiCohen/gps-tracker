@@ -549,8 +549,12 @@ fun graphPanel(
     val lines = spec.lines.map { GraphLine(UserText(it.label), it.tone, graphPoints(from(it.source), it.field, startMs, endMs, count, intervalMs)) }
     val values = lines.flatMap { line -> line.points.filterNotNull() }
     val low = listOfNotNull(spec.floor, values.minOrNull()).minOrNull() ?: 0f
-    val high = listOfNotNull(spec.ceiling, values.maxOrNull()).maxOrNull() ?: low
-    val scale = graphScale(low, high, wholeSteps = spec.lines.all { it.field.decimals == 0 })
+    // The scale fits the usual values; limit lines and the ceiling stay in view (ISSUE-DEC22.10-O267).
+    val (limits, measured) = lines.partition { it.tone == GraphTone.LIMIT }
+    val fixedHigh = listOfNotNull(spec.ceiling, limits.flatMap { it.points.filterNotNull() }.maxOrNull()).maxOrNull()
+    val scale = usualGraphScale(
+        low, measured.flatMap { it.points.filterNotNull() }, fixedHigh, wholeSteps = spec.lines.all { it.field.decimals == 0 }
+    )
     return GraphPanel(
         titleText = UserText(spec.titleKey),
         unit = spec.unit,

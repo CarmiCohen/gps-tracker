@@ -100,6 +100,21 @@ class GraphsTest {
     }
 
     @Test
+    fun `a spike above the usual values leaves the scale to them, the summary keeps its range and a limit stays in view`() {
+        // ISSUE-DEC22.10-O267: the S21FE's Latency, 200 to 600 ms with one 9555 ms minute.
+        val latencySamples = (2..60).map { sample(it, GraphField.LATENCY_MS to 200 + it * 6) } + sample(1, GraphField.LATENCY_MS to 9555)
+        val latency = sensorGraphSections().single { it.title == "CONNECTION" }.panels.single { it.title == "Latency" }
+        val panel = graphPanel(latency, latencySamples, nowMs - 3_600_000L, nowMs, 60)
+        assertEquals(0f to 600f, panel.minY to panel.maxY)
+        assertEquals("Newest 9555 · range 212 to 9555", panel.summary)
+
+        val light = sensorGraphSections().single { it.title == "MOTION" }.panels.single { it.title == "Light" }
+        val bright = (2..60).map { sample(it, GraphField.LIGHT_LUX to 50, GraphField.LIGHT_LIMIT_LUX to 1500) } +
+            sample(1, GraphField.LIGHT_LUX to 200_000, GraphField.LIGHT_LIMIT_LUX to 1500)
+        assertEquals("The limit line stays in view", 1600f, graphPanel(light, bright, nowMs - 3_600_000L, nowMs, 60).maxY)
+    }
+
+    @Test
     fun `the scale's middle value is halfway between its bottom and top`() {
         val battery = sensorGraphSections().single { it.title == "PHONE HEALTH" }.panels.first()
         assertEquals(50f, graphPanel(battery, listOf(sample(1, GraphField.BATTERY_PERCENT to 64)), nowMs - 3_600_000L, nowMs, 60).midY)

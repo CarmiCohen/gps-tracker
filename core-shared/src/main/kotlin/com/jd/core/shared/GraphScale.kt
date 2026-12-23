@@ -2,6 +2,7 @@ package com.jd.core.shared
 
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
@@ -41,6 +42,30 @@ fun graphScale(low: Float, high: Float, wholeSteps: Boolean = false): GraphScale
         }
     }
     return GraphScale(low, if (high > low) high else low + 1f)
+}
+
+/** The share of a graph's points its scale holds when a few spikes rise far above the rest. */
+private const val USUAL_SHARE = 0.95
+
+/**
+ * A graph's scale fitting its usual values (ISSUE-DEC22.10-O267): one spike would flatten the rest into the bottom
+ * line. The usual top is the 95th percentile of [values], so a rise lasting more than 5 % of the period still rescales;
+ * the cut applies only when [values]' peak is over twice as far from [low] as the usual top, otherwise the scale holds
+ * every value. [fixedHigh] (a limit line, a percent graph's 100) always stays in view. Values above the scale's top
+ * are drawn on its edge, dashed.
+ */
+fun usualGraphScale(low: Float, values: List<Float>, fixedHigh: Float? = null, wholeSteps: Boolean = false): GraphScale {
+    val peak = listOfNotNull(values.maxOrNull(), fixedHigh).maxOrNull() ?: low
+    val usual = listOfNotNull(usualHigh(values), fixedHigh).maxOrNull() ?: low
+    val top = if (peak - low > 2 * (usual - low)) usual else peak
+    return graphScale(low, top, wholeSteps)
+}
+
+/** The nearest-rank 95th percentile of [values], null without any. */
+internal fun usualHigh(values: List<Float>): Float? {
+    if (values.isEmpty()) return null
+    val sorted = values.sorted()
+    return sorted[(ceil(sorted.size * USUAL_SHARE).toInt() - 1).coerceIn(0, sorted.lastIndex)]
 }
 
 /** An axis label: no trailing zeros, and from 10 000 up in thousands ("300k"). */

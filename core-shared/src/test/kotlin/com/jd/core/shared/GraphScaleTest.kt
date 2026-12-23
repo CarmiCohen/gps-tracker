@@ -28,6 +28,33 @@ class GraphScaleTest {
         assertEquals("Small values keep fine steps", 0f to 0.04f, scale(0f, 0.035f))
     }
 
+    private fun usual(low: Float, values: List<Float>, fixedHigh: Float? = null) = usualGraphScale(low, values, fixedHigh).let { it.minY to it.maxY }
+
+    @Test
+    fun `one spike far above the usual values does not set the scale`() {
+        // The S21FE's Latency: 200 to 600 ms a minute, one minute at 9555 ms.
+        val latency = List(59) { 200f + it * 400f / 58 } + 9555f
+        assertEquals(0f to 600f, usual(0f, latency))
+        // Distance from home: 3 to 34 m, one 2000 m point.
+        assertEquals(0f to 40f, usual(0f, List(99) { 3f + it * 31f / 98 } + 2000f))
+    }
+
+    @Test
+    fun `a sustained rise, a spike not far above, or a few points still hold every value`() {
+        val rise = List(90) { 300f } + List(10) { 3000f }
+        assertEquals("A rise lasting over 5 % of the period", 0f to 3000f, usual(0f, rise))
+        assertEquals("A peak under twice the usual top", 0f to 1000f, usual(0f, List(99) { 500f } + 900f))
+        assertEquals("Three points: the 95th percentile is the peak", 0f to 5000f, usual(0f, listOf(100f, 110f, 5000f)))
+        assertEquals("No values", 0f to 1f, usual(0f, emptyList()))
+    }
+
+    @Test
+    fun `a limit or a ceiling stays in view above the usual values`() {
+        val light = List(99) { 50f } + 200_000f
+        assertEquals("The light limit at 2000 lx", 0f to 2000f, usual(0f, light, fixedHigh = 2000f))
+        assertEquals("A percent graph", 0f to 100f, usual(0f, List(99) { 10f } + 90f, fixedHigh = 100f))
+    }
+
     @Test
     fun `axis labels drop trailing zeros and write large values in thousands`() {
         assertEquals(listOf("0", "5", "10"), listOf(0f, 5f, 10f).map(::axisLabel))
