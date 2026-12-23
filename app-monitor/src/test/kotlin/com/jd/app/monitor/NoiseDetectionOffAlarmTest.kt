@@ -18,7 +18,7 @@ import org.junit.Test
 
 /**
  * Chapter 163 (ISSUE-NOV8.103-O60): a Sensor that cannot detect noise (after an unattended restart, denied, silenced, or
- * failed microphone) raises the Monitor's `Tracker noise detection off` warning, switched by
+ * failed microphone) raises the Monitor's `Sensor noise detection off` warning, switched by
  * `Noise Alert` (`AlertSettings.acousticAlert`), and the warning clears when the Sensor listens again.
  */
 class NoiseDetectionOffAlarmTest {
@@ -58,7 +58,7 @@ class NoiseDetectionOffAlarmTest {
 
         val book = watch.awaitBook { it.needsSiren }
         assertEquals(listOf(AlarmType.NOISE_DETECTION_OFF), book.pending.map { it.type })
-        assertEquals("Tracker noise detection off", AlarmType.NOISE_DETECTION_OFF.title)
+        assertEquals("Sensor noise detection off", AlarmType.NOISE_DETECTION_OFF.title)
         watch.job.cancel()
     }
 

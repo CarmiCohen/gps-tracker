@@ -55,7 +55,7 @@ class MonitorEventsTest {
             alarmEvents(AlarmBook(), raised, 1_000L).plain()
         )
         val switchedOff = AlarmBook().update(setOf(AlarmType.TILT_ALERT), settings.copy(tiltAlert = false), nowMs = 1_000L)
-        assertEquals("Alarm: Tracker tilted (inhibited)", alarmEvents(AlarmBook(), switchedOff, 1_000L).single().message)
+        assertEquals("Alarm: Sensor tilted (inhibited)", alarmEvents(AlarmBook(), switchedOff, 1_000L).single().message)
 
         val sounding = AlarmBook().update(setOf(AlarmType.GEOFENCE_BREACH), settings, nowMs = 1_000L)
         val silenced = sounding.update(setOf(AlarmType.GEOFENCE_BREACH), silent, nowMs = 2_000L)
@@ -420,7 +420,7 @@ class MonitorEventsTest {
             for (isActive in listOf(true, false)) {
                 val alarm = Alarm(type, raisedAtMs = 0L, isActive = isActive, isAcknowledged = false)
                 val whenText = if (isActive) "since $time" else "at $time (event ended)"
-                assertEquals("${type.title.replaceFirst("Tracker", "Tracker T1")} $whenText", alarm.description("T1", texts))
+                assertEquals("${type.title.replaceFirst("Sensor", "Sensor T1")} $whenText", alarm.description("T1", texts))
                 assertEquals("${type.title} $whenText", alarm.description(null, texts))
             }
         }
@@ -431,9 +431,9 @@ class MonitorEventsTest {
     fun `the sit alarm line names the seat`() {
         val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(0L))
         val sit = Alarm(AlarmType.SIT_ALERT, raisedAtMs = 0L, isActive = false, isAcknowledged = false)
-        assertEquals("Tracker T1 touch or sit on the chair at $time (event ended)", sit.description("T1", texts))
-        assertEquals("Tracker T1 touch or sit on the car seat at $time (event ended)", sit.description("T1", texts, SeatType.CAR_SEAT))
-        assertEquals("Tracker touch or sit detected at $time (event ended)", sit.description(null, texts))
+        assertEquals("Sensor T1 touch or sit on the chair at $time (event ended)", sit.description("T1", texts))
+        assertEquals("Sensor T1 touch or sit on the car seat at $time (event ended)", sit.description("T1", texts, SeatType.CAR_SEAT))
+        assertEquals("Sensor touch or sit detected at $time (event ended)", sit.description(null, texts))
     }
 
     private val texts = com.jd.core.ui.StringsXmlTexts(listOf(com.jd.core.ui.R.string::class.java), listOf("core-ui"))

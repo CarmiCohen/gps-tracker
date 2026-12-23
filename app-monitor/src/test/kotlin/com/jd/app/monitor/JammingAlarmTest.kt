@@ -17,7 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ISSUE-DEC1.2-O184: the Sensor's jamming alert raises `Tracker jamming suspected` (chip `JAMMED?`), switched by
+ * ISSUE-DEC1.2-O184: the Sensor's jamming alert raises `Sensor jamming suspected` (chip `JAMMED?`), switched by
  * `Jammer / GPS Jump Detection`; and with both signals just fallen in the newest rows, offline and GPS loss read `JAMMED?`.
  */
 class JammingAlarmTest {

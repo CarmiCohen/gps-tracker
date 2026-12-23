@@ -21,9 +21,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Chapter 162 (ISSUE-NOV5.2-O11 Group 5): a tilt or lift the Sensor reports raises the Monitor's `Tracker tilted` or
- * `Tracker lifted` alarm, switched by `Tilt Angle Detection Sensor` (`tiltAlert`) and `Lift / Height Change Sensor` (`liftAlert`).
- * Chapter 164 (Group 7): a vibration raises `Tracker vibration detected`, switched by `Tamper / Vibration Sensor` (`tamperAlert`).
+ * Chapter 162 (ISSUE-NOV5.2-O11 Group 5): a tilt or lift the Sensor reports raises the Monitor's `Sensor tilted` or
+ * `Sensor lifted` alarm, switched by `Tilt Angle Detection Sensor` (`tiltAlert`) and `Lift / Height Change Sensor` (`liftAlert`).
+ * Chapter 164 (Group 7): a vibration raises `Sensor vibration detected`, switched by `Tamper / Vibration Sensor` (`tamperAlert`).
  */
 class MotionAlarmTest {
 
@@ -146,7 +146,7 @@ class MotionAlarmTest {
     @Test
     fun `a sit status raises the sit alarm, switched by its own setting`() {
         assertEquals(listOf(AlarmType.SIT_ALERT), pendingFor(SIT_ALERT_STATUS))
-        assertEquals("Tracker touch or sit detected", AlarmType.SIT_ALERT.title)
+        assertEquals("Sensor touch or sit detected", AlarmType.SIT_ALERT.title)
         // Switched off: inhibited, not pending (ISSUE-DEC6.1-O205).
         assertRaisedInhibited(AlarmType.SIT_ALERT, SIT_ALERT_STATUS, AlertSettings(sitAlert = false))
         assertFalse(AlertSettings(sitAlert = false).sounds(AlarmType.SIT_ALERT))
@@ -184,7 +184,7 @@ class MotionAlarmTest {
     @Test
     fun `a vibration status raises the vibration alarm, not a GPS jump`() {
         assertEquals(listOf(AlarmType.VIBRATION_ALERT), pendingFor(VIBRATION_ALERT_STATUS))
-        assertEquals("Tracker vibration detected", AlarmType.VIBRATION_ALERT.title)
+        assertEquals("Sensor vibration detected", AlarmType.VIBRATION_ALERT.title)
     }
 
     @Test

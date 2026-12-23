@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Chapter 237 (ISSUE-NOV22.4-O130): a light rise the Sensor reports raises the Monitor's `Tracker light detected`
+ * Chapter 237 (ISSUE-NOV22.4-O130): a light rise the Sensor reports raises the Monitor's `Sensor light detected`
  * alarm, switched by `Ambient Light Sensor` (`AlertSettings.lightAlert`), like the noise alarm of chapter 161.
  */
 class LightAlarmTest {
@@ -26,7 +26,7 @@ class LightAlarmTest {
     @Test
     fun `a light row raises the light alarm, not a GPS jump`() {
         assertEquals(setOf(AlarmType.LIGHT_ALERT), conditions(LIGHT_ALERT_STATUS))
-        assertEquals("Tracker light detected", AlarmType.LIGHT_ALERT.title)
+        assertEquals("Sensor light detected", AlarmType.LIGHT_ALERT.title)
         assertTrue(AlarmType.LIGHT_ALERT.isEvent)
     }
 

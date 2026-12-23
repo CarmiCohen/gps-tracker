@@ -55,7 +55,7 @@ object ForensicIdentity {
      */
     fun monitorIdProblem(monitorId: String, trackerId: String?): String? = when {
         monitorId.isBlank() -> "The Monitor ID cannot be blank"
-        trackerId != null && monitorId.trim() == trackerId.trim() -> "The Monitor ID and the Tracker ID must differ"
+        trackerId != null && monitorId.trim() == trackerId.trim() -> "The Monitor ID and the Sensor ID must differ"
         else -> null
     }
 }

@@ -3,9 +3,9 @@
 <resources>
     <!-- Pairing -->
     <string name="pairing_welcome">Welcome to the Monitor</string>
-    <string name="pairing_enter_id">Enter Tracker ID</string>
+    <string name="pairing_enter_id">Enter Sensor ID</string>
     <string name="pairing_id_blank">Device ID cannot be blank</string>
-    <string name="pairing_id_is_own">This Monitor\'s own ID is %1$s: the Tracker ID must differ</string>
+    <string name="pairing_id_is_own">This Monitor\'s own ID is %1$s: the Sensor ID must differ</string>
     <string name="pairing_pair">Pair Device</string>
     <string name="pairing_hide_relay">Hide Relay Settings</string>
     <string name="relay_url_value">Relay URL: %1$s</string>
@@ -17,17 +17,17 @@
 
     <!-- Home points -->
     <string name="home_remove_title">Remove Home Point %1$d?</string>
-    <string name="home_remove_text">The tracker stops treating this area as home once it receives the change.</string>
+    <string name="home_remove_text">The Sensor stops treating this area as home once it receives the change.</string>
     <string name="home_remove_point">Remove Home Point %1$d</string>
     <string name="home_edit_count">HOME: %1$d</string>
     <string name="home_edit_done">DONE</string>
     <string name="home_edit_hint">Tap the map to add; tap a home or its X to remove</string>
 
     <!-- Unpairing -->
-    <string name="unpair_title">Unpair from tracker %1$s?</string>
-    <string name="unpair_text">The Monitor stops receiving this tracker until you pair again. Stored trails are kept.</string>
+    <string name="unpair_title">Unpair from Sensor %1$s?</string>
+    <string name="unpair_text">The Monitor stops receiving this Sensor until you pair again. Stored trails are kept.</string>
     <string name="unpair_button">Unpair</string>
-    <string name="reinit_text">Full re-initialization unpairs this tracker, restores every alert setting, the siren, and the relay URL to their defaults, and deletes all stored trails.</string>
+    <string name="reinit_text">Full re-initialization unpairs this Sensor, restores every alert setting, the siren, and the relay URL to their defaults, and deletes all stored trails.</string>
     <string name="reinit_button">Re-initialize</string>
 
     <!-- Map -->
@@ -37,7 +37,7 @@
     <string name="marker_jump">GPS jump (%1$s)</string>
     <string name="marker_jump_snippet">%1$s, ±%2$d m</string>
     <string name="marker_local">Local Device</string>
-    <string name="marker_tracker">Tracker Location</string>
+    <string name="marker_tracker">Sensor Location</string>
     <string name="marker_not_seen">Not seen yet</string>
     <string name="marker_last_seen">Last seen %1$s ago</string>
     <string name="marker_no_fix">No GPS fix</string>
@@ -156,10 +156,10 @@
     <string name="alarm_title">ALARM</string>
     <string name="alarm_silence">SILENCE SIREN</string>
     <string name="alarm_acknowledge">ACKNOWLEDGE ALARM</string>
-    <string name="channel_alarms">Tracker Alarms</string>
-    <string name="channel_alarms_text">Full-screen alarms about the paired tracker. The app plays the siren itself.</string>
+    <string name="channel_alarms">Sensor Alarms</string>
+    <string name="channel_alarms_text">Full-screen alarms about the paired Sensor. The app plays the siren itself.</string>
     <string name="channel_session">Tracking Session</string>
-    <string name="channel_session_text">Shown while the Monitor receives a paired tracker.</string>
+    <string name="channel_session_text">Shown while the Monitor receives a paired Sensor.</string>
     <string name="channel_setup">Sensor Phone Warnings</string>
     <string name="channel_setup_text">What the Sensor phone lacks, such as a permission taken back. No siren.</string>
     <string name="channel_duplicate">Two Sensor phones</string>

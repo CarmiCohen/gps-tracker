@@ -21,7 +21,7 @@ class UserTextTest {
     @Test
     fun theEnglishFillsTheArgumentsAndNestedTexts() {
         assertEquals("Trails saved: 12 points to Download/x.json", userText(UserTextKey.TRAILS_SAVED_TO, 12, "Download/x.json").english())
-        assertEquals("Settings imported: tracker none, 0 home points, 3 trail points", userText(UserTextKey.SETTINGS_IMPORTED, UserTextKey.NONE, 0, 3).english())
+        assertEquals("Settings imported: Sensor none, 0 home points, 3 trail points", userText(UserTextKey.SETTINGS_IMPORTED, UserTextKey.NONE, 0, 3).english())
         assertNull("A newer phone's key", UserText("A_NEWER_PHONES_KEY").english())
     }
 

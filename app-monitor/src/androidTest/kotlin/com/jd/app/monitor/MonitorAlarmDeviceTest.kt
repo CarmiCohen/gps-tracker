@@ -123,7 +123,7 @@ class MonitorAlarmDeviceTest {
         // The app's launcher name tells which Monitor copy alarms (ISSUE-DEC22.6-O262).
         composeRule.onNodeWithTag(ALARM_APP_NAME_TAG).assertTextEquals(com.jd.core.ui.appListName(context))
         composeRule.onNodeWithText(pending[0].description("T", context.texts())).assertExists()
-        assertTrue(pending[0].descriptionText("T").english()!!.startsWith("Tracker T power disconnected since "))
+        assertTrue(pending[0].descriptionText("T").english()!!.startsWith("Sensor T power disconnected since "))
         assertTrue(pending[1].descriptionText("T").english()!!.endsWith("(event ended)"))
         composeRule.onNodeWithText("ACKNOWLEDGE ALARM").performClick()
         assertEquals(1, acknowledged)

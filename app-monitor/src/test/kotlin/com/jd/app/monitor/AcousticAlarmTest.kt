@@ -19,7 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Chapter 161 (ISSUE-NOV5.2-O11 Group 4): a noise the Sensor reports raises the Monitor's `Tracker noise detected`
+ * Chapter 161 (ISSUE-NOV5.2-O11 Group 4): a noise the Sensor reports raises the Monitor's `Sensor noise detected`
  * alarm, switched by `Noise Alert` (`AlertSettings.acousticAlert`).
  */
 class AcousticAlarmTest {

@@ -35,7 +35,7 @@ class UserTextsTest {
     @Test
     fun aNestedTextIsTranslatedInItsTurn() {
         val imported = userText(UserTextKey.SETTINGS_IMPORTED, UserTextKey.NONE, 2, 30)
-        assertEquals("Settings imported: tracker none, 2 home points, 30 trail points", imported.shown(texts))
+        assertEquals("Settings imported: Sensor none, 2 home points, 30 trail points", imported.shown(texts))
         val failed = userText(UserTextKey.IMPORT_FAILED, userText(UserTextKey.FILE_NOT_THIS_FORMAT, "GPS Monitor settings"))
         assertEquals("Import failed: Not a GPS Monitor settings file", failed.shown(texts))
     }

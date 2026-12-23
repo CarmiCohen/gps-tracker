@@ -68,7 +68,7 @@ class SensorSetupReports @Inject constructor(
     /** Takes [report], received by [road], when it is the paired tracker's and not older than the one held. */
     suspend fun take(report: SensorSetupReport, road: String) = mutex.withLock {
         if (!isPairedTracker(report.trackerId, identityManager.targetId.first())) {
-            SystemLogger.w("SensorSetup", "A setup report of '${report.trackerId}' by $road was ignored: it is not the paired tracker")
+            SystemLogger.w("SensorSetup", "A setup report of '${report.trackerId}' by $road was ignored: it is not the paired Sensor")
             return@withLock
         }
         if (!isNewerSetupReport(_latest.value, report)) {

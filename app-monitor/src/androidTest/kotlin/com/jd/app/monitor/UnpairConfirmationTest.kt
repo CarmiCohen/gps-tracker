@@ -78,7 +78,7 @@ class UnpairConfirmationTest {
     }
 
     private fun assertConfirmationShownWithoutUnpairing() {
-        composeRule.onNodeWithText("Unpair from tracker T?").assertExists()
+        composeRule.onNodeWithText("Unpair from Sensor T?").assertExists()
         assertEquals(0, resetCount)
         assertEquals(0, fullInitCount)
     }
@@ -108,7 +108,7 @@ class UnpairConfirmationTest {
         showMonitorScreen()
         composeRule.onNodeWithContentDescription("Close").assertDoesNotExist()
 
-        composeRule.onNodeWithText("Unpair from tracker T?").assertDoesNotExist()
+        composeRule.onNodeWithText("Unpair from Sensor T?").assertDoesNotExist()
         assertEquals(0, resetCount)
     }
 
@@ -225,7 +225,7 @@ class UnpairConfirmationTest {
 
         tapCleanAction("Trigger Full System Re-Initialization")
         composeRule.onNodeWithText("Re-initialize").performClick()
-        composeRule.onNodeWithText("Unpair from tracker T?").assertDoesNotExist()
+        composeRule.onNodeWithText("Unpair from Sensor T?").assertDoesNotExist()
         assertEquals(1, fullInitCount)
         assertEquals(0, resetCount)
     }
@@ -237,7 +237,7 @@ class UnpairConfirmationTest {
         tapCleanAction("Clear Home Points & Geofence")
         tapCleanAction("Reset Operational Statistics")
 
-        composeRule.onNodeWithText("Unpair from tracker T?").assertDoesNotExist()
+        composeRule.onNodeWithText("Unpair from Sensor T?").assertDoesNotExist()
         assertEquals(listOf("clear", "stats"), maintenanceCalls)
         assertEquals(0, resetCount)
         assertEquals(0, fullInitCount)
@@ -293,7 +293,7 @@ class UnpairConfirmationTest {
         tapUnpair()
         composeRule.onNodeWithText("Cancel").performClick()
 
-        composeRule.onNodeWithText("Unpair from tracker T?").assertDoesNotExist()
+        composeRule.onNodeWithText("Unpair from Sensor T?").assertDoesNotExist()
         assertEquals(0, resetCount)
     }
 
@@ -303,7 +303,7 @@ class UnpairConfirmationTest {
         tapUnpair()
         composeRule.onNodeWithText("Unpair").performClick()
 
-        composeRule.onNodeWithText("Unpair from tracker T?").assertDoesNotExist()
+        composeRule.onNodeWithText("Unpair from Sensor T?").assertDoesNotExist()
         assertEquals(1, resetCount)
     }
 }

@@ -44,7 +44,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * "Tracker T1 tilted since 14:03:12", or "... at 14:03:12 (event ended)" once an event alarm's condition no longer
+ * "Sensor T1 tilted since 14:03:12", or "... at 14:03:12 (event ended)" once an event alarm's condition no longer
  * holds (ISSUE-DEC22.6-O262); by key (ISSUE-NOV25.22-O152), a tracker's title naming its ID in its own pattern. The
  * sit alarm names the kind of [seat] the Sensor is placed on.
  */

@@ -50,7 +50,7 @@ class MonitorMessagingService : FirebaseMessagingService() {
         }
         // Firebase calls this on a worker thread, so reading the stored pairing may block.
         if (!isPairedTracker(message.trackerId, runBlocking { identityManager.targetId.first() })) {
-            SystemLogger.w("Push", "A pushed ${message.kind} of '${message.trackerId}' was ignored: it is not the paired tracker")
+            SystemLogger.w("Push", "A pushed ${message.kind} of '${message.trackerId}' was ignored: it is not the paired Sensor")
             return
         }
         when (message) {

@@ -33,8 +33,8 @@ class SettingsFileTextsTest {
 
     @Test
     fun anImportNamesItsTrackerOrNone() {
-        assertEquals("Settings imported: tracker A15, 1 home points, 9 trail points", settingsImported("A15", 1, 9).display(texts))
-        assertEquals("Settings imported: tracker none, 0 home points, 0 trail points", settingsImported(null, 0, 0).display(texts))
+        assertEquals("Settings imported: Sensor A15, 1 home points, 9 trail points", settingsImported("A15", 1, 9).display(texts))
+        assertEquals("Settings imported: Sensor none, 0 home points, 0 trail points", settingsImported(null, 0, 0).display(texts))
     }
 
     @Test
@@ -44,7 +44,7 @@ class SettingsFileTextsTest {
         assertEquals("Trails saved: 5 points to Download/GPS-Tracker/Trails-Dec20-1200.json", direct.event.display(texts))
         assertEquals("5 trail points saved in GPS-Tracker", direct.toast.display(texts))
         assertEquals("Trails loaded: 7 points", trailsLoaded(7, null).display(texts))
-        assertEquals("Trails loaded: 7 points, of tracker X, not shown on this map", trailsLoaded(7, "X").display(texts))
+        assertEquals("Trails loaded: 7 points, of Sensor X, not shown on this map", trailsLoaded(7, "X").display(texts))
     }
 
     @Test

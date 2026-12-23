@@ -72,7 +72,7 @@ class AlarmScreenStartTest {
         assertEquals("No red alert", emptyList<Alarm>(), book.pending)
         assertFalse(book.needsSiren)
         assertEquals(AlarmScreenStart.NONE, alarmScreenStart(none, book, isInUse = true, canAppearOnTop = true))
-        assertEquals("Alarm: Tracker light detected (inhibited)", alarmEvents(none, book, 1_000L).single().message)
+        assertEquals("Alarm: Sensor light detected (inhibited)", alarmEvents(none, book, 1_000L).single().message)
 
         val passed = book.update(emptySet(), settings, nowMs = 2_000L)
         assertEquals("Gone once its row has passed", emptyList<Alarm>(), passed.alarms)
