@@ -680,6 +680,8 @@
     <string name="text_graphs_light">אור</string>
     <string name="text_graphs_accuracy">דיוק</string>
     <string name="text_graphs_satellites">לווינים</string>
+    <string name="text_graphs_sensor_satellites">לוויני החיישן</string>
+    <string name="text_graphs_monitor_satellites">לוויני המוניטור</string>
     <string name="text_graphs_mean_signal">אות ממוצע</string>
     <string name="text_graphs_relay_link_up">קישור לממסר פעיל</string>
     <string name="text_graphs_latency">שהייה</string>

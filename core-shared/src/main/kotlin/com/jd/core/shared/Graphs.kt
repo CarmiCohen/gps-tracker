@@ -6,7 +6,7 @@ import java.util.Locale
  * What the menu's Graphs screen shows (ISSUE-NOV10.8-O84 part 3, user decisions 2026-11-15): Sensor motion (vibration
  * and tilt with their limits, noise, light since ISSUE-NOV22.4-O130), GNSS (accuracy, satellites, mean signal), Connection (relay link, latency, rows
  * held offline) and Phone health (battery with charging, temperature), each over the chosen [ViewPeriod]; a Monitor
- * adds its own connection (relay link, latency, the Sensor's rows live, backfilled and missing). Built here, drawn by
+ * adds its own GNSS and connection (relay link, latency, the Sensor's rows live, backfilled and missing). Built here, drawn by
  * core-ui's `GraphsOverlay`.
  */
 
@@ -458,7 +458,9 @@ private fun bothPhones(spec: GraphPanelSpec): GraphPanelSpec {
 }
 
 /** The Sensor app's own graphs. */
-fun sensorGraphSections(): List<GraphSectionSpec> = sensorOnlySections { UserText(it) } + listOf(
+fun sensorGraphSections(): List<GraphSectionSpec> = listOf(
+    GraphSectionSpec(UserText(UserTextKey.GRAPHS_MOTION), motionPanels),
+    GraphSectionSpec(UserText(UserTextKey.GRAPHS_GNSS), listOf(accuracySpec, satellitesSpec(UserTextKey.GRAPHS_SATELLITES), meanSignalSpec)),
     GraphSectionSpec(UserText(UserTextKey.GRAPHS_CONNECTION), listOf(relayLinkUpSpec, latencySpec, rowsOfflineSpec)),
     GraphSectionSpec(UserText(UserTextKey.GRAPHS_PHONE_HEALTH), listOf(batterySpec, temperatureSpec))
 )
@@ -467,13 +469,22 @@ fun sensorGraphSections(): List<GraphSectionSpec> = sensorOnlySections { UserTex
 private fun ofPhone(spec: GraphPanelSpec, tone: GraphTone): GraphPanelSpec =
     spec.copy(lines = spec.lines.map { if (it.tone == GraphTone.MAIN) it.copy(tone = tone) else it })
 
-private fun ofSensor(section: GraphSectionSpec): GraphSectionSpec = section.copy(panels = section.panels.map { ofPhone(it, GraphTone.SENSOR) })
-
 /**
- * A Monitor's graphs: the Sensor's motion and GNSS, titled with the Sensor, then the connection and phone health of
- * both phones, the graphs measuring the same on both combined; each graph's main line in its phone's colour (ISSUE-DEC22.7-O266).
+ * A Monitor's graphs: the Sensor's motion, titled with the Sensor, then the GNSS, connection and phone health of both
+ * phones, the graphs measuring the same on both combined; each graph's main line in its phone's colour (ISSUE-DEC22.7-O266).
+ * The satellites keep their two lines, used and in view, so each phone has its own satellites graph (ISSUE-DEC23.8-O277).
  */
-fun monitorGraphSections(): List<GraphSectionSpec> = sensorOnlySections { userText(UserTextKey.GRAPHS_SENSOR_SECTION, it) }.map(::ofSensor) + listOf(
+fun monitorGraphSections(): List<GraphSectionSpec> = listOf(
+    GraphSectionSpec(userText(UserTextKey.GRAPHS_SENSOR_SECTION, UserTextKey.GRAPHS_MOTION), motionPanels.map { ofPhone(it, GraphTone.SENSOR) }),
+    GraphSectionSpec(
+        UserText(UserTextKey.GRAPHS_GNSS),
+        listOf(
+            bothPhones(accuracySpec),
+            ofPhone(satellitesSpec(UserTextKey.GRAPHS_SENSOR_SATELLITES), GraphTone.SENSOR),
+            ofPhone(satellitesSpec(UserTextKey.GRAPHS_MONITOR_SATELLITES, GraphSource.MONITOR), GraphTone.MONITOR),
+            bothPhones(meanSignalSpec)
+        )
+    ),
     GraphSectionSpec(
         UserText(UserTextKey.GRAPHS_CONNECTION),
         listOf(
@@ -486,33 +497,29 @@ fun monitorGraphSections(): List<GraphSectionSpec> = sensorOnlySections { userTe
     GraphSectionSpec(UserText(UserTextKey.GRAPHS_PHONE_HEALTH), listOf(bothPhones(batterySpec), bothPhones(temperatureSpec)))
 )
 
-/** The sections only a Sensor measures, each titled by [title]. */
-private fun sensorOnlySections(title: (UserTextKey) -> UserText): List<GraphSectionSpec> {
-    return listOf(
-        GraphSectionSpec(
-            title(UserTextKey.GRAPHS_MOTION),
-            listOf(
-                GraphPanelSpec(UserTextKey.GRAPHS_VIBRATION, "g", peakAndLimit(GraphField.VIBRATION_G, GraphField.VIBRATION_LIMIT_G), floor = 0f),
-                GraphPanelSpec(UserTextKey.GRAPHS_TILT, "°", peakAndLimit(GraphField.TILT_DEG, GraphField.TILT_LIMIT_DEG), floor = 0f),
-                GraphPanelSpec(UserTextKey.GRAPHS_NOISE, "dBFS", peakAndLimit(GraphField.NOISE_DBFS, GraphField.NOISE_LIMIT_DBFS), hasSeconds = true),
-                GraphPanelSpec(UserTextKey.GRAPHS_LIGHT, "lx", peakAndLimit(GraphField.LIGHT_LUX, GraphField.LIGHT_LIMIT_LUX), floor = 0f, hasSeconds = true)
-            )
-        ),
-        GraphSectionSpec(
-            title(UserTextKey.GRAPHS_GNSS),
-            listOf(
-                GraphPanelSpec(UserTextKey.GRAPHS_ACCURACY, "m", listOf(GraphLineSpec(GraphField.ACCURACY_M, UserTextKey.GRAPHS_ACCURACY)), floor = 0f),
-                GraphPanelSpec(
-                    UserTextKey.GRAPHS_SATELLITES,
-                    "",
-                    listOf(GraphLineSpec(GraphField.SATS_USED, UserTextKey.GRAPHS_USED), GraphLineSpec(GraphField.SATS_IN_VIEW, UserTextKey.GRAPHS_IN_VIEW, GraphTone.SECOND)),
-                    floor = 0f
-                ),
-                GraphPanelSpec(UserTextKey.GRAPHS_MEAN_SIGNAL, "dB-Hz", listOf(GraphLineSpec(GraphField.SIGNAL_DBHZ, UserTextKey.GRAPHS_USED_SATELLITES)), floor = 0f)
-            )
-        )
-    )
-}
+/** Only a Sensor measures motion. */
+private val motionPanels = listOf(
+    GraphPanelSpec(UserTextKey.GRAPHS_VIBRATION, "g", peakAndLimit(GraphField.VIBRATION_G, GraphField.VIBRATION_LIMIT_G), floor = 0f),
+    GraphPanelSpec(UserTextKey.GRAPHS_TILT, "°", peakAndLimit(GraphField.TILT_DEG, GraphField.TILT_LIMIT_DEG), floor = 0f),
+    GraphPanelSpec(UserTextKey.GRAPHS_NOISE, "dBFS", peakAndLimit(GraphField.NOISE_DBFS, GraphField.NOISE_LIMIT_DBFS), hasSeconds = true),
+    GraphPanelSpec(UserTextKey.GRAPHS_LIGHT, "lx", peakAndLimit(GraphField.LIGHT_LUX, GraphField.LIGHT_LIMIT_LUX), floor = 0f, hasSeconds = true)
+)
+
+private val accuracySpec =
+    GraphPanelSpec(UserTextKey.GRAPHS_ACCURACY, "m", listOf(GraphLineSpec(GraphField.ACCURACY_M, UserTextKey.GRAPHS_ACCURACY)), floor = 0f)
+
+private fun satellitesSpec(title: UserTextKey, source: GraphSource = GraphSource.SENSOR) = GraphPanelSpec(
+    title,
+    "",
+    listOf(
+        GraphLineSpec(GraphField.SATS_USED, UserTextKey.GRAPHS_USED, source = source),
+        GraphLineSpec(GraphField.SATS_IN_VIEW, UserTextKey.GRAPHS_IN_VIEW, GraphTone.SECOND, source)
+    ),
+    floor = 0f
+)
+
+private val meanSignalSpec =
+    GraphPanelSpec(UserTextKey.GRAPHS_MEAN_SIGNAL, "dB-Hz", listOf(GraphLineSpec(GraphField.SIGNAL_DBHZ, UserTextKey.GRAPHS_USED_SATELLITES)), floor = 0f)
 
 /** Per-second samples and their point count, for a short period's [GraphPanelSpec.hasSeconds] panels (ISSUE-NOV30.1-O180). */
 data class GraphSeconds(val samples: List<GraphSample>, val count: Int)

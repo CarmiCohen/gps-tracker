@@ -482,8 +482,8 @@ class MonitorViewModel @Inject constructor(
     /** When this Monitor's GNSS chip last reported a satellite fix (`isSatelliteFix`), for its GPS LED (Nov19.5). */
     @OptIn(ExperimentalCoroutinesApi::class)
     private val lastSatelliteFixMs: StateFlow<Long?> = hasLocationPermission
-        .flatMapLatest { granted -> if (granted) locationSource.satellitesUsed() else emptyFlow() }
-        .filter(::isSatelliteFix)
+        .flatMapLatest { granted -> if (granted) locationSource.gnssStatus() else emptyFlow() }
+        .filter { isSatelliteFix(it.used) }
         .map { System.currentTimeMillis() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 

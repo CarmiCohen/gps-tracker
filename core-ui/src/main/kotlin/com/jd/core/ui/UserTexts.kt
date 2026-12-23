@@ -479,6 +479,8 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.GRAPHS_LIGHT -> R.string.text_graphs_light
     UserTextKey.GRAPHS_ACCURACY -> R.string.text_graphs_accuracy
     UserTextKey.GRAPHS_SATELLITES -> R.string.text_graphs_satellites
+    UserTextKey.GRAPHS_SENSOR_SATELLITES -> R.string.text_graphs_sensor_satellites
+    UserTextKey.GRAPHS_MONITOR_SATELLITES -> R.string.text_graphs_monitor_satellites
     UserTextKey.GRAPHS_MEAN_SIGNAL -> R.string.text_graphs_mean_signal
     UserTextKey.GRAPHS_RELAY_LINK_UP -> R.string.text_graphs_relay_link_up
     UserTextKey.GRAPHS_LATENCY -> R.string.text_graphs_latency

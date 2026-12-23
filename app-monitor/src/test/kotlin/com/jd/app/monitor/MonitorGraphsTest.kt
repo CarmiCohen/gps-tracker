@@ -1,7 +1,9 @@
 package com.jd.app.monitor
 
+import com.jd.core.shared.GnssSummary
 import com.jd.core.shared.GraphField
 import com.jd.core.ui.BatteryReading
+import com.jd.core.ui.FixReading
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -33,5 +35,31 @@ class MonitorGraphsTest {
         assertNull("Not known: no level, no charging", unknown[GraphField.BATTERY_PERCENT])
         assertNull(unknown[GraphField.CHARGING])
         assertNull(unknown[GraphField.TEMPERATURE_C])
+    }
+
+    @Test
+    fun `the Monitor samples its own GNSS, unknown without fine location`() {
+        // ISSUE-DEC23.8-O277: drawn beside the Sensor's.
+        val rows = RowCounts(0, 0, 0L)
+        val sample = monitorGraphSample(0L, 100f, 200L, rows, gnss = OwnGnssReading(GnssSummary(9, 31, 27.5f), 6f))
+        assertEquals(6f, sample[GraphField.ACCURACY_M])
+        assertEquals(9f, sample[GraphField.SATS_USED])
+        assertEquals(31f, sample[GraphField.SATS_IN_VIEW])
+        assertEquals(27.5f, sample[GraphField.SIGNAL_DBHZ])
+        val unknown = monitorGraphSample(0L, 100f, 200L, rows)
+        listOf(GraphField.ACCURACY_M, GraphField.SATS_USED, GraphField.SATS_IN_VIEW, GraphField.SIGNAL_DBHZ).forEach { assertNull(it.name, unknown[it]) }
+        val stopped = monitorGraphSample(0L, 100f, 200L, rows, gnss = OwnGnssReading(GnssSummary(0, 0, null)))
+        assertEquals("GPS stopped: no satellites", 0f, stopped[GraphField.SATS_USED])
+        assertNull("No signal without a used satellite", stopped[GraphField.SIGNAL_DBHZ])
+    }
+
+    @Test
+    fun `the own accuracy is a fix of the last minute only`() {
+        val timeMs = 1_800_000_060_000L
+        fun fix(ageMs: Long, accuracy: Float = 5f) = FixReading(timeMs - ageMs, accuracy, null)
+        assertEquals(5f, ownFixAccuracy(fix(10_000L), timeMs))
+        assertNull("A Monitor standing still: the fix is old", ownFixAccuracy(fix(60_000L), timeMs))
+        assertNull("A fix without accuracy", ownFixAccuracy(fix(10_000L, accuracy = 0f), timeMs))
+        assertNull(ownFixAccuracy(null, timeMs))
     }
 }

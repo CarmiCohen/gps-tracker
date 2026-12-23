@@ -11,6 +11,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.location.GnssStatusCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.location.LocationListenerCompat
+import com.jd.core.shared.GnssSummary
+import com.jd.core.shared.SatelliteReading
+import com.jd.core.shared.gnssSummary
 import com.jd.core.ui.toFixReading
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
@@ -67,19 +70,20 @@ open class MonitorLocationSource @Inject constructor(
     }
 
     /**
-     * How many satellites the GNSS chip's fix uses, at each of its status reports (about once a second while GPS runs
-     * for [fixes]), 0 when it stops. For the GPS LED (Nov19.5): unlike the fixes, which wait for 10 m of movement, the
-     * reports keep coming on a Monitor standing still. Emits nothing without fine location (GNSS status needs it).
+     * The GNSS chip's satellites, at each of its status reports (about once a second while GPS runs for [fixes]), none
+     * when it stops. For the GPS LED (Nov19.5) and the Monitor's own GNSS graphs (ISSUE-DEC23.8-O277): unlike the fixes,
+     * which wait for 10 m of movement, the reports keep coming on a Monitor standing still. Emits nothing without fine
+     * location (GNSS status needs it).
      */
-    fun satellitesUsed(): Flow<Int> = callbackFlow {
+    fun gnssStatus(): Flow<GnssSummary> = callbackFlow {
         val locationManager = context.getSystemService(LocationManager::class.java)
         val callback = object : GnssStatusCompat.Callback() {
             override fun onSatelliteStatusChanged(status: GnssStatusCompat) {
-                trySend((0 until status.satelliteCount).count { status.usedInFix(it) })
+                trySend(gnssSummary((0 until status.satelliteCount).map { SatelliteReading(status.getSvid(it), status.getConstellationType(it), status.getCn0DbHz(it), status.usedInFix(it)) }))
             }
 
             override fun onStopped() {
-                trySend(0)
+                trySend(gnssSummary(emptyList()))
             }
         }
         val isRegistered = try {

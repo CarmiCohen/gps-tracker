@@ -766,6 +766,8 @@
     <string name="text_graphs_light">Light</string>
     <string name="text_graphs_accuracy">Accuracy</string>
     <string name="text_graphs_satellites">Satellites</string>
+    <string name="text_graphs_sensor_satellites">Sensor satellites</string>
+    <string name="text_graphs_monitor_satellites">Monitor satellites</string>
     <string name="text_graphs_mean_signal">Mean signal</string>
     <string name="text_graphs_relay_link_up">Relay link up</string>
     <string name="text_graphs_latency">Latency</string>

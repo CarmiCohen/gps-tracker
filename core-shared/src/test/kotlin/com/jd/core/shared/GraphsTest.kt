@@ -152,11 +152,11 @@ class GraphsTest {
     }
 
     @Test
-    fun `the Monitor shows the Sensor's graphs, then both phones' connection and health, and says when the Sensor's are old`() {
+    fun `the Monitor shows the Sensor's graphs, then both phones' GNSS, connection and health, and says when the Sensor's are old`() {
         val sensor = listOf(sample(10, GraphField.VIBRATION_G to 0.1))
         val own = listOf(sample(1, GraphField.ROWS_LIVE to 6, GraphField.ROWS_MISSING to 0))
         val screen = monitorGraphScreen(sensor, own, ViewPeriod.HOUR, nowMs)
-        assertEquals(listOf("SENSOR - MOTION", "SENSOR - GNSS", "CONNECTION", "PHONE HEALTH"), screen.sections.map { it.title })
+        assertEquals(listOf("SENSOR - MOTION", "GNSS", "CONNECTION", "PHONE HEALTH"), screen.sections.map { it.title })
         assertEquals("Newest Sensor sample 10 min 0 s ago", screen.note)
         val connection = screen.sections.single { it.title == "CONNECTION" }
         assertEquals(listOf("Relay link up", "Latency", "Rows held offline", "Sensor rows"), connection.panels.map { it.title })
@@ -290,14 +290,12 @@ class GraphsTest {
     fun `the Monitor's one-phone graphs draw their main line in that phone's colour, the others unchanged`() {
         // ISSUE-DEC22.7-O266: purple means the Monitor, so the Sensor's own graphs are green, Sensor rows purple.
         val screen = monitorGraphScreen(emptyList(), emptyList(), ViewPeriod.HOUR, nowMs)
-        val sensorOnly = screen.sections.dropLast(2).flatMap { it.panels }
+        val sensorOnly = screen.sections.first().panels
         assertTrue(sensorOnly.isNotEmpty())
         sensorOnly.forEach { panel ->
             assertEquals(panel.title, GraphTone.SENSOR, panel.lines.first().tone)
             assertTrue(panel.title, panel.lines.drop(1).all { it.tone == GraphTone.SECOND || it.tone == GraphTone.LIMIT })
         }
-        val satellites = sensorOnly.single { it.title == "Satellites" }
-        assertEquals(listOf(GraphTone.SENSOR, GraphTone.SECOND), satellites.lines.map { it.tone })
         val connection = screen.sections.single { it.title == "CONNECTION" }.panels
         assertEquals(listOf(GraphTone.SENSOR), connection.single { it.title == "Rows held offline" }.lines.map { it.tone })
         assertEquals(
@@ -306,6 +304,31 @@ class GraphsTest {
         )
         // The Sensor app's own graphs keep the main colour.
         assertTrue(sensorGraphScreen(emptyList(), ViewPeriod.HOUR, nowMs).sections.all { section -> section.panels.all { it.lines.first().tone == GraphTone.MAIN } })
+    }
+
+    @Test
+    fun `the Monitor's GNSS graphs show both phones, each phone's satellites in a graph of its own`() {
+        // ISSUE-DEC23.8-O277: accuracy and signal combined; the satellites keep used and in view, so one graph per phone.
+        val sensor = listOf(sample(5, GraphField.ACCURACY_M to 4, GraphField.SATS_USED to 20, GraphField.SATS_IN_VIEW to 40, GraphField.SIGNAL_DBHZ to 30))
+        val own = listOf(sample(5, GraphField.ACCURACY_M to 12, GraphField.SATS_USED to 8, GraphField.SATS_IN_VIEW to 25, GraphField.SIGNAL_DBHZ to 22))
+        val gnss = monitorGraphScreen(sensor, own, ViewPeriod.HOUR, nowMs).sections.single { it.titleText == UserText(UserTextKey.GRAPHS_GNSS) }
+        assertEquals(listOf("Accuracy", "Sensor satellites", "Monitor satellites", "Mean signal"), gnss.panels.map { it.title })
+        fun GraphPanel.values() = lines.map { it.points.filterNotNull() }
+
+        val (accuracy, sensorSats, monitorSats, signal) = gnss.panels
+        assertEquals(listOf(GraphTone.SENSOR, GraphTone.MONITOR), accuracy.lines.map { it.tone })
+        assertEquals(listOf(listOf(4f), listOf(12f)), accuracy.values())
+        assertEquals(listOf(listOf(30f), listOf(22f)), signal.values())
+        assertEquals(listOf(GraphTone.SENSOR, GraphTone.SECOND), sensorSats.lines.map { it.tone })
+        assertEquals(listOf(listOf(20f), listOf(40f)), sensorSats.values())
+        assertEquals(listOf(GraphTone.MONITOR, GraphTone.SECOND), monitorSats.lines.map { it.tone })
+        assertEquals(listOf(listOf(8f), listOf(25f)), monitorSats.values())
+        assertEquals(listOf(UserText(UserTextKey.GRAPHS_USED), UserText(UserTextKey.GRAPHS_IN_VIEW)), monitorSats.lines.map { it.labelText })
+
+        // The Sensor app keeps its three GNSS graphs.
+        val sensorApp = sensorGraphScreen(sensor, ViewPeriod.HOUR, nowMs).sections.single { it.titleText == UserText(UserTextKey.GRAPHS_GNSS) }
+        assertEquals(listOf("Accuracy", "Satellites", "Mean signal"), sensorApp.panels.map { it.title })
+        assertEquals(listOf(listOf(20f), listOf(40f)), sensorApp.panels[1].values())
     }
 
     @Test

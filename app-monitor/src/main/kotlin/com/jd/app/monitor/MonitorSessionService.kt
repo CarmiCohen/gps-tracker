@@ -45,6 +45,7 @@ class MonitorSessionService : Service() {
     @Inject lateinit var setupReports: SensorSetupReports
     @Inject lateinit var driveQuestion: DriveQuestion
     @Inject lateinit var ownTrail: OwnTrailRecorder
+    @Inject lateinit var ownGnss: OwnGnss
     @Inject lateinit var locationSource: MonitorLocationSource
     @Inject lateinit var foreground: MonitorForeground
     @Inject lateinit var duplicateSensor: DuplicateSensorWarning
@@ -68,6 +69,7 @@ class MonitorSessionService : Service() {
         alarmEngine.watch(serviceScope)
         driveQuestion.watch(serviceScope) // ISSUE-NOV26.0-O163 part 1: the after-drive question
         ownTrail.watch(serviceScope) // ISSUE-NOV27.2-O170: the Monitor's own trail, also in the background
+        ownGnss.watch(serviceScope) // ISSUE-DEC23.8-O277: the Monitor's own GNSS graphs
         
         return START_STICKY
     }
@@ -187,7 +189,16 @@ class MonitorSessionService : Service() {
                 var previousMs = 0L
                 graphSampleTimes().collect { timeMs ->
                     val link = signalingClient.linkStats.value
-                    graphs.own.add(monitorGraphSample(timeMs, linkUpPercent(previousLink, previousMs, link, timeMs), link.latencyMs, repository.takeRowCounts(), com.jd.core.ui.readBattery(this@MonitorSessionService)))
+                    graphs.own.add(
+                        monitorGraphSample(
+                            timeMs,
+                            linkUpPercent(previousLink, previousMs, link, timeMs),
+                            link.latencyMs,
+                            repository.takeRowCounts(),
+                            com.jd.core.ui.readBattery(this@MonitorSessionService),
+                            ownGnss.reading(timeMs)
+                        )
+                    )
                     previousLink = link
                     previousMs = timeMs
                 }

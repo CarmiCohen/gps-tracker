@@ -574,6 +574,8 @@ enum class UserTextKey(val english: String) {
     GRAPHS_LIGHT("Light"),
     GRAPHS_ACCURACY("Accuracy"),
     GRAPHS_SATELLITES("Satellites"),
+    GRAPHS_SENSOR_SATELLITES("Sensor satellites"),
+    GRAPHS_MONITOR_SATELLITES("Monitor satellites"),
     GRAPHS_MEAN_SIGNAL("Mean signal"),
     GRAPHS_RELAY_LINK_UP("Relay link up"),
     GRAPHS_LATENCY("Latency"),
