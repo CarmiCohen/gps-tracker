@@ -172,7 +172,7 @@ enum class UserTextKey(val english: String) {
     SETTING_ALERT_SCREEN("Red alert screen"),
     SETTING_LOCAL_INTERNET("Local Internet Offline"),
     SETTING_RELAY_CONNECTION("Relay Server Disconnected"),
-    SETTING_SERVER_CONNECTION("Peer Connection Offline"),
+    SETTING_SERVER_CONNECTION("Sensor Connection Offline"),
     SETTING_SIGNAL_LOSS("GNSS Signal Loss"),
     SETTING_JAMMER_DETECTION("Jammer / GPS Jump Detection"),
     SETTING_DISTANCE("Geofence Boundary Breach"),

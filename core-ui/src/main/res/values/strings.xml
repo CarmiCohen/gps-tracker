@@ -15,7 +15,7 @@
     <string name="alerts_heading_link">COMMUNICATION &amp; LINK ALARMS</string>
     <string name="alerts_local_internet">Local Internet Offline</string>
     <string name="alerts_relay_connection">Relay Server Disconnected</string>
-    <string name="alerts_peer_connection">Peer Connection Offline</string>
+    <string name="alerts_peer_connection">Sensor Connection Offline</string>
     <string name="alerts_signal_loss">GNSS Signal Loss</string>
     <string name="alerts_jammer">Jammer / GPS Jump Detection</string>
     <string name="alerts_heading_location">LOCATION &amp; GEOFENCE ALARMS</string>
@@ -371,7 +371,7 @@
     <string name="text_setting_alert_screen">Red alert screen</string>
     <string name="text_setting_local_internet">Local Internet Offline</string>
     <string name="text_setting_relay_connection">Relay Server Disconnected</string>
-    <string name="text_setting_server_connection">Peer Connection Offline</string>
+    <string name="text_setting_server_connection">Sensor Connection Offline</string>
     <string name="text_setting_signal_loss">GNSS Signal Loss</string>
     <string name="text_setting_jammer_detection">Jammer / GPS Jump Detection</string>
     <string name="text_setting_distance">Geofence Boundary Breach</string>

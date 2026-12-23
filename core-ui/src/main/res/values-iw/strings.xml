@@ -15,7 +15,7 @@
     <string name="alerts_heading_link">אזעקות תקשורת וקישור</string>
     <string name="alerts_local_internet">אין אינטרנט מקומי</string>
     <string name="alerts_relay_connection">שרת הממסר מנותק</string>
-    <string name="alerts_peer_connection">החיבור לעמית מנותק</string>
+    <string name="alerts_peer_connection">החיבור לחיישן מנותק</string>
     <string name="alerts_signal_loss">אובדן אות GNSS</string>
     <string name="alerts_jammer">זיהוי שיבוש / קפיצת GPS</string>
     <string name="alerts_heading_location">אזעקות מיקום וגדר</string>
@@ -198,7 +198,7 @@
     <string name="text_setting_alert_screen">מסך התראה אדום</string>
     <string name="text_setting_local_internet">אין אינטרנט מקומי</string>
     <string name="text_setting_relay_connection">שרת הממסר מנותק</string>
-    <string name="text_setting_server_connection">החיבור לעמית מנותק</string>
+    <string name="text_setting_server_connection">החיבור לחיישן מנותק</string>
     <string name="text_setting_signal_loss">אובדן אות GNSS</string>
     <string name="text_setting_jammer_detection">זיהוי שיבוש / קפיצת GPS</string>
     <string name="text_setting_distance">פריצת גדר</string>
