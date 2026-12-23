@@ -3,7 +3,7 @@
 *The one file read at a session's start. One line per item; full texts in `DOCS/issue_details.md` (standing decisions at its top, then one section per ID: read only what is needed), device and build procedures in `DOCS/operational_notes.md`, what each version did in its commit message (`git log`).*
 
 ## ▶️ Resumption State
-- **Git**: every version up to Dec23.14 committed, tagged and pushed; relay v6.054 (`4d8c2e1`, O244). The relay stores no rows: the Sensor holds up to 5000 offline rows in memory and 10 000 history rows in a file (user question 2026-12-22).
+- **Git**: every version up to Dec23.15 committed, tagged and pushed; relay v6.054 (`4d8c2e1`, O244). The relay stores no rows: the Sensor holds up to 5000 offline rows in memory and 10 000 history rows in a file (user question 2026-12-22).
 - **Running device tests**: none. The A15's background log (O227 stage C's input) pulled in Dec17.6: 2642 min, 2026-12-15 22:32 to 2026-12-17 18:33, `RECORDINGS/background.jsonl` and `background.txt`.
 - **Relay**: live since 2026-12-01, v6.054 since 2026-12-16, `push: on`; Render free plan 5 GB a month.
 - **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only. Build troubles: `DOCS/operational_notes.md`.
