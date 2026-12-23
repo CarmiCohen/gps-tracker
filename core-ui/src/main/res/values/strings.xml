@@ -9,7 +9,9 @@
     <string name="alerts_master_controls">MASTER CONTROLS</string>
     <string name="alerts_siren">Siren</string>
     <string name="alerts_red_alert_screen">Red alert screen</string>
-    <string name="alerts_master_note">Siren: the siren sounds for alarms. Red alert screen: alarms pop up full-screen; otherwise only the notification shows them. A switch below turned off inhibits its alarm: no siren, no red alert, only an Events line.</string>
+    <string name="alerts_master_note">Siren: the siren sounds for alarms. Red alert screen: alarms pop up full-screen; otherwise only the notification shows them. An alarm\'s box below cleared inhibits it: no siren, no red alert, only an Events line. Its Siren and Vibrate boxes choose how it sounds; both cleared: a silent alarm, still shown and logged.</string>
+    <string name="alerts_column_siren">Siren</string>
+    <string name="alerts_column_vibrate">Vibrate</string>
     <string name="alerts_heading_link">COMMUNICATION &amp; LINK ALARMS</string>
     <string name="alerts_local_internet">Local Internet Offline</string>
     <string name="alerts_relay_connection">Relay Server Disconnected</string>
@@ -74,13 +76,6 @@
     <string name="sound_volume_value">Volume: %1$d%% %2$s</string>
     <string name="sound_max_overridden">(Max Overridden)</string>
     <string name="sound_system_volume_note">Using system alarm stream volume levels.</string>
-    <string name="sound_state_alarms">STATE ALARMS</string>
-    <string name="sound_state_alarms_members">Connection, power, battery, temperature, GPS</string>
-    <string name="sound_event_alarms">EVENT ALARMS</string>
-    <string name="sound_event_alarms_members">Sit, motion, noise, light, GPS jump, geofence</string>
-    <string name="sound_style_sound">Sound</string>
-    <string name="sound_style_vibration">Vibration</string>
-    <string name="sound_style_share">Share of the siren volume: %1$d%%</string>
 
     <!-- Each app's language choice -->
     <string name="setup_language">Language: %1$s</string>
@@ -406,10 +401,8 @@
     <string name="text_setting_override_silence">Override Do Not Disturb</string>
     <string name="text_setting_max_volume">Maximum volume</string>
     <string name="text_setting_volume">Volume</string>
-    <string name="text_setting_state_sound">State alarms sound</string>
-    <string name="text_setting_state_vibration">State alarms vibration</string>
-    <string name="text_setting_event_sound">Event alarms sound</string>
-    <string name="text_setting_event_vibration">Event alarms vibration</string>
+    <string name="text_setting_alarm_siren">%1$s siren</string>
+    <string name="text_setting_alarm_vibration">%1$s vibration</string>
     <string name="text_tamper_evidence">Tamper evidence within %1$s min: %2$s</string>
     <string name="text_evidence_sit">sit</string>
     <string name="text_evidence_vibration">vibration</string>

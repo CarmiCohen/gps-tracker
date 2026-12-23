@@ -210,14 +210,36 @@ data class GeofenceConfig(
 }
 
 /**
- * One alarm group's style (ISSUE-NOV22.10-O138): whether it sounds and vibrates, and its share of the siren volume.
+ * One alarm's style (ISSUE-DEC23.9-O278): whether its siren sounds and the phone vibrates; both off: a silent alarm.
  * The defaults change nothing against the shared settings.
  */
 @Serializable
-data class AlarmStyle(val sound: Boolean = true, val vibrate: Boolean = true, val volume: Float = 1f) {
-    /** The style that sounds and vibrates whenever either does, at the louder volume: several groups pending at once. */
-    fun strongest(other: AlarmStyle) =
-        AlarmStyle(sound || other.sound, vibrate || other.vibrate, maxOf(if (sound) volume else 0f, if (other.sound) other.volume else 0f))
+data class AlarmStyle(val sound: Boolean = true, val vibrate: Boolean = true) {
+    /** The style that sounds and vibrates whenever either does: several alarms pending at once. */
+    fun strongest(other: AlarmStyle) = AlarmStyle(sound || other.sound, vibrate || other.vibrate)
+}
+
+/**
+ * The alarms the Alerts & Sensors page lists, each with its own switch and [AlarmStyle] (ISSUE-DEC23.9-O278);
+ * [settingKey] names it in the Events.
+ */
+enum class AlertKind(val settingKey: UserTextKey) {
+    LOCAL_INTERNET(UserTextKey.SETTING_LOCAL_INTERNET),
+    RELAY_CONNECTION(UserTextKey.SETTING_RELAY_CONNECTION),
+    PEER_CONNECTION(UserTextKey.SETTING_SERVER_CONNECTION),
+    SIGNAL_LOSS(UserTextKey.SETTING_SIGNAL_LOSS),
+    JAMMER(UserTextKey.SETTING_JAMMER_DETECTION),
+    GEOFENCE(UserTextKey.SETTING_DISTANCE),
+    POWER(UserTextKey.SETTING_POWER),
+    LOW_BATTERY(UserTextKey.SETTING_LOW_BATTERY),
+    HIGH_TEMPERATURE(UserTextKey.SETTING_HIGH_TEMPERATURE),
+    TAMPER_SUSPICION(UserTextKey.SETTING_TAMPER_SUSPICION),
+    SIT(UserTextKey.SETTING_SIT_ALERT),
+    VIBRATION(UserTextKey.SETTING_TAMPER_ALERT),
+    TILT(UserTextKey.SETTING_TILT_ALERT),
+    NOISE(UserTextKey.SETTING_ACOUSTIC_ALERT),
+    LIGHT(UserTextKey.SETTING_LIGHT_ALERT),
+    LIFT(UserTextKey.SETTING_LIFT_ALERT)
 }
 
 /**
@@ -265,12 +287,8 @@ data class AlertSettings(
     /** The revision of the Sensor's part ([sensorBehaviour]), stamped by the Monitor's store on each change (ISSUE-NOV10.8-O83). */
     val sensorRevision: Long = 0L,
     val sirenType: String = "Siren",
-    /**
-     * How the state alarms (connection, power, battery, temperature, GPS) and the event alarms (sit, motion, noise,
-     * light, jump, geofence) sound, on top of the shared settings above (ISSUE-NOV22.10-O138); absent from older files: the defaults.
-     */
-    val stateStyle: AlarmStyle = AlarmStyle(),
-    val eventStyle: AlarmStyle = AlarmStyle(),
+    /** Each alarm's siren and vibration, on top of the shared settings above (ISSUE-DEC23.9-O278); absent: both on. */
+    val alarmStyles: Map<AlertKind, AlarmStyle> = emptyMap(),
     /**
      * ISSUE-NOV25.9-O140: the Sensor always measures, and a switch above off inhibits its alarm (ISSUE-DEC6.1-O205); the microphone
      * is opened only with [useMicrophone] (privacy). [tamperSuspicion] and [tamperSensitivity] are the combined alarm.
@@ -298,6 +316,30 @@ data class AlertSettings(
         revision = sensorRevision,
         trafficPlan = trafficPlan
     )
+
+    /** The [kind]'s switch is on (ISSUE-DEC23.9-O278). */
+    fun isOn(kind: AlertKind): Boolean = when (kind) {
+        AlertKind.LOCAL_INTERNET -> localInternet
+        AlertKind.RELAY_CONNECTION -> relayConnection
+        AlertKind.PEER_CONNECTION -> serverConnection
+        AlertKind.SIGNAL_LOSS -> signalLoss
+        AlertKind.JAMMER -> jammerDetection
+        AlertKind.GEOFENCE -> distance
+        AlertKind.POWER -> power
+        AlertKind.LOW_BATTERY -> lowBattery
+        AlertKind.HIGH_TEMPERATURE -> highTemperature
+        AlertKind.TAMPER_SUSPICION -> tamperSuspicion
+        AlertKind.SIT -> sitAlert
+        AlertKind.VIBRATION -> tamperAlert
+        AlertKind.TILT -> tiltAlert
+        AlertKind.NOISE -> acousticAlert
+        AlertKind.LIGHT -> lightAlert
+        AlertKind.LIFT -> liftAlert
+    }
+
+    fun styleOf(kind: AlertKind): AlarmStyle = alarmStyles[kind] ?: AlarmStyle()
+
+    fun withStyle(kind: AlertKind, style: AlarmStyle): AlertSettings = copy(alarmStyles = alarmStyles + (kind to style))
 
     /** These settings with a new [sensorRevision] when their Sensor part differs from [previous]'s, else with [previous]'s. */
     fun revisedAfter(previous: AlertSettings, nowMs: Long): AlertSettings {

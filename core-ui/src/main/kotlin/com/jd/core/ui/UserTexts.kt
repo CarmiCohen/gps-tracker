@@ -145,10 +145,8 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.SETTING_OVERRIDE_SILENCE -> R.string.text_setting_override_silence
     UserTextKey.SETTING_MAX_VOLUME -> R.string.text_setting_max_volume
     UserTextKey.SETTING_VOLUME -> R.string.text_setting_volume
-    UserTextKey.SETTING_STATE_SOUND -> R.string.text_setting_state_sound
-    UserTextKey.SETTING_STATE_VIBRATION -> R.string.text_setting_state_vibration
-    UserTextKey.SETTING_EVENT_SOUND -> R.string.text_setting_event_sound
-    UserTextKey.SETTING_EVENT_VIBRATION -> R.string.text_setting_event_vibration
+    UserTextKey.SETTING_ALARM_SIREN -> R.string.text_setting_alarm_siren
+    UserTextKey.SETTING_ALARM_VIBRATION -> R.string.text_setting_alarm_vibration
     UserTextKey.TAMPER_EVIDENCE -> R.string.text_tamper_evidence
     UserTextKey.EVIDENCE_SIT -> R.string.text_evidence_sit
     UserTextKey.EVIDENCE_VIBRATION -> R.string.text_evidence_vibration

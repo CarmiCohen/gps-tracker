@@ -202,10 +202,8 @@ enum class UserTextKey(val english: String) {
     SETTING_OVERRIDE_SILENCE("Override Do Not Disturb"),
     SETTING_MAX_VOLUME("Maximum volume"),
     SETTING_VOLUME("Volume"),
-    SETTING_STATE_SOUND("State alarms sound"),
-    SETTING_STATE_VIBRATION("State alarms vibration"),
-    SETTING_EVENT_SOUND("Event alarms sound"),
-    SETTING_EVENT_VIBRATION("Event alarms vibration"),
+    SETTING_ALARM_SIREN("%1\$s siren"),
+    SETTING_ALARM_VIBRATION("%1\$s vibration"),
 
     // The Monitor's tamper evidence line (TamperFinding).
     TAMPER_EVIDENCE("Tamper evidence within %1\$s min: %2\$s"),

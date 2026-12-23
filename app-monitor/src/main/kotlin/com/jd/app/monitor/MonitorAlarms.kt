@@ -1,6 +1,8 @@
 package com.jd.app.monitor
 
 import com.jd.core.network.SensorSilence
+import com.jd.core.shared.AlarmStyle
+import com.jd.core.shared.AlertKind
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.JAMMING_BEFORE_FROM_MS
 import com.jd.core.shared.JammingJudge
@@ -110,36 +112,44 @@ enum class AlarmType(
     val lasts: Boolean get() = !isEvent || this == SIT_ALERT
 }
 
+/** The Alerts & Sensors row whose switch and style the type follows (ISSUE-DEC23.9-O278). */
+val AlarmType.alertKind: AlertKind get() = when (this) {
+    AlarmType.TAMPER_SUSPECTED -> AlertKind.TAMPER_SUSPICION // ISSUE-NOV25.9-O140
+    AlarmType.TRACKER_FORCED_OFFLINE, AlarmType.TRACKER_OFFLINE -> AlertKind.PEER_CONNECTION
+    AlarmType.POWER_DISCONNECTED -> AlertKind.POWER
+    AlarmType.LOW_BATTERY -> AlertKind.LOW_BATTERY
+    AlarmType.HIGH_TEMPERATURE -> AlertKind.HIGH_TEMPERATURE
+    AlarmType.RELAY_DISCONNECTED -> AlertKind.RELAY_CONNECTION
+    AlarmType.LOCAL_INTERNET_OFFLINE -> AlertKind.LOCAL_INTERNET
+    AlarmType.GPS_SIGNAL_LOSS -> AlertKind.SIGNAL_LOSS
+    AlarmType.GPS_JUMP, AlarmType.JAMMING_SUSPECTED -> AlertKind.JAMMER
+    AlarmType.GEOFENCE_BREACH -> AlertKind.GEOFENCE
+    // The Sensor always detects these; a switched-off one is silent, yet tamper evidence (ISSUE-NOV25.9-O140).
+    AlarmType.ACOUSTIC_ALERT -> AlertKind.NOISE
+    AlarmType.LIGHT_ALERT -> AlertKind.LIGHT
+    AlarmType.TILT_ALERT -> AlertKind.TILT
+    AlarmType.LIFT_ALERT -> AlertKind.LIFT
+    AlarmType.SIT_ALERT -> AlertKind.SIT
+    AlarmType.VIBRATION_ALERT -> AlertKind.VIBRATION
+    AlarmType.NOISE_DETECTION_OFF -> AlertKind.NOISE // A noise alarm the Sensor cannot raise (ISSUE-NOV8.103-O60).
+}
+
 /**
- * The siren sounds for [type]: the Siren box is checked ([AlertSettings.globalMute] off, ISSUE-DEC4.0-O200) and the
- * type is not inhibited ([allows]).
+ * The siren sounds for [type]: the Siren box is checked ([AlertSettings.globalMute] off, ISSUE-DEC4.0-O200), the type
+ * is not inhibited ([allows]), and its own style sounds or vibrates (ISSUE-DEC23.9-O278); else the alarm is silent.
  */
-fun AlertSettings.sounds(type: AlarmType): Boolean = !globalMute && allows(type)
+fun AlertSettings.sounds(type: AlarmType): Boolean {
+    val style = styleOf(type)
+    return !globalMute && allows(type) && (style.sound || style.vibrate && vibrationEnabled)
+}
 
 /**
  * The type's switch is on. A switched-off type is inhibited (ISSUE-DEC6.1-O205): its alarm is recorded in Events,
  * but never pending, so it shows no red alert and sounds no siren.
  */
-fun AlertSettings.allows(type: AlarmType): Boolean = when (type) {
-    AlarmType.TAMPER_SUSPECTED -> tamperSuspicion // ISSUE-NOV25.9-O140
-    AlarmType.TRACKER_FORCED_OFFLINE, AlarmType.TRACKER_OFFLINE -> serverConnection // "Peer Connection Offline"
-    AlarmType.POWER_DISCONNECTED -> power
-    AlarmType.LOW_BATTERY -> lowBattery
-    AlarmType.HIGH_TEMPERATURE -> highTemperature
-    AlarmType.RELAY_DISCONNECTED -> relayConnection
-    AlarmType.LOCAL_INTERNET_OFFLINE -> localInternet
-    AlarmType.GPS_SIGNAL_LOSS -> signalLoss
-    AlarmType.GPS_JUMP, AlarmType.JAMMING_SUSPECTED -> jammerDetection // "Jammer / GPS Jump Detection"
-    AlarmType.GEOFENCE_BREACH -> distance
-    // The Sensor always detects these; a switched-off one is silent, yet tamper evidence (ISSUE-NOV25.9-O140).
-    AlarmType.ACOUSTIC_ALERT -> acousticAlert // "Noise Alert"
-    AlarmType.LIGHT_ALERT -> lightAlert // "Ambient Light Sensor" (ISSUE-NOV22.4-O130)
-    AlarmType.TILT_ALERT -> tiltAlert // "Tilt Angle Detection Sensor"
-    AlarmType.LIFT_ALERT -> liftAlert // "Lift / Height Change Sensor"
-    AlarmType.SIT_ALERT -> sitAlert // "Sit / Seat Occupied Sensor" (ISSUE-NOV25.22-O150)
-    AlarmType.VIBRATION_ALERT -> tamperAlert // "Tamper / Vibration Sensor"
-    AlarmType.NOISE_DETECTION_OFF -> acousticAlert // A noise alarm the Sensor cannot raise (ISSUE-NOV8.103-O60).
-}
+fun AlertSettings.allows(type: AlarmType): Boolean = isOn(type.alertKind)
+
+fun AlertSettings.styleOf(type: AlarmType): AlarmStyle = styleOf(type.alertKind)
 
 /** The newest telemetry from the paired tracker. [receivedAtMs] is Monitor time, so the clocks of the two phones never meet. */
 data class TrackerReading(

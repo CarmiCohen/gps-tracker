@@ -47,24 +47,16 @@ fun AlertSettings.sirenSound() = SirenSound(
     vibrate = vibrationEnabled
 )
 
-fun AlertSettings.styleOf(type: AlarmType): AlarmStyle = if (type.isEvent) eventStyle else stateStyle
-
 /**
- * The siren for the [pending] alarms (ISSUE-NOV22.10-O138): the strongest of their groups' styles over the shared
- * settings, so a quieter group never mutes a louder one pending with it; null when it neither sounds nor vibrates.
- * A style's volume scales the shared gain; with "Force Maximum" the stream is at maximum and the style still scales it.
+ * The siren for the [pending] alarms: the strongest of their own styles over the shared settings (ISSUE-DEC23.9-O278),
+ * so a vibrate-only alarm never mutes one with a siren pending with it; null when it neither sounds nor vibrates.
  */
 fun AlertSettings.sirenSoundFor(pending: Collection<AlarmType>): SirenSound? {
-    val style = pending.map(::styleOf).reduceOrNull(AlarmStyle::strongest) ?: return null
+    val style = pending.map { styleOf(it) }.reduceOrNull(AlarmStyle::strongest) ?: return null
     val base = sirenSound()
     val vibrate = base.vibrate && style.vibrate
     if (!style.sound && !vibrate) return null
-    return base.copy(
-        gain = base.gain * style.volume.coerceIn(0f, 1f),
-        forceMaxVolume = base.forceMaxVolume && style.sound,
-        vibrate = vibrate,
-        audible = style.sound
-    )
+    return base.copy(forceMaxVolume = base.forceMaxVolume && style.sound, vibrate = vibrate, audible = style.sound)
 }
 
 private const val SAMPLE_RATE = 22_050

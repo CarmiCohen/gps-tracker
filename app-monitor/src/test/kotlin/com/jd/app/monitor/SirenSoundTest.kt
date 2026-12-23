@@ -1,6 +1,7 @@
 package com.jd.app.monitor
 
 import com.jd.core.shared.AlarmStyle
+import com.jd.core.shared.AlertKind
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.SettingsFileJson
 import org.junit.Assert.assertEquals
@@ -56,7 +57,7 @@ class SirenSoundTest {
         assertTrue(pulse.take(pulse.size / 2).any { it > 20_000 })
     }
 
-    // ISSUE-NOV22.10-O138: one style per alarm group.
+    // ISSUE-DEC23.9-O278: each alarm its own siren and vibration.
     @Test
     fun defaultStylesSoundAsTheSharedSettings() {
         val settings = AlertSettings()
@@ -66,51 +67,56 @@ class SirenSoundTest {
     }
 
     @Test
-    fun eachGroupTakesItsOwnStyle() {
-        val settings = AlertSettings(
-            useMaxVolume = false,
-            stateStyle = AlarmStyle(volume = 0.5f),
-            eventStyle = AlarmStyle(sound = false, vibrate = true)
-        )
-        val state = settings.sirenSoundFor(setOf(AlarmType.POWER_DISCONNECTED))!!
-        assertTrue(state.audible)
-        assertEquals(0.5f, state.gain, 0.0001f)
-
-        val event = settings.sirenSoundFor(setOf(AlarmType.TILT_ALERT))!!
-        assertFalse("the event group only vibrates", event.audible)
-        assertTrue(event.vibrate)
+    fun eachAlarmTakesItsOwnStyle() {
+        val settings = AlertSettings(useMaxVolume = false).withStyle(AlertKind.TILT, AlarmStyle(sound = false, vibrate = true))
+        val tilt = settings.sirenSoundFor(setOf(AlarmType.TILT_ALERT))!!
+        assertFalse("the tilt alarm only vibrates", tilt.audible)
+        assertTrue(tilt.vibrate)
         assertFalse("a silent siren never forces the volume", settings.copy(useMaxVolume = true).sirenSoundFor(setOf(AlarmType.TILT_ALERT))!!.forceMaxVolume)
+
+        val lift = settings.sirenSoundFor(setOf(AlarmType.LIFT_ALERT))!!
+        assertTrue("another event alarm keeps its own style", lift.audible && lift.vibrate)
+        assertEquals("no style scales the volume", settings.sirenSound().gain, lift.gain, 0f)
     }
 
     @Test
-    fun aQuietGroupNeverMutesALouderOnePendingWithIt() {
-        val settings = AlertSettings(
-            useMaxVolume = false,
-            stateStyle = AlarmStyle(vibrate = false, volume = 0.4f),
-            eventStyle = AlarmStyle(sound = false, vibrate = true)
-        )
+    fun theTypesOfOneRowShareItsStyle() {
+        val settings = AlertSettings().withStyle(AlertKind.JAMMER, AlarmStyle(sound = false, vibrate = false))
+        assertNull(settings.sirenSoundFor(setOf(AlarmType.GPS_JUMP)))
+        assertNull(settings.sirenSoundFor(setOf(AlarmType.JAMMING_SUSPECTED)))
+        val peer = AlertSettings().withStyle(AlertKind.PEER_CONNECTION, AlarmStyle(sound = false))
+        assertFalse(peer.sirenSoundFor(setOf(AlarmType.TRACKER_OFFLINE))!!.audible)
+        assertFalse(peer.sirenSoundFor(setOf(AlarmType.TRACKER_FORCED_OFFLINE))!!.audible)
+        assertEquals(AlarmStyle(sound = false), peer.styleOf(AlarmType.TRACKER_FORCED_OFFLINE))
+    }
+
+    @Test
+    fun aVibrateOnlyAlarmNeverMutesASirenPendingWithIt() {
+        val settings = AlertSettings()
+            .withStyle(AlertKind.SIGNAL_LOSS, AlarmStyle(sound = true, vibrate = false))
+            .withStyle(AlertKind.LIFT, AlarmStyle(sound = false, vibrate = true))
         val both = settings.sirenSoundFor(setOf(AlarmType.LIFT_ALERT, AlarmType.GPS_SIGNAL_LOSS))!!
         assertTrue(both.audible)
         assertTrue(both.vibrate)
-        assertEquals(0.4f, both.gain, 0.0001f)
     }
 
     @Test
-    fun aGroupWithoutSoundOrVibrationRaisesNoSiren() {
-        val settings = AlertSettings(eventStyle = AlarmStyle(sound = false, vibrate = false))
+    fun anAlarmWithoutSoundOrVibrationRaisesNoSiren() {
+        val settings = AlertSettings().withStyle(AlertKind.NOISE, AlarmStyle(sound = false, vibrate = false))
         assertNull(settings.sirenSoundFor(setOf(AlarmType.ACOUSTIC_ALERT)))
-        assertNull("the shared vibration switch also counts", AlertSettings(vibrationEnabled = false, eventStyle = AlarmStyle(sound = false)).sirenSoundFor(setOf(AlarmType.ACOUSTIC_ALERT)))
+        assertNull("the noise warning follows the noise row", settings.sirenSoundFor(setOf(AlarmType.NOISE_DETECTION_OFF)))
+        val vibrateOnly = AlertSettings(vibrationEnabled = false).withStyle(AlertKind.NOISE, AlarmStyle(sound = false))
+        assertNull("the shared vibration switch also counts", vibrateOnly.sirenSoundFor(setOf(AlarmType.ACOUSTIC_ALERT)))
         assertTrue(settings.sirenSoundFor(setOf(AlarmType.ACOUSTIC_ALERT, AlarmType.LOW_BATTERY))!!.audible)
     }
 
     @Test
     fun stylesSurviveTheSettingsFileAndOlderFilesGetTheDefaults() {
-        val settings = AlertSettings(eventStyle = AlarmStyle(sound = false, vibrate = true, volume = 0.3f))
+        val settings = AlertSettings().withStyle(AlertKind.SIT, AlarmStyle(sound = false, vibrate = true))
         val json = SettingsFileJson.encodeToString(AlertSettings.serializer(), settings)
         assertEquals(settings, SettingsFileJson.decodeFromString(AlertSettings.serializer(), json))
         val older = SettingsFileJson.decodeFromString(AlertSettings.serializer(), """{"tiltAlert":false}""")
-        assertEquals(AlarmStyle(), older.stateStyle)
-        assertEquals(AlarmStyle(), older.eventStyle)
+        AlertKind.entries.forEach { assertEquals(AlarmStyle(), older.styleOf(it)) }
     }
 
     @Test

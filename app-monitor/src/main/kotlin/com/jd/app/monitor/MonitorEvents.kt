@@ -1,5 +1,6 @@
 package com.jd.app.monitor
 
+import com.jd.core.shared.AlertKind
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
@@ -252,8 +253,20 @@ private fun sirenWaveArg(type: String): UserTextArg = when (type) {
     else -> asIs(type)
 }
 
-/** Each listed setting as the Events name it, and its value; the labels follow the settings screens. */
-private val SETTING_TEXTS: List<Pair<UserTextKey, (AlertSettings) -> UserTextArg>> = listOf(
+/**
+ * Each listed setting as the Events name it, and its value; the labels follow the settings screens. Each alarm's own
+ * siren and vibration read `Tilt Angle Detection Sensor siren off` (ISSUE-DEC23.9-O278).
+ */
+private val SETTING_TEXTS: List<Pair<UserTextArg, (AlertSettings) -> UserTextArg>> by lazy {
+    SETTING_KEYS.map { (key, value) -> UserTextArg.of(key) to value } + AlertKind.entries.flatMap { kind ->
+        listOf<Pair<UserTextArg, (AlertSettings) -> UserTextArg>>(
+            UserTextArg.of(userText(UserTextKey.SETTING_ALARM_SIREN, kind.settingKey)) to { onOff(it.styleOf(kind).sound) },
+            UserTextArg.of(userText(UserTextKey.SETTING_ALARM_VIBRATION, kind.settingKey)) to { onOff(it.styleOf(kind).vibrate) }
+        )
+    }
+}
+
+private val SETTING_KEYS: List<Pair<UserTextKey, (AlertSettings) -> UserTextArg>> = listOf(
     UserTextKey.SETTING_SIREN to { onOff(!it.globalMute) },
     UserTextKey.SETTING_ALERT_SCREEN to { onOff(it.alertScreen) },
     UserTextKey.SETTING_LOCAL_INTERNET to { onOff(it.localInternet) },
@@ -287,11 +300,7 @@ private val SETTING_TEXTS: List<Pair<UserTextKey, (AlertSettings) -> UserTextArg
     UserTextKey.SETTING_HAPTIC_VIBRATION to { onOff(it.vibrationEnabled) },
     UserTextKey.SETTING_OVERRIDE_SILENCE to { onOff(it.overrideSilence) },
     UserTextKey.SETTING_MAX_VOLUME to { onOff(it.useMaxVolume) },
-    UserTextKey.SETTING_VOLUME to { UserTextArg.of(if (it.useCustomVolume) UserTextKey.VOLUME_CUSTOM else UserTextKey.VOLUME_SYSTEM) },
-    UserTextKey.SETTING_STATE_SOUND to { onOff(it.stateStyle.sound) },
-    UserTextKey.SETTING_STATE_VIBRATION to { onOff(it.stateStyle.vibrate) },
-    UserTextKey.SETTING_EVENT_SOUND to { onOff(it.eventStyle.sound) },
-    UserTextKey.SETTING_EVENT_VIBRATION to { onOff(it.eventStyle.vibrate) }
+    UserTextKey.SETTING_VOLUME to { UserTextArg.of(if (it.useCustomVolume) UserTextKey.VOLUME_CUSTOM else UserTextKey.VOLUME_SYSTEM) }
 )
 
 /** This Monitor took a newer shared set of Home Points from the Sensor or another Monitor (ISSUE-NOV22.7-O134). */

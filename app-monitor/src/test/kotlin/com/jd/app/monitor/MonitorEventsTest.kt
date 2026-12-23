@@ -79,6 +79,13 @@ class MonitorEventsTest {
         // ISSUE-DEC6.1-O204.
         assertEquals("Settings: Red alert screen off", settingsChangeEvent(settings, settings.copy(alertScreen = false))!!.message)
         assertNull("Nothing listed changed", settingsChangeEvent(settings, settings.copy(alarmVolume = 0.3f, sensorRevision = 9L)))
+        // ISSUE-DEC23.9-O278: each alarm's own siren and vibration.
+        val quietTilt = settings.withStyle(com.jd.core.shared.AlertKind.TILT, com.jd.core.shared.AlarmStyle(sound = false, vibrate = false))
+        assertEquals(
+            "Settings: Tilt Angle Detection Sensor siren off, Tilt Angle Detection Sensor vibration off",
+            settingsChangeEvent(settings, quietTilt)!!.message
+        )
+        assertNull("A stored default is no change", settingsChangeEvent(settings, settings.withStyle(com.jd.core.shared.AlertKind.TILT, com.jd.core.shared.AlarmStyle())))
     }
 
     /** ISSUE-DEC4.0-O201: a new home radius is recorded; the same one is not. */

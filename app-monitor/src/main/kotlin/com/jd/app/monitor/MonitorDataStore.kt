@@ -26,8 +26,11 @@ internal val ALERT_SETTINGS_KEY = stringPreferencesKey("alert_settings_json")
 /** The siren type's own key before SIMP-NOV7.3-S1; now [AlertSettings.sirenType] is the only copy. */
 internal val LEGACY_SIREN_TYPE_KEY = stringPreferencesKey("siren_type")
 
+/** A field a later version removed is skipped, so it never resets every alarm setting to the defaults (ISSUE-DEC23.9-O278). */
+private val alertSettingsJson = Json { ignoreUnknownKeys = true }
+
 internal fun decodeAlertSettings(json: String?): AlertSettings =
-    json?.takeIf { it.isNotBlank() }?.let { runCatching { Json.decodeFromString<AlertSettings>(it) }.getOrNull() } ?: AlertSettings()
+    json?.takeIf { it.isNotBlank() }?.let { runCatching { alertSettingsJson.decodeFromString<AlertSettings>(it) }.getOrNull() } ?: AlertSettings()
 
 /**
  * Moves an installed Monitor's [LEGACY_SIREN_TYPE_KEY] into its stored [AlertSettings] once, on the first read

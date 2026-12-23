@@ -224,6 +224,22 @@ class MonitorAlarmsTest {
         AlarmType.entries.forEach { assertFalse(silent.sounds(it)) }
     }
 
+    /** ISSUE-DEC23.9-O278: an alarm with neither siren nor vibration is silent, still pending; the others sound. */
+    @Test
+    fun anAlarmWithNeitherSirenNorVibrationIsSilent() {
+        val quietTilt = settings.withStyle(com.jd.core.shared.AlertKind.TILT, com.jd.core.shared.AlarmStyle(sound = false, vibrate = false))
+        val book = AlarmBook().update(setOf(AlarmType.TILT_ALERT, AlarmType.LIFT_ALERT), quietTilt, start)
+
+        assertEquals(setOf(AlarmType.TILT_ALERT, AlarmType.LIFT_ALERT), book.pending.mapTo(mutableSetOf()) { it.type })
+        assertTrue(book.alarms.single { it.type == AlarmType.TILT_ALERT }.isSilent)
+        assertEquals(listOf(AlarmType.LIFT_ALERT), book.sounding.map { it.type })
+        assertEquals(setOf(AlarmType.LIFT_ALERT), book.newlySoundingTypes(AlarmBook()))
+
+        val vibrateOnly = settings.withStyle(com.jd.core.shared.AlertKind.TILT, com.jd.core.shared.AlarmStyle(sound = false))
+        assertTrue("vibration alone sounds", vibrateOnly.sounds(AlarmType.TILT_ALERT))
+        assertFalse("unless the phone may not vibrate", vibrateOnly.copy(vibrationEnabled = false).sounds(AlarmType.TILT_ALERT))
+    }
+
     /** ISSUE-DEC4.0-O200: only a newly pending alarm that sounds starts a siren; Silent turned off starts none. */
     @Test
     fun onlyANewSoundingAlarmIsNewlySounding() {

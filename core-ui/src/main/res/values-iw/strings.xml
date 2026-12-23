@@ -9,7 +9,9 @@
     <string name="alerts_master_controls">בקרות ראשיות</string>
     <string name="alerts_siren">סירנה</string>
     <string name="alerts_red_alert_screen">מסך התראה אדום</string>
-    <string name="alerts_master_note">סירנה: הסירנה נשמעת באזעקות. מסך התראה אדום: אזעקות קופצות על כל המסך; אחרת רק ההתראה מציגה אותן. מתג למטה שכבוי משבית את האזעקה שלו: בלי סירנה, בלי התראה אדומה, רק שורה באירועים.</string>
+    <string name="alerts_master_note">סירנה: הסירנה נשמעת באזעקות. מסך התראה אדום: אזעקות קופצות על כל המסך; אחרת רק ההתראה מציגה אותן. תיבה של אזעקה למטה שאינה מסומנת משביתה אותה: בלי סירנה, בלי התראה אדומה, רק שורה באירועים. תיבות הסירנה והרטט שלה קובעות איך היא נשמעת; שתיהן לא מסומנות: אזעקה שקטה, שעדיין מוצגת ונרשמת.</string>
+    <string name="alerts_column_siren">סירנה</string>
+    <string name="alerts_column_vibrate">רטט</string>
     <string name="alerts_heading_link">אזעקות תקשורת וקישור</string>
     <string name="alerts_local_internet">אין אינטרנט מקומי</string>
     <string name="alerts_relay_connection">שרת הממסר מנותק</string>
@@ -74,13 +76,6 @@
     <string name="sound_volume_value">עוצמה: %1$d%% %2$s</string>
     <string name="sound_max_overridden">(נעקף בעוצמה המרבית)</string>
     <string name="sound_system_volume_note">בשימוש עוצמת ערוץ השעון המעורר של המערכת.</string>
-    <string name="sound_state_alarms">אזעקות מצב</string>
-    <string name="sound_state_alarms_members">חיבור, חשמל, סוללה, טמפרטורה, GPS</string>
-    <string name="sound_event_alarms">אזעקות אירוע</string>
-    <string name="sound_event_alarms_members">ישיבה, תנועה, רעש, אור, קפיצת GPS, גדר</string>
-    <string name="sound_style_sound">צליל</string>
-    <string name="sound_style_vibration">רטט</string>
-    <string name="sound_style_share">חלק מעוצמת הסירנה: %1$d%%</string>
 
     <!-- Menu bar and the pages' header icons -->
     <string name="menu_map">מפה</string>
@@ -233,10 +228,8 @@
     <string name="text_setting_override_silence">עקיפת נא לא להפריע</string>
     <string name="text_setting_max_volume">עוצמה מרבית</string>
     <string name="text_setting_volume">עוצמה</string>
-    <string name="text_setting_state_sound">צליל אזעקות מצב</string>
-    <string name="text_setting_state_vibration">רטט אזעקות מצב</string>
-    <string name="text_setting_event_sound">צליל אזעקות אירוע</string>
-    <string name="text_setting_event_vibration">רטט אזעקות אירוע</string>
+    <string name="text_setting_alarm_siren">%1$s, סירנה</string>
+    <string name="text_setting_alarm_vibration">%1$s, רטט</string>
     <string name="text_tamper_evidence">ראיות לנגיעה בתוך %1$s דק׳: %2$s</string>
     <string name="text_evidence_sit">ישיבה</string>
     <string name="text_evidence_vibration">רטט</string>

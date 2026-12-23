@@ -3,6 +3,7 @@ package com.jd.core.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -10,11 +11,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jd.core.shared.AlarmStyle
+import com.jd.core.shared.AlertKind
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.TrafficPlan
 import com.jd.core.shared.activePlacement
@@ -114,37 +118,38 @@ fun AlertManagementOverlay(
             }
             // Siren and pop-up apart: either may be off while every alarm is still raised (ISSUE-DEC6.1-O204).
             Text(stringResource(R.string.alerts_master_controls), color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmCheckbox(stringResource(R.string.alerts_siren), !draftAlertSettings.globalMute) {
+            AlarmToggle(stringResource(R.string.alerts_siren), !draftAlertSettings.globalMute) {
                 onUpdateAlertSettings(draftAlertSettings.copy(globalMute = !it))
             }
-            AlarmCheckbox(stringResource(R.string.alerts_red_alert_screen), draftAlertSettings.alertScreen) {
+            AlarmToggle(stringResource(R.string.alerts_red_alert_screen), draftAlertSettings.alertScreen) {
                 onUpdateAlertSettings(draftAlertSettings.copy(alertScreen = it))
             }
             Text(
                 stringResource(R.string.alerts_master_note),
                 color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp)
             )
+            val settings = draftAlertSettings
             // Section 1: Communication & Link
-            Text(stringResource(R.string.alerts_heading_link), color = StatusRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmToggle(stringResource(R.string.alerts_local_internet), draftAlertSettings.localInternet) {
-                onUpdateAlertSettings(draftAlertSettings.copy(localInternet = it))
+            AlarmSectionHeading(stringResource(R.string.alerts_heading_link), StatusRed)
+            AlarmRow(stringResource(R.string.alerts_local_internet), AlertKind.LOCAL_INTERNET, settings, onUpdateAlertSettings) {
+                settings.copy(localInternet = it)
             }
-            AlarmToggle(stringResource(R.string.alerts_relay_connection), draftAlertSettings.relayConnection) {
-                onUpdateAlertSettings(draftAlertSettings.copy(relayConnection = it))
+            AlarmRow(stringResource(R.string.alerts_relay_connection), AlertKind.RELAY_CONNECTION, settings, onUpdateAlertSettings) {
+                settings.copy(relayConnection = it)
             }
-            AlarmToggle(stringResource(R.string.alerts_peer_connection), draftAlertSettings.serverConnection) {
-                onUpdateAlertSettings(draftAlertSettings.copy(serverConnection = it))
+            AlarmRow(stringResource(R.string.alerts_peer_connection), AlertKind.PEER_CONNECTION, settings, onUpdateAlertSettings) {
+                settings.copy(serverConnection = it)
             }
-            AlarmToggle(stringResource(R.string.alerts_signal_loss), draftAlertSettings.signalLoss) {
-                onUpdateAlertSettings(draftAlertSettings.copy(signalLoss = it))
+            AlarmRow(stringResource(R.string.alerts_signal_loss), AlertKind.SIGNAL_LOSS, settings, onUpdateAlertSettings) {
+                settings.copy(signalLoss = it)
             }
-            AlarmToggle(stringResource(R.string.alerts_jammer), draftAlertSettings.jammerDetection) {
-                onUpdateAlertSettings(draftAlertSettings.copy(jammerDetection = it))
+            AlarmRow(stringResource(R.string.alerts_jammer), AlertKind.JAMMER, settings, onUpdateAlertSettings) {
+                settings.copy(jammerDetection = it)
             }
             // Section 2: Location & Geofence
-            Text(stringResource(R.string.alerts_heading_location), color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmToggle(stringResource(R.string.alerts_geofence), draftAlertSettings.distance) {
-                onUpdateAlertSettings(draftAlertSettings.copy(distance = it))
+            AlarmSectionHeading(stringResource(R.string.alerts_heading_location), MonitorPurple)
+            AlarmRow(stringResource(R.string.alerts_geofence), AlertKind.GEOFENCE, settings, onUpdateAlertSettings) {
+                settings.copy(distance = it)
             }
             AlarmToggle(stringResource(R.string.alerts_gps_stall), draftAlertSettings.gpsStalling) {
                 onUpdateAlertSettings(draftAlertSettings.copy(gpsStalling = it))
@@ -153,18 +158,18 @@ fun AlertManagementOverlay(
                 onUpdateAlertSettings(draftAlertSettings.copy(longTimeGap = it))
             }
             // Section 3: Power & Device Health
-            Text(stringResource(R.string.alerts_heading_power), color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmToggle(stringResource(R.string.alerts_power), draftAlertSettings.power) {
-                onUpdateAlertSettings(draftAlertSettings.copy(power = it))
+            AlarmSectionHeading(stringResource(R.string.alerts_heading_power), BrandGold)
+            AlarmRow(stringResource(R.string.alerts_power), AlertKind.POWER, settings, onUpdateAlertSettings) {
+                settings.copy(power = it)
             }
-            AlarmToggle(stringResource(R.string.alerts_low_battery), draftAlertSettings.lowBattery) {
-                onUpdateAlertSettings(draftAlertSettings.copy(lowBattery = it))
+            AlarmRow(stringResource(R.string.alerts_low_battery), AlertKind.LOW_BATTERY, settings, onUpdateAlertSettings) {
+                settings.copy(lowBattery = it)
             }
             AlarmToggle(stringResource(R.string.alerts_battery_health), draftAlertSettings.batteryHealth) {
                 onUpdateAlertSettings(draftAlertSettings.copy(batteryHealth = it))
             }
-            AlarmToggle(stringResource(R.string.alerts_high_temperature), draftAlertSettings.highTemperature) {
-                onUpdateAlertSettings(draftAlertSettings.copy(highTemperature = it))
+            AlarmRow(stringResource(R.string.alerts_high_temperature), AlertKind.HIGH_TEMPERATURE, settings, onUpdateAlertSettings) {
+                settings.copy(highTemperature = it)
             }
             // Section 4: System Storage & Integrity
             Text(stringResource(R.string.alerts_heading_integrity), color = StatusOrange, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -181,9 +186,9 @@ fun AlertManagementOverlay(
             PlanNumberField(stringResource(R.string.alerts_traffic_warning), plan.warnPercent) { commit(plan.copy(warnPercent = it)) }
             PlanNumberField(stringResource(R.string.alerts_traffic_alarm), plan.alarmPercent) { commit(plan.copy(alarmPercent = it)) }
             // Section 5: the combined evidence of the Sensor's detections (ISSUE-NOV25.9-O140)
-            Text(stringResource(R.string.alerts_heading_tamper_suspicion), color = StatusRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmToggle(stringResource(R.string.alerts_tamper_suspected), draftAlertSettings.tamperSuspicion) {
-                onUpdateAlertSettings(draftAlertSettings.copy(tamperSuspicion = it))
+            AlarmSectionHeading(stringResource(R.string.alerts_heading_tamper_suspicion), StatusRed)
+            AlarmRow(stringResource(R.string.alerts_tamper_suspected), AlertKind.TAMPER_SUSPICION, settings, onUpdateAlertSettings) {
+                settings.copy(tamperSuspicion = it)
             }
             if (draftAlertSettings.tamperSuspicion) {
                 SensitivitySlider(
@@ -195,22 +200,22 @@ fun AlertManagementOverlay(
             }
             Text(stringResource(R.string.alerts_tamper_note), color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp))
             // Section 6: Sentinel Hardware Sensors; the limits apply also to a silent sensor (ISSUE-NOV25.9-O140).
-            Text(stringResource(R.string.alerts_heading_sensors), color = StatusGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            AlarmSectionHeading(stringResource(R.string.alerts_heading_sensors), StatusGreen)
             Text(
                 stringResource(R.string.alerts_sensors_note),
                 color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp)
             )
             // First: the most important Sensor alarm (ISSUE-NOV25.22-O150).
-            AlarmToggle(stringResource(R.string.alerts_sit), draftAlertSettings.sitAlert) {
-                onUpdateAlertSettings(draftAlertSettings.copy(sitAlert = it))
+            AlarmRow(stringResource(R.string.alerts_sit), AlertKind.SIT, settings, onUpdateAlertSettings) {
+                settings.copy(sitAlert = it)
             }
             Text(
                 textResource(R.string.placement_link, draftAlertSettings.activePlacement().label),
                 color = BrandGold, fontSize = 13.sp,
                 modifier = Modifier.fillMaxWidth().clickable { showPlacements = true }.padding(start = 12.dp, top = 4.dp, bottom = 10.dp)
             )
-            AlarmToggle(stringResource(R.string.alerts_vibration), draftAlertSettings.tamperAlert) {
-                onUpdateAlertSettings(draftAlertSettings.copy(tamperAlert = it))
+            AlarmRow(stringResource(R.string.alerts_vibration), AlertKind.VIBRATION, settings, onUpdateAlertSettings) {
+                settings.copy(tamperAlert = it)
             }
             SensitivitySlider(
                 label = stringResource(R.string.alerts_vibration_threshold),
@@ -218,8 +223,8 @@ fun AlertManagementOverlay(
                 limitLabel = ::vibrationLimitLabel,
                 onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(vibrationSensitivity = it)) }
             )
-            AlarmToggle(stringResource(R.string.alerts_tilt), draftAlertSettings.tiltAlert) {
-                onUpdateAlertSettings(draftAlertSettings.copy(tiltAlert = it))
+            AlarmRow(stringResource(R.string.alerts_tilt), AlertKind.TILT, settings, onUpdateAlertSettings) {
+                settings.copy(tiltAlert = it)
             }
             SensitivitySlider(
                 label = stringResource(R.string.alerts_tilt_threshold),
@@ -229,8 +234,8 @@ fun AlertManagementOverlay(
             )
 
             MicrophoneSettings(draftAlertSettings, onUpdateAlertSettings)
-            AlarmToggle(stringResource(R.string.alerts_light), draftAlertSettings.lightAlert) {
-                onUpdateAlertSettings(draftAlertSettings.copy(lightAlert = it))
+            AlarmRow(stringResource(R.string.alerts_light), AlertKind.LIGHT, settings, onUpdateAlertSettings) {
+                settings.copy(lightAlert = it)
             }
             SensitivitySlider(
                 label = stringResource(R.string.alerts_light_threshold),
@@ -238,8 +243,8 @@ fun AlertManagementOverlay(
                 limitLabel = ::lightLimitLabel,
                 onValueCommitted = { onUpdateAlertSettings(draftAlertSettings.copy(lightSensitivity = it)) }
             )
-            AlarmToggle(stringResource(R.string.alerts_lift), draftAlertSettings.liftAlert) {
-                onUpdateAlertSettings(draftAlertSettings.copy(liftAlert = it))
+            AlarmRow(stringResource(R.string.alerts_lift), AlertKind.LIFT, settings, onUpdateAlertSettings) {
+                settings.copy(liftAlert = it)
             }
 
             Spacer(Modifier.height(32.dp))
@@ -342,37 +347,75 @@ fun AlarmSoundOverlay(
                 Text(stringResource(R.string.sound_system_volume_note), color = Slate500, fontSize = 11.sp)
             }
 
-            // One style per alarm group (ISSUE-NOV22.10-O138)
-            AlarmStyleSection(stringResource(R.string.sound_state_alarms), stringResource(R.string.sound_state_alarms_members), draftAlertSettings.stateStyle) {
-                onUpdateAlertSettings(draftAlertSettings.copy(stateStyle = it))
-            }
-            AlarmStyleSection(stringResource(R.string.sound_event_alarms), stringResource(R.string.sound_event_alarms_members), draftAlertSettings.eventStyle) {
-                onUpdateAlertSettings(draftAlertSettings.copy(eventStyle = it))
-            }
 
             Spacer(Modifier.height(32.dp))
         }
     }
 }
 
-/** One alarm group's style: sound, vibration and its share of the siren volume (ISSUE-NOV22.10-O138). */
+/** A section's title with the Siren and Vibrate columns of its [AlarmRow]s (ISSUE-DEC23.9-O278). */
 @Composable
-private fun AlarmStyleSection(title: String, members: String, style: AlarmStyle, onChange: (AlarmStyle) -> Unit) {
-    Text(title, color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-    Text(members, color = Slate500, fontSize = 11.sp)
-    AlarmToggle(stringResource(R.string.sound_style_sound), style.sound) { onChange(style.copy(sound = it)) }
-    AlarmToggle(stringResource(R.string.sound_style_vibration), style.vibrate) { onChange(style.copy(vibrate = it)) }
-    if (style.sound) {
-        Slider(
-            value = style.volume,
-            onValueChange = { onChange(style.copy(volume = it)) },
-            valueRange = 0.1f..1f,
-            modifier = Modifier.padding(horizontal = 8.dp),
-            colors = SliderDefaults.colors(thumbColor = StatusOrange, activeTrackColor = StatusOrange)
-        )
-        Text(textResource(R.string.sound_style_share, (style.volume * 100).toInt()), color = Slate500, fontSize = 11.sp)
+private fun AlarmSectionHeading(title: String, color: Color) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        Text(title, color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        AlarmColumnTitle(stringResource(R.string.alerts_column_siren))
+        AlarmColumnTitle(stringResource(R.string.alerts_column_vibrate))
     }
 }
+
+@Composable
+private fun AlarmColumnTitle(text: String) {
+    Text(
+        text, color = Slate500, fontSize = 10.sp, maxLines = 1, softWrap = false,
+        textAlign = TextAlign.Center, modifier = Modifier.width(ALARM_COLUMN_WIDTH)
+    )
+}
+
+private val ALARM_COLUMN_WIDTH = 48.dp
+
+/**
+ * One alarm: its switch as a checkbox, and its own Siren and Vibrate boxes (ISSUE-DEC23.9-O278); those are greyed while
+ * the alarm cannot sound: its box cleared, the master Siren off, or [enabled] false; Vibrate also without haptic vibration.
+ */
+@Composable
+internal fun AlarmRow(
+    label: String,
+    kind: AlertKind,
+    settings: AlertSettings,
+    onUpdateAlertSettings: (AlertSettings) -> Unit,
+    enabled: Boolean = true,
+    switched: (Boolean) -> AlertSettings
+) {
+    val style = settings.styleOf(kind)
+    val canSound = enabled && settings.isOn(kind) && !settings.globalMute
+    AlarmToggle(label, settings.isOn(kind), enabled = enabled, onCheckedChange = { onUpdateAlertSettings(switched(it)) }, trailing = {
+        AlarmColumnBox(
+            checked = style.sound, enabled = canSound, tag = "alarm_siren_${kind.name}",
+            onCheckedChange = { onUpdateAlertSettings(settings.withStyle(kind, style.copy(sound = it))) }
+        )
+        AlarmColumnBox(
+            checked = style.vibrate, enabled = canSound && settings.vibrationEnabled, tag = "alarm_vibrate_${kind.name}",
+            onCheckedChange = { onUpdateAlertSettings(settings.withStyle(kind, style.copy(vibrate = it))) }
+        )
+    })
+}
+
+@Composable
+private fun AlarmColumnBox(checked: Boolean, enabled: Boolean, tag: String, onCheckedChange: (Boolean) -> Unit) {
+    Box(modifier = Modifier.width(ALARM_COLUMN_WIDTH), contentAlignment = Alignment.Center) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            modifier = Modifier.testTag(tag),
+            colors = alarmCheckboxColors()
+        )
+    }
+}
+
+@Composable
+private fun alarmCheckboxColors() =
+    CheckboxDefaults.colors(checkedColor = StatusGreen, checkmarkColor = Color.Black, uncheckedColor = Slate500)
 
 /** A whole-number setting; [onCommit] gets each number typed, and saves only a valid plan. */
 @Composable
@@ -391,29 +434,6 @@ private fun PlanNumberField(label: String, value: Int, onCommit: (Int) -> Unit) 
     )
 }
 
-/** A master control as a checkbox, set apart from the per-alarm switches (ISSUE-DEC6.1-O204). */
-@Composable
-fun AlarmCheckbox(
-    label: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = CheckboxDefaults.colors(checkedColor = StatusGreen, checkmarkColor = Color.Black, uncheckedColor = Slate500)
-        )
-        Text(text = label, color = Color.White, fontSize = 13.sp)
-    }
-}
-
 /**
  * The microphone has its own choice, for privacy; Android opens it after a restart only after a tap.
  * Without the microphone the Sensor cannot hear noise, so the noise alert is greyed and keeps its value (ISSUE-DEC23.6-O273).
@@ -423,9 +443,10 @@ internal fun MicrophoneSettings(draftAlertSettings: AlertSettings, onUpdateAlert
     AlarmToggle(stringResource(R.string.alerts_use_microphone), draftAlertSettings.useMicrophone) {
         onUpdateAlertSettings(draftAlertSettings.copy(useMicrophone = it))
     }
-    AlarmToggle(stringResource(R.string.alerts_noise), draftAlertSettings.acousticAlert, enabled = draftAlertSettings.useMicrophone) {
-        onUpdateAlertSettings(draftAlertSettings.copy(acousticAlert = it))
-    }
+    AlarmRow(
+        stringResource(R.string.alerts_noise), AlertKind.NOISE, draftAlertSettings, onUpdateAlertSettings,
+        enabled = draftAlertSettings.useMicrophone
+    ) { draftAlertSettings.copy(acousticAlert = it) }
     if (draftAlertSettings.useMicrophone) {
         SensitivitySlider(
             label = stringResource(R.string.alerts_noise_threshold),
@@ -436,27 +457,29 @@ internal fun MicrophoneSettings(draftAlertSettings: AlertSettings, onUpdateAlert
     }
 }
 
+/** An on/off setting as a checkbox before its label, the whole row tappable (ISSUE-DEC23.9-O278); [trailing] after it. */
 @Composable
 fun AlarmToggle(
     label: String,
     checked: Boolean,
     enabled: Boolean = true,
+    trailing: @Composable RowScope.() -> Unit = {},
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, color = if (enabled) Color.White else Slate500, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
-            colors = SwitchDefaults.colors(checkedThumbColor = StatusGreen, checkedTrackColor = MonitorPurple)
-        )
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(checked = checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(12.dp), colors = alarmCheckboxColors())
+            Text(text = label, color = if (enabled) Color.White else Slate500, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp))
+        }
+        trailing()
     }
 }
 

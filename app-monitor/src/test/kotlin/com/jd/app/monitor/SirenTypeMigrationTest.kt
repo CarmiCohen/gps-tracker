@@ -43,4 +43,11 @@ class SirenTypeMigrationTest {
     fun settingsWithoutTheOldKeyAreLeftAlone() = runBlocking {
         assertFalse(SirenTypeIntoAlertSettingsMigration.shouldMigrate(preferencesOf(relayUrlKey to "wss://relay.example")))
     }
+
+    /** ISSUE-DEC23.9-O278: a stored field this version no longer has is skipped; the other settings stay. */
+    @Test
+    fun aRemovedFieldDoesNotResetTheStoredSettings() {
+        val stored = """{"acousticAlert":false,"lightAlert":false,"eventStyle":{"sound":false,"volume":0.5}}"""
+        assertEquals(AlertSettings(acousticAlert = false, lightAlert = false), decodeAlertSettings(stored))
+    }
 }
