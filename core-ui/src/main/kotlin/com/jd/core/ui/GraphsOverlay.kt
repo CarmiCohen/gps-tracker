@@ -74,7 +74,8 @@ fun GraphsOverlay(
     period: ViewPeriod,
     onPeriod: (ViewPeriod) -> Unit,
     onClose: () -> Unit,
-    onNow: () -> Unit = {}
+    onNow: () -> Unit = {},
+    pageLinks: PageLinks? = null
 ) {
     // The axis and times follow the period the state was built for, not [period], the chip just tapped: the state
     // arrives a frame or more later, and the new step over the old span made tens of thousands of ticks (ISSUE-DEC22.10-O268).
@@ -135,7 +136,9 @@ fun GraphsOverlay(
                             modifier = Modifier.width(SIDE_COLUMN_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, icon = GraphsIcon, iconTint = GraphsBrown, actions = summaryButton)
+                            // The narrow column has no room for the icons beside the title.
+                            OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, actions = summaryButton)
+                            pageLinks?.let { Row { PageLinkIcons(it, MenuPage.GRAPHS) } }
                             ViewPeriod.entries.chunked(2).forEach { pair ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     pair.forEach { option ->
@@ -153,7 +156,7 @@ fun GraphsOverlay(
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, icon = GraphsIcon, iconTint = GraphsBrown, actions = summaryButton)
+                        OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, pageLinks = pageLinks, page = MenuPage.GRAPHS, actions = summaryButton)
                         // Six periods: scrolls sideways where the phone is too narrow for them.
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),

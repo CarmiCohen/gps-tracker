@@ -71,7 +71,8 @@ fun EventLogOverlay(
     /** The filter the list opens with; the Monitor's state strip opens it on Alarms (ISSUE-DEC1.2-O185). */
     initialFilter: EventFilter = EventFilter.MAIN,
     /** The Monitor's verdicts on the Sensor's seat events and removals of its examples (ISSUE-DEC1.6-O188); null: none. */
-    onSeatVerdict: SeatVerdictSender? = null
+    onSeatVerdict: SeatVerdictSender? = null,
+    pageLinks: PageLinks? = null
 ) {
     val context = LocalContext.current
     var period by rememberSaveable { mutableStateOf(ViewPeriod.DAY) }
@@ -136,6 +137,8 @@ fun EventLogOverlay(
                     onClose = onClose,
                     fontSize = 18.sp,
                     subtitle = pluralStringResource(R.plurals.events_count, listed.size, listed.size),
+                    pageLinks = if (isLandscape) null else pageLinks,
+                    page = MenuPage.EVENTS,
                     actions = headerActions
                 )
             }
@@ -172,7 +175,8 @@ fun EventLogOverlay(
                         modifier = Modifier.width(SIDE_COLUMN_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        header {} // The narrow column has no room for the buttons beside the title.
+                        header {} // The narrow column has no room for the buttons and icons beside the title.
+                        pageLinks?.let { Row { PageLinkIcons(it, MenuPage.EVENTS) } }
                         Row(content = actions)
                         ViewPeriod.eventPeriods.chunked(2).forEach { pair ->
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

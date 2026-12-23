@@ -82,6 +82,14 @@
     <string name="sound_style_vibration">רטט</string>
     <string name="sound_style_share">חלק מעוצמת הסירנה: %1$d%%</string>
 
+    <!-- Menu bar and the pages' header icons -->
+    <string name="menu_map">מפה</string>
+    <string name="menu_main">מסך ראשי</string>
+    <string name="menu_setup">הגדרות</string>
+    <string name="menu_events">אירועים</string>
+    <string name="menu_info">מידע</string>
+    <string name="menu_graphs">גרפים</string>
+
     <!-- Events -->
     <string name="events_title">אירועים</string>
     <plurals name="events_count">

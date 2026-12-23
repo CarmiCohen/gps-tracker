@@ -127,6 +127,25 @@ class AdminActivity : ComponentActivity() {
                         showEventsOverlay = false
                         overlayStates.removeState(EVENTS_STATE_KEY)
                     }
+                    var showSetupDialog by rememberSaveable { mutableStateOf(false) }
+                    // The pages' header icons: the page tapped replaces the open ones; Setup is the console's dialog.
+                    val pageLinks = remember {
+                        com.jd.core.ui.PageLinks(isMap = false, setupTint = com.jd.core.ui.SensorGreen) { page ->
+                            showInfoOverlay = false
+                            showGraphsOverlay = false
+                            closeEvents()
+                            when (page) {
+                                com.jd.core.ui.MenuPage.MAIN -> Unit
+                                com.jd.core.ui.MenuPage.SETUP -> showSetupDialog = true
+                                com.jd.core.ui.MenuPage.EVENTS -> showEventsOverlay = true
+                                com.jd.core.ui.MenuPage.INFO -> showInfoOverlay = true
+                                com.jd.core.ui.MenuPage.GRAPHS -> {
+                                    viewModel.showGraphsAt(null)
+                                    showGraphsOverlay = true
+                                }
+                            }
+                        }
+                    }
 
                     val sensorBehaviour by viewModel.sensorBehaviour.collectAsStateWithLifecycle()
                     // Shown on the idle screen and the console, not over an overlay's header (ISSUE-DEC15.4-O243).
@@ -186,7 +205,8 @@ class AdminActivity : ComponentActivity() {
                                 com.jd.core.ui.DeviceInfoOverlay(
                                     title = "SENSOR INFO",
                                     state = infoScreen,
-                                    onClose = { showInfoOverlay = false }
+                                    onClose = { showInfoOverlay = false },
+                                    pageLinks = pageLinks
                                 )
                             } else if (showGraphsOverlay) {
                                 val graphScreen by viewModel.graphScreen.collectAsStateWithLifecycle()
@@ -197,7 +217,8 @@ class AdminActivity : ComponentActivity() {
                                     period = graphPeriod,
                                     onPeriod = viewModel::setGraphPeriod,
                                     onClose = { showGraphsOverlay = false },
-                                    onNow = { viewModel.showGraphsAt(null) }
+                                    onNow = { viewModel.showGraphsAt(null) },
+                                    pageLinks = pageLinks
                                 )
                             } else if (showEventsOverlay) {
                                 val events by viewModel.events.collectAsStateWithLifecycle()
@@ -210,7 +231,8 @@ class AdminActivity : ComponentActivity() {
                                         onShowGraphs = { timeMs ->
                                             viewModel.showGraphsAt(timeMs)
                                             showGraphsOverlay = true
-                                        }
+                                        },
+                                        pageLinks = pageLinks
                                     )
                                 }
                             } else if (showAlertsOverlay) {
@@ -270,7 +292,9 @@ class AdminActivity : ComponentActivity() {
                                         viewModel.showGraphsAt(null)
                                         showGraphsOverlay = true
                                     },
-                                    onOpenPhoneSetup = { showPhoneSetupOverlay = true }
+                                    onOpenPhoneSetup = { showPhoneSetupOverlay = true },
+                                    showSetupDialog = showSetupDialog,
+                                    onSetupDialog = { showSetupDialog = it }
                                 )
                             }
                         }
@@ -607,10 +631,12 @@ fun SensorAdminConsole(
     onEventsClick: () -> Unit,
     onInfoClick: () -> Unit,
     onGraphsClick: () -> Unit,
-    onOpenPhoneSetup: () -> Unit
+    onOpenPhoneSetup: () -> Unit,
+    /** The Setup dialog, held by the caller so the pages' Setup icon opens it too. */
+    showSetupDialog: Boolean,
+    onSetupDialog: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
-    var showSetupDialog by rememberSaveable { mutableStateOf(false) }
     var showStopConfirmDialog by rememberSaveable { mutableStateOf(false) }
     val setupStatus by rememberSensorSetupStatus() // Live: the user may change it in the system settings.
     val isAllowedAllTheTime = setupStatus.backgroundLocation
@@ -634,7 +660,7 @@ fun SensorAdminConsole(
                 // Every icon gets an equal share of the width beside the label, all of it tappable (Nov19.5, user request).
                 val share = Modifier.weight(1f)
                 // The Setup wrench in each app's own color: green here, purple on the Monitor (ISSUE-DEC16.6-O249).
-                com.jd.core.ui.MenuBarIcon(Icons.Default.Build, "Setup", com.jd.core.ui.SensorGreen, { showSetupDialog = true }, share)
+                com.jd.core.ui.MenuBarIcon(Icons.Default.Build, "Setup", com.jd.core.ui.SensorGreen, { onSetupDialog(true) }, share)
                 // One setup icon (ISSUE-NOV17.7-O109): the Settings screen opens from the Setup dialog's SETTINGS button.
                 com.jd.core.ui.MenuBarIcon(Icons.AutoMirrored.Filled.List, "Events", com.jd.core.ui.BrandGold, onEventsClick, share)
                 com.jd.core.ui.MenuBarIcon(Icons.Default.Info, "Info", com.jd.core.ui.InfoBlue, onInfoClick, share)
@@ -753,7 +779,7 @@ fun SensorAdminConsole(
 
     if (showSetupDialog) {
         AlertDialog(
-            onDismissRequest = { showSetupDialog = false },
+            onDismissRequest = { onSetupDialog(false) },
             title = { Text("Sensor Setup") }, // The detailed Info has its own screen (ISSUE-NOV10.8-O84 part 2).
             text = {
                 // IDs, URL and version only: every state is on the Info screen, its one place (SIMP-NOV15.5-S1).
@@ -765,20 +791,20 @@ fun SensorAdminConsole(
                 }
             },
             confirmButton = {
-                Button(onClick = { showSetupDialog = false }) {
+                Button(onClick = { onSetupDialog(false) }) {
                     Text("Close")
                 }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
-                        showSetupDialog = false
+                        onSetupDialog(false)
                         onInfoClick()
                     }) {
                         Text("INFO")
                     }
                     TextButton(onClick = {
-                        showSetupDialog = false
+                        onSetupDialog(false)
                         onSettingsClick()
                     }) {
                         Text("SETTINGS")

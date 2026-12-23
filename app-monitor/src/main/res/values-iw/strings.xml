@@ -91,12 +91,6 @@
     <string name="map_save">שמור</string>
     <string name="map_clear">נקה</string>
 
-    <!-- Menu bar -->
-    <string name="menu_setup">הגדרות</string>
-    <string name="menu_events">אירועים</string>
-    <string name="menu_info">מידע</string>
-    <string name="menu_graphs">גרפים</string>
-
     <!-- Setup dialog -->
     <string name="setup_title">הגדרות המוניטור</string>
     <string name="setup_edit_monitor_id">ערוך את מזהה המוניטור</string>

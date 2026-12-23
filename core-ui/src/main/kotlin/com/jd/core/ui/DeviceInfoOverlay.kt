@@ -5,8 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,7 +34,13 @@ import java.util.Locale
  * [onSatelliteListShown] tells when it opens and closes, as the Monitor asks for it only then (ISSUE-NOV15.5-O99 part 1).
  */
 @Composable
-fun DeviceInfoOverlay(title: String, state: InfoScreenState, onClose: () -> Unit, onSatelliteListShown: (Boolean) -> Unit = {}) {
+fun DeviceInfoOverlay(
+    title: String,
+    state: InfoScreenState,
+    onClose: () -> Unit,
+    onSatelliteListShown: (Boolean) -> Unit = {},
+    pageLinks: PageLinks? = null
+) {
     var showSatellites by rememberSaveable { mutableStateOf(false) }
     val currentOnShown by rememberUpdatedState(onSatelliteListShown)
     DisposableEffect(showSatellites) {
@@ -49,7 +53,7 @@ fun DeviceInfoOverlay(title: String, state: InfoScreenState, onClose: () -> Unit
     // The screen follows the app's language (ISSUE-NOV25.22-O152); each text takes its direction from its letters.
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900, contentColor = Color.White) {
         Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
-            OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, icon = Icons.Default.Info, iconTint = InfoBlue)
+            OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, pageLinks = pageLinks, page = MenuPage.INFO)
             state.noteText?.let { Text(it.display(texts), color = BrandGold, fontSize = 12.sp, style = ContentDirection, modifier = Modifier.padding(bottom = 4.dp)) }
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 state.sections.forEach { section ->

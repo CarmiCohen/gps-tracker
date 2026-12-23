@@ -239,8 +239,8 @@ class MonitorActivity : ComponentActivity() {
                         activeAlarms = alarmBook.conditions,
                         alarmBook = alarmBook,
                         onClearEvents = viewModel::clearEvents,
-                        infoOverlay = { onClose -> MonitorInfoScreen(viewModel, onClose) },
-                        graphsOverlay = { onClose -> MonitorGraphsScreen(viewModel, onClose) },
+                        infoOverlay = { onClose, pageLinks -> MonitorInfoScreen(viewModel, onClose, pageLinks) },
+                        graphsOverlay = { onClose, pageLinks -> MonitorGraphsScreen(viewModel, onClose, pageLinks) },
                         onShowGraphsAt = viewModel::showGraphsAt,
                         onUpdateAlertSettings = { viewModel.updateAlertSettings(it) },
                         onUpdateAlarmVolume = { viewModel.updateAlarmVolume(it) },
@@ -516,10 +516,10 @@ fun MonitorScreen(
     /** The alarms for the map's state strip (ISSUE-DEC1.2-O185). */
     alarmBook: AlarmBook = AlarmBook(),
     onClearEvents: () -> Unit = {},
-    /** The detailed Info screen (ISSUE-NOV10.8-O84 part 2), given its close action. */
-    infoOverlay: @Composable (onClose: () -> Unit) -> Unit = {},
-    /** The Graphs screen (ISSUE-NOV10.8-O84 part 3), given its close action. */
-    graphsOverlay: @Composable (onClose: () -> Unit) -> Unit = {},
+    /** The detailed Info screen (ISSUE-NOV10.8-O84 part 2), given its close action and the header's page icons. */
+    infoOverlay: @Composable (onClose: () -> Unit, pageLinks: com.jd.core.ui.PageLinks) -> Unit = { _, _ -> },
+    /** The Graphs screen (ISSUE-NOV10.8-O84 part 3), given its close action and the header's page icons. */
+    graphsOverlay: @Composable (onClose: () -> Unit, pageLinks: com.jd.core.ui.PageLinks) -> Unit = { _, _ -> },
     /** Sets the time the Graphs open around: an event's, or null for now (ISSUE-NOV15.6-O100 part 4). */
     onShowGraphsAt: (timeMs: Long?) -> Unit = {},
     /** The teach page's sending (ISSUE-DEC1.6-O188); null hides TEACH. */
@@ -652,14 +652,37 @@ fun MonitorScreen(
         )
     }
 
+    // The pages' header icons: the page tapped replaces the open ones; Setup is the map's dialog.
+    val currentOnShowGraphsAt by rememberUpdatedState(onShowGraphsAt)
+    val pageLinks = remember {
+        com.jd.core.ui.PageLinks(isMap = true, setupTint = com.jd.core.ui.MonitorPurple) { page ->
+            showInfoOverlay = false
+            showGraphsOverlay = false
+            closeEvents()
+            when (page) {
+                com.jd.core.ui.MenuPage.MAIN -> Unit
+                com.jd.core.ui.MenuPage.SETUP -> showSetupDialog = true
+                com.jd.core.ui.MenuPage.EVENTS -> {
+                    eventsFilter = com.jd.core.shared.EventFilter.MAIN
+                    showEventsOverlay = true
+                }
+                com.jd.core.ui.MenuPage.INFO -> showInfoOverlay = true
+                com.jd.core.ui.MenuPage.GRAPHS -> {
+                    currentOnShowGraphsAt(null)
+                    showGraphsOverlay = true
+                }
+            }
+        }
+    }
+
     // Each overlay's OverlayHeader handles Back: it closes the overlay (SIMP-NOV10.8-S1).
     if (showInfoOverlay) {
-        infoOverlay { showInfoOverlay = false }
+        infoOverlay({ showInfoOverlay = false }, pageLinks)
         return
     }
 
     if (showGraphsOverlay) {
-        graphsOverlay { showGraphsOverlay = false }
+        graphsOverlay({ showGraphsOverlay = false }, pageLinks)
         return
     }
 
@@ -677,7 +700,8 @@ fun MonitorScreen(
                 onShowGraphs = { timeMs ->
                     onShowGraphsAt(timeMs)
                     showGraphsOverlay = true
-                }
+                },
+                pageLinks = pageLinks
             )
         }
         return
@@ -1443,10 +1467,10 @@ fun MonitorMenuBar(
         ) {
             // Every icon gets an equal share of the width beside the label, all of it tappable (Nov19.5, user request).
             val share = Modifier.weight(1f)
-            com.jd.core.ui.MenuBarIcon(Icons.Default.Build, stringResource(R.string.menu_setup), com.jd.core.ui.MonitorPurple, onSetup, share)
-            com.jd.core.ui.MenuBarIcon(Icons.AutoMirrored.Filled.List, stringResource(R.string.menu_events), com.jd.core.ui.BrandGold, onEvents, share)
-            com.jd.core.ui.MenuBarIcon(Icons.Default.Info, stringResource(R.string.menu_info), com.jd.core.ui.InfoBlue, onInfo, share)
-            com.jd.core.ui.MenuBarIcon(com.jd.core.ui.GraphsIcon, stringResource(R.string.menu_graphs), com.jd.core.ui.GraphsBrown, onGraphs, share)
+            com.jd.core.ui.MenuBarIcon(Icons.Default.Build, stringResource(com.jd.core.ui.R.string.menu_setup), com.jd.core.ui.MonitorPurple, onSetup, share)
+            com.jd.core.ui.MenuBarIcon(Icons.AutoMirrored.Filled.List, stringResource(com.jd.core.ui.R.string.menu_events), com.jd.core.ui.BrandGold, onEvents, share)
+            com.jd.core.ui.MenuBarIcon(Icons.Default.Info, stringResource(com.jd.core.ui.R.string.menu_info), com.jd.core.ui.InfoBlue, onInfo, share)
+            com.jd.core.ui.MenuBarIcon(com.jd.core.ui.GraphsIcon, stringResource(com.jd.core.ui.R.string.menu_graphs), com.jd.core.ui.GraphsBrown, onGraphs, share)
             // MOVING is a chip of the map's state strip (ISSUE-DEC1.2-O185).
         }
     }

@@ -91,12 +91,6 @@
     <string name="map_save">SAVE</string>
     <string name="map_clear">CLEAR</string>
 
-    <!-- Menu bar -->
-    <string name="menu_setup">Setup</string>
-    <string name="menu_events">Events</string>
-    <string name="menu_info">Info</string>
-    <string name="menu_graphs">Graphs</string>
-
     <!-- Setup dialog -->
     <string name="setup_title">Monitor Setup</string>
     <string name="setup_edit_monitor_id">Edit Monitor ID</string>

@@ -21,17 +21,18 @@ import com.jd.core.shared.newestRowSection
 import com.jd.core.shared.satelliteSummary
 import com.jd.core.shared.sensorInfoSections
 import com.jd.core.ui.DeviceInfoOverlay
+import com.jd.core.ui.PageLinks
 
 /** The Monitor's Info screen (ISSUE-NOV10.8-O84 part 2); open, it asks the Sensor for its Info. */
 @Composable
-fun MonitorInfoScreen(viewModel: MonitorViewModel, onClose: () -> Unit) {
+fun MonitorInfoScreen(viewModel: MonitorViewModel, onClose: () -> Unit, pageLinks: PageLinks? = null) {
     val state by viewModel.infoScreen.collectAsStateWithLifecycle()
-    DeviceInfoOverlay(title = stringResource(R.string.info_title), state = state, onClose = onClose, onSatelliteListShown = viewModel::setSatelliteListOpen)
+    DeviceInfoOverlay(title = stringResource(R.string.info_title), state = state, onClose = onClose, onSatelliteListShown = viewModel::setSatelliteListOpen, pageLinks = pageLinks)
 }
 
 /** The Monitor's Graphs screen (ISSUE-NOV10.8-O84 part 3); open, it asks the Sensor for its newer samples. */
 @Composable
-fun MonitorGraphsScreen(viewModel: MonitorViewModel, onClose: () -> Unit) {
+fun MonitorGraphsScreen(viewModel: MonitorViewModel, onClose: () -> Unit, pageLinks: PageLinks? = null) {
     val state by viewModel.graphScreen.collectAsStateWithLifecycle()
     val period by viewModel.graphPeriod.collectAsStateWithLifecycle()
     com.jd.core.ui.GraphsOverlay(
@@ -40,7 +41,8 @@ fun MonitorGraphsScreen(viewModel: MonitorViewModel, onClose: () -> Unit) {
         period = period,
         onPeriod = viewModel::setGraphPeriod,
         onClose = onClose,
-        onNow = { viewModel.showGraphsAt(null) }
+        onNow = { viewModel.showGraphsAt(null) },
+        pageLinks = pageLinks
     )
 }
 

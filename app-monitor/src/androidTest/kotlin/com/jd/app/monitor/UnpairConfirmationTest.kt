@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -61,13 +62,14 @@ class UnpairConfirmationTest {
                     onClearHomePoints = { maintenanceCalls += "clear" },
                     onResetStats = { maintenanceCalls += "stats" },
                     onFullInit = { fullInitCount++ },
-                    graphsOverlay = { onClose ->
+                    graphsOverlay = { onClose, pageLinks ->
                         com.jd.core.ui.GraphsOverlay(
                             title = "GRAPHS",
                             state = com.jd.core.shared.monitorGraphScreen(emptyList(), emptyList(), com.jd.core.shared.ViewPeriod.DAY, System.currentTimeMillis()),
                             period = com.jd.core.shared.ViewPeriod.DAY,
                             onPeriod = {},
-                            onClose = onClose
+                            onClose = onClose,
+                            pageLinks = pageLinks
                         )
                     }
                 )
@@ -141,6 +143,33 @@ class UnpairConfirmationTest {
         composeRule.onNodeWithText("7 d").assertExists()
         Espresso.pressBack()
         composeRule.onNodeWithText("GRAPHS").assertDoesNotExist()
+    }
+
+    /** The pages' header icons (Dec23.2) go straight to another page, to the map, or to the map's Setup dialog. */
+    @Test
+    fun pageHeaderIconsSwitchPages() {
+        showMonitorScreen()
+        composeRule.onNodeWithContentDescription("Graphs").performClick()
+        composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.EVENTS)).performClick()
+        composeRule.onNodeWithText("EVENTS").assertExists()
+        composeRule.onNodeWithText("GRAPHS").assertDoesNotExist()
+        composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.GRAPHS)).performClick()
+        composeRule.onNodeWithText("GRAPHS").assertExists()
+        composeRule.onNodeWithText("EVENTS").assertDoesNotExist()
+        // Back from a page reached by an icon returns to the map, not to the page before.
+        Espresso.pressBack()
+        composeRule.onNodeWithText("GRAPHS").assertDoesNotExist()
+        composeRule.onNodeWithText("EVENTS").assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription("Graphs").performClick()
+        composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.MAIN)).performClick()
+        composeRule.onNodeWithText("GRAPHS").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Setup").assertExists()
+
+        composeRule.onNodeWithContentDescription("Graphs").performClick()
+        composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.SETUP)).performClick()
+        composeRule.onNodeWithText("GRAPHS").assertDoesNotExist()
+        composeRule.onNodeWithText("UNPAIR").assertExists()
     }
 
     /** Phone Setup's Home Points item opens the map's home point editor (ISSUE-NOV10.8-O76). */

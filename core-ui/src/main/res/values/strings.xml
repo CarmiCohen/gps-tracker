@@ -164,6 +164,14 @@
     <string name="motion_stationary">STATIONARY</string>
     <string name="motion_parking">PARKING</string>
 
+    <!-- Menu bar and the pages' header icons -->
+    <string name="menu_map">Map</string>
+    <string name="menu_main">Main screen</string>
+    <string name="menu_setup">Setup</string>
+    <string name="menu_events">Events</string>
+    <string name="menu_info">Info</string>
+    <string name="menu_graphs">Graphs</string>
+
     <!-- Events -->
     <string name="events_title">EVENTS</string>
     <plurals name="events_count">
