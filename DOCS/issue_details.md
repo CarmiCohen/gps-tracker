@@ -83,6 +83,9 @@ User report 2026-12-23 (with O269). Noise and light compare with the few seconds
 ## Open Gaps
 The sit limits (O155, O163 learning, O173) stay below as sub-sections of O188 (Work Queue).
 
+### ISSUE-DEC23.18-O283 limits (Low) - Sensor events listed under All only (Dec23.18)
+On the Monitor every event received from the Sensor (alarms, connection, service start and stop, chase command, battery and the rest) is listed only under All (`sensorEventIds`, user request 2026-12-23, user decision: alarms included). Limits: a Sensor alarm the Monitor did not answer (its type's On box cleared, or learned after the alarm window) shows only under All, the Monitor's own `Detected: ... (alarm off)` line standing for it; a Sensor-only event with no Monitor line of its own (e.g. the Sensor's service stopped by the user) no longer reaches Main; `echoedSensorAlarms` kept with its tests, though unused by the app (user decision); not yet seen on a phone.
+
 ### ISSUE-DEC23.17-O282 limits (Low) - Settings activity listed under All only (Dec23.17)
 The Monitor's settings change, home radius, Monitor ID, trail folder and settings import, and the Sensor's settings import, are DETAIL events (`SETTINGS_EVENT_LEVEL`): listed under All only. Given up: a Sensor's import no longer reaches the Monitor (DETAIL events stay on their phone); a setting that silenced an alarm is no longer seen under Main. Kept under Main: pairing and unpairing, the shared Home Points taken from another phone (chapter 253), the Monitor's chase command on the Sensor. Not yet seen on a phone.
 

@@ -682,7 +682,7 @@ fun MonitorScreen(
             com.jd.core.ui.EventLogOverlay(
                 events = events,
                 showSource = true,
-                detailIds = remember(events) { echoedSensorAlarms(events) }, // ISSUE-NOV23.4-O139
+                detailIds = remember(events) { sensorEventIds(events) }, // ISSUE-DEC23.18-O283
                 summaries = remember(events, activeAlarms) { finishedAlarmTexts(events, activeAlarms) }, // SIMP-NOV25.0-S1, O147
                 initialFilter = eventsFilter,
                 onSeatVerdict = onSeatVerdict,

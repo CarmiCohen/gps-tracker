@@ -2,6 +2,7 @@ package com.jd.app.monitor
 
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.EventEntry
+import com.jd.core.shared.EventFilter
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.GeofenceConfig
@@ -11,6 +12,8 @@ import com.jd.core.shared.SeatType
 import com.jd.core.shared.TILT_ALERT_STATUS
 import com.jd.core.shared.UserText
 import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.ViewPeriod
+import com.jd.core.shared.shown
 import com.jd.core.ui.shown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -201,6 +204,25 @@ class MonitorEventsTest {
         )
         assertEquals(setOf("lift", "clock-ahead", "jump"), echoedSensorAlarms(events))
         assertEquals("No Monitor alarm, nothing hidden", emptySet<String>(), echoedSensorAlarms(events.filter { it.source == EventSource.SENSOR }))
+    }
+
+    /** ISSUE-DEC23.18-O283. */
+    @Test
+    fun `every Sensor event is listed only under All`() {
+        val t = 1_800_000_000_000L
+        val events = listOf(
+            EventEntry("s-alarm", t, EventSource.SENSOR, EventLevel.ALARM, "Sensor alarm", trackerId = "T", kind = LIFT_ALERT_STATUS),
+            EventEntry("s-info", t + 1_000, EventSource.SENSOR, EventLevel.INFO, "Sensor info", trackerId = "T"),
+            EventEntry("s-warning", t + 2_000, EventSource.SENSOR, EventLevel.WARNING, "Sensor warning", trackerId = "T"),
+            EventEntry("m-alarm", t + 3_000, EventSource.MONITOR, EventLevel.ALARM, alarmMessage(AlarmType.LIFT_ALERT)),
+            EventEntry("m-info", t + 4_000, EventSource.MONITOR, EventLevel.INFO, "Monitor info")
+        )
+        val details = sensorEventIds(events)
+        val nowMs = t + 5_000
+        assertEquals(setOf("s-alarm", "s-info", "s-warning"), details)
+        assertEquals(listOf("m-alarm"), events.shown(ViewPeriod.HOUR, EventFilter.ALARMS, nowMs, details).map { it.id })
+        assertEquals(listOf("m-info", "m-alarm"), events.shown(ViewPeriod.HOUR, EventFilter.MAIN, nowMs, details).map { it.id })
+        assertEquals(5, events.shown(ViewPeriod.HOUR, EventFilter.ALL, nowMs, details).size)
     }
 
     /** SIMP-NOV25.0-S1: one row per alarm that has both ended and been acknowledged. */
