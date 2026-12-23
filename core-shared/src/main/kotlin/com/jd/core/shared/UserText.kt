@@ -131,7 +131,7 @@ enum class UserTextKey(val english: String) {
     // The Monitor's alarm events and their one-line summaries; %1$s is an alarm title or a raised alarm's text.
     ALARM_RAISED("Alarm: %1\$s"),
     ALARM_RAISED_SILENT("Alarm: %1\$s (silent)"),
-    ALARM_RAISED_INHIBITED("Alarm: %1\$s (inhibited)"),
+    DETECTED_ALARM_OFF("Detected: %1\$s (alarm off)"),
     ALARM_REPEATED("%1\$s, again: %2\$s"),
     ALARM_ENDED("Ended: %1\$s"),
     ALARM_ENDED_FOR("Ended: %1\$s, for %2\$s"),

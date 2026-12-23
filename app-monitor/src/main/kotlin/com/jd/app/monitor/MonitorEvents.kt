@@ -44,7 +44,8 @@ fun EventLog.record(event: LoggedEvent): String =
  * The events between two alarm books (ISSUE-NOV10.8-O84): each newly raised alarm, and each condition that no longer
  * holds; and the tracker going offline or returning (ISSUE-NOV15.4-O98 part 2). Acknowledgements are recorded where
  * the user gives them. An alarm raised with the Siren box unchecked reads `Alarm: <type> (silent)`, so the list tells
- * which alarms sounded (ISSUE-DEC4.0-O200); one with its switch off `Alarm: <type> (inhibited)` (ISSUE-DEC6.1-O205).
+ * which alarms sounded (ISSUE-DEC4.0-O200). A type with its On box cleared is no alarm (ISSUE-DEC23.12-O269): its
+ * detection is an info line, `Detected: <type> (alarm off)`, with no end line.
  * An end is a detail (ISSUE-NOV23.4-O139): the list shows the alarm, and its end only under All. The end of a state
  * alarm at [nowMs] says how long its condition held (ISSUE-NOV25.22-O147): `Ended: <type>, for 3 min 5 s`; an event
  * alarm's condition holds only for its one telemetry row, so its end names no length. The sit's holds for the Sensor's
@@ -57,11 +58,14 @@ fun EventLog.record(event: LoggedEvent): String =
 fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<LoggedEvent> {
     val known = previous.alarms.mapTo(HashSet()) { it.type to it.raisedAtMs }
     val raised = current.alarms.filter { (it.type to it.raisedAtMs) !in known }
-        .map { loggedEvent(EventLevel.ALARM, raisedText(it), kind = it.type.name) }
+        .map { alarm ->
+            if (alarm.isInhibited) loggedEvent(EventLevel.INFO, userText(UserTextKey.DETECTED_ALARM_OFF, alarm.type.titleKey), kind = alarm.type.name)
+            else loggedEvent(EventLevel.ALARM, raisedText(alarm), kind = alarm.type.name)
+        }
     val acknowledged = previous.alarms.filter { it.isAcknowledged }.mapTo(HashSet()) { it.type to it.raisedAtMs }
-    val repeated = current.alarms.filter { !it.isAcknowledged && (it.type to it.raisedAtMs) in acknowledged }
+    val repeated = current.alarms.filter { !it.isInhibited && !it.isAcknowledged && (it.type to it.raisedAtMs) in acknowledged }
         .map { loggedEvent(EventLevel.ALARM, userText(UserTextKey.ALARM_REPEATED, raisedText(it), it.type.repeatCause), kind = it.type.name) }
-    val ended = previous.alarms.filter { it.isActive && it.type !in current.conditions }.sortedBy { it.type.ordinal }
+    val ended = previous.alarms.filter { !it.isInhibited && it.isActive && it.type !in current.conditions }.sortedBy { it.type.ordinal }
         .map { alarm ->
             val sitEnd = current.sitEnd?.takeIf { alarm.type == AlarmType.SIT_ALERT }
             val length = when {
@@ -97,7 +101,6 @@ fun EventEntry.isRepeat(): Boolean = text?.let { it.key == UserTextKey.ALARM_REP
 
 private fun raisedText(alarm: Alarm): UserText = userText(
     when {
-        alarm.isInhibited -> UserTextKey.ALARM_RAISED_INHIBITED
         alarm.isSilent -> UserTextKey.ALARM_RAISED_SILENT
         else -> UserTextKey.ALARM_RAISED
     },

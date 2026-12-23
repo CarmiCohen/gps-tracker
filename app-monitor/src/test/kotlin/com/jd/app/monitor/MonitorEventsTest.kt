@@ -43,11 +43,11 @@ class MonitorEventsTest {
     }
 
     /**
-     * ISSUE-DEC4.0-O200: an alarm raised with the Siren box unchecked is recorded and marked silent; one with its switch
-     * off is recorded and marked inhibited (ISSUE-DEC6.1-O205).
+     * ISSUE-DEC4.0-O200: an alarm raised with the Siren box unchecked is recorded and marked silent; a type with its On
+     * box cleared is no alarm (ISSUE-DEC23.12-O269): an info line, no repeat, no end line.
      */
     @Test
-    fun `a silent alarm is recorded as silent, an inhibited one as inhibited, and the Siren box ends no alarm`() {
+    fun `a silent alarm is recorded as silent, a switched-off type as an info detection, and the Siren box ends no alarm`() {
         val silent = settings.copy(globalMute = true)
         val raised = AlarmBook().update(setOf(AlarmType.GEOFENCE_BREACH), silent, nowMs = 1_000L)
         assertEquals(
@@ -55,7 +55,19 @@ class MonitorEventsTest {
             alarmEvents(AlarmBook(), raised, 1_000L).plain()
         )
         val switchedOff = AlarmBook().update(setOf(AlarmType.TILT_ALERT), settings.copy(tiltAlert = false), nowMs = 1_000L)
-        assertEquals("Alarm: Sensor tilted (inhibited)", alarmEvents(AlarmBook(), switchedOff, 1_000L).single().message)
+        val off = settings.copy(tiltAlert = false)
+        assertEquals(
+            listOf(LoggedEvent(EventLevel.INFO, "Detected: Sensor tilted (alarm off)", kind = AlarmType.TILT_ALERT.name)),
+            alarmEvents(AlarmBook(), switchedOff, 1_000L).plain()
+        )
+        val cleared = switchedOff.update(emptySet(), off, nowMs = 61_000L)
+        assertEquals("A switched-off type's end is no event", emptyList<LoggedEvent>(), alarmEvents(switchedOff, cleared, 61_000L))
+        val lightOff = settings.copy(lightAlert = false, acousticAlert = false)
+        val detected = AlarmBook().update(setOf(AlarmType.LIGHT_ALERT, AlarmType.ACOUSTIC_ALERT), lightOff, nowMs = 1_000L)
+        assertEquals(
+            "Light and noise switched off log no alarm", emptyList<LoggedEvent>(),
+            alarmEvents(AlarmBook(), detected, 1_000L).filter { it.level == EventLevel.ALARM }
+        )
 
         val sounding = AlarmBook().update(setOf(AlarmType.GEOFENCE_BREACH), settings, nowMs = 1_000L)
         val silenced = sounding.update(setOf(AlarmType.GEOFENCE_BREACH), silent, nowMs = 2_000L)
@@ -354,7 +366,7 @@ class MonitorEventsTest {
         val raised = AlarmBook().update(setOf(power, AlarmType.TILT_ALERT), settings.copy(tiltAlert = false), nowMs = 1_000L)
         val raisedEvents = alarmEvents(AlarmBook(), raised, 1_000L)
         assertEquals(
-            listOf(UserTextKey.ALARM_RAISED.name, UserTextKey.ALARM_RAISED_INHIBITED.name),
+            listOf(UserTextKey.ALARM_RAISED.name, UserTextKey.DETECTED_ALARM_OFF.name),
             raisedEvents.map { it.text!!.key }
         )
         raisedEvents.forEach { assertEquals(it.message, it.text!!.shown(texts)) }

@@ -78,7 +78,7 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.REPEAT_STILL_OUTSIDE_HOME -> R.string.text_repeat_still_outside_home
     UserTextKey.ALARM_RAISED -> R.string.text_alarm_raised
     UserTextKey.ALARM_RAISED_SILENT -> R.string.text_alarm_raised_silent
-    UserTextKey.ALARM_RAISED_INHIBITED -> R.string.text_alarm_raised_inhibited
+    UserTextKey.DETECTED_ALARM_OFF -> R.string.text_detected_alarm_off
     UserTextKey.ALARM_REPEATED -> R.string.text_alarm_repeated
     UserTextKey.ALARM_ENDED -> R.string.text_alarm_ended
     UserTextKey.ALARM_ENDED_FOR -> R.string.text_alarm_ended_for

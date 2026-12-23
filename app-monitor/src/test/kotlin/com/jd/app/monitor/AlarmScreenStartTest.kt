@@ -58,7 +58,7 @@ class AlarmScreenStartTest {
 
     /**
      * ISSUE-DEC6.1-O205, the user's case: Siren unchecked, Red alert screen checked, Ambient Light Sensor off. A light
-     * row raises no red alert (no pending alarm, no screen, no siren); it is only recorded, as inhibited.
+     * row raises no red alert (no pending alarm, no screen, no siren); it is only recorded, as an info detection (O269).
      */
     @Test
     fun anInhibitedLightRaisesNoRedAlertWithTheSirenOffAndTheScreenOn() {
@@ -72,7 +72,7 @@ class AlarmScreenStartTest {
         assertEquals("No red alert", emptyList<Alarm>(), book.pending)
         assertFalse(book.needsSiren)
         assertEquals(AlarmScreenStart.NONE, alarmScreenStart(none, book, isInUse = true, canAppearOnTop = true))
-        assertEquals("Alarm: Sensor light detected (inhibited)", alarmEvents(none, book, 1_000L).single().message)
+        assertEquals("Detected: Sensor light detected (alarm off)", alarmEvents(none, book, 1_000L).single().message)
 
         val passed = book.update(emptySet(), settings, nowMs = 2_000L)
         assertEquals("Gone once its row has passed", emptyList<Alarm>(), passed.alarms)

@@ -161,7 +161,7 @@
     <string name="text_repeat_still_outside_home">עדיין מחוץ לאזור הבית</string>
     <string name="text_alarm_raised">אזעקה: %1$s</string>
     <string name="text_alarm_raised_silent">אזעקה: %1$s (שקטה)</string>
-    <string name="text_alarm_raised_inhibited">אזעקה: %1$s (מושבתת)</string>
+    <string name="text_detected_alarm_off">זוהה: %1$s (האזעקה כבויה)</string>
     <string name="text_alarm_repeated">%1$s, שוב: %2$s</string>
     <string name="text_alarm_ended">הסתיימה: %1$s</string>
     <string name="text_alarm_ended_for">הסתיימה: %1$s, אחרי %2$s</string>
