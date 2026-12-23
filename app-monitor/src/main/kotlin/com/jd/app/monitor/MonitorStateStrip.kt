@@ -9,13 +9,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
@@ -23,6 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jd.core.shared.ChaseCommand
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
@@ -31,12 +31,15 @@ import com.jd.core.ui.CappedFontScale
 import com.jd.core.ui.Texts
 
 /** How a chip of the map's state strip is drawn (ISSUE-DEC1.2-O185). */
-enum class ChipStyle { ALARM, NEW_EVENT, CHASE, SITTING, MOVING, RECENT, MORE }
+enum class ChipStyle { ALARM, NEW_EVENT, CHASE, CHASE_IDLE, SITTING, MOVING, RECENT }
+
+/** The chips a tap opens the chase command on, not the strip's own target (ISSUE-DEC22.7-O264 stage 2). */
+val ChipStyle.isChase: Boolean get() = this == ChipStyle.CHASE || this == ChipStyle.CHASE_IDLE
+
+const val CHASE_CHIP_TAG = "chase_chip"
+const val CHASE_DIALOG_TAG = "chase_dialog"
 
 data class StateChip(val label: String, val style: ChipStyle)
-
-/** The chips shown; any more are counted in one `+N` chip. */
-const val STATE_STRIP_MAX_CHIPS = 3
 
 /** An event alarm stays on the strip, dimmed, this long after it was raised. */
 const val RECENT_EVENT_MS = 2 * 60_000L
@@ -76,10 +79,11 @@ val AlarmType.chipLabel: Int
 
 /**
  * The map's state chips, most important first (ISSUE-DEC1.2-O185): the state alarms holding, in priority order; the
- * event alarms not yet acknowledged; `CHASE` while the Sensor runs only its location ([isChaseMode], ISSUE-DEC22.7-O264);
+ * event alarms not yet acknowledged; `CHASE` while the Sensor runs only its location ([isChaseMode], ISSUE-DEC22.7-O264),
+ * else during a breach ([isHomeBreached]) `AUTO CHASE`, or `CHASE OFF` while the Monitor forced it off ([chaseCommand]);
  * `SITTING 12m` while an acknowledged sit holds; `MOVING` while the Sensor is heard
  * moving; then the event alarms of the last [RECENT_EVENT_MS], newest first, read from the Events log because an
- * acknowledged event leaves the alarm book. At most [STATE_STRIP_MAX_CHIPS], then `+N`. With both signals just fallen,
+ * acknowledged event leaves the alarm book. All are shown: the strip wraps onto more lines (ISSUE-DEC22.7-O264). With both signals just fallen,
  * offline and GPS loss show one `JAMMED?` (ISSUE-DEC1.2-O184), none beside a pending jamming alarm's own. A recent
  * event alarm raised before [seenAtMs], the strip's last tap that opened Events, is seen and hidden (ISSUE-DEC19.0-O255).
  */
@@ -90,26 +94,31 @@ fun stateChips(
     nowMs: Long,
     texts: Texts,
     seenAtMs: Long = 0L,
-    isChaseMode: Boolean = false
+    isChaseMode: Boolean = false,
+    isHomeBreached: Boolean = false,
+    chaseCommand: ChaseCommand = ChaseCommand.AUTO
 ): List<StateChip> {
     val newEvents = book.alarms.filter { it.type.isEvent && !it.isAcknowledged }.sortedBy { it.type.ordinal }
     val sit = book.alarms.firstOrNull { it.type == AlarmType.SIT_ALERT && it.isActive && it.isAcknowledged }
     val shownTypes = newEvents.map { it.type }.toSet() + listOfNotNull(sit?.type)
-    val all = buildList {
+    return buildList {
         val stateLabels = book.alarms.filter { !it.type.isEvent && it.isActive }.sortedBy { it.type.ordinal }
             .map { if (book.isJammingSuspected && it.type in JAMMABLE) AlarmType.JAMMING_SUSPECTED.chipLabel else it.type.chipLabel }
         val alreadyJammed = newEvents.any { it.type == AlarmType.JAMMING_SUSPECTED }
         stateLabels.distinct().filter { !(alreadyJammed && it == AlarmType.JAMMING_SUSPECTED.chipLabel) }
             .forEach { add(StateChip(texts.get(it), ChipStyle.ALARM)) }
         newEvents.forEach { add(StateChip(texts.get(it.type.chipLabel), ChipStyle.NEW_EVENT)) }
-        if (isChaseMode) add(StateChip(texts.get(R.string.chip_chase), ChipStyle.CHASE))
+        when {
+            isChaseMode -> add(StateChip(texts.get(R.string.chip_chase), ChipStyle.CHASE))
+            isHomeBreached -> add(
+                StateChip(texts.get(if (chaseCommand == ChaseCommand.OFF) R.string.chip_chase_off else R.string.chip_chase_auto), ChipStyle.CHASE_IDLE)
+            )
+        }
         sit?.let { add(StateChip(texts.get(R.string.chip_sitting, (nowMs - it.raisedAtMs).coerceAtLeast(0) / 60_000), ChipStyle.SITTING)) }
         if (isMoving) add(StateChip(texts.get(R.string.chip_moving), ChipStyle.MOVING))
         recentEventAlarms(events, nowMs, seenAtMs).filter { it !in shownTypes }
             .forEach { add(StateChip(texts.get(it.chipLabel), ChipStyle.RECENT)) }
     }
-    return if (all.size <= STATE_STRIP_MAX_CHIPS) all
-    else all.take(STATE_STRIP_MAX_CHIPS) + StateChip("+${all.size - STATE_STRIP_MAX_CHIPS}", ChipStyle.MORE)
 }
 
 /** Where a tap on the strip leads. */
@@ -131,9 +140,13 @@ private fun recentEventAlarms(events: List<EventEntry>, nowMs: Long, seenAtMs: L
         .distinct()
         .toList()
 
-/** The strip itself: one row of chips on a dark translucent band; a tap leads to [stripTapTarget]. */
+/**
+ * The strip itself: every chip on a dark translucent band, wrapping onto more lines when they do not fit, so none is
+ * hidden (ISSUE-DEC22.7-O264); a tap leads to [stripTapTarget], on a chase chip to [onChaseTap].
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun StateStrip(chips: List<StateChip>, onTap: () -> Unit, modifier: Modifier = Modifier) {
+fun StateStrip(chips: List<StateChip>, onTap: () -> Unit, modifier: Modifier = Modifier, onChaseTap: () -> Unit = {}) {
     if (chips.isEmpty()) return
     val pulse = rememberInfiniteTransition(label = "ChipPulse")
     val pulseAlpha by pulse.animateFloat(
@@ -143,19 +156,20 @@ fun StateStrip(chips: List<StateChip>, onTap: () -> Unit, modifier: Modifier = M
         label = "ChipPulseAlpha"
     )
     CappedFontScale {
-        Row(
+        androidx.compose.foundation.layout.FlowRow(
             modifier = modifier
                 .testTag(STATE_STRIP_TAG)
                 .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
                 .clickable(onClick = onTap)
                 .padding(horizontal = 4.dp, vertical = 3.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             chips.forEach { chip ->
                 val pulsing = chip.style == ChipStyle.NEW_EVENT || chip.style == ChipStyle.MOVING
                 Box(
                     modifier = Modifier
+                        .then(if (chip.style.isChase) Modifier.testTag(CHASE_CHIP_TAG).clickable(onClick = onChaseTap) else Modifier)
                         .alpha(if (pulsing) pulseAlpha else 1f)
                         .background(chip.style.background, RoundedCornerShape(4.dp))
                         .padding(horizontal = 5.dp, vertical = 2.dp)
@@ -167,19 +181,57 @@ fun StateStrip(chips: List<StateChip>, onTap: () -> Unit, modifier: Modifier = M
     }
 }
 
+/**
+ * The chase command (ISSUE-DEC22.7-O264 stage 2): Automatic, On or Off for the followed Sensor, [current] the one its
+ * rows report; picking one sends it and closes the dialog. The Sensor takes it only outside its home area.
+ */
+@Composable
+fun ChaseDialog(current: ChaseCommand, onChoose: (ChaseCommand) -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag(CHASE_DIALOG_TAG),
+        title = { Text(androidx.compose.ui.res.stringResource(R.string.chase_title)) },
+        text = {
+            androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(androidx.compose.ui.res.stringResource(R.string.chase_text))
+                androidx.compose.foundation.layout.Column(Modifier.selectableGroup()) {
+                    ChaseCommand.entries.forEach { option ->
+                        ChoiceRow(androidx.compose.ui.res.stringResource(option.label), option == current) { onChoose(option) }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) {
+                Text(androidx.compose.ui.res.stringResource(com.jd.core.ui.R.string.cancel))
+            }
+        }
+    )
+}
+
+@get:StringRes
+private val ChaseCommand.label: Int
+    get() = when (this) {
+        ChaseCommand.AUTO -> R.string.chase_auto
+        ChaseCommand.ON -> R.string.chase_on
+        ChaseCommand.OFF -> R.string.chase_off
+    }
+
 private val ChipStyle.background: Color
     get() = when (this) {
         ChipStyle.ALARM, ChipStyle.NEW_EVENT -> com.jd.core.ui.StatusRed
         ChipStyle.CHASE -> com.jd.core.ui.BrandGold
+        ChipStyle.CHASE_IDLE -> Color.DarkGray
         ChipStyle.SITTING -> com.jd.core.ui.StatusOrange
         ChipStyle.MOVING -> com.jd.core.ui.SensorGreen
         ChipStyle.RECENT -> Color.DarkGray
-        ChipStyle.MORE -> Color.Transparent
     }
 
 private val ChipStyle.textColor: Color
     get() = when (this) {
         ChipStyle.RECENT -> Color.LightGray
+        ChipStyle.CHASE_IDLE -> com.jd.core.ui.BrandGold
         ChipStyle.SITTING, ChipStyle.CHASE -> Color.Black
         else -> Color.White
     }

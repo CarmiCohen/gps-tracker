@@ -329,6 +329,11 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.CHASE_MODE_STEP -> R.string.text_chase_mode_step
     UserTextKey.CHASE_MODE_OFF_HOME -> R.string.text_chase_mode_off_home
     UserTextKey.CHASE_MODE_OFF_POWER -> R.string.text_chase_mode_off_power
+    UserTextKey.CHASE_MODE_OFF_MONITOR -> R.string.text_chase_mode_off_monitor
+    UserTextKey.CHASE_COMMAND_AUTO -> R.string.text_chase_command_auto
+    UserTextKey.CHASE_COMMAND_ON -> R.string.text_chase_command_on
+    UserTextKey.CHASE_COMMAND_OFF -> R.string.text_chase_command_off
+    UserTextKey.CHASE_COMMAND_AT_HOME -> R.string.text_chase_command_at_home
     UserTextKey.GEOFENCE_BREACH -> R.string.text_geofence_breach
     UserTextKey.VIOLATION_DETECTED -> R.string.text_violation_detected
     UserTextKey.JAMMING_SUSPECTED -> R.string.text_jamming_suspected

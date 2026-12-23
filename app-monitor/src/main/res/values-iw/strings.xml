@@ -67,6 +67,14 @@
     <string name="chip_sitting">יושב %1$d דק׳</string>
     <string name="chip_moving">בתנועה</string>
     <string name="chip_chase">מרדף</string>
+    <string name="chip_chase_auto">מרדף אוטומטי</string>
+    <string name="chip_chase_off">מרדף כבוי</string>
+    <string name="chase_title">מצב מרדף</string>
+    <string name="chase_text">נשמר עד שהרכב שוב בבית. פעיל: רק המיקום פועל, לחיסכון בסוללת החיישן. כבוי: כל הגילוי פועל.</string>
+    <string name="chase_auto">אוטומטי (מתחת ל-90 % סוללה, ללא חשמל)</string>
+    <string name="chase_on">פעיל</string>
+    <string name="chase_off">כבוי</string>
+    <string name="chase_not_sent">לא נשלח: המוניטור לא מחובר או לא משויך</string>
     <string name="map_waiting">ממתין לנתונים...</string>
     <string name="map_toggle_controls">הצג או הסתר את פקדי המפה</string>
     <string name="map_in">הגדלה</string>

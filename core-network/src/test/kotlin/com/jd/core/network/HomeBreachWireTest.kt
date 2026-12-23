@@ -28,4 +28,13 @@ class HomeBreachWireTest {
         assertFalse(LocationRowWire.encode(chase.copy(isChaseMode = false), "T", live = true).has("chase"))
         assertFalse(LocationRowWire.decode(LocationRowWire.encode(chase, "T", live = false)).isChaseMode)
     }
+
+    @Test
+    fun `the chase command travels on live rows only, left out on automatic`() {
+        // ISSUE-DEC22.7-O264 stage 2.
+        val forced = LocationUpdate(deviceId = "T", timestamp = 1L, chaseCommand = com.jd.core.shared.ChaseCommand.OFF)
+        assertEquals(com.jd.core.shared.ChaseCommand.OFF, LocationRowWire.decode(LocationRowWire.encode(forced, "T", live = true)).chaseCommand)
+        assertFalse(LocationRowWire.encode(forced.copy(chaseCommand = com.jd.core.shared.ChaseCommand.AUTO), "T", live = true).has("chaseCmd"))
+        assertEquals(com.jd.core.shared.ChaseCommand.AUTO, LocationRowWire.decode(LocationRowWire.encode(forced, "T", live = false)).chaseCommand)
+    }
 }

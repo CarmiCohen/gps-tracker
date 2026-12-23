@@ -231,6 +231,7 @@ class MonitorActivity : ComponentActivity() {
                         isSirenPlaying = isSirenPlaying,
                         sensorSetup = sensorSetup,
                         onSeatTeach = viewModel::sendSeatTeach,
+                        onChaseCommand = viewModel::sendChaseCommand,
                         onSeatVerdict = viewModel::sendSeatVerdict,
                         driveQuestion = driveQuestion,
                         onDriveQuestionAnswered = viewModel::dismissDriveQuestion,
@@ -527,7 +528,9 @@ fun MonitorScreen(
     onSeatVerdict: ((com.jd.core.shared.SeatVerdictRequest, (Boolean) -> Unit) -> Unit)? = null,
     /** The after-drive question, null when none waits, and its answer (ISSUE-NOV26.0-O163 part 1). */
     driveQuestion: DriveEnd? = null,
-    onDriveQuestionAnswered: () -> Unit = {}
+    onDriveQuestionAnswered: () -> Unit = {},
+    /** The chase command to the followed Sensor (ISSUE-DEC22.7-O264 stage 2) and whether it went out. */
+    onChaseCommand: (com.jd.core.shared.ChaseCommand, (Boolean) -> Unit) -> Unit = { _, sent -> sent(false) }
 ) {
     val context = LocalContext.current
     // Phone Setup item 1 (ISSUE-NOV29.36-O176): the request opens this app's Location permission page.
@@ -1013,10 +1016,30 @@ fun MonitorScreen(
             // The last strip tap that opened Events: the recent chips before it are seen (ISSUE-DEC19.0-O255).
             var stripSeenAtMs by rememberSaveable { mutableStateOf(0L) }
             val texts = com.jd.core.ui.rememberTexts()
-            val chips = remember(alarmBook, events, remoteHudState.trackerState, remoteHudState.isPeerActive, remoteHudState.isChaseMode, stripNowMs, stripSeenAtMs, texts) {
+            val chips = remember(
+                alarmBook, events, remoteHudState.trackerState, remoteHudState.isPeerActive, remoteHudState.isChaseMode,
+                remoteHudState.isHomeBreached, remoteHudState.chaseCommand, stripNowMs, stripSeenAtMs, texts
+            ) {
                 stateChips(
                     alarmBook, events, remoteHudState.isPeerActive && remoteHudState.trackerState == "MOVING", stripNowMs, texts, stripSeenAtMs,
-                    isChaseMode = remoteHudState.isChaseMode
+                    isChaseMode = remoteHudState.isChaseMode,
+                    isHomeBreached = remoteHudState.isHomeBreached,
+                    chaseCommand = remoteHudState.chaseCommand
+                )
+            }
+            var showChaseDialog by remember { mutableStateOf(false) }
+            if (showChaseDialog) {
+                val chaseContext = LocalContext.current
+                val notSent = stringResource(R.string.chase_not_sent)
+                ChaseDialog(
+                    current = remoteHudState.chaseCommand,
+                    onChoose = { command ->
+                        showChaseDialog = false
+                        onChaseCommand(command) { sent ->
+                            if (!sent) android.widget.Toast.makeText(chaseContext, notSent, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onDismiss = { showChaseDialog = false }
                 )
             }
             Box(
@@ -1035,7 +1058,7 @@ fun MonitorScreen(
                             showEventsOverlay = true
                         }
                     }
-                })
+                }, onChaseTap = { showChaseDialog = true })
             }
 
             if (isViewingDays) {

@@ -83,7 +83,9 @@ data class LocationUpdate(
      */
     var pacedFromSeq: Long? = null,
     /** The Sensor runs only its location to save its battery during a breach (ISSUE-DEC22.7-O264); `chase`, live rows only. */
-    var isChaseMode: Boolean = false
+    var isChaseMode: Boolean = false,
+    /** The Monitor's chase command holding on the Sensor (ISSUE-DEC22.7-O264 stage 2); `chaseCmd`, live rows only, left out on AUTO. */
+    var chaseCommand: ChaseCommand = ChaseCommand.AUTO
 ) {
     /** Copy for holders that outlive a pooled instance, which is zeroed on release; every field is a value. */
     fun snapshot(): LocationUpdate = copy()
@@ -97,7 +99,7 @@ data class LocationUpdate(
         isThermalThrottled = false; cumulativeBytesSent = 0L; status = "VALID"; isNoiseDetectionOff = false; isCritical = false
         satsUsed = -1; satsInView = -1; meanCn0DbHz = null; noiseDbfs = null; lightLux = null; vibrationG = 0f
         isSeated = false; sitForMs = null; sitAgoMs = null; heldBackAlerts = 0; isHomeBreached = null; pacedFromSeq = null
-        isChaseMode = false
+        isChaseMode = false; chaseCommand = ChaseCommand.AUTO
     }
 }
 

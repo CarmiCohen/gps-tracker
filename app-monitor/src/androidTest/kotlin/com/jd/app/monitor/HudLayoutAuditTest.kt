@@ -184,16 +184,19 @@ class HudLayoutAuditTest {
     }
 
     /**
-     * ISSUE-DEC1.2-O185: the state strip's widest chips, with the count, stay clear of the settings toggle on a 360 dp
-     * phone at the capped large font.
+     * ISSUE-DEC1.2-O185: the state strip's widest chips stay clear of the settings toggle on a 360 dp phone at the capped
+     * large font; since ISSUE-DEC22.7-O264 every chip is shown, the strip wrapping onto more lines, the chase chip last.
      */
     @Test
     fun stateStripStaysClearOfTheSettingsToggle() {
         val chips = listOf(
             StateChip("FORCED OFF", ChipStyle.ALARM),
+            StateChip("POWER OFF", ChipStyle.ALARM),
+            StateChip("BATT LOW", ChipStyle.ALARM),
             StateChip("VIBRATION", ChipStyle.NEW_EVENT),
+            StateChip("FENCE", ChipStyle.NEW_EVENT),
             StateChip("SITTING 125m", ChipStyle.SITTING),
-            StateChip("+9", ChipStyle.MORE)
+            StateChip("AUTO CHASE", ChipStyle.CHASE_IDLE)
         )
         composeRule.setContent {
             val density = LocalDensity.current
@@ -211,8 +214,13 @@ class HudLayoutAuditTest {
 
         val strip = composeRule.onNodeWithTag(STATE_STRIP_TAG).getUnclippedBoundsInRoot()
         assertTrue("Strip right ${strip.right} clear of the toggle", strip.right.value <= 360f - STATE_STRIP_END_GAP.value)
-        val count = composeRule.onNodeWithText("+9").getUnclippedBoundsInRoot()
-        assertTrue("The count inside the strip", count.right <= strip.right && count.right > count.left)
+        chips.forEach { chip ->
+            val box = composeRule.onNodeWithText(chip.label, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue("${chip.label} inside the strip", box.left >= strip.left && box.right <= strip.right && box.bottom <= strip.bottom)
+        }
+        val first = composeRule.onNodeWithText("FORCED OFF", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val chase = composeRule.onNodeWithText("AUTO CHASE", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("Wrapped onto another line", chase.top >= first.bottom)
     }
 
     private val monitorLine = HudState(

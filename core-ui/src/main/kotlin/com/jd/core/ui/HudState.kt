@@ -36,7 +36,10 @@ data class HudState(
     val accuracyMeters: Float = 0f,
     val telemetryAgeSec: Long = -1L,
     val sequenceId: Long = 0L,
-    val isChaseMode: Boolean = false // the heard Sensor runs only its location (ISSUE-DEC22.7-O264)
+    val isChaseMode: Boolean = false, // the heard Sensor runs only its location (ISSUE-DEC22.7-O264)
+    // The heard Sensor is outside its home area, and the Monitor's chase command holding there (O264 stage 2).
+    val isHomeBreached: Boolean = false,
+    val chaseCommand: com.jd.core.shared.ChaseCommand = com.jd.core.shared.ChaseCommand.AUTO
 ) {
     /** The speed number alone; [HudStatusBar] draws [SPEED_UNIT] after it in a tiny font. */
     val speedNumberText: String

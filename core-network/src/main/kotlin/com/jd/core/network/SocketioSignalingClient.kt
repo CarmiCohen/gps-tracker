@@ -114,6 +114,9 @@ class SocketioSignalingClient @Inject constructor(
     private val _monitorViewFlow = MutableSharedFlow<MonitorView>(extraBufferCapacity = 16) // SIMP-NOV22.8-S2
     override val monitorViewFlow: SharedFlow<MonitorView> = _monitorViewFlow.asSharedFlow()
 
+    private val _chaseCommandFlow = MutableSharedFlow<com.jd.core.shared.ChaseCommand>(extraBufferCapacity = 4) // ISSUE-DEC22.7-O264
+    override val chaseCommandFlow: SharedFlow<com.jd.core.shared.ChaseCommand> = _chaseCommandFlow.asSharedFlow()
+
     private val _relayTrafficFlow = MutableSharedFlow<RelayTrafficReport>(extraBufferCapacity = 4) // ISSUE-NOV27.1-O166
     override val relayTrafficFlow: SharedFlow<RelayTrafficReport> = _relayTrafficFlow.asSharedFlow()
 
@@ -271,6 +274,7 @@ class SocketioSignalingClient @Inject constructor(
                     is SettingsMessage.SeatTeach -> _seatTeachFlow.tryEmit(message.request)
                     is SettingsMessage.SeatVerdict -> _seatVerdictFlow.tryEmit(message.request)
                     is SettingsMessage.View -> _monitorViewFlow.tryEmit(MonitorView(monitorId.orEmpty(), message.isForeground))
+                    is SettingsMessage.Chase -> _chaseCommandFlow.tryEmit(message.command)
                     is SettingsMessage.RelayTraffic -> _relayTrafficFlow.tryEmit(message.report)
                     is SettingsMessage.DuplicateSensor -> _duplicateSensorFlow.tryEmit(message.notice)
                     null -> Unit
@@ -539,6 +543,9 @@ class SocketioSignalingClient @Inject constructor(
     override suspend fun sendMonitorView(targetId: String, isForeground: Boolean): Boolean =
         emitFromMonitor { MonitorViewWire.encode(targetId, isForeground) }
 
+    override suspend fun sendChaseCommand(targetId: String, command: com.jd.core.shared.ChaseCommand): Boolean =
+        emitFromMonitor { ChaseCommandWire.encode(targetId, command) }
+
     /**
      * The one sender of every data event (SIMP-NOV22.9-S1): the payload leaves and its size counts towards
      * [bytesSent], so no event can be sent uncounted. Only the push-token control messages bypass it.
@@ -619,6 +626,7 @@ object LocationRowWire {
             update.isHomeBreached?.let { put("breach", it) } // ISSUE-DEC2.11-O194
             update.pacedFromSeq?.let { put("pf", it) } // SIMP-NOV22.8-S2
             if (update.isChaseMode) put("chase", true) // ISSUE-DEC22.7-O264
+            if (update.chaseCommand != com.jd.core.shared.ChaseCommand.AUTO) put("chaseCmd", update.chaseCommand.name) // O264 stage 2
             // The jamming check's signals (ISSUE-DEC1.2-O184); left out while not known.
             update.gnssCn0DbHz?.let { put("gnssCn0", it.toDouble()) }
             update.cellDbm?.let { put("cellDbm", it) }
@@ -663,7 +671,8 @@ object LocationRowWire {
             gnssCn0DbHz = if (data.has("gnssCn0")) data.optDouble("gnssCn0").toFloat() else null,
             cellDbm = if (data.has("cellDbm")) data.optInt("cellDbm") else null,
             isCellNoService = data.optBoolean("cellNone", false),
-            isChaseMode = data.optBoolean("chase", false) // ISSUE-DEC22.7-O264
+            isChaseMode = data.optBoolean("chase", false), // ISSUE-DEC22.7-O264
+            chaseCommand = ChaseCommandWire.parse(data.optString("chaseCmd")) ?: com.jd.core.shared.ChaseCommand.AUTO
         )
     }
 

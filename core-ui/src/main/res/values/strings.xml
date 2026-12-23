@@ -584,6 +584,11 @@
     <string name="text_chase_mode_step">Chase mode: battery %1$s %%, a fix every %2$s s</string>
     <string name="text_chase_mode_off_home">Chase mode off: home again, all detection runs</string>
     <string name="text_chase_mode_off_power">Chase mode off: on outside power, all detection runs</string>
+    <string name="text_chase_mode_off_monitor">Chase mode off: the Monitor\'s command, all detection runs</string>
+    <string name="text_chase_command_auto">The Monitor\'s chase command: automatic</string>
+    <string name="text_chase_command_on">The Monitor\'s chase command: on until home again</string>
+    <string name="text_chase_command_off">The Monitor\'s chase command: off until home again</string>
+    <string name="text_chase_command_at_home">The Monitor\'s chase command ignored: the Sensor is in its home area</string>
 
     <!-- The Sensor's alarms; a detail is the detector's own measurement line. -->
     <string name="text_geofence_breach">Geofence breach: %1$s m from the nearest home point (radius %2$s m, accuracy %3$s m)</string>

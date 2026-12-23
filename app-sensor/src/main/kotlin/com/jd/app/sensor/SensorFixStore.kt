@@ -34,13 +34,24 @@ class SensorFixStore @Inject constructor() {
     @Volatile var isMoving = false
         private set
 
+    private val fixCurrentMs = MutableStateFlow(FIX_CURRENT_MS)
+
+    /**
+     * How long a fix stays the current position: [FIX_CURRENT_MS], longer for chase mode's slower fixes (set by the
+     * service, ISSUE-DEC22.7-O264). The telemetry and the HUD's speed both follow it.
+     */
+    val currentMs: StateFlow<Long> = fixCurrentMs.asStateFlow()
+
+    fun setCurrentMs(ms: Long) {
+        fixCurrentMs.value = ms
+    }
+
     /**
      * [location] while it is still the current position by the one freshness rule (`isFixFresh`, SIMP-NOV7.21-S1),
-     * null once it is older: the telemetry then sends `NO_FIX`, and the HUD drops its speed at the same age. Chase mode's
-     * slower fixes stay current for longer ([currentMs], ISSUE-DEC22.7-O264).
+     * null once it is older than [currentMs]: the telemetry then sends `NO_FIX`, and the HUD drops its speed at the same age.
      */
-    fun currentLocation(nowElapsedNanos: Long = SystemClock.elapsedRealtimeNanos(), currentMs: Long = FIX_CURRENT_MS): Location? =
-        location?.takeIf { isFixFresh(it.elapsedRealtimeNanos, nowElapsedNanos, currentMs) }
+    fun currentLocation(nowElapsedNanos: Long = SystemClock.elapsedRealtimeNanos()): Location? =
+        location?.takeIf { isFixFresh(it.elapsedRealtimeNanos, nowElapsedNanos, currentMs.value) }
 
     private val satelliteFix = MutableStateFlow<Long?>(null)
 
@@ -74,5 +85,6 @@ class SensorFixStore @Inject constructor() {
         location = null
         latest.value = null
         satelliteFix.value = null
+        fixCurrentMs.value = FIX_CURRENT_MS
     }
 }

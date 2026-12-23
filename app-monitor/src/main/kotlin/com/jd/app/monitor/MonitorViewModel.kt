@@ -296,6 +296,14 @@ class MonitorViewModel @Inject constructor(
         }
     }
 
+    /** The chase [command] to the followed Sensor (ISSUE-DEC22.7-O264 stage 2); [onResult] as above. */
+    fun sendChaseCommand(command: com.jd.core.shared.ChaseCommand, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val target = identityManager.targetId.first()
+            onResult(target != null && signalingClient.sendChaseCommand(target, command))
+        }
+    }
+
     /** A verdict on a seat event or a removed example to the followed Sensor (ISSUE-DEC1.6-O188); [onResult] as above. */
     fun sendSeatVerdict(request: com.jd.core.shared.SeatVerdictRequest, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
@@ -584,7 +592,9 @@ class MonitorViewModel @Inject constructor(
             accuracyMeters = latest?.accuracy ?: 0f,
             telemetryAgeSec = ageSec,
             sequenceId = latest?.sequenceId ?: 0L,
-            isChaseMode = isTrackerPresent && latest?.isChaseMode == true
+            isChaseMode = isTrackerPresent && latest?.isChaseMode == true,
+            isHomeBreached = isTrackerPresent && latest?.isHomeBreached == true,
+            chaseCommand = latest?.takeIf { isTrackerPresent }?.chaseCommand ?: com.jd.core.shared.ChaseCommand.AUTO
         )
     }
         .atUiRate()

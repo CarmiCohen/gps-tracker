@@ -47,6 +47,9 @@ sealed interface SettingsMessage {
     /** A Monitor's app is or is not on its phone's screen (SIMP-NOV22.8-S2). */
     data class View(val isForeground: Boolean) : SettingsMessage
 
+    /** A Monitor's chase command (ISSUE-DEC22.7-O264 stage 2). */
+    data class Chase(val command: com.jd.core.shared.ChaseCommand) : SettingsMessage
+
     /** The relay's traffic totals, sent by the relay itself to the Sensor (ISSUE-NOV27.1-O166). */
     data class RelayTraffic(val report: RelayTrafficReport) : SettingsMessage
 
@@ -118,6 +121,7 @@ object SettingsWire {
         SeatTeachWire.TYPE -> SeatTeachWire.decode(data)?.let(SettingsMessage::SeatTeach)
         SeatVerdictWire.TYPE -> SeatVerdictWire.decode(data)?.let(SettingsMessage::SeatVerdict)
         MonitorViewWire.TYPE -> MonitorViewWire.decode(data)?.let(SettingsMessage::View)
+        ChaseCommandWire.TYPE -> ChaseCommandWire.decode(data)?.let(SettingsMessage::Chase)
         RelayTrafficWire.TYPE -> RelayTrafficWire.decode(data)?.let(SettingsMessage::RelayTraffic)
         DuplicateSensorWire.TYPE -> DuplicateSensorWire.decode(data)?.let(SettingsMessage::DuplicateSensor)
         else -> null
@@ -137,7 +141,7 @@ object SettingsWire {
         is SettingsMessage.Geofence, is SettingsMessage.Behaviour, is SettingsMessage.EventsRequest,
         is SettingsMessage.InfoRequest, is SettingsMessage.GraphRequest,
         is SettingsMessage.SeatTeach, is SettingsMessage.SeatVerdict,
-        is SettingsMessage.View -> data.optString(FROM).takeIf { it.isNotBlank() }
+        is SettingsMessage.View, is SettingsMessage.Chase -> data.optString(FROM).takeIf { it.isNotBlank() }
         else -> null
     }
 }

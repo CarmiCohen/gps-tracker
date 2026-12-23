@@ -125,6 +125,8 @@ class SensorService : Service(), SensorEventListener {
     private val chaseMode = ChaseMode()
     private val chaseRows = ChaseRowBatch()
     @Volatile private var chaseStepMs: Long? = null
+    // The Monitor's newest chase command not yet applied by the sensing loop (O264 stage 2).
+    private val pendingChaseCommand = java.util.concurrent.atomic.AtomicReference<ChaseCommand?>(null)
     // Noise, light, tilt, lift and vibration found on their own threads, and the loop's geofence and movement findings,
     // each sent by a sensing tick with the current position, one per tick (SIMP-NOV8.103-S1).
     private val pendingAlarms = PendingAlarms()
@@ -242,6 +244,10 @@ class SensorService : Service(), SensorEventListener {
     private fun setupSeatMessages() {
         signalingClient.seatTeachFlow.onEach(sensorSeat::onTeachRequest).launchIn(serviceScope)
         signalingClient.seatVerdictFlow.onEach(sensorSeat::onVerdictRequest).launchIn(serviceScope)
+        signalingClient.chaseCommandFlow.onEach {
+            pendingChaseCommand.set(it)
+            orchestrator.preemptLoop("chase_command") // Applied by the next tick, not after a chase step's wait.
+        }.launchIn(serviceScope)
     }
 
     private fun sayStopWord(cause: SilenceCause) {
@@ -1160,9 +1166,9 @@ class SensorService : Service(), SensorEventListener {
                     SystemLogger.i("Motion", "Sitting period end sent on row ${update.sequenceId}: seated ${update.sitForMs} ms, ended ${update.sitAgoMs} ms ago")
                 }
                 
-                // A fix older than FIX_CURRENT_MS (chase mode: its step and a margin) is no longer the current position: send NO_FIX without one.
-                val fixCurrentMs = chaseStepMs?.let(ChaseMode::chaseFixCurrentMs) ?: FIX_CURRENT_MS
-                val currentFix = fixStore.currentLocation(currentMs = fixCurrentMs)
+                // A fix older than the store's window (chase mode: its step and a margin) is no longer the current position: send NO_FIX without one.
+                val fixCurrentMs = fixStore.currentMs.value
+                val currentFix = fixStore.currentLocation()
                 if (currentFix == null) update.status = NO_FIX_STATUS
                 if ((currentFix == null) != isReportingNoFix) {
                     isReportingNoFix = currentFix == null
@@ -1220,6 +1226,7 @@ class SensorService : Service(), SensorEventListener {
                 update.isHomeBreached = homeBreach.isBreached
                 if (applyChaseMode()) update.isCritical = true // The Monitor learns of the change at once.
                 update.isChaseMode = chaseMode.isOn
+                update.chaseCommand = chaseMode.command
                 val movement = validation?.takeIf { it.status != SentinelLogic.SentinelStatus.VALID }?.let {
                     PendingAlarms.Alarm(it.status.name, userText(UserTextKey.VIOLATION_DETECTED, it.status, it.reason))
                 }
@@ -1269,21 +1276,33 @@ class SensorService : Service(), SensorEventListener {
      */
     private suspend fun applyChaseMode(): Boolean {
         val battery = lastBatteryLevel
-        val change = chaseMode.update(homeBreach.isBreached, battery, hasPower = lastIsCharging || lastIsPluggedIn)
+        val commandBefore = chaseMode.command
+        val change = chaseMode.update(
+            homeBreach.isBreached, battery, hasPower = lastIsCharging || lastIsPluggedIn, newCommand = pendingChaseCommand.getAndSet(null)
+        )
+        recordChaseCommand(chaseMode.commandResult)
         val step = if (chaseMode.isOn) ChaseMode.chaseIntervalMs(battery) else null
-        if (change == null && step == chaseStepMs) return false
+        val isCommandChanged = chaseMode.command != commandBefore
+        if (change == null && step == chaseStepMs) return isCommandChanged // A new command goes to the Monitor at once.
         chaseStepMs = step
+        fixStore.setCurrentMs(step?.let(ChaseMode::chaseFixCurrentMs) ?: FIX_CURRENT_MS)
         when (change) {
             ChaseMode.Change.STARTED -> {
                 withContext(Dispatchers.Main) { pauseDetection(); startLocationUpdates() }
                 eventLog.record(EventLevel.INFO, userText(UserTextKey.CHASE_MODE_ON, battery ?: 0, step!! / 1000))
             }
-            ChaseMode.Change.ENDED_HOME, ChaseMode.Change.ENDED_POWER -> {
+            ChaseMode.Change.ENDED_HOME, ChaseMode.Change.ENDED_POWER, ChaseMode.Change.ENDED_BY_MONITOR -> {
                 chaseRows.drain().forEach { signalingClient.sendTelemetry(it) }
                 withContext(Dispatchers.Main) { resumeDetection(); startLocationUpdates() }
                 eventLog.record(
                     EventLevel.INFO,
-                    UserText(if (change == ChaseMode.Change.ENDED_HOME) UserTextKey.CHASE_MODE_OFF_HOME else UserTextKey.CHASE_MODE_OFF_POWER)
+                    UserText(
+                        when (change) {
+                            ChaseMode.Change.ENDED_HOME -> UserTextKey.CHASE_MODE_OFF_HOME
+                            ChaseMode.Change.ENDED_BY_MONITOR -> UserTextKey.CHASE_MODE_OFF_MONITOR
+                            else -> UserTextKey.CHASE_MODE_OFF_POWER
+                        }
+                    )
                 )
             }
             null -> {
@@ -1293,7 +1312,21 @@ class SensorService : Service(), SensorEventListener {
         }
         SystemLogger.i("SensorService", "Chase mode: ${change ?: "step"}, battery ${battery ?: "unknown"}%, fix every ${step?.let { "${it / 1000} s" } ?: "5 s (normal)"}")
         refreshSamplingRate(preempt = false)
-        return change != null
+        return change != null || isCommandChanged
+    }
+
+    /** The event of a Monitor's chase command: what it holds now, or that it was ignored at home (O264 stage 2). */
+    private fun recordChaseCommand(result: ChaseMode.CommandResult?) {
+        val key = when (result ?: return) {
+            ChaseMode.CommandResult.AT_HOME -> UserTextKey.CHASE_COMMAND_AT_HOME
+            ChaseMode.CommandResult.TAKEN -> when (chaseMode.command) {
+                ChaseCommand.AUTO -> UserTextKey.CHASE_COMMAND_AUTO
+                ChaseCommand.ON -> UserTextKey.CHASE_COMMAND_ON
+                ChaseCommand.OFF -> UserTextKey.CHASE_COMMAND_OFF
+            }
+        }
+        eventLog.record(EventLevel.INFO, UserText(key))
+        SystemLogger.i("SensorService", "Chase command: ${chaseMode.command}, $result")
     }
 
     /** Chase mode: the motion sensors, light and microphone closed; location, GNSS status and cell signal stay. Main thread. */

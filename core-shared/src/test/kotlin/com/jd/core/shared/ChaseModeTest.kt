@@ -32,6 +32,36 @@ class ChaseModeTest {
         assertFalse(chase.isOn)
     }
 
+    /** Stage 2: the Monitor's command forces it during a breach only and lasts until home again. */
+    @Test
+    fun `the Monitor's command forces it on or off during a breach, home again it is automatic`() {
+        val chase = ChaseMode()
+        assertNull(chase.update(isBreached = false, batteryPercent = 95, hasPower = true, newCommand = ChaseCommand.ON))
+        assertEquals("Ignored at home", ChaseMode.CommandResult.AT_HOME, chase.commandResult)
+        assertEquals(ChaseCommand.AUTO, chase.command)
+
+        assertEquals("On above 90 % and on power", ChaseMode.Change.STARTED,
+            chase.update(isBreached = true, batteryPercent = 95, hasPower = true, newCommand = ChaseCommand.ON))
+        assertEquals(ChaseMode.CommandResult.TAKEN, chase.commandResult)
+        assertNull("Holds", chase.update(isBreached = true, batteryPercent = 95, hasPower = true))
+        assertNull("No command on this tick", chase.commandResult)
+        assertEquals("Automatic again ends it", ChaseMode.Change.ENDED_BY_MONITOR,
+            chase.update(isBreached = true, batteryPercent = 95, hasPower = true, newCommand = ChaseCommand.AUTO))
+
+        assertEquals(ChaseMode.Change.STARTED, chase.update(isBreached = true, batteryPercent = 40, hasPower = false))
+        assertEquals("Off keeps all detection below 90 %", ChaseMode.Change.ENDED_BY_MONITOR,
+            chase.update(isBreached = true, batteryPercent = 40, hasPower = false, newCommand = ChaseCommand.OFF))
+        assertNull("Holds", chase.update(isBreached = true, batteryPercent = 30, hasPower = false))
+        assertEquals(ChaseCommand.OFF, chase.command)
+
+        assertNull("Home again", chase.update(isBreached = false, batteryPercent = 30, hasPower = false))
+        assertEquals(ChaseCommand.AUTO, chase.command)
+        assertEquals("The next breach is automatic", ChaseMode.Change.STARTED, chase.update(isBreached = true, batteryPercent = 30, hasPower = false))
+        chase.update(isBreached = true, batteryPercent = 30, hasPower = false, newCommand = ChaseCommand.ON)
+        assertEquals("A forced chase ends home again", ChaseMode.Change.ENDED_HOME, chase.update(isBreached = false, batteryPercent = 30, hasPower = false))
+        assertEquals(ChaseCommand.AUTO, chase.command)
+    }
+
     @Test
     fun `the fix interval grows as the battery drops, and a fix stays current one interval and a margin`() {
         assertEquals(5_000L, ChaseMode.chaseIntervalMs(89))

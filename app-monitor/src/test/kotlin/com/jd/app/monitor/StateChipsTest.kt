@@ -32,7 +32,7 @@ class StateChipsTest {
                 StateChip("FORCED OFF", ChipStyle.ALARM),
                 StateChip("NO GPS", ChipStyle.ALARM),
                 StateChip("TILT", ChipStyle.NEW_EVENT),
-                StateChip("+1", ChipStyle.MORE)
+                StateChip("MOVING", ChipStyle.MOVING) // All shown, no `+N` (ISSUE-DEC22.7-O264): the strip wraps.
             ),
             chips
         )
@@ -56,6 +56,19 @@ class StateChipsTest {
         assertEquals(listOf(ChipStyle.ALARM, ChipStyle.CHASE, ChipStyle.MOVING), chips.map { it.style })
         assertEquals("CHASE", chips[1].label)
         assertEquals(listOf(ChipStyle.ALARM, ChipStyle.MOVING), stateChips(book, emptyList(), true, now, texts).map { it.style })
+    }
+
+    @Test
+    fun duringABreachTheChaseChipTellsAutoOrForcedOffAndAtHomeThereIsNone() {
+        // ISSUE-DEC22.7-O264 stage 2: the chip the chase command is opened from.
+        fun chase(isOn: Boolean, breached: Boolean, command: com.jd.core.shared.ChaseCommand = com.jd.core.shared.ChaseCommand.AUTO) =
+            stateChips(AlarmBook(), emptyList(), false, now, texts, isChaseMode = isOn, isHomeBreached = breached, chaseCommand = command)
+        assertEquals(listOf(StateChip("AUTO CHASE", ChipStyle.CHASE_IDLE)), chase(isOn = false, breached = true))
+        assertEquals(listOf(StateChip("CHASE OFF", ChipStyle.CHASE_IDLE)), chase(false, true, com.jd.core.shared.ChaseCommand.OFF))
+        assertEquals(listOf(StateChip("CHASE", ChipStyle.CHASE)), chase(true, true, com.jd.core.shared.ChaseCommand.ON))
+        assertEquals(emptyList<StateChip>(), chase(isOn = false, breached = false))
+        assertEquals(listOf(true, true), listOf(ChipStyle.CHASE, ChipStyle.CHASE_IDLE).map { it.isChase })
+        assertEquals(false, ChipStyle.MOVING.isChase)
     }
 
     @Test

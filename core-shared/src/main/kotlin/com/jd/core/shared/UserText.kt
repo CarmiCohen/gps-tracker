@@ -408,6 +408,11 @@ enum class UserTextKey(val english: String) {
     CHASE_MODE_STEP("Chase mode: battery %1\$s %%, a fix every %2\$s s"),
     CHASE_MODE_OFF_HOME("Chase mode off: home again, all detection runs"),
     CHASE_MODE_OFF_POWER("Chase mode off: on outside power, all detection runs"),
+    CHASE_MODE_OFF_MONITOR("Chase mode off: the Monitor's command, all detection runs"),
+    CHASE_COMMAND_AUTO("The Monitor's chase command: automatic"),
+    CHASE_COMMAND_ON("The Monitor's chase command: on until home again"),
+    CHASE_COMMAND_OFF("The Monitor's chase command: off until home again"),
+    CHASE_COMMAND_AT_HOME("The Monitor's chase command ignored: the Sensor is in its home area"),
 
     // The Sensor's alarms; a %1$s detail is the detector's own measurement line.
     GEOFENCE_BREACH("Geofence breach: %1\$s m from the nearest home point (radius %2\$s m, accuracy %3\$s m)"),

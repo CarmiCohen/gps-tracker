@@ -241,6 +241,12 @@ interface SignalingClient {
      */
     suspend fun sendMonitorView(targetId: String, isForeground: Boolean): Boolean
 
+    /** Sensor: each chase command a Monitor sends (ISSUE-DEC22.7-O264 stage 2). */
+    val chaseCommandFlow: Flow<com.jd.core.shared.ChaseCommand> get() = kotlinx.coroutines.flow.emptyFlow()
+
+    /** Monitor: sends a chase [command] to the tracker [targetId] (ISSUE-DEC22.7-O264 stage 2). Returns false when not connected. */
+    suspend fun sendChaseCommand(targetId: String, command: com.jd.core.shared.ChaseCommand): Boolean = false
+
     /** Sensor: each traffic report of the relay (ISSUE-NOV27.1-O166). */
     val relayTrafficFlow: Flow<com.jd.core.shared.RelayTrafficReport> get() = kotlinx.coroutines.flow.emptyFlow()
 

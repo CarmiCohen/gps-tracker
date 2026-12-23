@@ -103,6 +103,19 @@ class SettingsWireTest {
         assertNull((message as SettingsMessage.SeatTeach).request.motionLabel())
     }
 
+    /** ISSUE-DEC22.7-O264 stage 2: the chase command names its Monitor; an unknown command reads as nothing. */
+    @Test
+    fun `a chase command reads back with its Monitor, an unknown one as nothing`() {
+        com.jd.core.shared.ChaseCommand.entries.forEach { command ->
+            val payload = SettingsWire.fromMonitor(ChaseCommandWire.encode("T", command), "M1")
+            val message = SettingsWire.decode(relayed(payload))
+            assertEquals(SettingsMessage.Chase(command), message)
+            assertEquals("M1", SettingsWire.monitorIdOf(payload, message))
+        }
+        assertNull(SettingsWire.decode(JSONObject().put("id", "T").put("type", ChaseCommandWire.TYPE).put("cmd", "PAUSE")))
+        assertNull(SettingsWire.decode(JSONObject().put("id", "T").put("type", ChaseCommandWire.TYPE)))
+    }
+
     @Test
     fun `an unknown, missing or malformed type reads as nothing`() {
         assertNull("A newer peer's type is ignored", SettingsWire.decode(JSONObject().put("id", "T").put("type", "siren")))
@@ -118,7 +131,7 @@ class SettingsWireTest {
         val types = listOf(
             GeofenceWire.TYPE, SensorBehaviourWire.TYPE, SensorSetupWire.TYPE, SensorEventsWire.TYPE, EventsRequestWire.TYPE,
             SensorInfoWire.TYPE, InfoRequestWire.TYPE, GraphRequestWire.TYPE, GraphSamplesWire.TYPE,
-            SeatTeachWire.TYPE, SeatVerdictWire.TYPE, MonitorViewWire.TYPE, RelayTrafficWire.TYPE
+            SeatTeachWire.TYPE, SeatVerdictWire.TYPE, MonitorViewWire.TYPE, RelayTrafficWire.TYPE, ChaseCommandWire.TYPE
         )
         assertEquals(types.size, types.toSet().size)
     }

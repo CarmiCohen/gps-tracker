@@ -67,6 +67,14 @@
     <string name="chip_sitting">SITTING %1$dm</string>
     <string name="chip_moving">MOVING</string>
     <string name="chip_chase">CHASE</string>
+    <string name="chip_chase_auto">AUTO CHASE</string>
+    <string name="chip_chase_off">CHASE OFF</string>
+    <string name="chase_title">Chase mode</string>
+    <string name="chase_text">Holds until the vehicle is home again. On: only the location runs, to save the Sensor\'s battery. Off: all detection runs.</string>
+    <string name="chase_auto">Automatic (battery under 90 percent, without power)</string>
+    <string name="chase_on">On</string>
+    <string name="chase_off">Off</string>
+    <string name="chase_not_sent">Not sent: the Monitor is offline or not paired</string>
     <string name="map_waiting">Waiting for Telemetry...</string>
     <string name="map_toggle_controls">Toggle Map Controls</string>
     <string name="map_in">Zoom in</string>

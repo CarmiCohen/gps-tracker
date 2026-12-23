@@ -34,7 +34,6 @@ import com.jd.core.ui.isLocationProviderEnabled
 import com.jd.core.ui.isNetworkAvailable
 import com.jd.core.ui.readBattery
 import com.jd.core.ui.withLocalReadings
-import com.jd.core.ui.FIX_CURRENT_MS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -234,9 +233,9 @@ class SensorViewModel @Inject constructor(
         selfId,
         signalingClient.isConnected,
         signalingClient.viewerStatusFlow,
-        combine(uiFix, fixStore.satelliteFixTimeMs) { fix, satelliteFixMs -> fix to satelliteFixMs },
+        combine(uiFix, fixStore.satelliteFixTimeMs, fixStore.currentMs, ::Triple),
         _ticker
-    ) { id, isConnected, isViewerConnected, (fix, satelliteFixMs), now ->
+    ) { id, isConnected, isViewerConnected, (fix, satelliteFixMs, fixCurrentMs), now ->
         val satelliteFixAgeMs = satelliteFixMs?.let { (now - it).coerceAtLeast(0L) }
         val isInternet = isNetworkAvailable(context)
         val isLinkUp = relayLinkUp(isInternet, isConnected)
@@ -253,7 +252,7 @@ class SensorViewModel @Inject constructor(
                 peerLabel = "VWR",
                 peer = peerLed(isPaired = true, isRelayConnected = isLinkUp, isPeerHeard = isViewerConnected)
             )
-        ).withLocalReadings(fix, readBattery(context), now, speedValidMs = FIX_CURRENT_MS) // As the telemetry (SIMP-NOV7.21-S1).
+        ).withLocalReadings(fix, readBattery(context), now, speedValidMs = fixCurrentMs) // As the telemetry, also in chase mode (O264).
     }
         .atUiRate()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HudState())
