@@ -129,11 +129,11 @@ class HudLayoutAuditTest {
 
     /**
      * ISSUE-NOV25.25-O158: the Monitor's and the Sensor's lines form columns, also with the Sensor's line all `--`,
-     * GPS its only LED, on a narrow phone at the capped large font.
+     * GPS its only LED, on a narrow phone at the capped large font; the Monitor's ID the longest shown, the Sensor's short.
      */
     @Test
     fun monitorAndSensorFieldsStandInColumns() {
-        val monitor = monitorLine.copy(selfId = "V", batteryLevel = 100, isCharging = true, tempCelsius = 29f,
+        val monitor = monitorLine.copy(selfId = "M-S21x", batteryLevel = 100, isCharging = true, tempCelsius = 29f,
             accuracyMeters = 5f, telemetryAgeSec = 1234L, speedKmh = 12.3f)
         val sensor = HudState(selfId = "T2", leds = listOf(HudLed("GPS", LedState.UNKNOWN)))
         composeRule.setContent {

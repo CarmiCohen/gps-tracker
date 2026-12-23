@@ -2,7 +2,7 @@
 <!-- The Monitor's texts in Hebrew (ISSUE-NOV25.22-O152); the names and placeholders match values/strings.xml. -->
 <resources>
     <!-- Pairing -->
-    <string name="pairing_welcome">ברוכים הבאים ל-Watcher</string>
+    <string name="pairing_welcome">ברוכים הבאים למוניטור</string>
     <string name="pairing_enter_id">הזן את מזהה החיישן</string>
     <string name="pairing_id_blank">מזהה המכשיר לא יכול להיות ריק</string>
     <string name="pairing_id_is_own">המזהה של המוניטור הזה הוא %1$s: מזהה החיישן חייב להיות שונה</string>

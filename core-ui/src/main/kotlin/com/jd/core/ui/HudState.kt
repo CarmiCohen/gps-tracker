@@ -53,7 +53,7 @@ data class HudState(
      * the line's color already tells which phone it is. Shown as typed: lowercase and Hebrew IDs stay so (ISSUE-DEC22.6-O262).
      */
     val idText: String
-        get() = selfId.take(6)
+        get() = selfId.take(HUD_ID_MAX_CHARS)
 
     /**
      * No icons and no labels (Nov19.6; icons since ISSUE-NOV17.7-O106): the `%`, `°`, `±` and `s` tell the values
@@ -97,7 +97,10 @@ const val AGE_HOURS_FROM_SEC = 10_000L
  * The widest usual value of each HUD field (ISSUE-NOV25.25-O158): every line gives the field a cell this wide, so the
  * Monitor's and the Sensor's fields stand in columns, also when a value is `--`. A longer value widens its cell.
  */
-const val HUD_ID_TEMPLATE = "WWW"
+const val HUD_ID_MAX_CHARS = 6
+
+/** As wide as the longest [HudState.idText], so a longer ID never widens its cell and shifts its line's columns (ISSUE-DEC23.10-O279). */
+val HUD_ID_TEMPLATE = "W".repeat(HUD_ID_MAX_CHARS)
 const val HUD_BATTERY_TEMPLATE = "100%"
 const val HUD_TEMPERATURE_TEMPLATE = "99°"
 const val HUD_ACCURACY_TEMPLATE = "±99.9m"

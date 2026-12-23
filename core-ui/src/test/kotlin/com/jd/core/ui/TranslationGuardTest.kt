@@ -76,6 +76,19 @@ class TranslationGuardTest {
         assertEquals(emptyList<String>(), missing)
     }
 
+    /** No text shows the Monitor's old name Watcher (ISSUE-DEC23.10-O279): the pairing screen welcomed to it. */
+    @Test
+    fun noTextNamesTheOldWatcher() {
+        val found = modules.flatMap { module ->
+            listOf("values", "values-iw").flatMap { folder ->
+                strings(module, folder).orEmpty().filterValues { it.contains("watcher", ignoreCase = true) }
+                    .keys.map { "$module/$folder: $it" }
+            }
+        }
+        assertEquals(emptyList<String>(), found)
+        assertEquals("Welcome to the Monitor", strings("app-monitor", "values")?.get("pairing_welcome"))
+    }
+
     /** A text sending the user to one of the app's pages names it by the page's title, in each language. */
     @Test
     fun aTextNamesItsPageByThePageTitle() {

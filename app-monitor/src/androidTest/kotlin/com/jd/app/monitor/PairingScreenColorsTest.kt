@@ -42,7 +42,7 @@ class PairingScreenColorsTest {
         val screen = composeRule.onNodeWithTag(PAIRING_SCREEN_TAG).captureToImage().toPixelMap()
         assertEquals("Screen corner", background, screen[1, 1])
 
-        val title = composeRule.onNodeWithText("Welcome to Watcher").captureToImage().toPixelMap()
+        val title = composeRule.onNodeWithText("Welcome to the Monitor").captureToImage().toPixelMap()
         val best = (0 until title.width).maxOf { x -> (0 until title.height).maxOf { y -> contrast(title[x, y], background) } }
         assertTrue("Title contrast $best", best >= 4.5f)
     }

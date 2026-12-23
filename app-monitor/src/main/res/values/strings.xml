@@ -2,7 +2,7 @@
 <!-- The Monitor's texts (ISSUE-NOV25.22-O152); the shared screens' texts are in core-ui. -->
 <resources>
     <!-- Pairing -->
-    <string name="pairing_welcome">Welcome to Watcher</string>
+    <string name="pairing_welcome">Welcome to the Monitor</string>
     <string name="pairing_enter_id">Enter Tracker ID</string>
     <string name="pairing_id_blank">Device ID cannot be blank</string>
     <string name="pairing_id_is_own">This Monitor\'s own ID is %1$s: the Tracker ID must differ</string>

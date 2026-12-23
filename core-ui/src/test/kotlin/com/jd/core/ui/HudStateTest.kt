@@ -63,6 +63,7 @@ class HudStateTest {
         assertEquals("viewer", state.idText)
         assertEquals("An ID is shown as typed", "s-a15", HudState(selfId = "s-a15").idText)
         assertEquals("A Hebrew ID is kept", "חיישן", HudState(selfId = "חיישן").idText)
+        assertTrue("The ID template holds the longest ID", HUD_ID_TEMPLATE.length >= state.idText.length)
         assertEquals("100% 30° ±5.0m 0s", state.telemetryText)
     }
 
