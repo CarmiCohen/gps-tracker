@@ -122,35 +122,26 @@ class AdminActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     var isLocked by rememberSaveable { mutableStateOf(true) }
-                    var showSettings by rememberSaveable { mutableStateOf(false) }
-                    var showAlertsOverlay by rememberSaveable { mutableStateOf(false) }
-                    var showPhoneSetupOverlay by rememberSaveable { mutableStateOf(false) }
-                    var showCleanSetupOverlay by rememberSaveable { mutableStateOf(false) }
-                    var showEventsOverlay by rememberSaveable { mutableStateOf(false) }
-                    var showInfoOverlay by rememberSaveable { mutableStateOf(false) }
-                    var showGraphsOverlay by rememberSaveable { mutableStateOf(false) }
-                    // The Events list keeps its period and selection while the Graphs of an event cover it
+                    // The pages over the console, Back closing the top one (ISSUE-DEC23.16-O271).
+                    val pages = com.jd.core.ui.rememberPageStack<SensorPage>()
+                    val closePage = { pages.back() }
+                    // The Events list keeps its period and selection while pages over it cover it
                     // (ISSUE-NOV15.6-O100 part 4); closing the list forgets them.
                     val overlayStates = rememberSaveableStateHolder()
-                    val closeEvents = {
-                        showEventsOverlay = false
-                        overlayStates.removeState(EVENTS_STATE_KEY)
-                    }
-                    var showSetupDialog by rememberSaveable { mutableStateOf(false) }
-                    // The pages' header icons: the page tapped replaces the open ones; Setup is the console's dialog.
+                    val isEventsOpen = SensorPage.EVENTS in pages
+                    LaunchedEffect(isEventsOpen) { if (!isEventsOpen) overlayStates.removeState(EVENTS_STATE_KEY) }
+                    // The pages' header icons: Home closes every page, another page opens over the current one, so
+                    // Back returns to it (ISSUE-DEC23.16-O271); Setup is the console's dialog.
                     val pageLinks = remember {
                         com.jd.core.ui.PageLinks(isMap = false, setupTint = com.jd.core.ui.SensorGreen) { page ->
-                            showInfoOverlay = false
-                            showGraphsOverlay = false
-                            closeEvents()
                             when (page) {
-                                com.jd.core.ui.MenuPage.MAIN -> Unit
-                                com.jd.core.ui.MenuPage.SETUP -> showSetupDialog = true
-                                com.jd.core.ui.MenuPage.EVENTS -> showEventsOverlay = true
-                                com.jd.core.ui.MenuPage.INFO -> showInfoOverlay = true
+                                com.jd.core.ui.MenuPage.MAIN -> pages.clear()
+                                com.jd.core.ui.MenuPage.SETUP -> pages.open(SensorPage.SETUP)
+                                com.jd.core.ui.MenuPage.EVENTS -> pages.open(SensorPage.EVENTS)
+                                com.jd.core.ui.MenuPage.INFO -> pages.open(SensorPage.INFO)
                                 com.jd.core.ui.MenuPage.GRAPHS -> {
                                     viewModel.showGraphsAt(null)
-                                    showGraphsOverlay = true
+                                    pages.open(SensorPage.GRAPHS)
                                 }
                             }
                         }
@@ -166,7 +157,7 @@ class AdminActivity : ComponentActivity() {
                                 actionLabel = stringResource(R.string.sensor_change_id),
                                 onAction = {
                                     isLocked = false
-                                    showSettings = true
+                                    pages.open(SensorPage.SETTINGS)
                                 }
                             )
                         }
@@ -208,16 +199,17 @@ class AdminActivity : ComponentActivity() {
                                     startSensorService(context)
                                 }
                             }
-                            // Each overlay's OverlayHeader handles Back: it closes the overlay (SIMP-NOV10.8-S1).
-                            if (showInfoOverlay) {
+                            // Each overlay's OverlayHeader handles Back: it closes the top page (SIMP-NOV10.8-S1, O271).
+                            val top = pages.top
+                            if (top == SensorPage.INFO) {
                                 val infoScreen by viewModel.infoScreen.collectAsStateWithLifecycle()
                                 com.jd.core.ui.DeviceInfoOverlay(
                                     title = stringResource(R.string.sensor_info_title),
                                     state = infoScreen,
-                                    onClose = { showInfoOverlay = false },
+                                    onClose = closePage,
                                     pageLinks = pageLinks
                                 )
-                            } else if (showGraphsOverlay) {
+                            } else if (top == SensorPage.GRAPHS) {
                                 val graphScreen by viewModel.graphScreen.collectAsStateWithLifecycle()
                                 val graphPeriod by viewModel.graphPeriod.collectAsStateWithLifecycle()
                                 com.jd.core.ui.GraphsOverlay(
@@ -225,52 +217,52 @@ class AdminActivity : ComponentActivity() {
                                     state = graphScreen,
                                     period = graphPeriod,
                                     onPeriod = viewModel::setGraphPeriod,
-                                    onClose = { showGraphsOverlay = false },
+                                    onClose = closePage,
                                     onNow = { viewModel.showGraphsAt(null) },
                                     pageLinks = pageLinks
                                 )
-                            } else if (showEventsOverlay) {
+                            } else if (top == SensorPage.EVENTS) {
                                 val events by viewModel.events.collectAsStateWithLifecycle()
                                 overlayStates.SaveableStateProvider(EVENTS_STATE_KEY) {
                                     com.jd.core.ui.EventLogOverlay(
                                         events = events,
                                         showSource = false,
                                         onClear = viewModel::clearEvents,
-                                        onClose = closeEvents,
+                                        onClose = closePage,
                                         onShowGraphs = { timeMs ->
                                             viewModel.showGraphsAt(timeMs)
-                                            showGraphsOverlay = true
+                                            pages.open(SensorPage.GRAPHS)
                                         },
                                         pageLinks = pageLinks
                                     )
                                 }
-                            } else if (showAlertsOverlay) {
+                            } else if (top == SensorPage.ALERTS) {
                                 // Read-only: the Monitor sets the detection settings (ISSUE-NOV10.8-O83).
                                 SensorBehaviourOverlay(
                                     behaviour = sensorBehaviour,
-                                    onClose = { showAlertsOverlay = false }
+                                    onClose = closePage
                                 )
-                            } else if (showPhoneSetupOverlay) {
+                            } else if (top == SensorPage.PHONE_SETUP) {
                                 // The Sensor's own page: only what the Sensor needs, with live status (ISSUE-NOV10.8-O81).
                                 SensorPhoneSetupOverlay(
                                     isServiceRunning = isServiceRunning,
-                                    onClose = { showPhoneSetupOverlay = false }
+                                    onClose = closePage
                                 )
-                            } else if (showCleanSetupOverlay) {
+                            } else if (top == SensorPage.CLEAN) {
                                 com.jd.core.ui.CleanSetupOverlay(
                                     onResetStats = { viewModel.resetOperationalStatistics() },
                                     onFullInit = { viewModel.triggerFullSystemReinitialization() },
                                     onExportSettings = exportSettings,
                                     onImportSettings = { importLauncher.launch(arrayOf("*/*")) }, // The content is checked on reading.
-                                    onClose = { showCleanSetupOverlay = false }
+                                    onClose = closePage
                                 )
-                            } else if (showSettings) {
+                            } else if (top == SensorPage.SETTINGS) {
                                 SettingsOverlay(
                                     currentRelayUrl = relayUrl,
-                                    onOpenAlertsSetup = { showAlertsOverlay = true },
-                                    onOpenPhoneSetup = { showPhoneSetupOverlay = true },
-                                    onOpenCleanSetup = { showCleanSetupOverlay = true },
-                                    onClose = { showSettings = false },
+                                    onOpenAlertsSetup = { pages.open(SensorPage.ALERTS) },
+                                    onOpenPhoneSetup = { pages.open(SensorPage.PHONE_SETUP) },
+                                    onOpenCleanSetup = { pages.open(SensorPage.CLEAN) },
+                                    onClose = closePage,
                                     onLoadDefaults = { 
                                         scope.launch {
                                             identityManager.resetIdentity(ForensicIdentity.PREFIX_SENSOR)
@@ -294,16 +286,16 @@ class AdminActivity : ComponentActivity() {
                                     trackerId = trackerId,
                                     lastMonitorId = lastMonitorId,
                                     relayUrl = relayUrl,
-                                    onSettingsClick = { showSettings = true },
-                                    onEventsClick = { showEventsOverlay = true },
-                                    onInfoClick = { showInfoOverlay = true },
+                                    onSettingsClick = { pages.open(SensorPage.SETTINGS) },
+                                    onEventsClick = { pages.open(SensorPage.EVENTS) },
+                                    onInfoClick = { pages.open(SensorPage.INFO) },
                                     onGraphsClick = {
                                         viewModel.showGraphsAt(null)
-                                        showGraphsOverlay = true
+                                        pages.open(SensorPage.GRAPHS)
                                     },
-                                    onOpenPhoneSetup = { showPhoneSetupOverlay = true },
-                                    showSetupDialog = showSetupDialog,
-                                    onSetupDialog = { showSetupDialog = it }
+                                    onOpenPhoneSetup = { pages.open(SensorPage.PHONE_SETUP) },
+                                    showSetupDialog = top == SensorPage.SETUP,
+                                    onSetupDialog = { if (it) pages.open(SensorPage.SETUP) else pages.back() }
                                 )
                             }
                         }
@@ -314,6 +306,12 @@ class AdminActivity : ComponentActivity() {
     }
 
 }
+
+/**
+ * The Sensor's pages over its console; SETUP is the console's dialog, SETTINGS opened from it, ALERTS to CLEAN the
+ * Settings' sub-pages (ISSUE-DEC23.16-O271).
+ */
+internal enum class SensorPage { SETUP, SETTINGS, ALERTS, PHONE_SETUP, CLEAN, EVENTS, INFO, GRAPHS }
 
 /** The type the file picker gives the exported settings file. */
 const val SETTINGS_FILE_MIME_TYPE = "application/json"
@@ -811,16 +809,11 @@ fun SensorAdminConsole(
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = {
-                        onSetupDialog(false)
-                        onInfoClick()
-                    }) {
+                    // Info and Settings open over the dialog: Back returns to it (ISSUE-DEC23.16-O271).
+                    TextButton(onClick = onInfoClick) {
                         Text(stringResource(R.string.sensor_setup_info))
                     }
-                    TextButton(onClick = {
-                        onSetupDialog(false)
-                        onSettingsClick()
-                    }) {
+                    TextButton(onClick = onSettingsClick) {
                         Text(stringResource(R.string.sensor_setup_settings))
                     }
                 }

@@ -17,8 +17,8 @@ import androidx.compose.ui.unit.sp
 /**
  * The title row of every full-screen overlay in both apps (SIMP-NOV10.8-S1, ISSUE-NOV10.7-O74). The title takes the
  * space left by the buttons and wraps, also beside a long title on a narrow phone. It owns the overlay's Back: Back
- * calls [onClose], so Back returns to the map instead of leaving the app (ISSUE-NOV10.8-O78), and no call site needs
- * its own handler. Android's Back is the only way to close an overlay: the close X duplicated it and is gone
+ * calls [onClose], which closes this page only, so Back returns one level up instead of leaving the app
+ * (ISSUE-NOV10.8-O78, ISSUE-DEC23.16-O271), and no call site needs its own handler. Android's Back is the only way to close an overlay: the close X duplicated it and is gone
  * (ISSUE-NOV25.22-O151).
  */
 @Composable

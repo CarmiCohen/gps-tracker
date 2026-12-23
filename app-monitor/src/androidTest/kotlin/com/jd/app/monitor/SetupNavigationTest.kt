@@ -129,24 +129,32 @@ class SetupNavigationTest {
         assertFalse(composeRule.activity.isFinishing)
     }
 
+    /** Back from a Setup sub-page returns one level up, to the Setup dialog; the next Back to the map (O271). */
+    private fun assertBackOnSetupThenMap(title: String = phoneSetupTitle) {
+        composeRule.onNodeWithText(title).assertDoesNotExist()
+        composeRule.onNodeWithText("UNPAIR").assertExists()
+        Espresso.pressBack()
+        composeRule.onNodeWithText("UNPAIR").assertDoesNotExist()
+        assertBackOnMap(title)
+    }
+
     /** The header shows no close X (ISSUE-NOV25.22-O151) and Back closes; a second open closes by Back again. */
     private fun assertNoXAndBackCloses(button: String, title: String) {
         openFromSetup(button, title)
         composeRule.onNodeWithContentDescription("Close").assertDoesNotExist()
         Espresso.pressBack()
-        assertBackOnMap(title)
-        composeRule.onNodeWithContentDescription("Setup").performClick()
+        composeRule.onNodeWithText(title).assertDoesNotExist()
         composeRule.onNodeWithText(button).performClick()
         composeRule.onNodeWithText(title).assertExists()
         Espresso.pressBack()
-        assertBackOnMap(title)
+        assertBackOnSetupThenMap(title)
     }
 
     @Test
-    fun backFromPhoneSetupReturnsToTheMap() {
+    fun backFromPhoneSetupReturnsToSetupThenTheMap() {
         openPhoneSetup()
         Espresso.pressBack()
-        assertBackOnMap()
+        assertBackOnSetupThenMap()
     }
 
     @Test
@@ -154,7 +162,7 @@ class SetupNavigationTest {
         openPhoneSetup()
         composeRule.onNodeWithContentDescription("Close").assertDoesNotExist()
         Espresso.pressBack()
-        assertBackOnMap()
+        assertBackOnSetupThenMap()
     }
 
     @Test
@@ -162,7 +170,7 @@ class SetupNavigationTest {
         openPhoneSetup()
         composeRule.onNodeWithText("Close").assertDoesNotExist()
         Espresso.pressBack()
-        assertBackOnMap()
+        assertBackOnSetupThenMap()
     }
 
     /**
@@ -184,7 +192,7 @@ class SetupNavigationTest {
         composeRule.onNodeWithText(". Battery Unrestricted", substring = true).assertExists()
         composeRule.onNodeWithText(". Notifications", substring = true).assertExists()
         Espresso.pressBack()
-        assertBackOnMap()
+        assertBackOnSetupThenMap()
     }
 
     @Test

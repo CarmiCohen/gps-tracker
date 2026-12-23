@@ -542,31 +542,23 @@ fun MonitorScreen(
     // Jump and OUT markers each have a show/hide button, as before the split (ISSUE-NOV25.22-O149).
     var isJumpsVisible by rememberSaveable { mutableStateOf(true) }
     var isBreachesVisible by rememberSaveable { mutableStateOf(true) }
-    var showSetupDialog by rememberSaveable { mutableStateOf(false) }
+    // The pages over the map, Back closing the top one (ISSUE-DEC23.16-O271).
+    val pages = com.jd.core.ui.rememberPageStack<MonitorPage>()
     // What the Sensor phone lacks, as the Sensor reports it (ISSUE-NOV10.8-O83 part 2).
     val setupTexts = com.jd.core.ui.rememberTexts()
     val setupWarnings = remember(sensorSetup, alertSettings.useMicrophone, alertSettings.lightAlert, setupTexts) {
         sensorSetupWarnings(sensorSetup, alertSettings, setupTexts)
     }
     var showSetupWarnings by rememberSaveable { mutableStateOf(false) }
-    var showAlertsOverlay by rememberSaveable { mutableStateOf(false) }
     // The after-drive question's SEAT PLACEMENT opens that screen alone (ISSUE-NOV26.0-O163 part 1).
     var showPlacementsOverlay by rememberSaveable { mutableStateOf(false) }
-    var showEventsOverlay by rememberSaveable { mutableStateOf(false) }
     // The state strip opens the list on Alarms, the menu bar on Main (ISSUE-DEC1.2-O185).
     var eventsFilter by rememberSaveable { mutableStateOf(com.jd.core.shared.EventFilter.MAIN) }
-    var showInfoOverlay by rememberSaveable { mutableStateOf(false) }
-    var showGraphsOverlay by rememberSaveable { mutableStateOf(false) }
-    // The Events list keeps its period and selection while the Graphs of an event cover it (ISSUE-NOV15.6-O100 part 4);
+    // The Events list keeps its period and selection while pages over it cover it (ISSUE-NOV15.6-O100 part 4);
     // closing the list forgets them.
     val overlayStates = rememberSaveableStateHolder()
-    val closeEvents = {
-        showEventsOverlay = false
-        overlayStates.removeState(EVENTS_STATE_KEY)
-    }
-    var showSoundOverlay by rememberSaveable { mutableStateOf(false) }
-    var showPhoneSetupOverlay by rememberSaveable { mutableStateOf(false) }
-    var showCleanSetupOverlay by rememberSaveable { mutableStateOf(false) }
+    val isEventsOpen = MonitorPage.EVENTS in pages
+    LaunchedEffect(isEventsOpen) { if (!isEventsOpen) overlayStates.removeState(EVENTS_STATE_KEY) }
     var isEditingRelayUrl by rememberSaveable { mutableStateOf(false) }
     var relayUrlInput by rememberSaveable(relayUrl) { mutableStateOf(relayUrl) }
     var isEditingMonitorId by rememberSaveable { mutableStateOf(false) }
@@ -652,41 +644,40 @@ fun MonitorScreen(
         )
     }
 
-    // The pages' header icons: the page tapped replaces the open ones; Setup is the map's dialog.
+    // The pages' header icons: the map closes every page, another page opens over the current one, so Back returns
+    // to it (ISSUE-DEC23.16-O271); Setup is the map's dialog.
     val currentOnShowGraphsAt by rememberUpdatedState(onShowGraphsAt)
     val pageLinks = remember {
         com.jd.core.ui.PageLinks(isMap = true, setupTint = com.jd.core.ui.MonitorPurple) { page ->
-            showInfoOverlay = false
-            showGraphsOverlay = false
-            closeEvents()
             when (page) {
-                com.jd.core.ui.MenuPage.MAIN -> Unit
-                com.jd.core.ui.MenuPage.SETUP -> showSetupDialog = true
+                com.jd.core.ui.MenuPage.MAIN -> pages.clear()
+                com.jd.core.ui.MenuPage.SETUP -> pages.open(MonitorPage.SETUP)
                 com.jd.core.ui.MenuPage.EVENTS -> {
-                    eventsFilter = com.jd.core.shared.EventFilter.MAIN
-                    showEventsOverlay = true
+                    if (MonitorPage.EVENTS !in pages) eventsFilter = com.jd.core.shared.EventFilter.MAIN
+                    pages.open(MonitorPage.EVENTS)
                 }
-                com.jd.core.ui.MenuPage.INFO -> showInfoOverlay = true
+                com.jd.core.ui.MenuPage.INFO -> pages.open(MonitorPage.INFO)
                 com.jd.core.ui.MenuPage.GRAPHS -> {
                     currentOnShowGraphsAt(null)
-                    showGraphsOverlay = true
+                    pages.open(MonitorPage.GRAPHS)
                 }
             }
         }
     }
 
-    // Each overlay's OverlayHeader handles Back: it closes the overlay (SIMP-NOV10.8-S1).
-    if (showInfoOverlay) {
-        infoOverlay({ showInfoOverlay = false }, pageLinks)
+    // Each overlay's OverlayHeader handles Back: it closes the top page (SIMP-NOV10.8-S1, ISSUE-DEC23.16-O271).
+    val closePage = { pages.back() }
+    if (pages.top == MonitorPage.INFO) {
+        infoOverlay(closePage, pageLinks)
         return
     }
 
-    if (showGraphsOverlay) {
-        graphsOverlay({ showGraphsOverlay = false }, pageLinks)
+    if (pages.top == MonitorPage.GRAPHS) {
+        graphsOverlay(closePage, pageLinks)
         return
     }
 
-    if (showEventsOverlay) {
+    if (pages.top == MonitorPage.EVENTS) {
         overlayStates.SaveableStateProvider(EVENTS_STATE_KEY) {
             com.jd.core.ui.EventLogOverlay(
                 events = events,
@@ -696,10 +687,10 @@ fun MonitorScreen(
                 initialFilter = eventsFilter,
                 onSeatVerdict = onSeatVerdict,
                 onClear = onClearEvents,
-                onClose = closeEvents,
+                onClose = closePage,
                 onShowGraphs = { timeMs ->
                     onShowGraphsAt(timeMs)
-                    showGraphsOverlay = true
+                    pages.open(MonitorPage.GRAPHS)
                 },
                 pageLinks = pageLinks
             )
@@ -736,11 +727,11 @@ fun MonitorScreen(
         )
     }
 
-    if (showAlertsOverlay) {
+    if (pages.top == MonitorPage.ALERTS) {
         com.jd.core.ui.AlertManagementOverlay(
             draftAlertSettings = alertSettings,
             onUpdateAlertSettings = onUpdateAlertSettings,
-            onClose = { showAlertsOverlay = false },
+            onClose = closePage,
             teachEvents = events,
             onSeatTeach = onSeatTeach,
             onSeatVerdict = onSeatVerdict
@@ -748,19 +739,19 @@ fun MonitorScreen(
         return
     }
 
-    if (showSoundOverlay) {
+    if (pages.top == MonitorPage.SOUND) {
         com.jd.core.ui.AlarmSoundOverlay(
             draftAlertSettings = alertSettings,
             isSirenPlaying = isSirenPlaying,
             onUpdateAlertSettings = onUpdateAlertSettings,
             onUpdateAlarmVolume = onUpdateAlarmVolume,
             onTestSiren = onTestSiren,
-            onClose = { showSoundOverlay = false }
+            onClose = closePage
         )
         return
     }
 
-    if (showPhoneSetupOverlay) {
+    if (pages.top == MonitorPage.PHONE_SETUP) {
         com.jd.core.ui.PhoneSetupOverlay(
             homePointsCount = geofence.points.size,
             onOpenLocationSettings = {
@@ -781,24 +772,27 @@ fun MonitorScreen(
             onOpenDndSettings = { context.openSetupScreen(MonitorSetupScreen.DND_ACCESS) },
             // The item is shown on Android 14+ only, where this page exists.
             onOpenFullScreenIntentSettings = { context.openSetupScreen(MonitorSetupScreen.FULL_SCREEN_INTENT) },
-            onOpenMap = { isEditingHome = true },
+            onOpenMap = {
+                pages.clear()
+                isEditingHome = true
+            },
             onOpenAppInfo = { context.openSetupScreen(MonitorSetupScreen.APP_INFO) },
             onOpenSamsungBattery = { context.openSetupScreen(MonitorSetupScreen.SAMSUNG_BATTERY) },
             onOpenOverlaySettings = { context.openSetupScreen(MonitorSetupScreen.OVERLAY) },
             onOpenMiuiOtherPermissions = { context.openSetupScreen(MonitorSetupScreen.MIUI_OTHER_PERMISSIONS) },
-            onClose = { showPhoneSetupOverlay = false }
+            onClose = closePage
         )
         return
     }
 
-    if (showCleanSetupOverlay) {
+    if (pages.top == MonitorPage.CLEAN) {
         com.jd.core.ui.CleanSetupOverlay(
             onClearHomePoints = onClearHomePoints,
             onExportSettings = onExportSettings,
             onImportSettings = onImportSettings,
             onResetStats = onResetStats,
             onFullInit = { pendingUnpair = UnpairAction.FULL_REINITIALIZATION },
-            onClose = { showCleanSetupOverlay = false }
+            onClose = closePage
         )
         return
     }
@@ -996,15 +990,15 @@ fun MonitorScreen(
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Menu Upper Line (Header Bar with Setup, Settings, and Actions)
                 MonitorMenuBar(
-                    onSetup = { showSetupDialog = true },
+                    onSetup = { pages.open(MonitorPage.SETUP) },
                     onEvents = {
                         eventsFilter = com.jd.core.shared.EventFilter.MAIN
-                        showEventsOverlay = true
+                        pages.open(MonitorPage.EVENTS)
                     },
-                    onInfo = { showInfoOverlay = true },
+                    onInfo = { pages.open(MonitorPage.INFO) },
                     onGraphs = {
                         onShowGraphsAt(null)
-                        showGraphsOverlay = true
+                        pages.open(MonitorPage.GRAPHS)
                     }
                 )
                 // Line 1: Local Device Status
@@ -1079,7 +1073,7 @@ fun MonitorScreen(
                         StripTap.EVENTS -> {
                             stripSeenAtMs = System.currentTimeMillis()
                             eventsFilter = com.jd.core.shared.EventFilter.ALARMS
-                            showEventsOverlay = true
+                            pages.open(MonitorPage.EVENTS)
                         }
                     }
                 }, onChaseTap = { showChaseDialog = true })
@@ -1212,11 +1206,11 @@ fun MonitorScreen(
         }
     }
 
-    if (showSetupDialog) {
+    if (pages.top == MonitorPage.SETUP) {
         AlertDialog(
             // No Close button: Back and a tap outside close it, as the overlays (ISSUE-NOV25.25-O157).
             onDismissRequest = {
-                showSetupDialog = false
+                pages.back()
                 isEditingRelayUrl = false
                 isEditingMonitorId = false
                 relayUrlInput = relayUrl
@@ -1258,7 +1252,7 @@ fun MonitorScreen(
                         }
                         // Unpairing asks first (ISSUE-NOV5.2-O15).
                         SetupIdentityRow(textResource(R.string.setup_sensor_id, trackerId), stringResource(R.string.setup_unpair), actionColor = com.jd.core.ui.StatusRed) {
-                            showSetupDialog = false
+                            pages.back()
                             requestUnpair()
                         }
                         if (isEditingRelayUrl) {
@@ -1330,8 +1324,7 @@ fun MonitorScreen(
                     ) {
                         Button(
                             onClick = {
-                                showSetupDialog = false
-                                showAlertsOverlay = true
+                                pages.open(MonitorPage.ALERTS)
                             },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -1339,8 +1332,7 @@ fun MonitorScreen(
                         }
                         Button(
                             onClick = {
-                                showSetupDialog = false
-                                showSoundOverlay = true
+                                pages.open(MonitorPage.SOUND)
                             },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -1353,8 +1345,7 @@ fun MonitorScreen(
                     ) {
                         Button(
                             onClick = {
-                                showSetupDialog = false
-                                showPhoneSetupOverlay = true
+                                pages.open(MonitorPage.PHONE_SETUP)
                             },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -1362,8 +1353,7 @@ fun MonitorScreen(
                         }
                         Button(
                             onClick = {
-                                showSetupDialog = false
-                                showCleanSetupOverlay = true
+                                pages.open(MonitorPage.CLEAN)
                             },
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = com.jd.core.ui.StatusRed)
@@ -1377,6 +1367,9 @@ fun MonitorScreen(
         )
     }
 }
+
+/** The Monitor's pages over the map; SETUP is its dialog, ALERTS to CLEAN the dialog's sub-pages (ISSUE-DEC23.16-O271). */
+internal enum class MonitorPage { SETUP, ALERTS, SOUND, PHONE_SETUP, CLEAN, EVENTS, INFO, GRAPHS }
 
 /** A framed group with a background for the Setup dialog's identities (ISSUE-NOV25.25-O157). */
 @Composable

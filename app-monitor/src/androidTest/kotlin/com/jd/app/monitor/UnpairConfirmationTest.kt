@@ -145,7 +145,10 @@ class UnpairConfirmationTest {
         composeRule.onNodeWithText("GRAPHS").assertDoesNotExist()
     }
 
-    /** The pages' header icons (Dec23.2) go straight to another page, to the map, or to the map's Setup dialog. */
+    /**
+     * The pages' header icons (Dec23.2) go straight to another page, to the map, or to the map's Setup dialog; Back
+     * returns to the page before (ISSUE-DEC23.16-O271).
+     */
     @Test
     fun pageHeaderIconsSwitchPages() {
         showMonitorScreen()
@@ -153,13 +156,31 @@ class UnpairConfirmationTest {
         composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.EVENTS)).performClick()
         composeRule.onNodeWithText("EVENTS").assertExists()
         composeRule.onNodeWithText("GRAPHS").assertDoesNotExist()
-        composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.GRAPHS)).performClick()
+        // Back from a page reached by an icon returns to the page before, the last Back to the map.
+        Espresso.pressBack()
         composeRule.onNodeWithText("GRAPHS").assertExists()
         composeRule.onNodeWithText("EVENTS").assertDoesNotExist()
-        // Back from a page reached by an icon returns to the map, not to the page before.
+        Espresso.pressBack()
+        composeRule.onNodeWithText("GRAPHS").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Setup").assertExists()
+
+        // Going back to an earlier page by its icon builds no loop: one Back to the map.
+        composeRule.onNodeWithContentDescription("Graphs").performClick()
+        composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.EVENTS)).performClick()
+        composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.GRAPHS)).performClick()
+        composeRule.onNodeWithText("GRAPHS").assertExists()
         Espresso.pressBack()
         composeRule.onNodeWithText("GRAPHS").assertDoesNotExist()
         composeRule.onNodeWithText("EVENTS").assertDoesNotExist()
+
+        // Setup's dialog over a page: Back returns to that page.
+        composeRule.onNodeWithContentDescription("Events").performClick()
+        composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.SETUP)).performClick()
+        composeRule.onNodeWithText("UNPAIR").assertExists()
+        Espresso.pressBack()
+        composeRule.onNodeWithText("UNPAIR").assertDoesNotExist()
+        composeRule.onNodeWithText("EVENTS").assertExists()
+        Espresso.pressBack()
 
         composeRule.onNodeWithContentDescription("Graphs").performClick()
         composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.MAIN)).performClick()
