@@ -156,6 +156,8 @@
     <string name="alarm_title">ALARM</string>
     <string name="alarm_silence">SILENCE SIREN</string>
     <string name="alarm_acknowledge">ACKNOWLEDGE ALARM</string>
+    <string name="alarm_acknowledge_back">ACKNOWLEDGE AND GO BACK</string>
+    <string name="alarm_acknowledge_open">ACKNOWLEDGE AND OPEN THE APP</string>
     <string name="channel_alarms">Sensor Alarms</string>
     <string name="channel_alarms_text">Full-screen alarms about the paired Sensor. The app plays the siren itself.</string>
     <string name="channel_session">Tracking Session</string>

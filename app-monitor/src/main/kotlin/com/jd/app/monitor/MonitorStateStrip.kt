@@ -175,7 +175,7 @@ fun StateStrip(chips: List<StateChip>, onTap: () -> Unit, modifier: Modifier = M
                         .background(chip.style.background, RoundedCornerShape(4.dp))
                         .padding(horizontal = 5.dp, vertical = 2.dp)
                 ) {
-                    Text(chip.label, color = chip.style.textColor, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    Text(chip.label, color = chip.style.textColor, fontSize = com.jd.core.ui.cappedTextSize(11.sp), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             }
         }

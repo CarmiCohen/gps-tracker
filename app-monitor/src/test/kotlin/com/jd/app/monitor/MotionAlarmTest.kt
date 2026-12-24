@@ -146,7 +146,7 @@ class MotionAlarmTest {
     @Test
     fun `a sit status raises the sit alarm, switched by its own setting`() {
         assertEquals(listOf(AlarmType.SIT_ALERT), pendingFor(SIT_ALERT_STATUS))
-        assertEquals("Sensor touch or sit detected", AlarmType.SIT_ALERT.title)
+        assertEquals("Sensor touch or sit", AlarmType.SIT_ALERT.title)
         // Switched off: inhibited, not pending (ISSUE-DEC6.1-O205).
         assertRaisedInhibited(AlarmType.SIT_ALERT, SIT_ALERT_STATUS, AlertSettings(sitAlert = false))
         assertFalse(AlertSettings(sitAlert = false).sounds(AlarmType.SIT_ALERT))
@@ -184,7 +184,7 @@ class MotionAlarmTest {
     @Test
     fun `a vibration status raises the vibration alarm, not a GPS jump`() {
         assertEquals(listOf(AlarmType.VIBRATION_ALERT), pendingFor(VIBRATION_ALERT_STATUS))
-        assertEquals("Sensor vibration detected", AlarmType.VIBRATION_ALERT.title)
+        assertEquals("Sensor vibration", AlarmType.VIBRATION_ALERT.title)
     }
 
     @Test

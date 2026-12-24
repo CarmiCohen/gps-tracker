@@ -200,13 +200,12 @@ fun EventLogOverlay(
     }
 }
 
-/** One of the three filters, highlighted when chosen; Alarms is red (ISSUE-NOV25.25-O156). */
+/** One of the three filters, highlighted when chosen; all three look alike (ISSUE-DEC24.10-O300). */
 @Composable
-private fun FilterChoice(option: EventFilter, chosen: EventFilter, modifier: Modifier = Modifier, onChoose: (EventFilter) -> Unit) {
+internal fun FilterChoice(option: EventFilter, chosen: EventFilter, modifier: Modifier = Modifier, onChoose: (EventFilter) -> Unit) {
     EventChip(
         stringResource(filterLabel(option)),
         isOn = option == chosen,
-        markColor = if (option == EventFilter.ALARMS) Rose500 else null,
         modifier = modifier,
         onClick = { onChoose(option) }
     )
@@ -273,18 +272,17 @@ private fun EventDetail(event: EventEntry, onClose: () -> Unit, onShowGraphs: ()
 
 /**
  * A filter chip of the Events list, also the Graphs' period chips (ISSUE-NOV10.8-O84 part 3), in the app's colour
- * (ISSUE-DEC24.2-O291). A [markColor] marks the chip in it even when off, as the red Alarms filter (ISSUE-NOV25.12-O142).
+ * (ISSUE-DEC24.2-O291).
  */
 @Composable
-internal fun EventChip(label: String, isOn: Boolean, modifier: Modifier = Modifier, markColor: Color? = null, onClick: () -> Unit) {
+internal fun EventChip(label: String, isOn: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
-    val isMarked = markColor != null
-    val color = markColor ?: LocalAppColor.current
+    val color = LocalAppColor.current
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .background(if (isOn) color.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.05f), shape)
-            .border(1.dp, if (isOn || isMarked) color else Color.White.copy(alpha = 0.15f), shape)
+            .border(1.dp, if (isOn) color else Color.White.copy(alpha = 0.15f), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 7.dp, vertical = 6.dp)
     ) {
@@ -292,7 +290,7 @@ internal fun EventChip(label: String, isOn: Boolean, modifier: Modifier = Modifi
         // Its direction from its letters: a right-to-left screen showed the period "24 h" as "h 24" (ISSUE-NOV25.22-O152).
         Text(
             label,
-            color = if (isOn || isMarked) color else Color.White.copy(alpha = 0.7f),
+            color = if (isOn) color else Color.White.copy(alpha = 0.7f),
             fontSize = 12.sp,
             style = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr),
             maxLines = 1,

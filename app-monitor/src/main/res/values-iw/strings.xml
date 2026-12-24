@@ -156,6 +156,8 @@
     <string name="alarm_title">אזעקה</string>
     <string name="alarm_silence">השתק סירנה</string>
     <string name="alarm_acknowledge">אשר אזעקה</string>
+    <string name="alarm_acknowledge_back">אשר וחזור</string>
+    <string name="alarm_acknowledge_open">אשר ופתח את האפליקציה</string>
     <string name="channel_alarms">אזעקות החיישן</string>
     <string name="channel_alarms_text">אזעקות במסך מלא על החיישן המצומד. האפליקציה משמיעה את הסירנה בעצמה.</string>
     <string name="channel_session">מעקב פעיל</string>

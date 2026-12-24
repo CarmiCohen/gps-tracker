@@ -80,12 +80,12 @@ fun SensorSetupWarningLine(warningCount: Int, onClick: () -> Unit) {
             Spacer(Modifier.width(6.dp))
             Text(
                 text = sensorSetupLineText(warningCount, com.jd.core.ui.rememberTexts()),
-                fontSize = 11.sp,
+                fontSize = com.jd.core.ui.cappedTextSize(11.sp),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 modifier = Modifier.weight(1f)
             )
-            Text(androidx.compose.ui.res.stringResource(R.string.sensor_setup_details), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(androidx.compose.ui.res.stringResource(R.string.sensor_setup_details), fontSize = com.jd.core.ui.cappedTextSize(10.sp), fontWeight = FontWeight.Bold)
         }
     }
 }

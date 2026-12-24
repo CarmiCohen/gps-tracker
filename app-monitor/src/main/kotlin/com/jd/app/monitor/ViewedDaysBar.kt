@@ -43,11 +43,11 @@ fun ViewedDaysBar(days: List<ViewedDay>, onAdd: () -> Unit, onClose: () -> Unit,
                     }
                 },
                 color = Color.DarkGray,
-                fontSize = 13.sp
+                fontSize = com.jd.core.ui.cappedTextSize(13.sp)
             )
             Row(modifier = Modifier.align(Alignment.End)) {
-                TextButton(onClick = onAdd) { Text(stringResource(R.string.days_add), fontSize = 12.sp) }
-                TextButton(onClick = onClose) { Text(stringResource(R.string.days_close), fontSize = 12.sp) }
+                TextButton(onClick = onAdd) { Text(stringResource(R.string.days_add), fontSize = com.jd.core.ui.cappedTextSize(12.sp)) }
+                TextButton(onClick = onClose) { Text(stringResource(R.string.days_close), fontSize = com.jd.core.ui.cappedTextSize(12.sp)) }
             }
         }
     }

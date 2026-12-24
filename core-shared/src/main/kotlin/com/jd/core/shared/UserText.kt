@@ -114,14 +114,14 @@ enum class UserTextKey(val english: String) {
     ALARM_LOCAL_INTERNET_OFFLINE("Monitor internet lost"),
     ALARM_GPS_SIGNAL_LOSS("Sensor GPS signal loss"),
     ALARM_JAMMING_SUSPECTED("Sensor jamming suspected"),
-    ALARM_SIT_ALERT("Sensor touch or sit detected"),
+    ALARM_SIT_ALERT("Sensor touch or sit"),
     ALARM_GPS_JUMP("Sensor GPS jump"),
     ALARM_GEOFENCE_BREACH("Geofence boundary breach"),
-    ALARM_ACOUSTIC_ALERT("Sensor noise detected"),
-    ALARM_LIGHT_ALERT("Sensor light detected"),
+    ALARM_ACOUSTIC_ALERT("Sensor noise"),
+    ALARM_LIGHT_ALERT("Sensor light"),
     ALARM_TILT_ALERT("Sensor tilted"),
     ALARM_LIFT_ALERT("Sensor lifted"),
-    ALARM_VIBRATION_ALERT("Sensor vibration detected"),
+    ALARM_VIBRATION_ALERT("Sensor vibration"),
     ALARM_NOISE_DETECTION_OFF("Sensor noise detection off"),
     REPEAT_STILL_ACTIVE("still active"),
     REPEAT_STILL_DISCONNECTED("still disconnected"),
@@ -129,9 +129,10 @@ enum class UserTextKey(val english: String) {
     REPEAT_STILL_OUTSIDE_HOME("still outside the home area"),
 
     // The Monitor's alarm events and their one-line summaries; %1$s is an alarm title or a raised alarm's text.
-    ALARM_RAISED("Alarm: %1\$s"),
-    ALARM_RAISED_SILENT("Alarm: %1\$s (silent)"),
-    DETECTED_ALARM_OFF("Detected: %1\$s (alarm off)"),
+    // An alarm line is its title alone: its colour marks it (ISSUE-DEC24.10-O301).
+    ALARM_RAISED("%1\$s"),
+    ALARM_RAISED_SILENT("%1\$s (silent)"),
+    DETECTED_ALARM_OFF("%1\$s (alarm off)"),
     ALARM_REPEATED("%1\$s, again: %2\$s"),
     ALARM_ENDED("Ended: %1\$s"),
     ALARM_ENDED_FOR("Ended: %1\$s, for %2\$s"),
@@ -233,11 +234,11 @@ enum class UserTextKey(val english: String) {
     NAMED_JAMMING_SUSPECTED("Sensor %1\$s jamming suspected"),
     NAMED_SIT_ALERT("Sensor %1\$s touch or sit on the %2\$s"),
     NAMED_GPS_JUMP("Sensor %1\$s GPS jump"),
-    NAMED_ACOUSTIC_ALERT("Sensor %1\$s noise detected"),
-    NAMED_LIGHT_ALERT("Sensor %1\$s light detected"),
+    NAMED_ACOUSTIC_ALERT("Sensor %1\$s noise"),
+    NAMED_LIGHT_ALERT("Sensor %1\$s light"),
     NAMED_TILT_ALERT("Sensor %1\$s tilted"),
     NAMED_LIFT_ALERT("Sensor %1\$s lifted"),
-    NAMED_VIBRATION_ALERT("Sensor %1\$s vibration detected"),
+    NAMED_VIBRATION_ALERT("Sensor %1\$s vibration"),
     NAMED_NOISE_DETECTION_OFF("Sensor %1\$s noise detection off"),
 
     // The Monitor's siren, pairing, Home Points and trail events.
@@ -419,7 +420,7 @@ enum class UserTextKey(val english: String) {
 
     // The Sensor's alarms; a %1$s detail is the detector's own measurement line.
     GEOFENCE_BREACH("Geofence breach: %1\$s m from the nearest home point (radius %2\$s m, accuracy %3\$s m)"),
-    VIOLATION_DETECTED("Violation detected: %1\$s - %2\$s"),
+    VIOLATION_DETECTED("Violation: %1\$s - %2\$s"),
     JAMMING_SUSPECTED("Jamming suspected: %1\$s"),
     TILT_ALERT("Tilt alert: %1\$s"),
     LIFT_ALERT("Lift alert: %1\$s"),

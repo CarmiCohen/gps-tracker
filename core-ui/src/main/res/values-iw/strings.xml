@@ -146,22 +146,22 @@
     <string name="text_alarm_local_internet_offline">האינטרנט של המוניטור אבד</string>
     <string name="text_alarm_gps_signal_loss">אובדן אות GPS בחיישן</string>
     <string name="text_alarm_jamming_suspected">חשד לשיבוש בחיישן</string>
-    <string name="text_alarm_sit_alert">זוהתה נגיעה או ישיבה בחיישן</string>
+    <string name="text_alarm_sit_alert">נגיעה או ישיבה בחיישן</string>
     <string name="text_alarm_gps_jump">קפיצת GPS בחיישן</string>
     <string name="text_alarm_geofence_breach">פריצת גדר</string>
-    <string name="text_alarm_acoustic_alert">זוהה רעש בחיישן</string>
-    <string name="text_alarm_light_alert">זוהה אור בחיישן</string>
+    <string name="text_alarm_acoustic_alert">רעש בחיישן</string>
+    <string name="text_alarm_light_alert">אור בחיישן</string>
     <string name="text_alarm_tilt_alert">החיישן הוטה</string>
     <string name="text_alarm_lift_alert">החיישן הורם</string>
-    <string name="text_alarm_vibration_alert">זוהה רטט בחיישן</string>
+    <string name="text_alarm_vibration_alert">רטט בחיישן</string>
     <string name="text_alarm_noise_detection_off">זיהוי הרעש בחיישן כבוי</string>
     <string name="text_repeat_still_active">עדיין פעילה</string>
     <string name="text_repeat_still_disconnected">עדיין מנותק</string>
     <string name="text_repeat_still_no_connection">עדיין אין חיבור</string>
     <string name="text_repeat_still_outside_home">עדיין מחוץ לאזור הבית</string>
-    <string name="text_alarm_raised">אזעקה: %1$s</string>
-    <string name="text_alarm_raised_silent">אזעקה: %1$s (שקטה)</string>
-    <string name="text_detected_alarm_off">זוהה: %1$s (האזעקה כבויה)</string>
+    <string name="text_alarm_raised">%1$s</string>
+    <string name="text_alarm_raised_silent">%1$s (שקטה)</string>
+    <string name="text_detected_alarm_off">%1$s (האזעקה כבויה)</string>
     <string name="text_alarm_repeated">%1$s, שוב: %2$s</string>
     <string name="text_alarm_ended">הסתיימה: %1$s</string>
     <string name="text_alarm_ended_for">הסתיימה: %1$s, אחרי %2$s</string>
@@ -251,13 +251,13 @@
     <string name="text_named_high_temperature">הטמפרטורה של החיישן %1$s גבוהה</string>
     <string name="text_named_gps_signal_loss">אובדן אות GPS, בחיישן %1$s</string>
     <string name="text_named_jamming_suspected">חשד לשיבוש, בחיישן %1$s</string>
-    <string name="text_named_sit_alert">זוהתה נגיעה או ישיבה ב%2$s, בחיישן %1$s</string>
+    <string name="text_named_sit_alert">נגיעה או ישיבה ב%2$s, בחיישן %1$s</string>
     <string name="text_named_gps_jump">קפיצת GPS, בחיישן %1$s</string>
-    <string name="text_named_acoustic_alert">זוהה רעש, בחיישן %1$s</string>
-    <string name="text_named_light_alert">זוהה אור, בחיישן %1$s</string>
+    <string name="text_named_acoustic_alert">רעש, בחיישן %1$s</string>
+    <string name="text_named_light_alert">אור, בחיישן %1$s</string>
     <string name="text_named_tilt_alert">החיישן %1$s הוטה</string>
     <string name="text_named_lift_alert">החיישן %1$s הורם</string>
-    <string name="text_named_vibration_alert">זוהה רטט, בחיישן %1$s</string>
+    <string name="text_named_vibration_alert">רטט, בחיישן %1$s</string>
     <string name="text_named_noise_detection_off">זיהוי הרעש בחיישן %1$s כבוי</string>
     <string name="text_siren_stopped_after">הסירנה נעצרה אחרי %1$s שנ׳</string>
     <string name="text_siren_silenced">הסירנה הושתקה</string>
@@ -431,7 +431,7 @@
 
     <!-- The Sensor's alarms; a detail is the detector's own measurement line. -->
     <string name="text_geofence_breach">פריצת גדר: %1$s מ׳ מנקודת הבית הקרובה (רדיוס %2$s מ׳, דיוק %3$s מ׳)</string>
-    <string name="text_violation_detected">זוהתה הפרה: %1$s - %2$s</string>
+    <string name="text_violation_detected">הפרה: %1$s - %2$s</string>
     <string name="text_jamming_suspected">חשד לשיבוש: %1$s</string>
     <string name="text_tilt_alert">התראת הטיה: %1$s</string>
     <string name="text_lift_alert">התראת הרמה: %1$s</string>

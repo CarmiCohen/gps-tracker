@@ -156,4 +156,43 @@ class MonitorAlarmDeviceTest {
         composeRule.onNodeWithText("ACKNOWLEDGE ALARM").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, acknowledged)
     }
+
+    /** ISSUE-DEC24.10-O302: over another app the alarm offers two acknowledgements: back, or open the Monitor. */
+    @Test
+    fun overAnotherAppTheAlarmAcknowledgesAndGoesBackOrOpensTheApp() {
+        var back = 0
+        var opened = 0
+        val pending = listOf(Alarm(AlarmType.TILT_ALERT, raisedAtMs = 0L, isActive = true, isAcknowledged = false))
+        composeRule.setContent {
+            RevolutionTheme { AlarmAlertScreen(pending, trackerId = "T", onAcknowledge = { back++ }, onAcknowledgeAndOpen = { opened++ }) }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.alarm_acknowledge)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.alarm_acknowledge_back)).performScrollTo().performClick()
+        assertEquals(1 to 0, back to opened)
+        composeRule.onNodeWithText(context.getString(R.string.alarm_acknowledge_open)).performScrollTo().performClick()
+        assertEquals(1 to 1, back to opened)
+    }
+
+    /** ISSUE-DEC24.10-O302: in the Monitor itself the alarm keeps its one acknowledgement. */
+    @Test
+    fun inTheMonitorTheAlarmHasOneAcknowledgement() {
+        val pending = listOf(Alarm(AlarmType.TILT_ALERT, raisedAtMs = 0L, isActive = true, isAcknowledged = false))
+        composeRule.setContent {
+            RevolutionTheme { AlarmAlertScreen(pending, trackerId = "T", onAcknowledge = {}) }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.alarm_acknowledge)).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.alarm_acknowledge_back)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.alarm_acknowledge_open)).assertDoesNotExist()
+    }
+
+    /** ISSUE-DEC24.10-O302: opening the app brings the map's own task to the front, as the launcher does. */
+    @Test
+    fun openingTheAppTargetsTheMapInItsOwnTask() {
+        val intent = openMonitorIntent(context)
+        assertEquals(MonitorActivity::class.java.name, intent.component?.className)
+        assertTrue(intent.flags and android.content.Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        assertTrue(intent.hasCategory(android.content.Intent.CATEGORY_LAUNCHER))
+    }
 }

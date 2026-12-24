@@ -233,6 +233,29 @@ class HudLayoutAuditTest {
         assertTrue("Wrapped onto another line", chase.top >= first.bottom)
     }
 
+    /** ISSUE-DEC24.10-O303: on the map in landscape the HUD's font grows no larger than 10 sp, also at font scale 1.3. */
+    @Test
+    fun aWideHudUnderTheLandscapeCapStaysAtTenSp() {
+        fun ledFontOnScreen(capped: Boolean): Float {
+            composeRule.setContent {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                    RevolutionTheme {
+                        com.jd.core.ui.MaxTextSize(MAP_LANDSCAPE_MAX_TEXT_SP, enabled = capped) {
+                            Box(Modifier.width(800.dp)) { HudStatusBar(monitorLine, compact = true) }
+                        }
+                    }
+                }
+            }
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            composeRule.onNodeWithText("INT", useUnmergedTree = true).fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(layouts)
+            return layouts.single().layoutInput.style.fontSize.value * 1.3f
+        }
+        val shown = ledFontOnScreen(capped = true)
+        assertTrue("Capped: $shown", shown <= MAP_LANDSCAPE_MAX_TEXT_SP + 0.01f)
+    }
+
     private val monitorLine = HudState(
         leds = ownLeds(isInternet = true, isRelayConnected = true, gps = LedState.OK, peerLabel = "TRK", peer = LedState.NOT_OK)
     )

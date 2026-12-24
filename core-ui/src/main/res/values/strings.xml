@@ -319,22 +319,22 @@
     <string name="text_alarm_local_internet_offline">Monitor internet lost</string>
     <string name="text_alarm_gps_signal_loss">Sensor GPS signal loss</string>
     <string name="text_alarm_jamming_suspected">Sensor jamming suspected</string>
-    <string name="text_alarm_sit_alert">Sensor touch or sit detected</string>
+    <string name="text_alarm_sit_alert">Sensor touch or sit</string>
     <string name="text_alarm_gps_jump">Sensor GPS jump</string>
     <string name="text_alarm_geofence_breach">Geofence boundary breach</string>
-    <string name="text_alarm_acoustic_alert">Sensor noise detected</string>
-    <string name="text_alarm_light_alert">Sensor light detected</string>
+    <string name="text_alarm_acoustic_alert">Sensor noise</string>
+    <string name="text_alarm_light_alert">Sensor light</string>
     <string name="text_alarm_tilt_alert">Sensor tilted</string>
     <string name="text_alarm_lift_alert">Sensor lifted</string>
-    <string name="text_alarm_vibration_alert">Sensor vibration detected</string>
+    <string name="text_alarm_vibration_alert">Sensor vibration</string>
     <string name="text_alarm_noise_detection_off">Sensor noise detection off</string>
     <string name="text_repeat_still_active">still active</string>
     <string name="text_repeat_still_disconnected">still disconnected</string>
     <string name="text_repeat_still_no_connection">still no connection</string>
     <string name="text_repeat_still_outside_home">still outside the home area</string>
-    <string name="text_alarm_raised">Alarm: %1$s</string>
-    <string name="text_alarm_raised_silent">Alarm: %1$s (silent)</string>
-    <string name="text_detected_alarm_off">Detected: %1$s (alarm off)</string>
+    <string name="text_alarm_raised">%1$s</string>
+    <string name="text_alarm_raised_silent">%1$s (silent)</string>
+    <string name="text_detected_alarm_off">%1$s (alarm off)</string>
     <string name="text_alarm_repeated">%1$s, again: %2$s</string>
     <string name="text_alarm_ended">Ended: %1$s</string>
     <string name="text_alarm_ended_for">Ended: %1$s, for %2$s</string>
@@ -426,11 +426,11 @@
     <string name="text_named_jamming_suspected">Sensor %1$s jamming suspected</string>
     <string name="text_named_sit_alert">Sensor %1$s touch or sit on the %2$s</string>
     <string name="text_named_gps_jump">Sensor %1$s GPS jump</string>
-    <string name="text_named_acoustic_alert">Sensor %1$s noise detected</string>
-    <string name="text_named_light_alert">Sensor %1$s light detected</string>
+    <string name="text_named_acoustic_alert">Sensor %1$s noise</string>
+    <string name="text_named_light_alert">Sensor %1$s light</string>
     <string name="text_named_tilt_alert">Sensor %1$s tilted</string>
     <string name="text_named_lift_alert">Sensor %1$s lifted</string>
-    <string name="text_named_vibration_alert">Sensor %1$s vibration detected</string>
+    <string name="text_named_vibration_alert">Sensor %1$s vibration</string>
     <string name="text_named_noise_detection_off">Sensor %1$s noise detection off</string>
     <string name="text_siren_stopped_after">Siren stopped after %1$s s</string>
     <string name="text_siren_silenced">Siren silenced</string>
@@ -604,7 +604,7 @@
 
     <!-- The Sensor's alarms; a detail is the detector's own measurement line. -->
     <string name="text_geofence_breach">Geofence breach: %1$s m from the nearest home point (radius %2$s m, accuracy %3$s m)</string>
-    <string name="text_violation_detected">Violation detected: %1$s - %2$s</string>
+    <string name="text_violation_detected">Violation: %1$s - %2$s</string>
     <string name="text_jamming_suspected">Jamming suspected: %1$s</string>
     <string name="text_tilt_alert">Tilt alert: %1$s</string>
     <string name="text_lift_alert">Lift alert: %1$s</string>

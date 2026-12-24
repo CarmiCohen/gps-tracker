@@ -82,11 +82,11 @@ private fun HudStatusBarContent(
     ) {
         // One line per phone since Nov19.6: ID, LEDs, telemetry, speed (the Sensor's STATIONARY/MOVING is in the
         // menu bar since Nov19.3: SensorMotionLabel).
-        // The fields grow into the free space up to this size (ISSUE-DEC1.1-O183).
+        // The fields grow into the free space up to this size (ISSUE-DEC1.1-O183), or a [MaxTextSize] (O303).
         HudLine(
             hudState,
             columns,
-            maxFontSize = 18.sp,
+            maxFontSize = cappedTextSize(18.sp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 2.dp, vertical = verticalGap)

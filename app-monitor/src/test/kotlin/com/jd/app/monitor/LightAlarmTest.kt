@@ -26,7 +26,7 @@ class LightAlarmTest {
     @Test
     fun `a light row raises the light alarm, not a GPS jump`() {
         assertEquals(setOf(AlarmType.LIGHT_ALERT), conditions(LIGHT_ALERT_STATUS))
-        assertEquals("Sensor light detected", AlarmType.LIGHT_ALERT.title)
+        assertEquals("Sensor light", AlarmType.LIGHT_ALERT.title)
         assertTrue(AlarmType.LIGHT_ALERT.isEvent)
     }
 

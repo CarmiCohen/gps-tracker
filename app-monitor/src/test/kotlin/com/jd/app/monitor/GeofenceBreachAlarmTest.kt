@@ -144,7 +144,7 @@ class GeofenceBreachAlarmTest {
         assertEquals(
             listOf(
                 LoggedEvent(
-                    com.jd.core.shared.EventLevel.ALARM, "Alarm: Geofence boundary breach, again: still outside the home area",
+                    com.jd.core.shared.EventLevel.ALARM, "Geofence boundary breach, again: still outside the home area",
                     kind = AlarmType.GEOFENCE_BREACH.name
                 )
             ),

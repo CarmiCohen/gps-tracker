@@ -46,9 +46,10 @@ fun EventLog.record(event: LoggedEvent): String =
 /**
  * The events between two alarm books (ISSUE-NOV10.8-O84): each newly raised alarm, and each condition that no longer
  * holds; and the tracker going offline or returning (ISSUE-NOV15.4-O98 part 2). Acknowledgements are recorded where
- * the user gives them. An alarm raised with the Siren box unchecked reads `Alarm: <type> (silent)`, so the list tells
- * which alarms sounded (ISSUE-DEC4.0-O200). A type with its On box cleared is no alarm (ISSUE-DEC23.12-O269): its
- * detection is an info line, `Detected: <type> (alarm off)`, with no end line.
+ * the user gives them. An alarm line is its type's title alone, its colour marking it (ISSUE-DEC24.10-O301); one raised
+ * with the Siren box unchecked reads `<type> (silent)`, so the list tells which alarms sounded (ISSUE-DEC4.0-O200). A
+ * type with its On box cleared is no alarm (ISSUE-DEC23.12-O269): its detection is an info line,
+ * `<type> (alarm off)`, with no end line.
  * An end is a detail (ISSUE-NOV23.4-O139): the list shows the alarm, and its end only under All. The end of a state
  * alarm at [nowMs] says how long its condition held (ISSUE-NOV25.22-O147): `Ended: <type>, for 3 min 5 s`; an event
  * alarm's condition holds only for its one telemetry row, so its end names no length. The sit's holds for the Sensor's
@@ -57,7 +58,7 @@ fun EventLog.record(event: LoggedEvent): String =
  * An unheard tracker's end counts from the silence's start, also when a restarted Monitor raised it anew (O289).
  * A tamper suspicion raised or grown is followed by its evidence (ISSUE-NOV25.9-O140).
  * An acknowledged alarm raised again by its repeat is an alarm line with its cause (ISSUE-DEC2.11-O194):
- * `Alarm: <type>, again: <cause>`.
+ * `<type>, again: <cause>`.
  */
 fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<LoggedEvent> {
     val known = previous.alarms.mapTo(HashSet()) { it.type to it.raisedAtMs }
@@ -95,7 +96,7 @@ fun trackerLinkEvent(previous: Boolean?, current: Boolean?): LoggedEvent? = when
 }
 
 /** A raised alarm's English message, as an event recorded before its text by key reads. */
-fun alarmMessage(type: AlarmType): String = "$ALARM_PREFIX${type.title}"
+fun alarmMessage(type: AlarmType): String = type.title
 
 /** Marks a repeat's English alarm line. */
 const val REPEAT_INFIX = ", again: "
@@ -165,10 +166,10 @@ fun echoedSensorAlarms(events: List<EventEntry>): Set<String> {
 
 /**
  * The one-line text of a Monitor alarm (SIMP-NOV25.0-S1), by event id: a lasting alarm that ended reads as a span
- * (ISSUE-DEC23.19-O284, [spanText]): `Alarm: <type>, for 3 min 5 s` (the recorded end's length, the sit's since
+ * (ISSUE-DEC23.19-O284, [spanText]): `<type>, for 3 min 5 s` (the recorded end's length, the sit's since
  * ISSUE-NOV29.4-O173) or `, until hh:mm`, acknowledged or not; any other ([AlarmType.lasts] false) has no length
  * and keeps its text. Either adds `, acknowledged hh:mm` when acknowledged. The newest lasting alarm
- * ([AlarmType.lasts]) of its type whose condition is among [activeTypes] reads `Alarm: <type>, still active`, with its
+ * ([AlarmType.lasts]) of its type whose condition is among [activeTypes] reads `<type>, still active`, with its
  * acknowledgement if given. Its end and acknowledgement are the first of each, for its type, after it and before the
  * next alarm of that type. Display only: under Alarms and Main the list shows this text, under All the separate events
  * as recorded. The parts are read from the events' texts by key (ISSUE-NOV25.22-O152), else the English message.
@@ -230,7 +231,6 @@ private fun EventEntry.acknowledgedTypes(): Set<AlarmType> {
 
 private fun shortTime(timeMs: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timeMs))
 
-private const val ALARM_PREFIX = "Alarm: "
 private const val ENDED_PREFIX = "Ended: "
 private const val ACKNOWLEDGED_PREFIX = "Acknowledged: "
 private const val LENGTH_PREFIX = ", for "

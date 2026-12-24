@@ -69,7 +69,7 @@ fun HomeRadiusEditor(
                 textResource(R.string.radius_value, radiusMeters.roundToInt()),
                 fontWeight = FontWeight.Bold,
                 color = com.jd.core.ui.SensorGreen,
-                fontSize = 13.sp,
+                fontSize = com.jd.core.ui.cappedTextSize(13.sp),
                 modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -77,6 +77,7 @@ fun HomeRadiusEditor(
                     value = text,
                     onValueChange = { text = it },
                     singleLine = true,
+                    textStyle = androidx.compose.material3.LocalTextStyle.current.let { it.copy(fontSize = com.jd.core.ui.cappedTextSize(it.fontSize)) },
                     label = { Text(stringResource(R.string.radius_metres)) },
                     isError = parsed == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
@@ -85,9 +86,9 @@ fun HomeRadiusEditor(
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(8.dp))
-                TextButton(onClick = store, enabled = parsed != null) { Text(stringResource(R.string.radius_set)) }
+                TextButton(onClick = store, enabled = parsed != null) { Text(stringResource(R.string.radius_set), fontSize = com.jd.core.ui.cappedTextSize(14.sp)) }
             }
-            TextButton(onClick = onDone, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.home_edit_done)) }
+            TextButton(onClick = onDone, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.home_edit_done), fontSize = com.jd.core.ui.cappedTextSize(14.sp)) }
         }
     }
 }

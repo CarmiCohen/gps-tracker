@@ -80,12 +80,25 @@ private fun AlarmType.namedTitleKey(): UserTextKey? = when (this) {
     AlarmType.TAMPER_SUSPECTED, AlarmType.RELAY_DISCONNECTED, AlarmType.LOCAL_INTERNET_OFFLINE, AlarmType.GEOFENCE_BREACH -> null
 }
 
+@Composable
+private fun AcknowledgeButton(label: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = StatusRed),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(label, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    }
+}
+
 /** The tag of the alarm screen's app name, for tests. */
 const val ALARM_APP_NAME_TAG = "alarm_app_name"
 
 /**
  * The full-screen alarm. It stays until [onAcknowledge]; [onSilence] only stops the siren, so the alarms can be
  * read first. It scrolls, so the buttons stay reachable with many alarms or in landscape (ISSUE-DEC1.6-O188).
+ * Shown over another app, it offers two acknowledgements (ISSUE-DEC24.10-O302): [onAcknowledge] goes back to what
+ * was shown before, [onAcknowledgeAndOpen] opens the Monitor; null in the Monitor itself, which has one.
  */
 @Composable
 fun AlarmAlertScreen(
@@ -93,6 +106,7 @@ fun AlarmAlertScreen(
     trackerId: String?,
     onAcknowledge: () -> Unit,
     onSilence: () -> Unit = {},
+    onAcknowledgeAndOpen: (() -> Unit)? = null,
     seat: SeatType = DEFAULT_SEAT_PLACEMENT.type
 ) {
     val texts = rememberTexts()
@@ -132,12 +146,10 @@ fun AlarmAlertScreen(
                 Text(stringResource(R.string.alarm_silence), fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = onAcknowledge,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = StatusRed),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.alarm_acknowledge), fontWeight = FontWeight.Bold)
+            AcknowledgeButton(stringResource(if (onAcknowledgeAndOpen == null) R.string.alarm_acknowledge else R.string.alarm_acknowledge_back), onAcknowledge)
+            if (onAcknowledgeAndOpen != null) {
+                Spacer(Modifier.height(12.dp))
+                AcknowledgeButton(stringResource(R.string.alarm_acknowledge_open), onAcknowledgeAndOpen)
             }
         }
         }

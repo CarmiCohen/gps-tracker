@@ -46,6 +46,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jd.core.shared.SETTINGS_FOLDER
 import com.jd.core.ui.CappedFontScale
+import com.jd.core.ui.MaxTextSize
+import com.jd.core.ui.cappedTextSize
+import androidx.compose.ui.platform.LocalConfiguration
 import com.jd.core.ui.HudState
 import com.jd.core.ui.HudStatusBar
 import com.jd.core.ui.hudColumns
@@ -300,6 +303,9 @@ private const val WORLD_ZOOM = 3.0
 /** The space between the map's control buttons. */
 private val MAP_BUTTON_GAP = 8.dp
 private val MAP_BUTTON_SIZE = 50.dp
+
+/** The largest text on the map in landscape, in sp at the normal font size (ISSUE-DEC24.10-O303). */
+internal const val MAP_LANDSCAPE_MAX_TEXT_SP = 10f
 private val MAP_BUTTONS_START = 8.dp
 
 /** The lower button rows' bottom padding: just above the version name and the scale bar. */
@@ -987,6 +993,9 @@ fun MonitorScreen(
         mapView.invalidate()
     }
 
+    // In landscape the map's short height keeps its text small (ISSUE-DEC24.10-O303).
+    val isLandscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    MaxTextSize(MAP_LANDSCAPE_MAX_TEXT_SP, enabled = isLandscape) {
     Scaffold(
         topBar = {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -1089,7 +1098,7 @@ fun MonitorScreen(
                 }
             } else if (sensorPosition == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.map_waiting), color = Color.Gray, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.map_waiting), color = Color.Gray, fontWeight = FontWeight.Medium, fontSize = cappedTextSize(LocalTextStyle.current.fontSize))
                 }
             }
 
@@ -1207,6 +1216,7 @@ fun MonitorScreen(
                 }
             }
         }
+    }
     }
 
     if (pages.top == MonitorPage.SETUP) {
@@ -1490,7 +1500,7 @@ internal fun MapVersionLabel(versionName: String, modifier: Modifier = Modifier)
     CappedFontScale {
         Text(
             text = versionName,
-            fontSize = 10.sp,
+            fontSize = cappedTextSize(10.sp),
             lineHeight = 12.sp,
             color = Color.DarkGray,
             modifier = modifier
@@ -1541,9 +1551,10 @@ fun MapToolButton(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val iconSize = if (showLabel) 24.dp else 34.dp
+                // A symbol is the button's icon: it keeps its size in landscape (ISSUE-DEC24.10-O303).
                 if (symbol != null) Text(symbol, color = contentColor, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.height(26.dp))
                 else if (icon != null) Icon(icon, null, tint = contentColor, modifier = Modifier.size(iconSize))
-                if (showLabel) Text(label, color = if (selected) Color.White else outline, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                if (showLabel) Text(label, color = if (selected) Color.White else outline, fontSize = cappedTextSize(8.sp), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1586,12 +1597,12 @@ fun HomePointEditor(
                     textResource(R.string.home_edit_count, geofence.points.size),
                     fontWeight = FontWeight.Bold,
                     color = com.jd.core.ui.SensorGreen,
-                    fontSize = 13.sp,
+                    fontSize = cappedTextSize(13.sp),
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onDone) { Text(stringResource(R.string.home_edit_done)) }
+                TextButton(onClick = onDone) { Text(stringResource(R.string.home_edit_done), fontSize = cappedTextSize(14.sp)) }
             }
-            Text(stringResource(R.string.home_edit_hint), fontSize = 11.sp, color = Color.LightGray)
+            Text(stringResource(R.string.home_edit_hint), fontSize = cappedTextSize(11.sp), color = Color.LightGray)
             // At most about three rows high, scrolling beyond, so the map above stays free for tapping.
             Column(
                 modifier = Modifier
@@ -1605,7 +1616,7 @@ fun HomePointEditor(
                         // and the coordinates (seen on the A15).
                         Text(
                             homePointLabel(index, point),
-                            fontSize = 12.sp,
+                            fontSize = cappedTextSize(12.sp),
                             style = LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                             modifier = Modifier.weight(1f)
                         )
