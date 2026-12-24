@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
@@ -38,12 +41,12 @@ class OverlayHeaderIconTest {
 
     private val tapped = mutableListOf<MenuPage>()
 
-    private fun show(content: @Composable (PageLinks) -> Unit) {
-        val links = PageLinks(isMap = true, setupTint = MonitorPurple) { tapped += it }
+    private fun show(appColor: Color = MonitorPurple, content: @Composable (PageLinks) -> Unit) {
+        val links = PageLinks(isMap = appColor == MonitorPurple, setupTint = appColor) { tapped += it }
         composeRule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
-                RevolutionTheme { Box(Modifier.width(339.dp)) { content(links) } }
+                RevolutionTheme(appColor = appColor) { Box(Modifier.width(339.dp)) { content(links) } }
             }
         }
     }
@@ -83,6 +86,22 @@ class OverlayHeaderIconTest {
         }
         assertLinks("GRAPHS", MenuPage.GRAPHS)
     }
+
+    /** The Setup dialog's title as the pages' headers, in each app's own colour (ISSUE-DEC24.7-O297). */
+    private fun assertSetupTitle(appColor: Color) {
+        show(appColor) { SetupDialogTitle("SETUP", it) }
+        assertLinks("SETUP", MenuPage.SETUP)
+        val title = composeRule.onNodeWithTag(SETUP_DIALOG_TITLE_TAG).captureToImage().toPixelMap()
+        val pixels = (0 until title.width).flatMap { x -> (0 until title.height).map { y -> title[x, y] } }
+        assertTrue("the title drawn in $appColor", pixels.any { it == appColor })
+        assertTrue("no white in the title", pixels.none { it == Color.White })
+    }
+
+    @Test
+    fun monitorSetupTitleLinksTheOtherPagesInPurple() = assertSetupTitle(MonitorPurple)
+
+    @Test
+    fun sensorSetupTitleLinksTheOtherPagesInGreen() = assertSetupTitle(SensorGreen)
 
     @Test
     fun eventsLinkTheOtherPages() {

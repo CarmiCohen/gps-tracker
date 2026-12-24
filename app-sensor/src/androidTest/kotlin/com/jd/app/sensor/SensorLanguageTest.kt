@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -53,6 +54,8 @@ class SensorLanguageTest {
         locales.applicationLocales = LocaleList.forLanguageTags("en")
     }
 
+    private val tapped = mutableListOf<com.jd.core.ui.MenuPage>()
+
     @androidx.compose.runtime.Composable
     private fun Console(showSetupDialog: Boolean) {
         SensorAdminConsole(
@@ -68,7 +71,8 @@ class SensorLanguageTest {
             onGraphsClick = {},
             onOpenPhoneSetup = {},
             showSetupDialog = showSetupDialog,
-            onSetupDialog = {}
+            onSetupDialog = {},
+            pageLinks = com.jd.core.ui.PageLinks(isMap = false, setupTint = com.jd.core.ui.SensorGreen) { tapped += it }
         )
     }
 
@@ -87,6 +91,17 @@ class SensorLanguageTest {
         composeRule.waitUntil(5_000) { context.getString(R.string.sensor_setup_title) == "הגדרות החיישן" }
 
         assertEquals(AppLanguage.HEBREW, appLanguage(context))
+    }
+
+    /** The Setup dialog's title carries the other pages' icons, as the pages' headers (ISSUE-DEC24.7-O297). */
+    @Test
+    fun setupDialogTitleLinksTheOtherPages() {
+        composeRule.setContent { RevolutionTheme(appColor = com.jd.core.ui.SensorGreen) { Console(showSetupDialog = true) } }
+        composeRule.onNodeWithTag(com.jd.core.ui.SETUP_DIALOG_TITLE_TAG).assertTextEquals("Sensor Setup")
+        composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.SETUP)).assertDoesNotExist()
+        val others = com.jd.core.ui.MenuPage.entries.filter { it != com.jd.core.ui.MenuPage.SETUP }
+        others.forEach { composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(it)).performClick() }
+        assertEquals(others, tapped)
     }
 
     @Test

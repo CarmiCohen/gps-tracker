@@ -298,7 +298,8 @@ class AdminActivity : ComponentActivity() {
                                     },
                                     onOpenPhoneSetup = { pages.open(SensorPage.PHONE_SETUP) },
                                     showSetupDialog = top == SensorPage.SETUP,
-                                    onSetupDialog = { if (it) pages.open(SensorPage.SETUP) else pages.back() }
+                                    onSetupDialog = { if (it) pages.open(SensorPage.SETUP) else pages.back() },
+                                    pageLinks = pageLinks
                                 )
                             }
                         }
@@ -648,7 +649,9 @@ fun SensorAdminConsole(
     onOpenPhoneSetup: () -> Unit,
     /** The Setup dialog, held by the caller so the pages' Setup icon opens it too. */
     showSetupDialog: Boolean,
-    onSetupDialog: (Boolean) -> Unit
+    onSetupDialog: (Boolean) -> Unit,
+    /** The other pages' icons on the Setup dialog's title (ISSUE-DEC24.7-O297). */
+    pageLinks: com.jd.core.ui.PageLinks
 ) {
     val context = LocalContext.current
     val texts = rememberTexts()
@@ -793,7 +796,8 @@ fun SensorAdminConsole(
     if (showSetupDialog) {
         AlertDialog(
             onDismissRequest = { onSetupDialog(false) },
-            title = { Text(stringResource(R.string.sensor_setup_title)) }, // The detailed Info has its own screen (ISSUE-NOV10.8-O84 part 2).
+            // In the Sensor's colour with the other pages' icons, as the pages' headers (ISSUE-DEC24.7-O297).
+            title = { com.jd.core.ui.SetupDialogTitle(stringResource(R.string.sensor_setup_title), pageLinks) },
             text = {
                 // IDs, URL, version and language only: every state is on the Info screen, its one place (SIMP-NOV15.5-S1).
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

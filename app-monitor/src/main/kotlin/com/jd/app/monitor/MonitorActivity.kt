@@ -1219,7 +1219,8 @@ fun MonitorScreen(
                 relayUrlInput = relayUrl
                 monitorIdInput = monitorId
             },
-            title = { Text(stringResource(R.string.setup_title)) }, // The detailed Info has its own screen (ISSUE-NOV10.8-O84 part 2).
+            // In the Monitor's colour with the other pages' icons, as the pages' headers (ISSUE-DEC24.7-O297).
+            title = { com.jd.core.ui.SetupDialogTitle(stringResource(R.string.setup_title), pageLinks) },
             text = {
                 // Scrolls: on a small or large-font screen the dialog is taller than its room and clipped the last
                 // button, UNPAIR (ISSUE-NOV18.9-O118).

@@ -2,7 +2,9 @@ package com.jd.core.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -12,6 +14,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,6 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /** The pages of the menu bar, and the main screen it sits on: the Monitor's map, the Sensor's console. */
@@ -69,6 +73,25 @@ fun RowScope.PageLinkIcons(links: PageLinks, current: MenuPage) {
         }
     }
 }
+
+/**
+ * The Setup dialog's title, as the pages' headers: in the app's own colour, with the other pages' icons after it
+ * (ISSUE-DEC24.7-O297).
+ */
+@Composable
+fun SetupDialogTitle(title: String, links: PageLinks) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            title,
+            color = LocalAppColor.current,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f).testTag(SETUP_DIALOG_TITLE_TAG)
+        )
+        PageLinkIcons(links, MenuPage.SETUP)
+    }
+}
+
+const val SETUP_DIALOG_TITLE_TAG = "setup_dialog_title"
 
 /** Narrower than a menu bar icon, so four fit beside a title on the S21FE and in a landscape side column. */
 val PAGE_LINK_WIDTH = 36.dp

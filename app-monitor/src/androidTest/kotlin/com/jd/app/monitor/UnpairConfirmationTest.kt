@@ -1,6 +1,7 @@
 package com.jd.app.monitor
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -190,6 +191,19 @@ class UnpairConfirmationTest {
         composeRule.onNodeWithContentDescription("Graphs").performClick()
         composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.SETUP)).performClick()
         composeRule.onNodeWithText("GRAPHS").assertDoesNotExist()
+        composeRule.onNodeWithText("UNPAIR").assertExists()
+
+        // The Setup dialog's title carries the icons too (ISSUE-DEC24.7-O297): the map icon closes it; from the map's
+        // Setup, Graphs opens over the dialog and Back returns to it.
+        composeRule.onNodeWithTag(com.jd.core.ui.SETUP_DIALOG_TITLE_TAG).assertTextEquals("Monitor Setup")
+        composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.SETUP)).assertDoesNotExist()
+        composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.MAIN)).performClick()
+        composeRule.onNodeWithText("UNPAIR").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Setup").performClick()
+        composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(com.jd.core.ui.MenuPage.GRAPHS)).performClick()
+        composeRule.onNodeWithText("GRAPHS").assertExists()
+        composeRule.onNodeWithText("UNPAIR").assertDoesNotExist()
+        Espresso.pressBack()
         composeRule.onNodeWithText("UNPAIR").assertExists()
     }
 

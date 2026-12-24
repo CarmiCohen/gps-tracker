@@ -1,12 +1,14 @@
 package com.jd.app.monitor
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.jd.core.shared.AlertSettings
 import com.jd.core.ui.HudState
 import com.jd.core.ui.RevolutionTheme
@@ -85,13 +87,16 @@ class RotationStateRestorationTest {
             }
         }
 
-        // Click SENSOR follow mode button
+        // The map buttons sit behind the settings wheel, as a user finds them; SENSOR picks the follow mode.
+        val toggle = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.map_toggle_controls)
+        composeRule.onNodeWithContentDescription(toggle).performClick()
         composeRule.onNodeWithText("SENSOR").performClick()
+        composeRule.onNodeWithText("SENSOR").assertIsSelected()
 
         // Emulate configuration change / rotation save & restore state
         restorationTester.emulateSavedInstanceStateRestore()
 
-        // SENSOR button and UI components should still be intact after restoration
-        composeRule.onNodeWithText("SENSOR").assertExists()
+        // The buttons stay open and the follow mode stays SENSOR after restoration.
+        composeRule.onNodeWithText("SENSOR").assertIsSelected()
     }
 }
