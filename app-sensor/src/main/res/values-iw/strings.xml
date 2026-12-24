@@ -62,7 +62,6 @@
     <string name="sensor_setup_last_monitor">מזהה המוניטור האחרון: %1$s</string>
     <string name="sensor_setup_no_monitor">עוד לא נשמע אף אחד</string>
     <string name="sensor_setup_app_version">גרסת האפליקציה: %1$s</string>
-    <string name="sensor_setup_info">מידע</string>
     <string name="sensor_setup_settings">הגדרות</string>
     <string name="sensor_setup_change">שנה</string>
 

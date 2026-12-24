@@ -815,14 +815,10 @@ fun SensorAdminConsole(
                 }
             },
             dismissButton = {
-                Row {
-                    // Info and Settings open over the dialog: Back returns to it (ISSUE-DEC23.16-O271).
-                    TextButton(onClick = onInfoClick) {
-                        Text(stringResource(R.string.sensor_setup_info))
-                    }
-                    TextButton(onClick = onSettingsClick) {
-                        Text(stringResource(R.string.sensor_setup_settings))
-                    }
+                // Settings opens over the dialog: Back returns to it (ISSUE-DEC23.16-O271). Info is the title's icon
+                // (ISSUE-DEC24.8-O298).
+                TextButton(onClick = onSettingsClick) {
+                    Text(stringResource(R.string.sensor_setup_settings))
                 }
             }
         )

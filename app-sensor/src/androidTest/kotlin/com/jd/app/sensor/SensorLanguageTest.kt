@@ -102,6 +102,9 @@ class SensorLanguageTest {
         val others = com.jd.core.ui.MenuPage.entries.filter { it != com.jd.core.ui.MenuPage.SETUP }
         others.forEach { composeRule.onNodeWithTag(com.jd.core.ui.pageLinkTag(it)).performClick() }
         assertEquals(others, tapped)
+        // Info is the title's icon only; Settings keeps its button (ISSUE-DEC24.8-O298).
+        composeRule.onNodeWithText("INFO").assertDoesNotExist()
+        composeRule.onNodeWithText("SETTINGS").assertExists()
     }
 
     @Test

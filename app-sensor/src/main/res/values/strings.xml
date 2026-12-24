@@ -63,7 +63,6 @@
     <string name="sensor_setup_last_monitor">Last Monitor ID: %1$s</string>
     <string name="sensor_setup_no_monitor">none heard yet</string>
     <string name="sensor_setup_app_version">App Version: %1$s</string>
-    <string name="sensor_setup_info">INFO</string>
     <string name="sensor_setup_settings">SETTINGS</string>
     <string name="sensor_setup_change">CHANGE</string>
 
