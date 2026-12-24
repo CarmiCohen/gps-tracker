@@ -82,7 +82,7 @@ import java.util.Locale
  * (ISSUE-NOV25.25-O161). A touch on a graph sets a cursor, a gold dashed line at one time across all graphs, and shows
  * them compact, without their texts, so more fit on a page (ISSUE-DEC23.7-O276). A pinch zooms the time axis to any
  * length from a minute to the week kept, a drag sideways moves it in time, a long press sets the cursor and a drag
- * after it moves the cursor (ISSUE-DEC24.2-O292); [onWindow] applies such a change to the window shown.
+ * after it, or a drag starting on the cursor's line, moves the cursor (ISSUE-DEC24.2-O292, ISSUE-DEC24.14-O308); [onWindow] applies such a change to the window shown.
  */
 @Composable
 fun GraphsOverlay(
@@ -674,11 +674,12 @@ private fun Modifier.cursorInput(frame: GraphFrame): Modifier {
         }
 }
 
-private enum class WindowGesture { UNDECIDED, DRAG, PINCH }
+private enum class WindowGesture { UNDECIDED, DRAG, CURSOR, PINCH }
 
 /**
  * A pinch zooms the time axis and a drag sideways moves it (ISSUE-DEC24.2-O292), over the whole list, so the two
- * fingers may rest on different graphs. The list's events are seen here first ([PointerEventPass.Initial]) and taken
+ * fingers may rest on different graphs; a drag sideways that starts on the cursor's line moves the cursor instead, as
+ * a line is dragged by grabbing it (ISSUE-DEC24.14-O308). The list's events are seen here first ([PointerEventPass.Initial]) and taken
  * only once they are a pinch or a sideways drag: a drag up or down still scrolls the list, and a tap or a long press
  * still reaches the graph under the finger for the cursor.
  */
@@ -691,6 +692,7 @@ private fun Modifier.timeWindowInput(frame: GraphFrame): Modifier {
             val slop = viewConfiguration.touchSlop
             val longPressMs = viewConfiguration.longPressTimeoutMillis
             val minGap = MIN_PINCH_GAP.toPx()
+            val grab = CURSOR_GRAB.toPx()
             var mode = WindowGesture.UNDECIDED
             var lastTimeMs = down.uptimeMillis
             var lastX = down.position.x
@@ -733,10 +735,16 @@ private fun Modifier.timeWindowInput(frame: GraphFrame): Modifier {
                         // Up or down: the list scrolls.
                         if (kotlin.math.abs(dy) > slop && kotlin.math.abs(dy) >= kotlin.math.abs(dx)) return@awaitEachGesture
                         if (kotlin.math.abs(dx) > slop) {
-                            mode = WindowGesture.DRAG
+                            val onCursor = current.cursorFraction?.let { kotlin.math.abs(down.position.x - (plotStart + it * plotWidth)) <= grab } == true
+                            mode = if (onCursor) WindowGesture.CURSOR else WindowGesture.DRAG
                             lastX = change.position.x
                             change.consume()
+                            if (onCursor) current.onCursor(((change.position.x - plotStart) / plotWidth).coerceIn(0f, 1f))
                         }
+                    }
+                    WindowGesture.CURSOR -> {
+                        current.onCursor(((change.position.x - plotStart) / plotWidth).coerceIn(0f, 1f))
+                        change.consume()
                     }
                     WindowGesture.DRAG -> {
                         current.onPan((change.position.x - lastX) / plotWidth)
@@ -1022,6 +1030,9 @@ private val PANEL_PADDING = 6.dp
 
 /** Fingers closer than this sideways give no zoom: a pinch along the time axis only. */
 private val MIN_PINCH_GAP = 24.dp
+
+/** How far from the cursor's line a drag still grabs it (ISSUE-DEC24.14-O308): about a fingertip. */
+private val CURSOR_GRAB = 24.dp
 
 /** The span label of a window no chip has, for the phone tests (ISSUE-DEC24.2-O292). */
 const val GRAPH_SPAN_TAG = "graph_span"

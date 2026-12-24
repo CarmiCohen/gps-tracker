@@ -134,6 +134,9 @@ A type switched on while its detection still holds raises no alarm line (it stay
 ### ISSUE-DEC24.13-O306, O307 limits (Low) - What the Graphs' span label and pinch floor give up (Dec24.13)
 (1) In portrait the span label and Now come before the periods, so on a narrow phone the periods scroll sooner (`7 d` may need a sideways swipe). (2) A pinch stops at 6 min; shorter only by the 1 min chip, and a pinch from the 1 min or 6 min chip only widens. (3) A window pinched to 6 min keeps minute points (6 per panel), not the 6 min chip's point a second. (4) The pinch floor seen on the S21FE; the label's new place seen there only in the phone test's S21FE size.
 
+### ISSUE-DEC24.14-O308 limits (Low) - What dragging the Graphs' cursor gives up (Dec24.14)
+(1) A sideways drag starting within 24 dp of the cursor's line moves the cursor, so moving the window there needs a start beside the line. (2) Not yet tried by the user on the S21FE (installed there 2026-12-24).
+
 ### ISSUE-DEC23.8-O277 limits (Low) - What the Monitor's own GNSS graphs give up (Dec23.8, Dec24.12)
 (1) The Monitor's lines come only while its session service takes location: without fine location they stay empty, and a start from the background without `Allow all the time` leaves them empty until the app is opened. (2) Since Dec24.12 its accuracy comes from the GNSS chip's own fixes, standing still too; a minute without a chip fix (indoors away from a window) is a gap. (3) The Sensor-stop gray covers the Monitor's lines too (as O266). (4) Seen on the S21FE by the window on 2026-12-24: no gaps while standing still.
 

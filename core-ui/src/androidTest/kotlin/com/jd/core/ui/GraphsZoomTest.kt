@@ -14,7 +14,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -31,6 +33,7 @@ import com.jd.core.shared.GraphWindow
 import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.plainText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -129,6 +132,25 @@ class GraphsZoomTest {
         val backMs = beforeMs - endMs!!
         // Half the plot's width, about 3 h of the 6 h; the drag's touch slop takes a little.
         assertTrue("moved back about 3 h: $backMs ms", abs(backMs - 3 * 3_600_000L) < 3_600_000L)
+    }
+
+    @Test
+    fun aDragStartingOnTheCursorMovesTheCursorNotTheWindow() {
+        // ISSUE-DEC24.14-O308: after a pinch, dragging the dashed line moved the whole window with it.
+        show()
+        val plot = composeRule.onAllNodesWithTag(GRAPH_PLOT_TAG)[1]
+        plot.performTouchInput { click(Offset(left + width * 0.3f, centerY)) }
+        // A tap is taken once no second tap of a double tap follows.
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        val before = composeRule.onNodeWithTag(GRAPH_CURSOR_TAG).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+        plot.performTouchInput {
+            swipe(Offset(left + width * 0.3f, centerY), Offset(left + width * 0.7f, centerY), durationMillis = 300)
+        }
+        composeRule.waitForIdle()
+        assertTrue("the window stays live", window.isLive)
+        val after = composeRule.onNodeWithTag(GRAPH_CURSOR_TAG).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+        assertNotEquals("the cursor moved", before, after)
     }
 
     @Test
