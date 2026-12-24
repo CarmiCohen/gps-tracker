@@ -36,9 +36,6 @@ class SensorSeatTest {
     private class Events : EventRecorder {
         val all: MutableList<Event> = Collections.synchronizedList(ArrayList())
 
-        override fun record(level: EventLevel, message: String, kind: String?, atMs: Long?): String =
-            "e${all.size + 1}".also { all += Event(it, level, message, kind, atMs) }
-
         override fun record(level: EventLevel, text: UserText, kind: String?, atMs: Long?): String =
             "e${all.size + 1}".also { all += Event(it, level, text.english()!!, kind, atMs, text) }
 
@@ -128,7 +125,7 @@ class SensorSeatTest {
         h.seat.command("model", "empty")
         runCurrent()
         assertEquals(POSITION, h.motion.seatedRest.position)
-        h.seat.onFixedSit(1_000L, 2_000L, "jolt")
+        h.seat.onFixedSit(1_000L, 2_000L, UserTextArg.of("jolt"))
         assertTrue("the decoder decides it", h.alerts.isEmpty())
         assertEquals("model unloaded", h.seat.command("unload", null))
         assertEquals(listOf("Sit alert (checking): jolt; the seat decoder stopped judging the seat"), h.alerts)
@@ -148,7 +145,7 @@ class SensorSeatTest {
         val h = Harness(this)
         h.seat.command("model", "empty")
         h.nowMs = 10_000L
-        h.seat.onFixedSit(9_000L, 10_000L, "jolt")
+        h.seat.onFixedSit(9_000L, 10_000L, UserTextArg.of("jolt"))
         h.idle(SEAT_ALARM_WAIT_MS - 1_000L)
         assertTrue(h.alerts.isEmpty())
         assertFalse(h.motion.isSeated)
@@ -165,7 +162,7 @@ class SensorSeatTest {
         h.nowMs = 10_000L
         h.seat.onTeachRequest(SeatTeachRequest(PLACEMENT))
         assertTrue(h.seat.isHoldingAlerts())
-        h.seat.onFixedSit(9_000L, 10_000L, "jolt")
+        h.seat.onFixedSit(9_000L, 10_000L, UserTextArg.of("jolt"))
         h.idle(SEAT_ALARM_WAIT_MS + 1_000L)
         assertTrue(h.alerts.isEmpty())
         assertEquals(

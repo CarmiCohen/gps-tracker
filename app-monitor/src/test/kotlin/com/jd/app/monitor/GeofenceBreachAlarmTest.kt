@@ -143,12 +143,12 @@ class GeofenceBreachAlarmTest {
         val again = still.update(breach, settings, 10_000L + BREACH_REPEAT_MS)
         assertEquals(
             listOf(
-                LoggedEvent(
+                PlainEvent(
                     com.jd.core.shared.EventLevel.ALARM, "Geofence boundary breach, again: still outside the home area",
                     kind = AlarmType.GEOFENCE_BREACH.name
                 )
             ),
-            alarmEvents(still, again, 10_000L + BREACH_REPEAT_MS).map { it.copy(text = null) }
+            alarmEvents(still, again, 10_000L + BREACH_REPEAT_MS).map { it.plain() }
         )
         assertEquals("Acknowledged: Geofence boundary breach", acknowledgementEvent(again)?.message)
     }

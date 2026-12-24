@@ -45,7 +45,7 @@ fun DuplicateSensorBanner(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                "${notice.phones} phones are the Sensor '${notice.sensorId}'",
+                textResource(R.string.duplicate_sensor_banner_title, notice.phones, notice.sensorId),
                 color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp
             )
             Text(detail, color = Color.White, fontSize = 13.sp)

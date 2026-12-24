@@ -102,6 +102,7 @@ enum class UserTextKey(val english: String) {
 
     ARCHIVE_FOLDER_SET("Daily trail folder: %1\$s"),
     ARCHIVE_FOLDER_NOT_SET("Daily trail folder not set: %1\$s"),
+    TRAIL_ARCHIVE_FAILED("Trail archive failed: %1\$s"),
 
     // The Monitor's alarm titles and repeat causes (app-monitor AlarmType).
     ALARM_TRACKER_FORCED_OFFLINE("Sensor disconnected by force"),
@@ -244,6 +245,8 @@ enum class UserTextKey(val english: String) {
     // The Monitor's siren, pairing, Home Points and trail events.
     SIREN_STOPPED_AFTER("Siren stopped after %1\$s s"),
     SIREN_SILENCED("Siren silenced"),
+    TEST_SIREN_QUIET_FOR("Test: siren quiet for %1\$s min"),
+    TEST_SIREN_QUIET_ENDED("Test: siren quiet ended"),
     ALARM_SCREEN_NOT_OPENED("Alarm screen not opened: 'Appear on top' is off (Phone Setup)"),
     MONITOR_ID_CHANGED("Monitor ID changed from %1\$s to %2\$s"),
     HOME_POINT_ADDED("Home point added"),
@@ -432,6 +435,34 @@ enum class UserTextKey(val english: String) {
     LIGHT_ALERT_SATURATED("Light alert: over %1\$s lx (sensor saturated), background %2\$s lx"),
     INHIBITED_ON_MONITOR("%1\$s (inhibited on the Monitor)"),
     ALERT_COOLED_DOWN("%1\$s: not sent, the same kind alerted less than %2\$s s ago"),
+
+    // The motion detectors' measurement lines (MotionSentinel, SeatedRest) and the seat decoder's say on a sit (SeatAlarmJudge).
+    TILT_DETAIL("tilted %1\$s deg (limit %2\$s deg)"),
+    SEATED_REST_OFF_POSITION("new resting position, %1\$s deg from the seat's recorded position (limit %2\$s deg)"),
+    SEATED_REST_LEARNED("new resting position, %1\$s deg from before the sit (limit %2\$s deg, learned from %3\$s taught examples)"),
+    SEATED_REST_FIXED("new resting position, %1\$s deg from before the sit (limit %2\$s deg, while seated)"),
+    LIFT_DETAIL_ACCELEROMETER("accelerometer, about %1\$s cm up for %2\$s s"),
+    LIFT_DETAIL_BAROMETER("barometer, height change %1\$s m"),
+    VIBRATION_DETAIL("%1\$s hits in %2\$s s, strongest %3\$s g (limit %4\$s g)"),
+    VIBRATION_DETAIL_SEATED("%1\$s hits in %2\$s s, strongest %3\$s g (limit %4\$s g while seated)"),
+    SIT_FIRST_MOVE_DOWN("first move down %1\$s m/s²"),
+    SIT_FIRST_MOVE_UP("first move up %1\$s m/s²"),
+    SIT_JOLT("jolt %1\$s g"),
+    SIT_TILT("tilt %1\$s deg"),
+    SIT_BAROMETER_DROP("barometer drop %1\$s cm"),
+    SIT_BAROMETER_RISE("barometer rise %1\$s cm"),
+    SEAT_SIT_WAITS("Sit alert waits for the seat decoder: %1\$s"),
+    SEAT_SIT_IN_PERIOD("Sit inside the sitting period, no new alert: %1\$s"),
+    SEAT_DECODER_SIT("seat decoder: sit %1\$s s, score %2\$s"),
+    SEAT_DECODER_STATE_UNKNOWN("%1\$s with the seat's state unknown: the fixed rules decide"),
+    SEAT_DECODER_STOPPED("%1\$s; the seat decoder stopped judging the seat"),
+    SEAT_DECODER_AGREES("%1\$s; the seat decoder agrees"),
+    SEAT_DECODER_LATE("%1\$s; the seat decoder did not settle it within %2\$s s"),
+    SEAT_DECODER_FOUND_SIT("%1\$s; the seat decoder: sit"),
+    SEAT_DECODER_UNKNOWN_MOVEMENT("%1\$s; the seat decoder: unknown movement"),
+    SEAT_SENT_EARLY("Sit alert sent early; the seat decoder settled the movement as %1\$s: %2\$s"),
+    SEAT_NOT_ALARMED("Sit not alarmed: the seat decoder found %1\$s: %2\$s"),
+    TEACH_ALERT_NOT_SENT("Seat teaching: %1\$s alert not sent: %2\$s"),
 
     // The Monitor's question after a drive and its event.
     DRIVE_QUESTION_TITLE("Sensor seems to be in a car: switch placement?"),

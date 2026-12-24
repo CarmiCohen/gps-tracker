@@ -76,13 +76,17 @@ class MotionSentinel(
     private val onWindow: (StillnessMeter.Window) -> Unit = {}
 ) {
 
-    enum class Kind { TILT, LIFT, VIBRATION, SIT }
+    /** [word] names the kind inside a text, as `tilt` in `tilt alert`. */
+    enum class Kind(val word: UserTextKey) {
+        TILT(UserTextKey.EVIDENCE_TILT), LIFT(UserTextKey.EVIDENCE_LIFT), VIBRATION(UserTextKey.EVIDENCE_VIBRATION), SIT(UserTextKey.EVIDENCE_SIT)
+    }
 
     /**
      * [forDecoder]: a sit seen while the seat decoder is in charge ([isSitDecided]): not an alert yet and no period
-     * opened; the decoder decides it ([SeatAlarmJudge]).
+     * opened; the decoder decides it ([SeatAlarmJudge]). [detail] is the measurement line by key, so each phone shows
+     * it in its own language (ISSUE-DEC23.2-O272).
      */
-    data class Alert(val kind: Kind, val detail: String, val forDecoder: SitCheck? = null)
+    data class Alert(val kind: Kind, val detail: UserTextArg, val forDecoder: SitCheck? = null)
 
     /** A sit check's first motion and its verdict, this sentinel's times. */
     data class SitCheck(val startMs: Long, val endMs: Long)
@@ -406,12 +410,12 @@ class MotionSentinel(
         val isOverTiltLimit = tilt >= tiltThresholdDegrees
         val baroDrop = sitBaroDrop()
         val isBaroDrop = baroDrop != null && baroDrop >= SIT_BARO_MIN_M && baroDrop <= SIT_BARO_MAX_M
-        val detail = listOfNotNull(
-            firstMove?.let { "first move ${if (it < 0) "down" else "up"} ${"%.2f".format(java.util.Locale.US, abs(it))} m/s²" },
-            "jolt ${"%.2f".format(java.util.Locale.US, sitPeakJolt / STANDARD_GRAVITY)} g",
-            "tilt ${"%.1f".format(java.util.Locale.US, tilt)} deg",
-            baroDrop?.let { "barometer ${if (it >= 0) "drop" else "rise"} ${(abs(it) * 100).toInt()} cm" }
-        ).joinToString(", ")
+        val detail = UserTextArg.list(listOfNotNull(
+            firstMove?.let { userText(if (it < 0) UserTextKey.SIT_FIRST_MOVE_DOWN else UserTextKey.SIT_FIRST_MOVE_UP, "%.2f".format(java.util.Locale.US, abs(it))) },
+            userText(UserTextKey.SIT_JOLT, "%.2f".format(java.util.Locale.US, sitPeakJolt / STANDARD_GRAVITY)),
+            userText(UserTextKey.SIT_TILT, "%.1f".format(java.util.Locale.US, tilt)),
+            baroDrop?.let { userText(if (it >= 0) UserTextKey.SIT_BAROMETER_DROP else UserTextKey.SIT_BAROMETER_RISE, (abs(it) * 100).toInt()) }
+        ).map(UserTextArg::of))
         val isCandidate = isRested && hasJolt && !isKnock && !isOverTiltLimit && !isUpFirst
         val period = sitPeriod
         val rule = when {
@@ -447,22 +451,22 @@ class MotionSentinel(
                 sitPeriod = SitPeriod(nowMs)
                 return Alert(Kind.SIT, detail)
             }
-            onNote("Sit inside the sitting period, no new alert: $detail")
+            onNote("Sit inside the sitting period, no new alert: ${detail.english()}")
             if (start >= period.startMs + SIT_SETTLE_MS) onSitterMovement(period, nowMs, "a sit")
             return null
         }
         if (rule == SitVerdict.STAND_UP && period != null) {
             dropSitVibration("the jolts of a stand-up")
             if (isSitDecided()) {
-                onNote("Stand-up in the sitting period: the seat decoder decides its end: $detail")
+                onNote("Stand-up in the sitting period: the seat decoder decides its end: ${detail.english()}")
                 return null
             }
-            onNote("Stand-up in the sitting period: it ends after ${SIT_STOOD_UP_EMPTY_MS / 60_000} min without movement: $detail")
+            onNote("Stand-up in the sitting period: it ends after ${SIT_STOOD_UP_EMPTY_MS / 60_000} min without movement: ${detail.english()}")
             period.standUpMs = start
             period.standUpEndMs = nowMs
             return null
         }
-        onNote("Sit not confirmed ($ruleWhy): $detail")
+        onNote("Sit not confirmed ($ruleWhy): ${detail.english()}")
         if (period != null && start >= period.startMs + SIT_SETTLE_MS) onSitterMovement(period, nowMs, "a jolt")
         return null
     }
@@ -503,8 +507,11 @@ class MotionSentinel(
                 val spanS = (nowMs - vibrationHits.first().first) / 1000.0
                 heldVibration = Alert(
                     Kind.VIBRATION,
-                    "${vibrationHits.size} hits in ${"%.1f".format(java.util.Locale.US, spanS)} s, strongest ${"%.2f".format(java.util.Locale.US, strongest / STANDARD_GRAVITY)} g " +
-                        "(limit ${"%.2f".format(java.util.Locale.US, limit / STANDARD_GRAVITY)} g${if (isSeated) " while seated" else ""})"
+                    UserTextArg.of(userText(
+                        if (isSeated) UserTextKey.VIBRATION_DETAIL_SEATED else UserTextKey.VIBRATION_DETAIL, vibrationHits.size,
+                        "%.1f".format(java.util.Locale.US, spanS), "%.2f".format(java.util.Locale.US, strongest / STANDARD_GRAVITY),
+                        "%.2f".format(java.util.Locale.US, limit / STANDARD_GRAVITY)
+                    ))
                 )
                 heldVibrationSinceMs = nowMs
                 vibrationHits.clear()
@@ -529,12 +536,12 @@ class MotionSentinel(
         tiltDegrees = angle
         if (sitPeriod != null && hasRested) {
             // A sitter leans the seat; resting further than the seat leans, the phone was found and moved (ISSUE-NOV25.23-O155, ISSUE-DEC10.2-O228).
-            seatedRest.judge(gx, gy, gz, refX, refY, refZ)?.let { return disarm(nowMs, Alert(Kind.TILT, it)) }
+            seatedRest.judge(gx, gy, gz, refX, refY, refZ)?.let { return disarm(nowMs, Alert(Kind.TILT, UserTextArg.of(it))) }
         }
         if (angle >= tiltThresholdDegrees) {
             val since = tiltSinceMs ?: nowMs.also { tiltSinceMs = it }
             if (nowMs - since >= TILT_CONFIRM_MS) {
-                return disarm(nowMs, Alert(Kind.TILT, "tilted ${angle.toInt()} deg (limit ${tiltThresholdDegrees.toInt()} deg)"))
+                return disarm(nowMs, Alert(Kind.TILT, UserTextArg.of(userText(UserTextKey.TILT_DETAIL, angle.toInt(), tiltThresholdDegrees.toInt()))))
             }
         } else {
             tiltSinceMs = null
@@ -585,7 +592,7 @@ class MotionSentinel(
             }
             val heldSince = liftHeldSinceMs ?: nowMs.also { liftHeldSinceMs = it }
             if (nowMs - heldSince >= LIFT_HOLD_MS) {
-                return disarm(nowMs, Alert(Kind.LIFT, "accelerometer, about ${(liftHeight * 100).toInt()} cm up for ${LIFT_HOLD_MS / 1000.0} s"))
+                return disarm(nowMs, Alert(Kind.LIFT, UserTextArg.of(userText(UserTextKey.LIFT_DETAIL_ACCELEROMETER, (liftHeight * 100).toInt(), LIFT_HOLD_MS / 1000.0))))
             }
             return null
         }
@@ -636,7 +643,7 @@ class MotionSentinel(
         if (abs(heightChange) >= LIFT_BARO_MIN_M) {
             val since = baroSinceMs ?: nowMs.also { baroSinceMs = it }
             if (nowMs - since >= BARO_CONFIRM_MS) {
-                return disarm(nowMs, Alert(Kind.LIFT, "barometer, height change ${"%.1f".format(java.util.Locale.US, heightChange)} m"))
+                return disarm(nowMs, Alert(Kind.LIFT, UserTextArg.of(userText(UserTextKey.LIFT_DETAIL_BAROMETER, "%.1f".format(java.util.Locale.US, heightChange)))))
             }
         } else {
             baroSinceMs = null

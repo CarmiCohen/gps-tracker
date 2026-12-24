@@ -136,6 +136,7 @@
     <string name="text_day_file_without_points">קובץ בלי נקודות מסלול</string>
     <string name="text_archive_folder_set">תיקיית המסלולים היומיים: %1$s</string>
     <string name="text_archive_folder_not_set">תיקיית המסלולים היומיים לא נקבעה: %1$s</string>
+    <string name="text_trail_archive_failed">שמירת המסלולים היומיים נכשלה: %1$s</string>
     <string name="text_alarm_tracker_forced_offline">החיישן נותק בכוח</string>
     <string name="text_alarm_tamper_suspected">חשד לנגיעה</string>
     <string name="text_alarm_tracker_offline">אין חיבור לחיישן</string>
@@ -261,6 +262,8 @@
     <string name="text_named_noise_detection_off">זיהוי הרעש בחיישן %1$s כבוי</string>
     <string name="text_siren_stopped_after">הסירנה נעצרה אחרי %1$s שנ׳</string>
     <string name="text_siren_silenced">הסירנה הושתקה</string>
+    <string name="text_test_siren_quiet_for">בדיקה: סירנה שקטה למשך %1$s דק׳</string>
+    <string name="text_test_siren_quiet_ended">בדיקה: הסירנה השקטה הסתיימה</string>
     <string name="text_alarm_screen_not_opened">מסך האזעקה לא נפתח: \'הצגה מעל אפליקציות אחרות\' כבוי (הגדרת הטלפון)</string>
     <string name="text_monitor_id_changed">מזהה המוניטור שונה מ-%1$s ל-%2$s</string>
     <string name="text_home_point_added">נקודת בית נוספה</string>
@@ -384,6 +387,7 @@
     <string name="text_relay_traffic_month">תעבורת הממסר החודש: %1$s מתוך %2$s (%3$s%%)</string>
     <string name="text_duplicate_sensor">%1$s טלפונים מחוברים כחיישן \'%2$s\': השורות שלהם מתערבבות. תן לכל טלפון חיישן מזהה משלו (אפליקציית החיישן: Setup, Settings, Manual Device ID Setup).</string>
     <string name="text_duplicate_sensor_cleared">שוב רק טלפון אחד מחובר כחיישן \'%1$s\'</string>
+    <string name="duplicate_sensor_banner_title">%1$d טלפונים הם החיישן ׳%2$s׳</string>
     <string name="text_sensor_settings_exported">ההגדרות יוצאו: מזהה %1$s, הרצף הבא %2$s</string>
     <string name="text_sensor_settings_exported_to">ההגדרות יוצאו: מזהה %1$s, הרצף הבא %2$s אל %3$s</string>
     <string name="text_sensor_settings_imported">ההגדרות יובאו: מזהה %1$s, %2$s נקודות בית</string>
@@ -443,6 +447,34 @@
     <string name="text_light_alert_saturated">התראת אור: מעל %1$s lx (החיישן ברוויה), רקע %2$s lx</string>
     <string name="text_inhibited_on_monitor">%1$s (מושבת במוניטור)</string>
     <string name="text_alert_cooled_down">%1$s: לא נשלחה, התראה מאותו סוג נשלחה לפני פחות מ-%2$s שנ׳</string>
+
+    <!-- The motion detectors' measurement lines and the seat decoder's say on a sit. -->
+    <string name="text_tilt_detail">הוטה %1$s מעלות (סף %2$s מעלות)</string>
+    <string name="text_seated_rest_off_position">מנוחה במצב חדש, %1$s מעלות מהמצב שהוקלט למושב (סף %2$s מעלות)</string>
+    <string name="text_seated_rest_learned">מנוחה במצב חדש, %1$s מעלות מהמצב שלפני הישיבה (סף %2$s מעלות, נלמד מ-%3$s דוגמאות)</string>
+    <string name="text_seated_rest_fixed">מנוחה במצב חדש, %1$s מעלות מהמצב שלפני הישיבה (סף %2$s מעלות, בזמן ישיבה)</string>
+    <string name="text_lift_detail_accelerometer">מד תאוצה, כ-%1$s ס״מ למעלה במשך %2$s שנ׳</string>
+    <string name="text_lift_detail_barometer">ברומטר, שינוי גובה %1$s מ׳</string>
+    <string name="text_vibration_detail">%1$s מכות ב-%2$s שנ׳, החזקה ביותר %3$s g (סף %4$s g)</string>
+    <string name="text_vibration_detail_seated">%1$s מכות ב-%2$s שנ׳, החזקה ביותר %3$s g (סף %4$s g בזמן ישיבה)</string>
+    <string name="text_sit_first_move_down">תנועה ראשונה למטה %1$s מ׳/שנ׳²</string>
+    <string name="text_sit_first_move_up">תנועה ראשונה למעלה %1$s מ׳/שנ׳²</string>
+    <string name="text_sit_jolt">טלטלה %1$s g</string>
+    <string name="text_sit_tilt">הטיה %1$s מעלות</string>
+    <string name="text_sit_barometer_drop">ירידה בברומטר %1$s ס״מ</string>
+    <string name="text_sit_barometer_rise">עלייה בברומטר %1$s ס״מ</string>
+    <string name="text_seat_sit_waits">התראת הישיבה ממתינה למפענח המושב: %1$s</string>
+    <string name="text_seat_sit_in_period">ישיבה בתוך תקופת הישיבה, אין התראה חדשה: %1$s</string>
+    <string name="text_seat_decoder_sit">מפענח המושב: ישיבה %1$s שנ׳, ציון %2$s</string>
+    <string name="text_seat_decoder_state_unknown">%1$s כשמצב המושב לא ידוע: הכללים הקבועים מחליטים</string>
+    <string name="text_seat_decoder_stopped">%1$s; מפענח המושב הפסיק לשפוט את המושב</string>
+    <string name="text_seat_decoder_agrees">%1$s; מפענח המושב מסכים</string>
+    <string name="text_seat_decoder_late">%1$s; מפענח המושב לא הכריע תוך %2$s שנ׳</string>
+    <string name="text_seat_decoder_found_sit">%1$s; מפענח המושב: ישיבה</string>
+    <string name="text_seat_decoder_unknown_movement">%1$s; מפענח המושב: תנועה לא ידועה</string>
+    <string name="text_seat_sent_early">התראת הישיבה נשלחה מוקדם; מפענח המושב הכריע שהתנועה היא %1$s: %2$s</string>
+    <string name="text_seat_not_alarmed">אין התראת ישיבה: מפענח המושב מצא %1$s: %2$s</string>
+    <string name="text_teach_alert_not_sent">לימוד המושב: התראת %1$s לא נשלחה: %2$s</string>
 
     <!-- The Monitor's question after a drive and its event. -->
     <string name="text_drive_question_title">נראה שהחיישן ברכב: להחליף מיקום?</string>

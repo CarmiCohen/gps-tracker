@@ -28,20 +28,18 @@ import java.util.Locale
 /**
  * An event to record: its level and text (ISSUE-NOV10.8-O84), its time if it happened before now (ISSUE-NOV29.4-O173),
  * and the [AlarmType.name] of an alarm's raise or end as its [EventEntry.kind] (ISSUE-DEC1.2-O185), so the code reads
- * the type and the wording stays free. Its [text] by key, where it has one, is shown in the phone's language and its
- * English is the [message] (ISSUE-NOV25.22-O152).
+ * the type and the wording stays free. Its [text] by key is shown in the phone's language and its English is the
+ * [message] (ISSUE-NOV25.22-O152, every event by key since ISSUE-DEC23.2-O272).
  */
-data class LoggedEvent(
-    val level: EventLevel, val message: String, val atMs: Long? = null, val kind: String? = null, val text: UserText? = null
-)
+data class LoggedEvent(val level: EventLevel, val text: UserText, val atMs: Long? = null, val kind: String? = null) {
+    val message: String get() = text.message()
+}
 
 /** An event by key, its English the message. */
 fun loggedEvent(level: EventLevel, text: UserText, atMs: Long? = null, kind: String? = null): LoggedEvent =
-    LoggedEvent(level, text.english() ?: text.key, atMs, kind, text)
+    LoggedEvent(level, text, atMs, kind)
 
-/** Records [event], by its key where it has one. */
-fun EventLog.record(event: LoggedEvent): String =
-    event.text?.let { record(event.level, it, event.kind, event.atMs) } ?: record(event.level, event.message, event.kind, event.atMs)
+fun EventLog.record(event: LoggedEvent): String = record(event.level, event.text, event.kind, event.atMs)
 
 /**
  * The events between two alarm books (ISSUE-NOV10.8-O84): each newly raised alarm, and each condition that no longer

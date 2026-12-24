@@ -10,6 +10,7 @@ import com.jd.core.shared.DuplicateSensorChange
 import com.jd.core.shared.DuplicateSensorNotice
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventRecorder
+import com.jd.core.shared.UserText
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -31,7 +32,7 @@ class DuplicateSensorNoticeDeviceTest {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val events = mutableListOf<EventLevel>()
     private val eventLog = object : EventRecorder {
-        override fun record(level: EventLevel, message: String, kind: String?, atMs: Long?): String {
+        override fun record(level: EventLevel, text: UserText, kind: String?, atMs: Long?): String {
             events += level
             return events.size.toString()
         }

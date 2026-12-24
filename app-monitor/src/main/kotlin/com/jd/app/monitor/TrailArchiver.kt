@@ -8,6 +8,10 @@ import com.jd.core.network.ForensicIdentityManager
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventLog
 import com.jd.core.shared.SystemLogger
+import com.jd.core.shared.UserText
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.userText
+import com.jd.core.shared.userTextArg
 import com.jd.core.ui.getAppVersionName
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +38,7 @@ class TrailArchiver @Inject constructor(
 ) {
     private val zone: ZoneId get() = ZoneId.systemDefault()
 
-    @Volatile private var lastProblem: String? = null
+    @Volatile private var lastProblem: UserText? = null
 
     /** Writes every complete day still to be written, then applies the keeping rules; returns the files written. */
     suspend fun archiveCompleteDays(nowMs: Long = System.currentTimeMillis()): Int = withFolder(0) { tree ->
@@ -82,8 +86,8 @@ class TrailArchiver @Inject constructor(
             try {
                 block(tree).also { lastProblem = null }
             } catch (e: Exception) {
-                val problem = "Trail archive failed: ${e.message ?: e.javaClass.simpleName}"
-                SystemLogger.e("Archive", problem)
+                val problem = userText(UserTextKey.TRAIL_ARCHIVE_FAILED, e.userTextArg())
+                SystemLogger.e("Archive", problem.message())
                 // Once per new problem: the worker runs every 15 minutes.
                 if (problem != lastProblem) eventLog.record(EventLevel.WARNING, problem)
                 lastProblem = problem

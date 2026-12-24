@@ -18,14 +18,14 @@ class SeatAlarmJudge(private val waitMs: Long = SEAT_ALARM_WAIT_MS) {
 
     sealed interface Action {
         /** Send the sit alert, its text after the prefix [detail], and open the sitting period at [atMs]. */
-        data class Alarm(val detail: String, val atMs: Long) : Action
+        data class Alarm(val detail: UserTextArg, val atMs: Long) : Action
         /** End the sitting period: the person stood up at [standUpMs]. */
         data class EndPeriod(val standUpMs: Long) : Action
-        /** A line for the log; [isEvent]: also a detail event the Monitors see. */
-        data class Note(val text: String, val isEvent: Boolean = false) : Action
+        /** A line for the log; [isEvent]: also a detail event the Monitors see, so by key (ISSUE-DEC23.2-O272). */
+        data class Note(val text: UserText, val isEvent: Boolean = false) : Action
     }
 
-    private class Pending(val startMs: Long, val endMs: Long, val detail: String) {
+    private class Pending(val startMs: Long, val endMs: Long, val detail: UserTextArg) {
         var isAlarmed = false // Sent early; kept until settled, so its settled span does not alarm a second time.
     }
 
@@ -36,9 +36,9 @@ class SeatAlarmJudge(private val waitMs: Long = SEAT_ALARM_WAIT_MS) {
 
     /** A fixed sit check from [startMs] to [endMs], with the fixed rule's [detail], held for the decoder. */
     @Synchronized
-    fun onFixedSit(startMs: Long, endMs: Long, detail: String): List<Action> {
+    fun onFixedSit(startMs: Long, endMs: Long, detail: UserTextArg): List<Action> {
         pending += Pending(startMs, endMs, detail)
-        return listOf(Action.Note("Sit alert waits for the seat decoder: $detail"))
+        return listOf(Action.Note(userText(UserTextKey.SEAT_SIT_WAITS, detail)))
     }
 
     /**
@@ -49,11 +49,11 @@ class SeatAlarmJudge(private val waitMs: Long = SEAT_ALARM_WAIT_MS) {
     fun onStep(settled: List<LiveSpan>, provisional: List<ProvisionalSpan>, nowMs: Long, inCharge: Boolean, isSeated: Boolean): List<Action> {
         val out = ArrayList<Action>()
         var seated = isSeated
-        fun alarm(detail: String, atMs: Long) {
+        fun alarm(detail: UserText, atMs: Long) {
             if (seated) {
-                out += Action.Note("Sit inside the sitting period, no new alert: $detail")
+                out += Action.Note(userText(UserTextKey.SEAT_SIT_IN_PERIOD, detail))
             } else {
-                out += Action.Alarm(detail, atMs)
+                out += Action.Alarm(UserTextArg.of(detail), atMs)
                 seated = true
             }
         }
@@ -62,9 +62,12 @@ class SeatAlarmJudge(private val waitMs: Long = SEAT_ALARM_WAIT_MS) {
             over.forEach { p -> if (decide(p, span, ::alarm, out)) pending.remove(p) }
             when (span.label) {
                 MotionLabel.SIT -> if (over.isEmpty()) {
-                    val what = String.format(Locale.US, "seat decoder: sit %.1f s, score %+.1f", (span.endMs - span.startMs) / 1000.0, span.meanLogRatio)
+                    val what = userText(
+                        UserTextKey.SEAT_DECODER_SIT, String.format(Locale.US, "%.1f", (span.endMs - span.startMs) / 1000.0),
+                        String.format(Locale.US, "%+.1f", span.meanLogRatio)
+                    )
                     if (span.carriedBefore == false) alarm(what, span.endMs)
-                    else out += Action.Note("$what with the seat's state unknown: the fixed rules decide")
+                    else out += Action.Note(userText(UserTextKey.SEAT_DECODER_STATE_UNKNOWN, what))
                 }
                 MotionLabel.STAND_UP -> if (seated && span.carriedBefore == true) {
                     out += Action.EndPeriod(span.startMs)
@@ -78,16 +81,16 @@ class SeatAlarmJudge(private val waitMs: Long = SEAT_ALARM_WAIT_MS) {
             val p = iterator.next()
             when {
                 !inCharge -> {
-                    if (!p.isAlarmed) alarm("${p.detail}; the seat decoder stopped judging the seat", p.endMs)
+                    if (!p.isAlarmed) alarm(userText(UserTextKey.SEAT_DECODER_STOPPED, p.detail), p.endMs)
                     iterator.remove()
                 }
                 p.isAlarmed -> if (nowMs - p.endMs >= waitMs) iterator.remove()
                 provisional.any { it.label == MotionLabel.SIT && it.startMs < p.endMs && it.endMs > p.startMs } -> {
-                    alarm("${p.detail}; the seat decoder agrees", p.endMs)
+                    alarm(userText(UserTextKey.SEAT_DECODER_AGREES, p.detail), p.endMs)
                     p.isAlarmed = true
                 }
                 nowMs - p.endMs >= waitMs -> {
-                    alarm("${p.detail}; the seat decoder did not settle it within ${waitMs / 1000} s", p.endMs)
+                    alarm(userText(UserTextKey.SEAT_DECODER_LATE, p.detail, waitMs / 1000), p.endMs)
                     iterator.remove()
                 }
             }
@@ -98,39 +101,41 @@ class SeatAlarmJudge(private val waitMs: Long = SEAT_ALARM_WAIT_MS) {
     /** The decoder stopped (its model unloaded): every fixed sit still waiting alarms as the fixed rule saw it. */
     @Synchronized
     fun release(): List<Action> {
-        val out = pending.filter { !it.isAlarmed }.map { Action.Alarm("${it.detail}; the seat decoder stopped judging the seat", it.endMs) }
+        val out = pending.filter { !it.isAlarmed }.map { Action.Alarm(UserTextArg.of(userText(UserTextKey.SEAT_DECODER_STOPPED, it.detail)), it.endMs) }
         pending.clear()
         return out
     }
 
     /** Applies a settled [span] over [p]; true when [p] is decided. */
-    private fun decide(p: Pending, span: LiveSpan, alarm: (String, Long) -> Unit, out: MutableList<Action>): Boolean {
+    private fun decide(p: Pending, span: LiveSpan, alarm: (UserText, Long) -> Unit, out: MutableList<Action>): Boolean {
         val label = span.label
         return when {
             label == MotionLabel.SIT -> {
-                if (!p.isAlarmed) alarm("${p.detail}; the seat decoder: sit", p.endMs)
+                if (!p.isAlarmed) alarm(userText(UserTextKey.SEAT_DECODER_FOUND_SIT, p.detail), p.endMs)
                 true
             }
             label == null -> {
-                if (!p.isAlarmed) alarm("${p.detail}; the seat decoder: unknown movement", p.endMs)
+                if (!p.isAlarmed) alarm(userText(UserTextKey.SEAT_DECODER_UNKNOWN_MOVEMENT, p.detail), p.endMs)
                 true
             }
             label in SequenceTrainer.QUIET_LABELS -> {
                 // Quiet up to the check's end, and no movement settled over it before: the decoder saw no sit.
                 if (span.endMs < p.endMs) return false
-                out += dropped(p, label.name.lowercase(Locale.US).replace('_', ' '))
+                out += dropped(p, label)
                 true
             }
             else -> {
-                out += dropped(p, label.name.lowercase(Locale.US).replace('_', ' '))
+                out += dropped(p, label)
                 true
             }
         }
     }
 
-    private fun dropped(p: Pending, what: String): Action.Note =
-        if (p.isAlarmed) Action.Note("Sit alert sent early; the seat decoder settled the movement as $what: ${p.detail}", isEvent = true)
-        else Action.Note("Sit not alarmed: the seat decoder found $what: ${p.detail}", isEvent = true)
+    private fun dropped(p: Pending, label: MotionLabel): Action.Note {
+        val what = UserTextArg.of(SeatSpanEvent.labelKey(label))
+        return if (p.isAlarmed) Action.Note(userText(UserTextKey.SEAT_SENT_EARLY, what, p.detail), isEvent = true)
+        else Action.Note(userText(UserTextKey.SEAT_NOT_ALARMED, what, p.detail), isEvent = true)
+    }
 }
 
 /**

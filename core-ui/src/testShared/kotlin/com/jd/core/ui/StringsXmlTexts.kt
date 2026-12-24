@@ -8,17 +8,17 @@ import org.w3c.dom.Element
 
 /**
  * [Texts] for unit tests: each id is named through the given R.string classes and read from the modules'
- * `src/main/res/values/strings.xml`, unescaped and formatted the way Android's getString does, so a test checks the
- * words the app shows (ISSUE-NOV25.22-O152).
+ * `src/main/res/values/strings.xml` (or the [folder] of another language, as `values-iw`), unescaped and formatted the
+ * way Android's getString does, so a test checks the words the app shows (ISSUE-NOV25.22-O152).
  */
-class StringsXmlTexts(rStringClasses: List<Class<*>>, modules: List<String>) : Texts {
+class StringsXmlTexts(rStringClasses: List<Class<*>>, modules: List<String>, folder: String = "values") : Texts {
 
     private val names: Map<Int, String> = rStringClasses.flatMap { cls ->
         cls.fields.filter { Modifier.isStatic(it.modifiers) && it.type == Int::class.javaPrimitiveType }.map { it.getInt(null) to it.name }
     }.toMap()
 
     private val values: Map<String, String> = modules.flatMap { module ->
-        val file = File("../$module/src/main/res/values/strings.xml")
+        val file = File("../$module/src/main/res/$folder/strings.xml")
         require(file.isFile) { "No strings.xml at ${file.absolutePath}" }
         val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
         val nodes = doc.documentElement.getElementsByTagName("string")

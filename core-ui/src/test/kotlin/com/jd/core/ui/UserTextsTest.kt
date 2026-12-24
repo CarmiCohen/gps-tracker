@@ -14,6 +14,7 @@ import com.jd.core.shared.UserTextArg
 import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.userText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -70,6 +71,44 @@ class UserTextsTest {
         // ISSUE-NOV25.22-O152: the page name in the Sensor phone's language, inside the text of this phone's.
         assertEquals("Battery 'לא מוגבל'", SensorSetupItem.BATTERY_UNRESTRICTED.labelText("iw").shown(texts))
         for (fault in SensorFault.entries) assertEquals(fault.text, UserText(fault.textKey).shown(texts))
+    }
+
+    private val hebrew = StringsXmlTexts(listOf(R.string::class.java), listOf("core-ui"), "values-iw")
+
+    /** ISSUE-DEC23.2-O272: the detectors' measurement lines and the seat decoder's say, once English inside the texts. */
+    private val measurementKeys = listOf(
+        UserTextKey.TILT_DETAIL, UserTextKey.SEATED_REST_OFF_POSITION, UserTextKey.SEATED_REST_LEARNED, UserTextKey.SEATED_REST_FIXED,
+        UserTextKey.LIFT_DETAIL_ACCELEROMETER, UserTextKey.LIFT_DETAIL_BAROMETER, UserTextKey.VIBRATION_DETAIL,
+        UserTextKey.VIBRATION_DETAIL_SEATED, UserTextKey.SIT_FIRST_MOVE_DOWN, UserTextKey.SIT_FIRST_MOVE_UP, UserTextKey.SIT_JOLT,
+        UserTextKey.SIT_TILT, UserTextKey.SIT_BAROMETER_DROP, UserTextKey.SIT_BAROMETER_RISE, UserTextKey.SEAT_SIT_WAITS,
+        UserTextKey.SEAT_SIT_IN_PERIOD, UserTextKey.SEAT_DECODER_SIT, UserTextKey.SEAT_DECODER_STATE_UNKNOWN,
+        UserTextKey.SEAT_DECODER_STOPPED, UserTextKey.SEAT_DECODER_AGREES, UserTextKey.SEAT_DECODER_LATE,
+        UserTextKey.SEAT_DECODER_FOUND_SIT, UserTextKey.SEAT_DECODER_UNKNOWN_MOVEMENT, UserTextKey.SEAT_SENT_EARLY,
+        UserTextKey.SEAT_NOT_ALARMED, UserTextKey.TEACH_ALERT_NOT_SENT, UserTextKey.TRAIL_ARCHIVE_FAILED,
+        UserTextKey.TEST_SIREN_QUIET_FOR, UserTextKey.TEST_SIREN_QUIET_ENDED
+    )
+
+    @Test
+    fun theMeasurementLinesAreWholeInHebrew() {
+        for (key in measurementKeys) {
+            val text = UserText(key.name, (1..argumentCount(key)).map { UserTextArg.of(it) })
+            val shown = text.shown(hebrew)!!
+            assertFalse("$key: $shown", Regex("[A-Za-z]{2,}").containsMatchIn(shown))
+        }
+    }
+
+    @Test
+    fun aSensorAlertWithItsMeasurementShowsFromStringsXml() {
+        val tilt = userText(UserTextKey.TILT_ALERT, UserTextArg.of(userText(UserTextKey.TILT_DETAIL, 32, 25)))
+        assertEquals("Tilt alert: tilted 32 deg (limit 25 deg)", tilt.shown(texts))
+        assertEquals("התראת הטיה: הוטה 32 מעלות (סף 25 מעלות)", tilt.shown(hebrew))
+        val sit = UserTextArg.list(listOf(userText(UserTextKey.SIT_JOLT, "0.31"), userText(UserTextKey.SIT_TILT, "2.0")).map(UserTextArg::of))
+        val dropped = userText(UserTextKey.SEAT_NOT_ALARMED, UserTextKey.LABEL_KNOCK, sit)
+        assertEquals("Sit not alarmed: the seat decoder found knock: jolt 0.31 g, tilt 2.0 deg", dropped.shown(texts))
+        assertEquals(dropped.english(), dropped.shown(texts))
+        assertFalse(dropped.shown(hebrew)!!, Regex("[A-Za-z]{2,}").containsMatchIn(dropped.shown(hebrew)!!))
+        val teaching = userText(UserTextKey.TEACH_ALERT_NOT_SENT, UserTextKey.EVIDENCE_VIBRATION, "x")
+        assertEquals("לימוד המושב: התראת רטט לא נשלחה: x", teaching.shown(hebrew))
     }
 
     @Test

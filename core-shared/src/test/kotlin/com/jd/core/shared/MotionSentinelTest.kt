@@ -15,6 +15,9 @@ import kotlin.math.sin
  */
 class MotionSentinelTest {
 
+    /** An alert's measurement line in English; it is kept by key (ISSUE-DEC23.2-O272). */
+    private val MotionSentinel.Alert.text: String get() = detail.english()
+
     private val g = 9.81
 
     /** A phone lying flat, sampled every 20 ms; a jitter of 0.02 m/s² alternates in sign, like a real sensor's. */
@@ -138,7 +141,7 @@ class MotionSentinelTest {
         phone.feed(800) { t -> doubleArrayOf(0.0, 0.0, g + if (t < 400) 2.0 else -2.0) }
         phone.rest(LIFT_HOLD_MS)
         assertEquals(listOf(MotionSentinel.Kind.LIFT), phone.tiltOrLift.map { it.kind })
-        assertTrue(phone.tiltOrLift.single().detail, phone.tiltOrLift.single().detail.startsWith("accelerometer"))
+        assertTrue(phone.tiltOrLift.single().text, phone.tiltOrLift.single().text.startsWith("accelerometer"))
         // Its start and its braking are two hits over the 0.13 g default, not the three of a vibration (ISSUE-NOV17.10-O111).
         assertEquals(listOf(MotionSentinel.Kind.LIFT), phone.alerts.map { it.kind })
     }
@@ -358,7 +361,7 @@ class MotionSentinelTest {
         val phone = armedPhone()
         phone.knocks(VIBRATION_HITS + 2)
         assertEquals(listOf(MotionSentinel.Kind.VIBRATION), phone.alerts.map { it.kind })
-        val detail = phone.alerts.single().detail
+        val detail = phone.alerts.single().text
         assertTrue(detail, detail.startsWith("4 hits in 3.6 s, strongest 0.6")) // 3 hits in 2.4 s before ISSUE-NOV25.25-O162.
         assertTrue(detail, detail.endsWith("(limit 0.13 g)"))
         assertFalse("One disturbance, one alert", phone.sentinel.isVibrationArmed)
@@ -530,7 +533,7 @@ class MotionSentinelTest {
         phone.sentinel.feedPressure(phone, 1013.25, 1013.13, 5_000)
         phone.sentinel.feedPressure(phone, 1013.13, 1013.13, 5_000)
         assertEquals(listOf(MotionSentinel.Kind.LIFT), phone.alerts.map { it.kind })
-        assertTrue(phone.alerts.single().detail.startsWith("barometer"))
+        assertTrue(phone.alerts.single().text.startsWith("barometer"))
     }
 
     @Test
@@ -595,7 +598,7 @@ class MotionSentinelTest {
         val phone = armedPhone()
         phone.cushion(0.0, 1.5)
         assertEquals(listOf(MotionSentinel.Kind.SIT), phone.tiltOrLift.map { it.kind })
-        val detail = phone.sits.single().detail
+        val detail = phone.sits.single().text
         assertTrue(detail, detail.startsWith("first move down 0."))
         assertTrue(detail, detail.contains("jolt 0.5"))
         // ISSUE-NOV25.23-O155: a sit opens a sitting period instead of disarming; tilt keeps the position before it.
@@ -703,7 +706,7 @@ class MotionSentinelTest {
         phone.sink(0.021, overMs = 200) // Down first, 0.21 g, as the A15 on the office chair (Nov30).
         phone.rest(3_000)
         assertEquals(1, phone.sits.size)
-        assertTrue(phone.sits.single().detail, phone.sits.single().detail.contains("jolt 0.2"))
+        assertTrue(phone.sits.single().text, phone.sits.single().text.contains("jolt 0.2"))
     }
 
     @Test
@@ -740,7 +743,7 @@ class MotionSentinelTest {
         // 15 cm lower is 0.018 hPa more.
         phone.sentinel.feedPressure(phone, 1013.268, 1013.268, SIT_WINDOW_MS)
         assertEquals(listOf(MotionSentinel.Kind.SIT), phone.tiltOrLift.map { it.kind })
-        assertTrue(phone.sits.single().detail, phone.sits.single().detail.contains("barometer drop "))
+        assertTrue(phone.sits.single().text, phone.sits.single().text.contains("barometer drop "))
     }
 
     @Test
@@ -913,7 +916,7 @@ class MotionSentinelTest {
         assertNotNull("Handed to the decoder", check)
         check!!
         assertTrue("$check", check.startMs in startMs..startMs + 100 && check.endMs in check.startMs + SIT_REST_MS..seat.phone.nowMs)
-        assertTrue(seat.phone.sits.single().detail, seat.phone.sits.single().detail.startsWith("first move down"))
+        assertTrue(seat.phone.sits.single().text, seat.phone.sits.single().text.startsWith("first move down"))
         assertFalse("No period until the decoder opens one", seat.phone.sentinel.isSeated)
     }
 
@@ -981,7 +984,7 @@ class MotionSentinelTest {
         seat.phone.tiltSlowly(7.0) // Under the 15 degree limit, but no seat tips it so far.
         seat.phone.rest(MOTION_ARM_AFTER_STILL_MS, angleDeg = 7.0)
         val tilt = seat.phone.alerts.single { it.kind == MotionSentinel.Kind.TILT }
-        assertTrue(tilt.detail, tilt.detail.startsWith("new resting position, 7.0 deg"))
+        assertTrue(tilt.text, tilt.text.startsWith("new resting position, 7.0 deg"))
     }
 
     /** ISSUE-DEC10.2-O228: a seat whose taught sit leaned it 5.4 degrees may lean so again without an alarm. */

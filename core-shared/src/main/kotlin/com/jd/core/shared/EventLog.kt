@@ -240,12 +240,11 @@ fun eventLogText(events: List<EventEntry>): String {
 
 /** Where this phone's events go (ISSUE-DEC9.6-O225: the seat's wiring records through it, so its tests can read them). */
 interface EventRecorder {
-    /** Adds an event, dated [atMs] if given, else now; returns its id. */
-    fun record(level: EventLevel, message: String, kind: String? = null, atMs: Long? = null): String
-
-    /** As [record], the message being [text]'s English; a log that keeps [text] shows it in each phone's language. */
-    fun record(level: EventLevel, text: UserText, kind: String? = null, atMs: Long? = null): String =
-        record(level, text.english() ?: text.key, kind, atMs)
+    /**
+     * Adds an event, dated [atMs] if given, else now; returns its id. Only by key, so every phone shows it in its own
+     * language, its English the message (ISSUE-DEC23.2-O272).
+     */
+    fun record(level: EventLevel, text: UserText, kind: String? = null, atMs: Long? = null): String
 }
 
 /**
@@ -278,15 +277,10 @@ class EventLog(
     /**
      * Adds an event of this phone, now or at [atMs] if it was found later (ISSUE-NOV29.4-O173), of [kind] if given (see
      * [EventEntry.kind]), and writes it to the debug log as well. Returns the event's id, so a record kept elsewhere can
-     * name it (the seat decoder's spans).
+     * name it (the seat decoder's spans). [text] is kept, so a phone shows it in its own language.
      */
-    override fun record(level: EventLevel, message: String, kind: String?, atMs: Long?): String = recordOwn(level, message, null, kind, atMs)
-
-    /** As [record], the message being [text]'s English; [text] is kept, so a phone shows it in its own language. */
-    override fun record(level: EventLevel, text: UserText, kind: String?, atMs: Long?): String =
-        recordOwn(level, text.english() ?: text.key, text, kind, atMs)
-
-    private fun recordOwn(level: EventLevel, message: String, text: UserText?, kind: String?, atMs: Long?): String {
+    override fun record(level: EventLevel, text: UserText, kind: String?, atMs: Long?): String {
+        val message = text.message()
         val recorded = clock()
         val now = atMs ?: recorded
         SystemLogger.log(if (level == EventLevel.ALARM || level == EventLevel.WARNING) "W" else "I", "Event", message)

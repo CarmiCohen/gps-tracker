@@ -1149,7 +1149,7 @@ class SensorService : Service(), SensorEventListener {
         val isHeld = isRoundOwn && sensorSeat.isHoldingAlerts()
         if (alert.kind == MotionSentinel.Kind.SIT) seatedRows.onSitAlert(isHeld) // A held sit's period stays off the rows.
         if (isHeld) {
-            eventLog.record(EventLevel.DETAIL, "Seat teaching: ${alert.kind.name.lowercase()} alert not sent: ${alert.detail}")
+            eventLog.record(EventLevel.DETAIL, userText(UserTextKey.TEACH_ALERT_NOT_SENT, alert.kind.word, alert.detail))
             return
         }
         when (alert.kind) {

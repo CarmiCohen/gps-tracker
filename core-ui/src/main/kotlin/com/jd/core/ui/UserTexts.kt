@@ -53,6 +53,7 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.DAY_FILE_WITHOUT_POINTS -> R.string.text_day_file_without_points
     UserTextKey.ARCHIVE_FOLDER_SET -> R.string.text_archive_folder_set
     UserTextKey.ARCHIVE_FOLDER_NOT_SET -> R.string.text_archive_folder_not_set
+    UserTextKey.TRAIL_ARCHIVE_FAILED -> R.string.text_trail_archive_failed
     UserTextKey.ALARM_TRACKER_FORCED_OFFLINE -> R.string.text_alarm_tracker_forced_offline
     UserTextKey.ALARM_TAMPER_SUSPECTED -> R.string.text_alarm_tamper_suspected
     UserTextKey.ALARM_TRACKER_OFFLINE -> R.string.text_alarm_tracker_offline
@@ -178,6 +179,8 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.NAMED_NOISE_DETECTION_OFF -> R.string.text_named_noise_detection_off
     UserTextKey.SIREN_STOPPED_AFTER -> R.string.text_siren_stopped_after
     UserTextKey.SIREN_SILENCED -> R.string.text_siren_silenced
+    UserTextKey.TEST_SIREN_QUIET_FOR -> R.string.text_test_siren_quiet_for
+    UserTextKey.TEST_SIREN_QUIET_ENDED -> R.string.text_test_siren_quiet_ended
     UserTextKey.ALARM_SCREEN_NOT_OPENED -> R.string.text_alarm_screen_not_opened
     UserTextKey.MONITOR_ID_CHANGED -> R.string.text_monitor_id_changed
     UserTextKey.HOME_POINT_ADDED -> R.string.text_home_point_added
@@ -348,6 +351,32 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.LIGHT_ALERT_SATURATED -> R.string.text_light_alert_saturated
     UserTextKey.INHIBITED_ON_MONITOR -> R.string.text_inhibited_on_monitor
     UserTextKey.ALERT_COOLED_DOWN -> R.string.text_alert_cooled_down
+    UserTextKey.TILT_DETAIL -> R.string.text_tilt_detail
+    UserTextKey.SEATED_REST_OFF_POSITION -> R.string.text_seated_rest_off_position
+    UserTextKey.SEATED_REST_LEARNED -> R.string.text_seated_rest_learned
+    UserTextKey.SEATED_REST_FIXED -> R.string.text_seated_rest_fixed
+    UserTextKey.LIFT_DETAIL_ACCELEROMETER -> R.string.text_lift_detail_accelerometer
+    UserTextKey.LIFT_DETAIL_BAROMETER -> R.string.text_lift_detail_barometer
+    UserTextKey.VIBRATION_DETAIL -> R.string.text_vibration_detail
+    UserTextKey.VIBRATION_DETAIL_SEATED -> R.string.text_vibration_detail_seated
+    UserTextKey.SIT_FIRST_MOVE_DOWN -> R.string.text_sit_first_move_down
+    UserTextKey.SIT_FIRST_MOVE_UP -> R.string.text_sit_first_move_up
+    UserTextKey.SIT_JOLT -> R.string.text_sit_jolt
+    UserTextKey.SIT_TILT -> R.string.text_sit_tilt
+    UserTextKey.SIT_BAROMETER_DROP -> R.string.text_sit_barometer_drop
+    UserTextKey.SIT_BAROMETER_RISE -> R.string.text_sit_barometer_rise
+    UserTextKey.SEAT_SIT_WAITS -> R.string.text_seat_sit_waits
+    UserTextKey.SEAT_SIT_IN_PERIOD -> R.string.text_seat_sit_in_period
+    UserTextKey.SEAT_DECODER_SIT -> R.string.text_seat_decoder_sit
+    UserTextKey.SEAT_DECODER_STATE_UNKNOWN -> R.string.text_seat_decoder_state_unknown
+    UserTextKey.SEAT_DECODER_STOPPED -> R.string.text_seat_decoder_stopped
+    UserTextKey.SEAT_DECODER_AGREES -> R.string.text_seat_decoder_agrees
+    UserTextKey.SEAT_DECODER_LATE -> R.string.text_seat_decoder_late
+    UserTextKey.SEAT_DECODER_FOUND_SIT -> R.string.text_seat_decoder_found_sit
+    UserTextKey.SEAT_DECODER_UNKNOWN_MOVEMENT -> R.string.text_seat_decoder_unknown_movement
+    UserTextKey.SEAT_SENT_EARLY -> R.string.text_seat_sent_early
+    UserTextKey.SEAT_NOT_ALARMED -> R.string.text_seat_not_alarmed
+    UserTextKey.TEACH_ALERT_NOT_SENT -> R.string.text_teach_alert_not_sent
     UserTextKey.DRIVE_QUESTION_TITLE -> R.string.text_drive_question_title
     UserTextKey.DRIVE_QUESTION -> R.string.text_drive_question
     UserTextKey.DRIVE_NO_CAR_SEAT -> R.string.text_drive_no_car_seat

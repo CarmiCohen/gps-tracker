@@ -15,19 +15,19 @@ import kotlin.math.sqrt
 class SeatedRest(val position: SeatPosition?, val leanLimitDegrees: Double, private val learnedFrom: Int = 0) {
 
     /** The alarm's detail when the rest [rx], [ry], [rz] does not fit the seat, from the gravity [bx], [by], [bz] before the sit; else null. */
-    fun judge(rx: Double, ry: Double, rz: Double, bx: Double, by: Double, bz: Double): String? {
+    fun judge(rx: Double, ry: Double, rz: Double, bx: Double, by: Double, bz: Double): UserText? {
         val p = position
         if (p != null && angle(bx, by, bz, p.gravity[0], p.gravity[1], p.gravity[2]) <= p.limitDegrees) {
             val off = angle(rx, ry, rz, p.gravity[0], p.gravity[1], p.gravity[2])
-            return if (off <= p.limitDegrees) null else String.format(
-                Locale.US, "new resting position, %.1f deg from the seat's recorded position (limit %.1f deg)", off, p.limitDegrees
-            )
+            return if (off <= p.limitDegrees) null else userText(UserTextKey.SEATED_REST_OFF_POSITION, oneDecimal(off), oneDecimal(p.limitDegrees))
         }
         val lean = angle(rx, ry, rz, bx, by, bz)
         if (lean < leanLimitDegrees) return null
-        val source = if (learnedFrom > 0) "learned from $learnedFrom taught examples" else "while seated"
-        return String.format(Locale.US, "new resting position, %.1f deg from before the sit (limit %.1f deg, %s)", lean, leanLimitDegrees, source)
+        return if (learnedFrom > 0) userText(UserTextKey.SEATED_REST_LEARNED, oneDecimal(lean), oneDecimal(leanLimitDegrees), learnedFrom)
+        else userText(UserTextKey.SEATED_REST_FIXED, oneDecimal(lean), oneDecimal(leanLimitDegrees))
     }
+
+    private fun oneDecimal(degrees: Double): String = String.format(Locale.US, "%.1f", degrees)
 
     /** For the log: which evidence judges the seated tilt. */
     fun describe(): String {

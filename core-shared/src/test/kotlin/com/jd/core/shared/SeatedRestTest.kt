@@ -14,7 +14,7 @@ class SeatedRestTest {
 
     private fun SeatedRest.judge(restDeg: Double, beforeDeg: Double): String? {
         val r = g(restDeg); val b = g(beforeDeg)
-        return judge(r[0], r[1], r[2], b[0], b[1], b[2])
+        return judge(r[0], r[1], r[2], b[0], b[1], b[2])?.english()
     }
 
     /** A taught [label] whose seat rested at 0 deg before its movement (1 to 2 s) and at [afterDeg] after it. */

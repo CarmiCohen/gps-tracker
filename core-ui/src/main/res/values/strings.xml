@@ -309,6 +309,7 @@
     <string name="text_day_file_without_points">a file without trail points</string>
     <string name="text_archive_folder_set">Daily trail folder: %1$s</string>
     <string name="text_archive_folder_not_set">Daily trail folder not set: %1$s</string>
+    <string name="text_trail_archive_failed">Trail archive failed: %1$s</string>
     <string name="text_alarm_tracker_forced_offline">Sensor disconnected by force</string>
     <string name="text_alarm_tamper_suspected">Tamper suspected</string>
     <string name="text_alarm_tracker_offline">Sensor no connection</string>
@@ -434,6 +435,8 @@
     <string name="text_named_noise_detection_off">Sensor %1$s noise detection off</string>
     <string name="text_siren_stopped_after">Siren stopped after %1$s s</string>
     <string name="text_siren_silenced">Siren silenced</string>
+    <string name="text_test_siren_quiet_for">Test: siren quiet for %1$s min</string>
+    <string name="text_test_siren_quiet_ended">Test: siren quiet ended</string>
     <string name="text_alarm_screen_not_opened">Alarm screen not opened: \'Appear on top\' is off (Phone Setup)</string>
     <string name="text_monitor_id_changed">Monitor ID changed from %1$s to %2$s</string>
     <string name="text_home_point_added">Home point added</string>
@@ -557,6 +560,7 @@
     <string name="text_relay_traffic_month">Relay traffic this month: %1$s of %2$s (%3$s%%)</string>
     <string name="text_duplicate_sensor">%1$s phones are connected as the Sensor \'%2$s\': their rows mix. Give each Sensor phone its own ID (Sensor app: Setup, Settings, Manual Device ID Setup).</string>
     <string name="text_duplicate_sensor_cleared">Only one phone is connected as the Sensor \'%1$s\' again</string>
+    <string name="duplicate_sensor_banner_title">%1$d phones are the Sensor \'%2$s\'</string>
     <string name="text_sensor_settings_exported">Settings exported: ID %1$s, next sequence %2$s</string>
     <string name="text_sensor_settings_exported_to">Settings exported: ID %1$s, next sequence %2$s to %3$s</string>
     <string name="text_sensor_settings_imported">Settings imported: ID %1$s, %2$s home points</string>
@@ -616,6 +620,34 @@
     <string name="text_light_alert_saturated">Light alert: over %1$s lx (sensor saturated), background %2$s lx</string>
     <string name="text_inhibited_on_monitor">%1$s (inhibited on the Monitor)</string>
     <string name="text_alert_cooled_down">%1$s: not sent, the same kind alerted less than %2$s s ago</string>
+
+    <!-- The motion detectors' measurement lines and the seat decoder's say on a sit. -->
+    <string name="text_tilt_detail">tilted %1$s deg (limit %2$s deg)</string>
+    <string name="text_seated_rest_off_position">new resting position, %1$s deg from the seat\'s recorded position (limit %2$s deg)</string>
+    <string name="text_seated_rest_learned">new resting position, %1$s deg from before the sit (limit %2$s deg, learned from %3$s taught examples)</string>
+    <string name="text_seated_rest_fixed">new resting position, %1$s deg from before the sit (limit %2$s deg, while seated)</string>
+    <string name="text_lift_detail_accelerometer">accelerometer, about %1$s cm up for %2$s s</string>
+    <string name="text_lift_detail_barometer">barometer, height change %1$s m</string>
+    <string name="text_vibration_detail">%1$s hits in %2$s s, strongest %3$s g (limit %4$s g)</string>
+    <string name="text_vibration_detail_seated">%1$s hits in %2$s s, strongest %3$s g (limit %4$s g while seated)</string>
+    <string name="text_sit_first_move_down">first move down %1$s m/s²</string>
+    <string name="text_sit_first_move_up">first move up %1$s m/s²</string>
+    <string name="text_sit_jolt">jolt %1$s g</string>
+    <string name="text_sit_tilt">tilt %1$s deg</string>
+    <string name="text_sit_barometer_drop">barometer drop %1$s cm</string>
+    <string name="text_sit_barometer_rise">barometer rise %1$s cm</string>
+    <string name="text_seat_sit_waits">Sit alert waits for the seat decoder: %1$s</string>
+    <string name="text_seat_sit_in_period">Sit inside the sitting period, no new alert: %1$s</string>
+    <string name="text_seat_decoder_sit">seat decoder: sit %1$s s, score %2$s</string>
+    <string name="text_seat_decoder_state_unknown">%1$s with the seat\'s state unknown: the fixed rules decide</string>
+    <string name="text_seat_decoder_stopped">%1$s; the seat decoder stopped judging the seat</string>
+    <string name="text_seat_decoder_agrees">%1$s; the seat decoder agrees</string>
+    <string name="text_seat_decoder_late">%1$s; the seat decoder did not settle it within %2$s s</string>
+    <string name="text_seat_decoder_found_sit">%1$s; the seat decoder: sit</string>
+    <string name="text_seat_decoder_unknown_movement">%1$s; the seat decoder: unknown movement</string>
+    <string name="text_seat_sent_early">Sit alert sent early; the seat decoder settled the movement as %1$s: %2$s</string>
+    <string name="text_seat_not_alarmed">Sit not alarmed: the seat decoder found %1$s: %2$s</string>
+    <string name="text_teach_alert_not_sent">Seat teaching: %1$s alert not sent: %2$s</string>
 
     <!-- The Monitor's question after a drive and its event. -->
     <string name="text_drive_question_title">Sensor seems to be in a car: switch placement?</string>

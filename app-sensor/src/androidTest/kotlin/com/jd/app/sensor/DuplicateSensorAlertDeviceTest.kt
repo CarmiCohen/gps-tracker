@@ -16,6 +16,7 @@ import com.jd.core.shared.DuplicateSensorChange
 import com.jd.core.shared.DuplicateSensorNotice
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventRecorder
+import com.jd.core.shared.UserText
 import com.jd.core.ui.DUPLICATE_SENSOR_BANNER_TAG
 import com.jd.core.ui.DuplicateSensorBanner
 import org.junit.After
@@ -42,8 +43,8 @@ class DuplicateSensorAlertDeviceTest {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val events = mutableListOf<Pair<EventLevel, String>>()
     private val eventLog = object : EventRecorder {
-        override fun record(level: EventLevel, message: String, kind: String?, atMs: Long?): String {
-            events += level to message
+        override fun record(level: EventLevel, text: UserText, kind: String?, atMs: Long?): String {
+            events += level to text.message()
             return events.size.toString()
         }
     }

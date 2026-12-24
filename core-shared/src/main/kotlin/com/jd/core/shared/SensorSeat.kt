@@ -113,7 +113,7 @@ class SensorSeat(
     fun isHoldingAlerts(): Boolean = teacher.isHoldingAlerts(elapsedMs())
 
     /** A sit the fixed rules found while the decoder is in charge: the decoder decides it. */
-    fun onFixedSit(startMs: Long, endMs: Long, detail: String) = applyAlarm(alarm.onFixedSit(startMs, endMs, detail))
+    fun onFixedSit(startMs: Long, endMs: Long, detail: UserTextArg) = applyAlarm(alarm.onFixedSit(startMs, endMs, detail))
 
     /** The quiet end guards against a stand-up the decoder missed: its state is unknown until a label tells it. */
     fun onQuietEnd() {
@@ -336,8 +336,8 @@ class SensorSeat(
                 val isHeld = isHoldingAlerts()
                 seatedRows.onSitAlert(isHeld)
                 motion.openSitPeriod(action.atMs)
-                SystemLogger.i("SeatAlarm", "sit alert${if (isHeld) " held (teaching)" else ""}: ${action.detail}")
-                if (isHeld) events.record(EventLevel.DETAIL, "Seat teaching: sit alert not sent: ${action.detail}")
+                SystemLogger.i("SeatAlarm", "sit alert${if (isHeld) " held (teaching)" else ""}: ${action.detail.english()}")
+                if (isHeld) events.record(EventLevel.DETAIL, userText(UserTextKey.TEACH_ALERT_NOT_SENT, UserTextKey.EVIDENCE_SIT, action.detail))
                 else sendSitAlert(userText(UserTextKey.SIT_ALERT_CHECKING, action.detail))
             }
             is SeatAlarmJudge.Action.EndPeriod -> {
@@ -345,7 +345,7 @@ class SensorSeat(
                 motion.endSitPeriod(action.standUpMs)
             }
             is SeatAlarmJudge.Action.Note -> {
-                SystemLogger.i("SeatAlarm", action.text)
+                SystemLogger.i("SeatAlarm", action.text.message())
                 if (action.isEvent) events.record(EventLevel.DETAIL, action.text)
             }
         }

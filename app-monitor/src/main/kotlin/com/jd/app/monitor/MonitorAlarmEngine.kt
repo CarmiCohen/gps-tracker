@@ -190,14 +190,14 @@ class MonitorAlarmEngine @Inject constructor(
         quietJob?.cancel()
         quietUntilMs.value = until
         if (until == null) {
-            eventLog.record(EventLevel.DETAIL, "Test: siren quiet ended")
+            eventLog.record(EventLevel.DETAIL, userText(UserTextKey.TEST_SIREN_QUIET_ENDED))
             return
         }
-        eventLog.record(EventLevel.DETAIL, "Test: siren quiet for ${(until - System.currentTimeMillis() + 59_999) / 60_000} min")
+        eventLog.record(EventLevel.DETAIL, userText(UserTextKey.TEST_SIREN_QUIET_FOR, (until - System.currentTimeMillis() + 59_999) / 60_000))
         quietJob = quietScope.launch {
             delay(until - System.currentTimeMillis())
             quietUntilMs.value = null
-            eventLog.record(EventLevel.DETAIL, "Test: siren quiet ended")
+            eventLog.record(EventLevel.DETAIL, userText(UserTextKey.TEST_SIREN_QUIET_ENDED))
         }
     }
 
