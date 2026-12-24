@@ -11,6 +11,7 @@ import com.jd.core.ui.HUD_TAG_ID
 import com.jd.core.ui.HUD_TAG_SPEED
 import com.jd.core.ui.HUD_TAG_TEMPERATURE
 import com.jd.core.ui.HudLed
+import com.jd.core.ui.hudColumns
 import org.junit.Assert.assertEquals
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
@@ -94,7 +95,8 @@ class HudLayoutAuditTest {
     }
 
     /**
-     * The compact line is shorter and only as tall as its numbers plus its 1 dp gaps: no inherited line height. Its
+     * The compact line is shorter and only as tall as its numbers plus its 1 dp gaps and the LED boxes' 1 dp padding
+     * (the LEDs have the numbers' font since ISSUE-DEC24.3-O293): no inherited line height. Its
      * numbers are fitted to the free width (ISSUE-DEC1.1-O183), so a fixed share of the standard line, which grows
      * with the font scale instead, held only at the A15's font 1.3 (ISSUE-DEC17.4-O250); on a 384 dp phone at font 1.0.
      */
@@ -122,14 +124,15 @@ class HudLayoutAuditTest {
         val numbersHeight = with(composeRule.density) { numbers.height.toDp() }.value
         assertTrue("Compact ${compactHeight}dp shorter than standard ${standardHeight}dp", compactHeight < standardHeight)
         assertTrue(
-            "Compact ${compactHeight}dp only its numbers ${numbersHeight}dp and the 1 dp gaps",
-            compactHeight <= numbersHeight + 2f + 0.5f
+            "Compact ${compactHeight}dp only its numbers ${numbersHeight}dp, the 1 dp gaps and the LED padding",
+            compactHeight <= numbersHeight + 2f + 2f + 0.5f
         )
     }
 
     /**
      * ISSUE-NOV25.25-O158: the Monitor's and the Sensor's lines form columns, also with the Sensor's line all `--`,
-     * GPS its only LED, on a narrow phone at the capped large font; the Monitor's ID the longest shown, the Sensor's short.
+     * GPS its only LED, on a narrow phone at the capped large font; the Monitor's ID, age and speed wider than their
+     * usual cells, which the shared [hudColumns] widen for both lines (ISSUE-DEC24.3-O293).
      */
     @Test
     fun monitorAndSensorFieldsStandInColumns() {
@@ -141,8 +144,9 @@ class HudLayoutAuditTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
                 RevolutionTheme {
                     Column(Modifier.width(333.dp)) {
-                        HudStatusBar(monitor, compact = true)
-                        HudStatusBar(sensor, compact = true)
+                        val columns = hudColumns(listOf(monitor, sensor))
+                        HudStatusBar(monitor, compact = true, columns = columns)
+                        HudStatusBar(sensor, compact = true, columns = columns)
                     }
                 }
             }
@@ -163,7 +167,10 @@ class HudLayoutAuditTest {
         }
     }
 
-    /** The numbers grow into the free space: on a 384 dp phone little room is left between the LEDs and them. */
+    /**
+     * The line's one font (ISSUE-DEC24.3-O293) grows into the free space: on a 384 dp phone the room left between the
+     * LEDs and the numbers is under one half-sp step of the whole line, about 4% of its width at 12 sp.
+     */
     @Test
     fun numbersFillTheSpaceAfterTheLeds() {
         val line = monitorLine.copy(selfId = "V", batteryLevel = 100, tempCelsius = 29f, accuracyMeters = 5f,
@@ -178,9 +185,12 @@ class HudLayoutAuditTest {
         val lastLed = composeRule.onNodeWithText("TRK").getUnclippedBoundsInRoot()
         val battery = composeRule.onNodeWithTag(HUD_TAG_BATTERY).getUnclippedBoundsInRoot()
         val speed = composeRule.onNodeWithTag(HUD_TAG_SPEED).getUnclippedBoundsInRoot()
-        assertTrue("Gap LEDs to numbers ${battery.left - lastLed.right}", (battery.left - lastLed.right).value < 12f)
-        assertTrue("Numbers larger than the LED labels", (battery.bottom - battery.top) > (lastLed.bottom - lastLed.top))
+        assertTrue("Gap LEDs to numbers ${battery.left - lastLed.right}", (battery.left - lastLed.right).value < 384f * 0.05f)
+        assertEquals("LED labels as tall as the numbers", (battery.bottom - battery.top).value, (lastLed.bottom - lastLed.top).value, 0.5f)
         assertTrue("Speed on screen", speed.right.value <= 384f)
+        assertEquals("Speed as tall as the numbers", (battery.bottom - battery.top).value, (speed.bottom - speed.top).value, 0.5f)
+        val id = composeRule.onNodeWithTag(HUD_TAG_ID).getUnclippedBoundsInRoot()
+        assertEquals("ID as tall as the LED labels", (lastLed.bottom - lastLed.top).value, (id.bottom - id.top).value, 0.5f)
     }
 
     /**

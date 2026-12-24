@@ -40,12 +40,13 @@ fun HudStatusBar(
     hudState: HudState,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    columns: HudColumns = hudColumns(listOf(hudState)),
 ) {
     // Telemetry is positional, so it must not mirror or bidi-reorder under RTL system languages.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         CappedFontScale {
             ProvideTextStyle(if (compact) CompactHudTextStyle else HudTextStyle) {
-                HudStatusBarContent(hudState, modifier, verticalGap = if (compact) 1.dp else 2.dp)
+                HudStatusBarContent(hudState, columns, modifier, verticalGap = if (compact) 1.dp else 2.dp)
             }
         }
     }
@@ -70,6 +71,7 @@ internal val HudState.speedColor: Color
 @Composable
 private fun HudStatusBarContent(
     hudState: HudState,
+    columns: HudColumns,
     modifier: Modifier,
     verticalGap: Dp,
 ) {
@@ -80,39 +82,15 @@ private fun HudStatusBarContent(
     ) {
         // One line per phone since Nov19.6: ID, LEDs, telemetry, speed (the Sensor's STATIONARY/MOVING is in the
         // menu bar since Nov19.3: SensorMotionLabel).
-        Row(
+        // The fields grow into the free space up to this size (ISSUE-DEC1.1-O183).
+        HudLine(
+            hudState,
+            columns,
+            maxFontSize = 18.sp,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 2.dp, vertical = verticalGap),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Every field has a fixed-width cell, so the Monitor's and the Sensor's lines form columns
-            // (ISSUE-NOV25.25-O158). The ID is always shown whole (ISSUE-NOV18.9-O117).
-            HudCell(hudState.idText, HUD_ID_TEMPLATE, HUD_TAG_ID, Color.Gray, 9.sp, alignment = Alignment.CenterStart)
-            Spacer(modifier = Modifier.width(2.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
-                ledSlots(hudState.leds).forEach { led ->
-                    if (led != null) StatusBadge(label = led.label, state = led.state)
-                    else StatusBadge("INT", LedState.UNKNOWN, Modifier.alpha(0f).clearAndSetSemantics {})
-                }
-            }
-            Spacer(modifier = Modifier.width(2.dp))
-            // The numbers grow into the free space up to this size, so little space is left after the LEDs
-            // (ISSUE-DEC1.1-O183).
-            TelemetryCells(hudState, maxFontSize = 18.sp, modifier = Modifier.weight(1f))
-            Spacer(modifier = Modifier.width(3.dp))
-            HudCell(
-                text = speedAnnotated(hudState.speedNumberText),
-                template = speedAnnotated(HUD_SPEED_TEMPLATE),
-                tag = HUD_TAG_SPEED,
-                color = hudState.speedColor,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+                .padding(horizontal = 2.dp, vertical = verticalGap)
+        )
     }
 }
 
@@ -126,42 +104,76 @@ const val HUD_TAG_AGE = "hud_age"
 const val HUD_TAG_SPEED = "hud_speed"
 
 /**
- * The telemetry cells, half a space apart (to leave the numbers more room), at the end of the space they are given.
- * The font is the largest half-sp step from [maxFontSize] down to [MIN_HUD_FONT_SP] at which [HUD_TELEMETRY_TEMPLATE]
- * fits with its spaces halved ([fitFontSp]): fitted to the template, not to the values, so lines of the same width get
- * the same font and their cells stay in columns.
+ * The whole line in one bold font (ISSUE-DEC24.3-O293): the ID, the LEDs, the telemetry cells half a space apart (to
+ * leave the numbers more room) at the line's end, and the speed. The font is the largest half-sp step from
+ * [maxFontSize] down to [MIN_HUD_FONT_SP] at which the line's templates fit ([fitFontSp]): fitted to the templates,
+ * not to the values, so lines of the same width get the same font and their cells stay in columns
+ * (ISSUE-NOV25.25-O158). The ID is always shown whole (ISSUE-NOV18.9-O117).
  * (Compose's own `autoSize` fits each text alone, so it would not give the cells one font: SIMP-NOV19.6-S1.)
  */
 @Composable
-private fun TelemetryCells(hudState: HudState, maxFontSize: TextUnit, modifier: Modifier) {
-    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.CenterEnd) {
+private fun HudLine(hudState: HudState, columns: HudColumns, maxFontSize: TextUnit, modifier: Modifier) {
+    BoxWithConstraints(modifier = modifier) {
         val measurer = rememberTextMeasurer()
-        val baseStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace)
+        val baseStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
         val maxWidthPx = constraints.maxWidth
+        val fixedPx = with(LocalDensity.current) {
+            (ID_GAP * 2 + SPEED_GAP + LED_PADDING * 2 * HUD_LED_SLOTS + LED_SPACING * (HUD_LED_SLOTS - 1)).roundToPx()
+        }
         fun spaceWidthPx(size: TextUnit) = measurer.measure(" ", baseStyle.copy(fontSize = size)).size.width
-        val fontSize = remember(maxWidthPx, baseStyle) {
-            val spaces = HUD_TELEMETRY_TEMPLATE.count { it == ' ' }
-            fun widthPx(size: TextUnit) =
-                measurer.measure(HUD_TELEMETRY_TEMPLATE, baseStyle.copy(fontSize = size), maxLines = 1, softWrap = false)
-                    .size.width - spaces * spaceWidthPx(size) / 2
+        val fontSize = remember(maxWidthPx, baseStyle, fixedPx, columns) {
+            val spaces = columns.telemetry.count { it == ' ' }
+            fun widthPx(size: TextUnit): Int {
+                val style = baseStyle.copy(fontSize = size)
+                fun w(text: AnnotatedString) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
+                val telemetry = w(AnnotatedString(columns.telemetry)) - spaces * spaceWidthPx(size) / 2
+                return fixedPx + w(AnnotatedString(columns.id)) + HUD_LED_SLOTS * w(AnnotatedString(LED_TEMPLATE)) +
+                    telemetry + w(speedAnnotated(columns.speed))
+            }
             fitFontSp(maxFontSize.value, MIN_HUD_FONT_SP, maxWidthPx) { widthPx(it.sp) }.sp
         }
         val gap = with(LocalDensity.current) { (spaceWidthPx(fontSize) / 2).toDp() }
         val color = Color.LightGray
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            HudCell(hudState.idText, columns.id, HUD_TAG_ID, Color.Gray, fontSize, alignment = Alignment.CenterStart)
+            Spacer(Modifier.width(ID_GAP))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(LED_SPACING)
+            ) {
+                ledSlots(hudState.leds).forEach { led ->
+                    if (led != null) StatusBadge(label = led.label, state = led.state, fontSize = fontSize)
+                    else StatusBadge(LED_TEMPLATE, LedState.UNKNOWN, Modifier.alpha(0f).clearAndSetSemantics {}, fontSize)
+                }
+            }
+            Spacer(Modifier.width(ID_GAP).weight(1f))
             HudCell(hudState.batteryText, HUD_BATTERY_TEMPLATE, HUD_TAG_BATTERY, color, fontSize)
             HudCell(hudState.chargeMark, CHARGE_MARK, HUD_TAG_CHARGE, color, fontSize, alignment = Alignment.CenterStart)
             Spacer(Modifier.width(gap))
             HudCell(hudState.temperatureText, HUD_TEMPERATURE_TEMPLATE, HUD_TAG_TEMPERATURE, color, fontSize)
             Spacer(Modifier.width(gap))
-            HudCell(hudState.accuracyText, HUD_ACCURACY_TEMPLATE, HUD_TAG_ACCURACY, color, fontSize)
+            HudCell(hudState.accuracyText, columns.accuracy, HUD_TAG_ACCURACY, color, fontSize)
             Spacer(Modifier.width(gap))
-            HudCell(hudState.ageText, HUD_AGE_TEMPLATE, HUD_TAG_AGE, color, fontSize)
+            HudCell(hudState.ageText, columns.age, HUD_TAG_AGE, color, fontSize)
+            Spacer(Modifier.width(SPEED_GAP))
+            HudCell(
+                text = speedAnnotated(hudState.speedNumberText),
+                template = speedAnnotated(columns.speed),
+                tag = HUD_TAG_SPEED,
+                color = hudState.speedColor,
+                fontSize = fontSize,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
 
 private const val MIN_HUD_FONT_SP = 6f
+private val SPEED_GAP = 3.dp
+private val ID_GAP = 2.dp
+private val LED_SPACING = 1.dp
+private val LED_PADDING = 1.dp
+private const val LED_TEMPLATE = "INT"
 
 /**
  * The largest half-sp step from [maxSp] down to [minSp] whose [widthAt] fits [maxWidthPx], or [minSp]. A monospace
@@ -186,7 +198,7 @@ private fun HudCell(
     tag: String,
     color: Color,
     fontSize: TextUnit,
-    fontWeight: FontWeight? = null,
+    fontWeight: FontWeight = FontWeight.Bold,
     alignment: Alignment = Alignment.CenterEnd,
 ) = HudCell(AnnotatedString(text), AnnotatedString(template), tag, color, fontSize, fontWeight, alignment)
 
@@ -201,7 +213,7 @@ private fun HudCell(
     tag: String,
     color: Color,
     fontSize: TextUnit,
-    fontWeight: FontWeight? = null,
+    fontWeight: FontWeight = FontWeight.Bold,
     alignment: Alignment = Alignment.CenterEnd,
 ) {
     Box(contentAlignment = alignment) {
@@ -230,7 +242,7 @@ private fun HudCell(
 /** The speed with its unit in a tiny font (Nov19.6); the text stays `12.3 km/h` for tests and accessibility. */
 private fun speedAnnotated(number: String): AnnotatedString = buildAnnotatedString {
     append(number)
-    withStyle(SpanStyle(fontSize = 6.sp, fontWeight = FontWeight.Normal)) { append(" $SPEED_UNIT") }
+    withStyle(SpanStyle(fontSize = 6.sp)) { append(" $SPEED_UNIT") }
 }
 
 /**
@@ -289,7 +301,8 @@ fun ledColor(state: LedState): Color = when (state) {
 fun StatusBadge(
     label: String,
     state: LedState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 8.sp,
 ) {
     val textColor = ledColor(state)
     val bgColor = textColor.copy(alpha = 0.2f)
@@ -297,12 +310,12 @@ fun StatusBadge(
     Box(
         modifier = modifier
             .background(bgColor, shape = RoundedCornerShape(2.dp))
-            .padding(horizontal = 2.dp, vertical = 1.dp)
+            .padding(horizontal = LED_PADDING, vertical = 1.dp)
     ) {
         Text(
             text = label,
             color = textColor,
-            fontSize = 8.sp,
+            fontSize = fontSize,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             maxLines = 1

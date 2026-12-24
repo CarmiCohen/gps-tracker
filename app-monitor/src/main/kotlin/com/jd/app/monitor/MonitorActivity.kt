@@ -48,6 +48,7 @@ import com.jd.core.shared.SETTINGS_FOLDER
 import com.jd.core.ui.CappedFontScale
 import com.jd.core.ui.HudState
 import com.jd.core.ui.HudStatusBar
+import com.jd.core.ui.hudColumns
 import com.jd.core.ui.RevolutionTheme
 import com.jd.core.ui.enableAppEdgeToEdge
 import com.jd.core.ui.getAppVersionName
@@ -1002,10 +1003,11 @@ fun MonitorScreen(
                         pages.open(MonitorPage.GRAPHS)
                     }
                 )
-                // Line 1: Local Device Status
-                HudStatusBar(hudState = localHudState, compact = true)
-                // Line 2: Sensor / Tracker Status
-                HudStatusBar(hudState = remoteHudState, compact = true)
+                // Line 1: Local Device Status, line 2: Sensor / Tracker Status; one set of cell widths keeps their
+                // fields in columns (ISSUE-DEC24.3-O293).
+                val hudColumns = hudColumns(listOf(localHudState, remoteHudState))
+                HudStatusBar(hudState = localHudState, compact = true, columns = hudColumns)
+                HudStatusBar(hudState = remoteHudState, compact = true, columns = hudColumns)
                 if (setupWarnings.isNotEmpty()) {
                     SensorSetupWarningLine(setupWarnings.size, onClick = { showSetupWarnings = true })
                 }

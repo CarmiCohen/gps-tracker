@@ -99,14 +99,38 @@ const val AGE_HOURS_FROM_SEC = 10_000L
  */
 const val HUD_ID_MAX_CHARS = 6
 
-/** As wide as the longest [HudState.idText], so a longer ID never widens its cell and shifts its line's columns (ISSUE-DEC23.10-O279). */
-val HUD_ID_TEMPLATE = "W".repeat(HUD_ID_MAX_CHARS)
+/**
+ * The ID, age and speed cells hold the usual values, not the longest, so the whole line's font is larger; a longer
+ * value widens its cell for that moment (ISSUE-DEC24.3-O293).
+ */
+val HUD_ID_TEMPLATE = "WWW"
 const val HUD_BATTERY_TEMPLATE = "100%"
 const val HUD_TEMPERATURE_TEMPLATE = "99°"
 const val HUD_ACCURACY_TEMPLATE = "±99.9m"
-const val HUD_AGE_TEMPLATE = "9999s"
-const val HUD_SPEED_TEMPLATE = "999.9"
+const val HUD_AGE_TEMPLATE = "999s"
+const val HUD_SPEED_TEMPLATE = "99.9"
 
-/** The telemetry cells side by side, one space apart; the telemetry font is fitted to this, not to the values. */
-const val HUD_TELEMETRY_TEMPLATE =
-    "$HUD_BATTERY_TEMPLATE$CHARGE_MARK $HUD_TEMPERATURE_TEMPLATE $HUD_ACCURACY_TEMPLATE $HUD_AGE_TEMPLATE"
+/**
+ * The cell widths that HUD lines shown together share, so their fields stay in columns (ISSUE-DEC24.3-O293): each is
+ * the usual template, or the longest of the lines' values when one is wider (the HUD's font is monospace).
+ */
+@Immutable
+data class HudColumns(
+    val id: String = HUD_ID_TEMPLATE,
+    val accuracy: String = HUD_ACCURACY_TEMPLATE,
+    val age: String = HUD_AGE_TEMPLATE,
+    val speed: String = HUD_SPEED_TEMPLATE,
+) {
+    val telemetry: String get() = "$HUD_BATTERY_TEMPLATE$CHARGE_MARK $HUD_TEMPERATURE_TEMPLATE $accuracy $age"
+}
+
+fun hudColumns(lines: List<HudState>): HudColumns {
+    fun widest(usual: String, values: List<String>) = (listOf(usual) + values).maxBy { it.length }
+    return HudColumns(
+        id = widest(HUD_ID_TEMPLATE, lines.map { it.idText }),
+        accuracy = widest(HUD_ACCURACY_TEMPLATE, lines.map { it.accuracyText }),
+        age = widest(HUD_AGE_TEMPLATE, lines.map { it.ageText }),
+        speed = widest(HUD_SPEED_TEMPLATE, lines.map { it.speedNumberText }),
+    )
+}
+

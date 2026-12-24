@@ -63,7 +63,7 @@ class HudStateTest {
         assertEquals("viewer", state.idText)
         assertEquals("An ID is shown as typed", "s-a15", HudState(selfId = "s-a15").idText)
         assertEquals("A Hebrew ID is kept", "חיישן", HudState(selfId = "חיישן").idText)
-        assertTrue("The ID template holds the longest ID", HUD_ID_TEMPLATE.length >= state.idText.length)
+        assertTrue("The ID column holds the longest ID", hudColumns(listOf(state)).id.length >= state.idText.length)
         assertEquals("100% 30° ±5.0m 0s", state.telemetryText)
     }
 
@@ -136,13 +136,29 @@ class HudStateTest {
         listOf(0, 7, 55, 100).forEach { fits(HudState(batteryLevel = it).batteryText, HUD_BATTERY_TEMPLATE) }
         listOf(-9f, 0f, 34f, 99f).forEach { fits(HudState(tempCelsius = it).temperatureText, HUD_TEMPERATURE_TEMPLATE) }
         listOf(0.1f, 9.94f, 13f, 999f).forEach { fits(HudState(accuracyMeters = it).accuracyText, HUD_ACCURACY_TEMPLATE) }
-        listOf(0L, 59L, 3600L, 9999L, 10_000L, 400_000L).forEach { fits(HudState(telemetryAgeSec = it).ageText, HUD_AGE_TEMPLATE) }
+        listOf(0L, 59L, 999L, 10_000L, 400_000L).forEach { fits(HudState(telemetryAgeSec = it).ageText, HUD_AGE_TEMPLATE) }
         assertEquals("9999s", HudState(telemetryAgeSec = 9999L).ageText)
         assertEquals("2h", HudState(telemetryAgeSec = 10_000L).ageText)
         assertEquals("111h", HudState(telemetryAgeSec = 400_000L).ageText)
-        listOf(0f, 12.3f, 999.9f).forEach { fits(HudState(speedKmh = it).speedNumberText, HUD_SPEED_TEMPLATE) }
+        listOf(0f, 12.3f, 99.9f).forEach { fits(HudState(speedKmh = it).speedNumberText, HUD_SPEED_TEMPLATE) }
+        listOf("V", "T2", "S21").forEach { fits(HudState(selfId = it).idText, HUD_ID_TEMPLATE) }
         fits(NO_VALUE, HUD_TEMPERATURE_TEMPLATE)
-        assertEquals("100%⚡ 99° ±99.9m 9999s", HUD_TELEMETRY_TEMPLATE)
+        assertEquals("100%⚡ 99° ±99.9m 999s", HudColumns().telemetry)
+    }
+
+    /** ISSUE-DEC24.3-O293: a value wider than its usual cell widens that column for every line shown together. */
+    @Test
+    fun widerValueWidensItsColumnForBothLines() {
+        val usual = HudState(selfId = "T2", telemetryAgeSec = 5L, speedKmh = 12f)
+        assertEquals(HudColumns(), hudColumns(listOf(usual, HudState())))
+
+        val wide = HudState(selfId = "M-S21x", telemetryAgeSec = 1234L, speedKmh = 123.4f)
+        val columns = hudColumns(listOf(usual, wide))
+        assertEquals("M-S21x", columns.id)
+        assertEquals("1234s", columns.age)
+        assertEquals("123.4", columns.speed)
+        assertEquals(HUD_ACCURACY_TEMPLATE, columns.accuracy)
+        assertEquals("The order of the lines does not matter", columns, hudColumns(listOf(wide, usual)))
     }
 
     /** O158: LEDs take fixed slots; the Sensor's lone GPS on the Monitor stands under the Monitor's GPS. */

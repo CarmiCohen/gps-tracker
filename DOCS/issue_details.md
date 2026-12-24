@@ -83,6 +83,9 @@ User report 2026-12-23 (with O269). Noise and light compare with the few seconds
 ## Open Gaps
 The sit limits (O155, O163 learning, O173) stay below as sub-sections of O188 (Work Queue).
 
+### ISSUE-DEC24.3-O293 limits (Low) - The HUD line in one bold font, cells for the usual values (Dec24.3)
+User request 2026-12-24 (tried live on the S21FE step by step): the whole HUD line (ID, LEDs, battery, temperature, accuracy, age, speed) has one bold monospace font, fitted to the free width up to 18 sp (`HudLine`); the `km/h` stays 6 sp. The ID, age and speed cells hold the usual values (`WWW`, `999s`, `99.9`), not the longest, and the LED boxes have 1 dp side padding, so the font is larger. The lines shown together share their cell widths (`hudColumns`): a wider value widens its column for both lines, so they stay in columns. Limits: while a long value shows (an ID over 3 characters, an age from 1000 s, a speed from 100 km/h) the whole line's font is smaller, and the font changes when such a value comes or goes; the Sensor app's one line uses its own widths; the leftover gap after the LEDs is up to one half-sp step of the line (about 13 dp on a 384 dp phone); with the LEDs at the numbers' size the compact line is 2 dp taller (the boxes' padding).
+
 ### ISSUE-DEC24.2-O291, O292 limits (Low) - App colours and the Graphs' pinch zoom (Dec24.2)
 User question and request 2026-12-24: the shared pages took the Monitor's purple as a fixed accent; now `LocalAppColor` (set by `RevolutionTheme`) colours headers, chips and buttons, and section titles take the colour of the phone they describe (Graphs by line tones, both phones white; Info by `InfoSection.owner`). The Graphs' window (`GraphWindow`) is zoomed by a pinch to any span from 1 min to 7 d (the retention) and moved by a drag; a long press sets the cursor. Seen live on the A15 by the user ("feels wonderful"). Limits: every gesture step rebuilds the whole screen state (a 7 d window may lag on a slow phone); a short window (6 min or less) away from now shows no noise or light, as the per-second samples are kept 6 min only; a pinch counts the fingers' sideways gap only. `RevolutionTheme`'s `appColor` defaults to the Monitor's purple for test screens; `EdgeToEdgeSetupTest` makes every activity name its own.
 
@@ -109,9 +112,6 @@ The idea: the speaker plays an inaudible tone (about 18 to 22 kHz) and the same 
 
 ### ISSUE-DEC23.12-O269 step 1 limits (Low) - What the switched-off alarms' info lines give up (Dec23.12)
 A type switched on while its detection still holds raises no alarm line (it stays counted as acknowledged), yet its end is then logged as `Ended: <type>` with no alarm line before it. Not yet seen on the S21FE: install release Monitor Dec23.12 there and watch the Events for some days of step 1.
-
-### ISSUE-DEC23.10-O279 limits (Low) - What the HUD's ID column and the pairing header give up (Dec23.10)
-The ID cell is 6 characters wide for every line, so a short ID such as `X` leaves the numbers about 16 dp less room than before (the font may come out half a step smaller on narrow phones).
 
 ### ISSUE-DEC23.6-O275 (Low) - core-ui phone tests with English literals fail on a Hebrew phone (Dec23.6)
 `PhoneSetupStatusButtonsTest` looks for English texts (`Allow All the Time`, `Missing`) and fails 2/2 on the A15 since its system language is Hebrew (seen 2026-12-23); other core-ui phone tests may do the same. Fix: read the texts from resources, as `MicrophoneSettingsTest` does, or pin the test's locale.
