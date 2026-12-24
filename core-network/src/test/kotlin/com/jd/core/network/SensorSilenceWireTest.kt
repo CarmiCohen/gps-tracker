@@ -2,6 +2,7 @@ package com.jd.core.network
 
 import com.jd.core.shared.SilenceCause
 import org.junit.Assert.assertEquals
+import org.json.JSONObject
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -38,6 +39,19 @@ class SensorSilenceWireTest {
         val unknown = """{"type":"sensor_silent","id":"T","lastTs":1,"cause":"meteor"}"""
         assertEquals(SilenceCause.SILENT, SensorSilenceWire.decodeText(unknown)?.cause)
         assertEquals(SilenceCause.SILENT, SensorSilenceWire.decodeText("""{"type":"sensor_silent","id":"T","lastTs":1}""")?.cause)
+    }
+
+    /** ISSUE-DEC24.0-O288: the relay sends the same notice to a Monitor that joins while the Sensor stays silent. */
+    @Test
+    fun testTheNoticeAtAJoinIsReadAsASettingsMessage() {
+        // relay index.js: socket.emit("settings_relay", { type: "sensor_silent", ...silence }).
+        val data = JSONObject("""{"type":"sensor_silent","id":"T","lastTs":5000,"lastSeq":4,"silentMs":200000,"cause":"closed"}""")
+        assertEquals(
+            SettingsMessage.Silence(SensorSilence("T", 5000L, 4L, 200000L, SilenceCause.CLOSED)),
+            SettingsWire.decode(data)
+        )
+        assertNull("no last row time", SettingsWire.decode(JSONObject("""{"type":"sensor_silent","id":"T"}""")))
+        assertNull("no Monitor ID in a relay notice", SettingsWire.monitorIdOf(data, SettingsWire.decode(data)))
     }
 
     @Test

@@ -122,6 +122,8 @@ class SocketioSignalingClient @Inject constructor(
 
     private val _duplicateSensorFlow = MutableSharedFlow<com.jd.core.shared.DuplicateSensorNotice>(extraBufferCapacity = 4) // ISSUE-DEC15.4-O243
     override val duplicateSensorFlow: SharedFlow<com.jd.core.shared.DuplicateSensorNotice> = _duplicateSensorFlow.asSharedFlow()
+    private val _sensorSilenceFlow = MutableSharedFlow<SensorSilence>(extraBufferCapacity = 4) // ISSUE-DEC24.0-O288
+    override val sensorSilenceFlow: SharedFlow<SensorSilence> = _sensorSilenceFlow.asSharedFlow()
 
     private val _monitorIdFlow = MutableStateFlow<String?>(null) // ISSUE-NOV22.7-O135; disconnect keeps it.
     override val monitorIdFlow: StateFlow<String?> = _monitorIdFlow.asStateFlow()
@@ -277,6 +279,7 @@ class SocketioSignalingClient @Inject constructor(
                     is SettingsMessage.Chase -> _chaseCommandFlow.tryEmit(message.command)
                     is SettingsMessage.RelayTraffic -> _relayTrafficFlow.tryEmit(message.report)
                     is SettingsMessage.DuplicateSensor -> _duplicateSensorFlow.tryEmit(message.notice)
+                    is SettingsMessage.Silence -> _sensorSilenceFlow.tryEmit(message.silence)
                     null -> Unit
                 }
             }

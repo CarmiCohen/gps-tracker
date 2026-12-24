@@ -325,7 +325,7 @@ fun isTrackerHeard(
 }
 
 /** The alarms of a tracker not heard, kept while the Monitor's own link hides its state (ISSUE-DEC13.0-O232). */
-private val TRACKER_UNHEARD_ALARMS = setOf(AlarmType.TRACKER_FORCED_OFFLINE, AlarmType.TRACKER_OFFLINE)
+internal val TRACKER_UNHEARD_ALARMS = setOf(AlarmType.TRACKER_FORCED_OFFLINE, AlarmType.TRACKER_OFFLINE)
 
 /** Violation types with an alarm of their own; any other violation is a GPS jump. */
 private val SENSOR_VIOLATION_ALARMS = mapOf(
@@ -378,10 +378,13 @@ data class Alarm(
  * [tamperFinding] is the evidence of the newest tamper suspicion raised or grown (ISSUE-NOV25.9-O140).
  * [isJammingSuspected]: the newest rows show the satellites and the cellular network fallen together (ISSUE-DEC1.2-O184),
  * so a silence or a GPS loss that follows reads `JAMMED?`.
+ * [trackerHeardAtMs] is when the tracker was last heard (ISSUE-DEC24.0-O289): Monitor time for a live row; for the
+ * relay's replay or silence notice, the only news after a Monitor restart, the Sensor's own time; null before either.
  */
 data class AlarmBook(
     val alarms: List<Alarm> = emptyList(),
     val isTrackerOnline: Boolean? = null,
+    val trackerHeardAtMs: Long? = null,
     val sitEnd: SitEnd? = null,
     val tamperFinding: TamperFinding? = null,
     val isAlertScreenOn: Boolean = true,
@@ -389,6 +392,16 @@ data class AlarmBook(
 ) {
     val conditions: Set<AlarmType> get() = alarms.filter { it.isActive }.mapTo(mutableSetOf()) { it.type }
     val pending: List<Alarm> get() = alarms.filter { !it.isAcknowledged }
+
+    /**
+     * When [alarm]'s condition began: its raise, or for an unheard tracker the silence's start, [TRACKER_PRESENT_MS]
+     * after [trackerHeardAtMs], when that is earlier: a restarted Monitor raises it anew (ISSUE-DEC24.0-O289).
+     */
+    fun heldSinceMs(alarm: Alarm): Long {
+        val heardAtMs = trackerHeardAtMs ?: return alarm.raisedAtMs
+        return if (alarm.type in TRACKER_UNHEARD_ALARMS) minOf(alarm.raisedAtMs, heardAtMs + TRACKER_PRESENT_MS)
+        else alarm.raisedAtMs
+    }
 
     /** The pending alarms the siren sounds for (ISSUE-DEC4.0-O200). */
     val sounding: List<Alarm> get() = pending.filter { !it.isSilent }
@@ -567,11 +580,17 @@ fun alarmBooks(
         val (tamper, finding) = next.tamper.onLink(isOffline, nowMs)
             .evaluate(nowMs, tamperLimitForSensitivity(alertSettings.tamperSensitivity))
         val withTamper = if (finding != null) holding + AlarmType.TAMPER_SUSPECTED else holding
+        val reading = next.reading
+        val heardAtMs = listOfNotNull(
+            reading?.let { if (it.isRelayReplay) it.sensorTimeMs else it.receivedAtMs },
+            next.silence?.lastSensorTimeMs
+        ).maxOrNull()?.coerceAtMost(nowMs)
         next.copy(
             tamper = tamper,
             book = next.book.update(withTamper, alertSettings, nowMs)
                 .copy(
-                    isTrackerOnline = isOnline, sitEnd = next.reading?.sitEnd, tamperFinding = finding ?: next.book.tamperFinding,
+                    isTrackerOnline = isOnline, trackerHeardAtMs = heardAtMs,
+                    sitEnd = next.reading?.sitEnd, tamperFinding = finding ?: next.book.tamperFinding,
                     isJammingSuspected = JammingJudge.bothFell(next.radio) != null
                 )
         )

@@ -259,4 +259,7 @@ interface SignalingClient {
 
     /** Both roles: each relay notice that two phones joined as one Sensor (ISSUE-DEC15.4-O243). */
     val duplicateSensorFlow: Flow<com.jd.core.shared.DuplicateSensorNotice> get() = kotlinx.coroutines.flow.emptyFlow()
+
+    /** Monitor: the relay's silence notice at its join, while the Sensor stays silent (ISSUE-DEC24.0-O288). */
+    val sensorSilenceFlow: Flow<SensorSilence> get() = kotlinx.coroutines.flow.emptyFlow()
 }

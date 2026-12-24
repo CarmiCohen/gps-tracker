@@ -54,6 +54,7 @@ fun EventLog.record(event: LoggedEvent): String =
  * alarm's condition holds only for its one telemetry row, so its end names no length. The sit's holds for the Sensor's
  * sitting period (ISSUE-NOV29.4-O173): its end, which the Sensor finds minutes later, gives the Sensor's length and is
  * dated to the stand-up or the last movement; a period without a reported end (a service restart) names no length.
+ * An unheard tracker's end counts from the silence's start, also when a restarted Monitor raised it anew (O289).
  * A tamper suspicion raised or grown is followed by its evidence (ISSUE-NOV25.9-O140).
  * An acknowledged alarm raised again by its repeat is an alarm line with its cause (ISSUE-DEC2.11-O194):
  * `Alarm: <type>, again: <cause>`.
@@ -74,7 +75,7 @@ fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<Logg
             val length = when {
                 sitEnd != null -> durationText(sitEnd.lengthMs)
                 alarm.type.isEvent -> null
-                else -> durationText(nowMs - alarm.raisedAtMs)
+                else -> durationText(nowMs - previous.heldSinceMs(alarm))
             }
             val text = if (length == null) userText(UserTextKey.ALARM_ENDED, alarm.type.titleKey)
             else userText(UserTextKey.ALARM_ENDED_FOR, alarm.type.titleKey, length)

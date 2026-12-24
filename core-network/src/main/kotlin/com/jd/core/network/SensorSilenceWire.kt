@@ -18,16 +18,25 @@ data class SensorSilence(
     val cause: SilenceCause = SilenceCause.SILENT
 )
 
-/** The wire form of [SensorSilence]: JSON text under the push's `notice` key, written by the relay. */
+/**
+ * The wire form of [SensorSilence], written by the relay: JSON text under the push's `notice` key, and the same object
+ * as a `settings_relay` message to a Monitor joining while the Sensor stays silent (ISSUE-DEC24.0-O288).
+ */
 object SensorSilenceWire {
     const val TYPE = "sensor_silent"
 
+    /** As [decode], for the pushed text; null for text that is not JSON. */
+    fun decodeText(text: String): SensorSilence? = try {
+        decode(JSONObject(text))
+    } catch (_: JSONException) {
+        null
+    }
+
     /**
-     * Null for another notice type, a notice without the Sensor or its last row's time, or text that is not JSON.
+     * Null for another notice type or a notice without the Sensor or its last row's time.
      * A notice without a cause (relay before v6.049) is a plain silence.
      */
-    fun decodeText(text: String): SensorSilence? = try {
-        val data = JSONObject(text)
+    fun decode(data: JSONObject): SensorSilence? = try {
         if (data.optString("type") != TYPE) {
             null
         } else {

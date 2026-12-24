@@ -55,6 +55,9 @@ sealed interface SettingsMessage {
 
     /** The relay's word that two phones joined as one Sensor (ISSUE-DEC15.4-O243). */
     data class DuplicateSensor(val notice: com.jd.core.shared.DuplicateSensorNotice) : SettingsMessage
+
+    /** The relay's silence notice, sent to a Monitor at its join while the Sensor stays silent (ISSUE-DEC24.0-O288). */
+    data class Silence(val silence: SensorSilence) : SettingsMessage
 }
 
 /**
@@ -124,6 +127,7 @@ object SettingsWire {
         ChaseCommandWire.TYPE -> ChaseCommandWire.decode(data)?.let(SettingsMessage::Chase)
         RelayTrafficWire.TYPE -> RelayTrafficWire.decode(data)?.let(SettingsMessage::RelayTraffic)
         DuplicateSensorWire.TYPE -> DuplicateSensorWire.decode(data)?.let(SettingsMessage::DuplicateSensor)
+        SensorSilenceWire.TYPE -> SensorSilenceWire.decode(data)?.let(SettingsMessage::Silence)
         else -> null
     }
 

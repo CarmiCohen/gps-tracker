@@ -102,7 +102,8 @@ class MonitorAlarmEngine @Inject constructor(
             alarmBooks(
                 target = identityManager.targetId,
                 telemetry = merge(signalingClient.telemetryFlow, pushedRows.fresh(System::currentTimeMillis)),
-                silences = pushedRows.freshSilences(System::currentTimeMillis),
+                // The relay tells a joining Monitor of a silence still on (ISSUE-DEC24.0-O288).
+                silences = merge(pushedRows.freshSilences(System::currentTimeMillis), signalingClient.sensorSilenceFlow),
                 settings = dataStore.alertSettings,
                 ticks = secondTicks(),
                 acknowledgements = acknowledgements,
