@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jd.core.network.ForensicIdentityManager
 import com.jd.core.shared.DEFAULT_SEAT_PLACEMENT
@@ -27,11 +28,16 @@ class AlarmOverlayActivity : ComponentActivity() {
     @Inject lateinit var alarmEngine: MonitorAlarmEngine
     @Inject lateinit var identityManager: ForensicIdentityManager
     @Inject lateinit var dataStore: MonitorDataStore
+    @Inject lateinit var screenTracker: MonitorScreenTracker
 
     private var opensApp = false
 
+    // Read when the alarm opens, while the map behind it is still started (ISSUE-DEC24.11-O305).
+    private val mapBehind = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        mapBehind.value = screenTracker.isMapBehind
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -43,6 +49,7 @@ class AlarmOverlayActivity : ComponentActivity() {
                 val book by alarmEngine.alarms.collectAsStateWithLifecycle()
                 val trackerId by identityManager.targetId.collectAsStateWithLifecycle(initialValue = null)
                 val settings by dataStore.alertSettings.collectAsStateWithLifecycle(initialValue = null)
+                val overMap by mapBehind
                 // Removing its own task brings back whatever was shown before the alarm (ISSUE-DEC19.0-O256), or the
                 // Monitor when its acknowledgement asked to open it (ISSUE-DEC24.10-O302).
                 LaunchedEffect(book.pending.isEmpty()) {
@@ -53,11 +60,19 @@ class AlarmOverlayActivity : ComponentActivity() {
                 }
                 AlarmAlertScreen(
                     book.pending, trackerId, onAcknowledge = alarmEngine::acknowledge, onSilence = alarmEngine::silence,
-                    onAcknowledgeAndOpen = { opensApp = true; alarmEngine.acknowledge() },
+                    // Over the map, going back already opens the Monitor: one acknowledgement (ISSUE-DEC24.11-O305).
+                    onAcknowledgeAndOpen = if (overMap) null else ({ opensApp = true; alarmEngine.acknowledge() }),
                     seat = (settings?.activePlacement() ?: DEFAULT_SEAT_PLACEMENT).type
                 )
             }
         }
+    }
+
+    // Opened again from the background, it judges the screen behind it anew; while it shows, that screen is the same.
+    override fun onNewIntent(intent: Intent) {
+        val wasShown = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+        super.onNewIntent(intent)
+        if (!wasShown) mapBehind.value = screenTracker.isMapBehind
     }
 }
 

@@ -46,7 +46,7 @@
     <string name="ago_hours">%1$d שע׳ %2$02d דק׳</string>
     <string name="ago_days">%1$d ימים %2$d שע׳</string>
     <string name="chip_forced_off">כובה בכוח</string>
-    <string name="chip_tamper">חבלה</string>
+    <string name="chip_tamper">נגיעה</string>
     <string name="chip_offline">לא מחובר</string>
     <string name="chip_power_off">כבוי</string>
     <string name="chip_batt_low">סוללה חלשה</string>

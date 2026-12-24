@@ -5,14 +5,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** ISSUE-NOV25.22-O152: the Hebrew screens call a tamper suspicion "חשד לנגיעה", not "חבלה" (sabotage). */
+/**
+ * ISSUE-NOV25.22-O152, ISSUE-DEC24.11-O304: the Hebrew screens of every module call a tamper suspicion "נגיעה",
+ * never "חבלה" (sabotage).
+ */
 class HebrewTamperWordingTest {
 
-    private val hebrew = File("src/main/res/values-iw/strings.xml").readText(Charsets.UTF_8)
+    private fun hebrew(module: String) = File("../$module/src/main/res/values-iw/strings.xml").readText(Charsets.UTF_8)
 
     @Test
     fun theTamperSuspicionIsATouchSuspicion() {
-        assertFalse("no Hebrew text may say חבלה", "חבלה" in hebrew)
-        assertTrue(hebrew.contains("<string name=\"text_alarm_tamper_suspected\">חשד לנגיעה</string>"))
+        assertTrue(hebrew("core-ui").contains("<string name=\"text_alarm_tamper_suspected\">חשד לנגיעה</string>"))
+    }
+
+    @Test
+    fun noModuleSaysSabotage() {
+        listOf("core-ui", "app-monitor", "app-sensor").forEach { module ->
+            assertFalse("no Hebrew text of $module may say חבלה", "חבלה" in hebrew(module))
+        }
+    }
+
+    @Test
+    fun theMonitorsTamperChipSaysTouch() {
+        assertTrue(hebrew("app-monitor").contains("<string name=\"chip_tamper\">נגיעה</string>"))
     }
 }

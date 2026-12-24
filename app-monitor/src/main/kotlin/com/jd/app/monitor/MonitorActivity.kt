@@ -87,6 +87,18 @@ class MonitorActivity : ComponentActivity() {
 
     private val viewModel: MonitorViewModel by viewModels()
     @Inject lateinit var identityManager: ForensicIdentityManager
+    @Inject lateinit var screenTracker: MonitorScreenTracker
+
+    // Tells an alarm shown over the map that going back returns here (ISSUE-DEC24.11-O305).
+    override fun onStart() {
+        super.onStart()
+        screenTracker.onMapStarted()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        screenTracker.onMapStopped(screenOn = getSystemService(android.os.PowerManager::class.java)?.isInteractive != false)
+    }
 
     override fun onResume() {
         super.onResume()
