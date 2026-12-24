@@ -193,7 +193,14 @@ val homeDistanceSpec = GraphPanelSpec(
     floor = 0f
 )
 
-fun sittingPanel(samples: List<GraphSample>, startMs: Long, endMs: Long, count: Int): SittingPanel {
+/** [breathSpec] lets a Monitor draw the breathing band in the Sensor's colour (ISSUE-DEC24.1-O290). */
+fun sittingPanel(
+    samples: List<GraphSample>,
+    startMs: Long,
+    endMs: Long,
+    count: Int,
+    breathSpec: GraphPanelSpec = sittingBreathSpec
+): SittingPanel {
     val states = graphPoints(samples, GraphField.SIT_STATE, startMs, endMs, count).map { code ->
         code?.let { value -> SitGraphState.entries.firstOrNull { it.code == value.toInt() } }
     }
@@ -218,7 +225,7 @@ fun sittingPanel(samples: List<GraphSample>, startMs: Long, endMs: Long, count: 
         userText(UserTextKey.GRAPHS_DECODER_SHARE, rules, occupied, decoderSits.count { it })
     }
     return SittingPanel(
-        states, starts, ends, graphPanel(sittingBreathSpec, samples, startMs, endMs, count), summary,
+        states, starts, ends, graphPanel(breathSpec, samples, startMs, endMs, count), summary,
         decoder, decoderSits, decoderStandUps
     )
 }
@@ -670,8 +677,9 @@ fun monitorGraphScreen(
         sections = monitorGraphSections().map { graphSection(it, sensorSamples, startMs, endMs, count, spans, seconds, ownSamples) }
             .filter { it.panels.isNotEmpty() },
         // The minute-only panels are left out of the short periods, as the sections' (ISSUE-DEC16.6-O247).
-        sitting = if (period.isShort) null else sittingPanel(sensorSamples, startMs, endMs, count),
-        homeDistance = if (period.isShort) null else graphPanel(homeDistanceSpec, sensorSamples, startMs, endMs, count),
+        // Both panels show the Sensor's samples, so their main lines are in the Sensor's colour (ISSUE-DEC24.1-O290).
+        sitting = if (period.isShort) null else sittingPanel(sensorSamples, startMs, endMs, count, ofPhone(sittingBreathSpec, GraphTone.SENSOR)),
+        homeDistance = if (period.isShort) null else graphPanel(ofPhone(homeDistanceSpec, GraphTone.SENSOR), sensorSamples, startMs, endMs, count),
         sensorStoppedSpans = spans,
         noteText = when {
             newestSensorMs == null -> UserText(UserTextKey.GRAPHS_NOTE_NO_SENSOR_SAMPLES)

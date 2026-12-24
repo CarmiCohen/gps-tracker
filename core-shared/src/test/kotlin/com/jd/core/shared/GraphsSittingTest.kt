@@ -171,6 +171,17 @@ class GraphsSittingTest {
     }
 
     @Test
+    fun `a Monitor draws the Sensor's sitting and home distance lines in the Sensor's colour`() {
+        // ISSUE-DEC24.1-O290: both panels show the Sensor's samples; the limits keep their own tone.
+        val monitor = monitorGraphScreen(emptyList(), emptyList(), ViewPeriod.HOUR, nowMs)
+        assertEquals(listOf(GraphTone.SENSOR, GraphTone.LIMIT), monitor.sitting!!.breath.lines.map { it.tone })
+        assertEquals(listOf(GraphTone.SENSOR, GraphTone.LIMIT), monitor.homeDistance!!.lines.map { it.tone })
+        val sensor = sensorGraphScreen(emptyList(), ViewPeriod.HOUR, nowMs)
+        assertEquals("The Sensor app keeps its main tone", GraphTone.MAIN, sensor.sitting!!.breath.lines[0].tone)
+        assertEquals(GraphTone.MAIN, sensor.homeDistance!!.lines[0].tone)
+    }
+
+    @Test
     fun `a sit spanning a week's point shows the most active minute`() {
         val samples = listOf(
             GraphSample.of(nowMs - 20 * GRAPH_SAMPLE_INTERVAL_MS, mapOf(GraphField.SIT_STATE to SitGraphState.UNCONFIRMED.code)),
