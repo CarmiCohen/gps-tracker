@@ -34,7 +34,7 @@ class PairingScreenColorsTest {
     private fun checkTheme(dark: Boolean) {
         var background = Color.Unspecified
         composeRule.setContent {
-            RevolutionTheme(darkTheme = dark, dynamicColor = false) {
+            RevolutionTheme(appColor = com.jd.core.ui.MonitorPurple, darkTheme = dark, dynamicColor = false) {
                 background = MaterialTheme.colorScheme.background
                 PairingWizard(relayUrl = "wss://relay.example", monitorId = "V1", onPair = {}, onUpdateRelayUrl = {})
             }

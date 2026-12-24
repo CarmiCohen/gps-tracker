@@ -104,7 +104,7 @@ fun SeatTeachOverlay(
 
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900) {
         Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-            OverlayHeader(title = textResource(R.string.teach_title, placement.name), color = MonitorPurple, onClose = onClose)
+            OverlayHeader(title = textResource(R.string.teach_title, placement.name), color = LocalAppColor.current, onClose = onClose)
             Spacer(Modifier.height(8.dp))
             Text(textResource(R.string.teach_note, (SeatTeach.SNAP_MS / 1000).toInt()), color = Slate500, fontSize = 11.sp)
             Spacer(Modifier.height(12.dp))
@@ -151,7 +151,7 @@ fun SeatTeachOverlay(
 private fun TeachButton(label: MotionLabel, onTap: (MotionLabel) -> Unit) {
     Button(
         onClick = { onTap(label) },
-        colors = ButtonDefaults.buttonColors(containerColor = MonitorPurple),
+        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColor.current),
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
     ) { Text(SeatTeach.buttonText(label)) }
 }

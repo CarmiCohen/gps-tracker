@@ -71,7 +71,7 @@ fun AlertManagementOverlay(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            OverlayHeader(title = stringResource(R.string.alerts_title), color = MonitorPurple, onClose = onClose)
+            OverlayHeader(title = stringResource(R.string.alerts_title), color = LocalAppColor.current, onClose = onClose)
             // Quick Batch Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -147,7 +147,7 @@ fun AlertManagementOverlay(
                 settings.copy(jammerDetection = it)
             }
             // Section 2: Location & Geofence
-            AlarmSectionHeading(stringResource(R.string.alerts_heading_location), MonitorPurple)
+            AlarmSectionHeading(stringResource(R.string.alerts_heading_location), LocalAppColor.current)
             AlarmRow(stringResource(R.string.alerts_geofence), AlertKind.GEOFENCE, settings, onUpdateAlertSettings) {
                 settings.copy(distance = it)
             }
@@ -301,7 +301,7 @@ fun AlarmSoundOverlay(
                 }
             }
             // Audio Behaviors
-            Text(stringResource(R.string.sound_heading_behaviors), color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.sound_heading_behaviors), color = LocalAppColor.current, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             AlarmToggle(stringResource(R.string.sound_vibration), draftAlertSettings.vibrationEnabled) {
                 onUpdateAlertSettings(draftAlertSettings.copy(vibrationEnabled = it))
             }
@@ -312,7 +312,7 @@ fun AlarmSoundOverlay(
                 onUpdateAlertSettings(draftAlertSettings.copy(overrideSilence = true, useMaxVolume = it))
             }
             // Volume Mode & Custom Slider
-            Text(stringResource(R.string.sound_heading_volume_mode), color = MonitorPurple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.sound_heading_volume_mode), color = LocalAppColor.current, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 FilterChip(
                     selected = !draftAlertSettings.useCustomVolume,
@@ -505,7 +505,7 @@ fun SensitivitySlider(
             onValueChangeFinished = { if (position != value) onValueCommitted(position) },
             valueRange = 0.1f..1.0f,
             modifier = Modifier.fillMaxWidth(),
-            colors = SliderDefaults.colors(thumbColor = MonitorPurple, activeTrackColor = MonitorPurple)
+            colors = SliderDefaults.colors(thumbColor = LocalAppColor.current, activeTrackColor = LocalAppColor.current)
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(stringResource(R.string.slider_less_sensitive), color = Slate500, fontSize = 10.sp)

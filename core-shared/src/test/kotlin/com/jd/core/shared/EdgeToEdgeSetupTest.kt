@@ -50,7 +50,8 @@ class EdgeToEdgeSetupTest {
             val enable = source.indexOf("enableAppEdgeToEdge()")
             val content = source.indexOf("setContent {")
             assertTrue(enable in 0 until content, "$name must call enableAppEdgeToEdge() before setContent")
-            assertTrue("RevolutionTheme {" in source, "$name must lay its screens out in RevolutionTheme's safe area")
+            // Each names its phone's colour for the shared pages (ISSUE-DEC24.2-O291): the default is the Monitor's.
+            assertTrue("RevolutionTheme(appColor = " in source, "$name must lay its screens out in RevolutionTheme's safe area")
         }
     }
 

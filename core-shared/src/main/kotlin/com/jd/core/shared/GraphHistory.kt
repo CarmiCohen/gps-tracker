@@ -225,12 +225,12 @@ fun graphSampleTimes(clock: () -> Long = System::currentTimeMillis, intervalMs: 
 }
 
 /**
- * The time now, and again at each whole minute, for a Graphs screen whose period ends now; for a short [period] at
- * each whole second (ISSUE-NOV30.1-O180).
+ * The time now, and again at each whole minute, for a Graphs screen whose window ends now; for a short window
+ * ([isShort]) at each whole second (ISSUE-NOV30.1-O180).
  */
-fun graphScreenClock(period: ViewPeriod? = null, clock: () -> Long = System::currentTimeMillis): Flow<Long> = flow {
+fun graphScreenClock(isShort: Boolean = false, clock: () -> Long = System::currentTimeMillis): Flow<Long> = flow {
     emit(clock())
-    val intervalMs = if (period?.isShort == true) GRAPH_SECOND_INTERVAL_MS else GRAPH_SAMPLE_INTERVAL_MS
+    val intervalMs = if (isShort) GRAPH_SECOND_INTERVAL_MS else GRAPH_SAMPLE_INTERVAL_MS
     graphSampleTimes(clock, intervalMs).collect { emit(clock()) }
 }
 

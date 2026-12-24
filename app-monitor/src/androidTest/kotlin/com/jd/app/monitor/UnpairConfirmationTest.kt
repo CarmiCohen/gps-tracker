@@ -66,7 +66,6 @@ class UnpairConfirmationTest {
                         com.jd.core.ui.GraphsOverlay(
                             title = "GRAPHS",
                             state = com.jd.core.shared.monitorGraphScreen(emptyList(), emptyList(), com.jd.core.shared.ViewPeriod.DAY, System.currentTimeMillis()),
-                            period = com.jd.core.shared.ViewPeriod.DAY,
                             onPeriod = {},
                             onClose = onClose,
                             pageLinks = pageLinks

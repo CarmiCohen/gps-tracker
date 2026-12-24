@@ -130,17 +130,17 @@ data class GraphScreenState(
     /** The Sensor's service stops, shaded in [sitting] and [homeDistance]. */
     val sensorStoppedSpans: List<GraphSpan> = emptyList(),
     /**
-     * The period [startMs]..[endMs] was built for. The time axis takes its tick step from here, never from the period
-     * just chosen on screen: that one changes a frame or more before this state is rebuilt, and its step over the old
-     * span made tens of thousands of tick labels (ISSUE-DEC22.10-O268: 7 d to 1 min, 60 480 a graph, an ANR).
+     * The window [startMs]..[endMs] was built for (ISSUE-DEC24.2-O292). The time axis takes its tick step from this
+     * state's own span, never from the window just chosen on screen: that one changes a frame or more before this state
+     * is rebuilt, and its step over the old span made tens of thousands of tick labels (ISSUE-DEC22.10-O268).
      */
-    val period: ViewPeriod = ViewPeriod.DAY
+    val window: GraphWindow = GraphWindow()
 ) {
     val note: String? get() = noteText?.message()
 
-    /** The time axis ticks of this state's own period and span; [offsetMs] gives the phone's UTC offset at a time. */
+    /** The time axis ticks of this state's own span; [offsetMs] gives the phone's UTC offset at a time. */
     fun ticks(offsetMs: (Long) -> Int = { java.util.TimeZone.getDefault().getOffset(it) }): List<GraphTick> =
-        graphTicks(period, startMs, endMs, offsetMs)
+        graphTicks(startMs, endMs, offsetMs)
 
     /** Where [focusMs] falls in the period, as a share of its width; null without one or outside the period. */
     val focusFraction: Float?
@@ -270,13 +270,6 @@ fun connectionStrip(sensorSamples: List<GraphSample>, ownSamples: List<GraphSamp
 }
 
 /**
- * The end of the period the Graphs show: now, or with a [focusMs] the end of the period centred on it, but never past
- * now (ISSUE-NOV15.6-O100 part 4).
- */
-fun graphPeriodEndMs(period: ViewPeriod, nowMs: Long, focusMs: Long?): Long =
-    if (focusMs == null) nowMs else minOf(nowMs, focusMs + period.durationMs / 2)
-
-/**
  * The Sensor's service stops that overlap the period from [startMs] to [endMs] (ISSUE-NOV15.6-O100 part 3), from its
  * [SERVICE_STOPPED] and [SERVICE_STARTED] events, oldest first: each stop lasts to the next start, or to [nowMs] when
  * none came yet. A second stop before the next start (a clean stop that Android's exit record reported again) belongs
@@ -362,12 +355,12 @@ fun monitorOffSpans(periods: List<MonitorOff>, startMs: Long, endMs: Long): List
 /** A graph has at most this many points, so a week is drawn as fast as an hour. */
 const val MAX_GRAPH_POINTS = 360
 
-/** One point a minute up to [MAX_GRAPH_POINTS]: 1 for a minute, 60 for an hour, 360 for 6 hours and more. */
-fun graphPointCount(period: ViewPeriod): Int =
-    (period.durationMs / GRAPH_SAMPLE_INTERVAL_MS).toInt().coerceIn(1, MAX_GRAPH_POINTS)
+/** One point a minute up to [MAX_GRAPH_POINTS]: 1 for a minute, 60 for an hour, 210 for 3.5 h, 360 for 6 hours and more. */
+fun graphPointCount(spanMs: Long): Int =
+    (spanMs / GRAPH_SAMPLE_INTERVAL_MS).toInt().coerceIn(1, MAX_GRAPH_POINTS)
 
-/** A short period's per-second panels: one point a second (ISSUE-NOV30.1-O180). */
-fun graphSecondCount(period: ViewPeriod): Int = (period.durationMs / GRAPH_SECOND_INTERVAL_MS).toInt().coerceIn(1, MAX_GRAPH_POINTS)
+/** A short window's per-second panels: one point a second (ISSUE-NOV30.1-O180). */
+fun graphSecondCount(spanMs: Long): Int = (spanMs / GRAPH_SECOND_INTERVAL_MS).toInt().coerceIn(1, MAX_GRAPH_POINTS)
 
 /**
  * [field]'s value at each of [count] equal points from [startMs] to [endMs], combined by the field's [GraphAggregate];
@@ -609,10 +602,10 @@ private fun lineSummary(lineSpec: GraphLineSpec, line: GraphLine): UserText {
     return userText(UserTextKey.GRAPHS_NEWEST, text(line.points.last { it != null }!!), range)
 }
 
-/**
- * The Sensor's own Graphs screen: the period of [period] ending [nowMs], or centred on [focusMs]; its service stops
- * are taken from its [events].
- */
+/** A preset [period] ending now, or with a [focusMs] around it (ISSUE-NOV15.6-O100 part 4). */
+fun presetGraphWindow(period: ViewPeriod, nowMs: Long, focusMs: Long? = null): GraphWindow =
+    if (focusMs == null) GraphWindow(period.durationMs) else GraphWindow.around(period, focusMs, nowMs)
+
 fun sensorGraphScreen(
     samples: List<GraphSample>,
     period: ViewPeriod,
@@ -620,36 +613,42 @@ fun sensorGraphScreen(
     events: List<EventEntry> = emptyList(),
     focusMs: Long? = null,
     secondSamples: List<GraphSample> = emptyList()
+): GraphScreenState = sensorGraphScreen(samples, presetGraphWindow(period, nowMs, focusMs), nowMs, events, focusMs, secondSamples)
+
+/**
+ * The Sensor's own Graphs screen over [window] at [nowMs], [focusMs] the event time marked; its service stops are
+ * taken from its [events].
+ */
+fun sensorGraphScreen(
+    samples: List<GraphSample>,
+    window: GraphWindow,
+    nowMs: Long,
+    events: List<EventEntry> = emptyList(),
+    focusMs: Long? = null,
+    secondSamples: List<GraphSample> = emptyList()
 ): GraphScreenState {
-    val endMs = graphPeriodEndMs(period, nowMs, focusMs)
-    val startMs = endMs - period.durationMs
-    val count = graphPointCount(period)
+    val endMs = window.endAt(nowMs)
+    val startMs = endMs - window.spanMs
+    val count = graphPointCount(window.spanMs)
     val stops = serviceStops(events, startMs, endMs, nowMs)
     val spans = stoppedSpans(stops, startMs, endMs)
-    val seconds = if (period.isShort) GraphSeconds(secondSamples, graphSecondCount(period)) else null
+    val seconds = if (window.isShort) GraphSeconds(secondSamples, graphSecondCount(window.spanMs)) else null
     return GraphScreenState(
         startMs = startMs,
         endMs = endMs,
         sections = sensorGraphSections().map { graphSection(it, samples, startMs, endMs, count, spans, seconds) }
             .filter { it.panels.isNotEmpty() },
-        // The minute-only panels are left out of the short periods, as the sections' (ISSUE-DEC16.6-O247).
-        sitting = if (period.isShort) null else sittingPanel(samples, startMs, endMs, count),
-        homeDistance = if (period.isShort) null else graphPanel(homeDistanceSpec, samples, startMs, endMs, count),
+        // The minute-only panels are left out of the short windows, as the sections' (ISSUE-DEC16.6-O247).
+        sitting = if (window.isShort) null else sittingPanel(samples, startMs, endMs, count),
+        homeDistance = if (window.isShort) null else graphPanel(homeDistanceSpec, samples, startMs, endMs, count),
         sensorStoppedSpans = spans,
         noteText = if (samples.isEmpty()) UserText(UserTextKey.GRAPHS_NOTE_NO_SAMPLES) else null,
         focusMs = focusMs,
         serviceStops = stops,
-        period = period
+        window = window
     )
 }
 
-/**
- * A Monitor's Graphs screen: the paired Sensor's samples it received ([sensorSamples]) and its own ([ownSamples]), over
- * the period ending [nowMs] or centred on [focusMs]. The Sensor's service stops come from the events in this phone's
- * log ([events]) received from the paired Sensor [trackerId]: its newest ones, and with each answer of samples the
- * starts and stops among them (ISSUE-NOV15.6-O100 part 7). The note tells how old the newest Sensor sample is, since the
- * Sensor's samples arrive only while the screen is open and the Sensor is online.
- */
 fun monitorGraphScreen(
     sensorSamples: List<GraphSample>,
     ownSamples: List<GraphSample>,
@@ -658,28 +657,48 @@ fun monitorGraphScreen(
     events: List<EventEntry> = emptyList(),
     focusMs: Long? = null,
     trackerId: String? = null,
-    /** The Sensor's per-second samples received, for the short periods (ISSUE-NOV30.1-O180). */
+    sensorSecondSamples: List<GraphSample> = emptyList()
+): GraphScreenState = monitorGraphScreen(
+    sensorSamples, ownSamples, presetGraphWindow(period, nowMs, focusMs), nowMs, events, focusMs, trackerId, sensorSecondSamples
+)
+
+/**
+ * A Monitor's Graphs screen: the paired Sensor's samples it received ([sensorSamples]) and its own ([ownSamples]), over
+ * [window] at [nowMs], [focusMs] the event time marked. The Sensor's service stops come from the events in this phone's
+ * log ([events]) received from the paired Sensor [trackerId]: its newest ones, and with each answer of samples the
+ * starts and stops among them (ISSUE-NOV15.6-O100 part 7). The note tells how old the newest Sensor sample is, since the
+ * Sensor's samples arrive only while the screen is open and the Sensor is online.
+ */
+fun monitorGraphScreen(
+    sensorSamples: List<GraphSample>,
+    ownSamples: List<GraphSample>,
+    window: GraphWindow,
+    nowMs: Long,
+    events: List<EventEntry> = emptyList(),
+    focusMs: Long? = null,
+    trackerId: String? = null,
+    /** The Sensor's per-second samples received, for the short windows (ISSUE-NOV30.1-O180). */
     sensorSecondSamples: List<GraphSample> = emptyList()
 ): GraphScreenState {
-    val endMs = graphPeriodEndMs(period, nowMs, focusMs)
-    val startMs = endMs - period.durationMs
-    val count = graphPointCount(period)
+    val endMs = window.endAt(nowMs)
+    val startMs = endMs - window.spanMs
+    val count = graphPointCount(window.spanMs)
     val newestSensorMs = sensorSamples.lastOrNull()?.timeMs
     val stops = serviceStops(events, startMs, endMs, nowMs, trackerId)
     val spans = stoppedSpans(stops, startMs, endMs)
     val monitorOff = monitorOffPeriods(ownSamples, startMs, endMs, nowMs)
     val monitorOffMs = monitorOff.sumOf { it.endMs - it.startMs }
     val strip = connectionStrip(sensorSamples, ownSamples, startMs, endMs, count)
-    val seconds = if (period.isShort) GraphSeconds(sensorSecondSamples, graphSecondCount(period)) else null
+    val seconds = if (window.isShort) GraphSeconds(sensorSecondSamples, graphSecondCount(window.spanMs)) else null
     return GraphScreenState(
         startMs = startMs,
         endMs = endMs,
         sections = monitorGraphSections().map { graphSection(it, sensorSamples, startMs, endMs, count, spans, seconds, ownSamples) }
             .filter { it.panels.isNotEmpty() },
-        // The minute-only panels are left out of the short periods, as the sections' (ISSUE-DEC16.6-O247).
+        // The minute-only panels are left out of the short windows, as the sections' (ISSUE-DEC16.6-O247).
         // Both panels show the Sensor's samples, so their main lines are in the Sensor's colour (ISSUE-DEC24.1-O290).
-        sitting = if (period.isShort) null else sittingPanel(sensorSamples, startMs, endMs, count, ofPhone(sittingBreathSpec, GraphTone.SENSOR)),
-        homeDistance = if (period.isShort) null else graphPanel(ofPhone(homeDistanceSpec, GraphTone.SENSOR), sensorSamples, startMs, endMs, count),
+        sitting = if (window.isShort) null else sittingPanel(sensorSamples, startMs, endMs, count, ofPhone(sittingBreathSpec, GraphTone.SENSOR)),
+        homeDistance = if (window.isShort) null else graphPanel(ofPhone(homeDistanceSpec, GraphTone.SENSOR), sensorSamples, startMs, endMs, count),
         sensorStoppedSpans = spans,
         noteText = when {
             newestSensorMs == null -> UserText(UserTextKey.GRAPHS_NOTE_NO_SENSOR_SAMPLES)
@@ -690,10 +709,10 @@ fun monitorGraphScreen(
         serviceStops = stops,
         // The Monitor's off time is told once, in the screen's notes (ISSUE-DEC22.7-O265): in the strip's summary too it
         // made the line too long for a phone.
-        connectionStrip = if (period.isShort) null else strip,
+        connectionStrip = if (window.isShort) null else strip,
         monitorOffSpans = monitorOffSpans(monitorOff, startMs, endMs),
         monitorOffMs = monitorOffMs,
-        period = period
+        window = window
     )
 }
 

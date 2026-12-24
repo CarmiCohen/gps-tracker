@@ -1,5 +1,6 @@
 package com.jd.core.ui
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 val Purple80 = Color(0xFFD0BCFF)
@@ -29,6 +30,13 @@ val Rose500 = Color(0xFFF43F5E)
 // The Monitor is purple, far from the Sensor green and readable both on the dark screens and under white text.
 val MonitorPurple = Color(0xFFA855F7)
 val SensorGreen = Color(0xFF10B981)
+
+/**
+ * The colour of the app's own phone (ISSUE-DEC24.2-O291): the shared pages' headers, chips and buttons, and a graph of
+ * this phone alone, take it, so the Sensor app's pages are green. Set by [RevolutionTheme]; the Monitor's for a test
+ * screen without the theme.
+ */
+val LocalAppColor = staticCompositionLocalOf { MonitorPurple }
 
 // Toolbar and map button colors (SIMP-NOV19.2-S1): named here so no screen writes a literal hex.
 val InfoBlue = Color(0xFF3B82F6)

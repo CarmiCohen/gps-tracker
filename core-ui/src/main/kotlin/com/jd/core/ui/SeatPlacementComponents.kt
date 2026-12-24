@@ -62,7 +62,7 @@ fun SeatPlacementOverlay(
 
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900) {
         Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-            OverlayHeader(title = stringResource(R.string.placement_title), color = MonitorPurple, onClose = onClose)
+            OverlayHeader(title = stringResource(R.string.placement_title), color = LocalAppColor.current, onClose = onClose)
             Spacer(Modifier.height(8.dp))
             // The placement follows where the phone is hidden, never the map.
             Text(stringResource(R.string.placement_note), color = Slate500, fontSize = 11.sp)
@@ -82,7 +82,7 @@ fun SeatPlacementOverlay(
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick = { editingId = 0L },
-                colors = ButtonDefaults.buttonColors(containerColor = MonitorPurple),
+                colors = ButtonDefaults.buttonColors(containerColor = LocalAppColor.current),
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) { Text(stringResource(R.string.placement_add_button)) }
             Spacer(Modifier.height(32.dp))
@@ -144,7 +144,7 @@ private fun PlacementRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (isActive) MonitorPurple.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(8.dp))
+            .background(if (isActive) LocalAppColor.current.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(8.dp))
             .clickable(onClick = onChoose)
             .padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -152,7 +152,7 @@ private fun PlacementRow(
         RadioButton(
             selected = isActive,
             onClick = onChoose,
-            colors = RadioButtonDefaults.colors(selectedColor = MonitorPurple)
+            colors = RadioButtonDefaults.colors(selectedColor = LocalAppColor.current)
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -244,7 +244,7 @@ fun DriveQuestionDialog(
                 settings.carSeatPlacements().forEach { placement ->
                     Button(
                         onClick = { onChoose(placement) },
-                        colors = ButtonDefaults.buttonColors(containerColor = MonitorPurple),
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalAppColor.current),
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(textResource(R.string.drive_question_use, placement.name), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }

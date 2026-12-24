@@ -53,7 +53,7 @@ fun DeviceInfoOverlay(
     // The screen follows the app's language (ISSUE-NOV25.22-O152); each text takes its direction from its letters.
     Surface(modifier = Modifier.fillMaxSize(), color = Slate900, contentColor = Color.White) {
         Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
-            OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, pageLinks = pageLinks, page = MenuPage.INFO)
+            OverlayHeader(title = title, color = LocalAppColor.current, onClose = onClose, fontSize = 18.sp, pageLinks = pageLinks, page = MenuPage.INFO)
             state.noteText?.let { Text(it.display(texts), color = BrandGold, fontSize = 12.sp, style = ContentDirection, modifier = Modifier.padding(bottom = 4.dp)) }
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 state.sections.forEach { section ->
@@ -75,7 +75,7 @@ private fun SectionTitle(section: InfoSection, texts: Texts) {
     val title = section.titleText.display(texts)
     Text(
         if (section.isStale) textResource(R.string.info_section_old, title) else title,
-        color = if (section.isStale) Slate500 else MonitorPurple,
+        color = if (section.isStale) Slate500 else sourceColor(section.owner), // The phone it describes (ISSUE-DEC24.2-O291).
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         style = ContentDirection,

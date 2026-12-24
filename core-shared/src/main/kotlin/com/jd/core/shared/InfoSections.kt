@@ -24,8 +24,16 @@ data class InfoLine(val labelText: UserText, val valueText: UserText, val tone: 
     val value: String get() = valueText.message()
 }
 
-/** A titled group of lines; [isStale] draws it gray, as its values are old. [title] is the English of [titleText]. */
-data class InfoSection(val titleText: UserText, val lines: List<InfoLine>, val isStale: Boolean = false) {
+/**
+ * A titled group of lines; [isStale] draws it gray, as its values are old. [title] is the English of [titleText].
+ * [owner]: the phone the lines describe, whose colour the title takes (ISSUE-DEC24.2-O291).
+ */
+data class InfoSection(
+    val titleText: UserText,
+    val lines: List<InfoLine>,
+    val isStale: Boolean = false,
+    val owner: EventSource = EventSource.SENSOR
+) {
     val title: String get() = titleText.message()
 }
 
@@ -256,7 +264,8 @@ fun monitorPhoneSection(
         networkLine(phone.network),
         InfoLine(INFO_VERSION, plainText(version)),
         InfoLine(INFO_MONITOR_ID, plainText(monitorId))
-    )
+    ),
+    owner = EventSource.MONITOR
 )
 
 /**

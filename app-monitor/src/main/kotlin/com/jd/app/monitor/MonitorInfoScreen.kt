@@ -34,14 +34,13 @@ fun MonitorInfoScreen(viewModel: MonitorViewModel, onClose: () -> Unit, pageLink
 @Composable
 fun MonitorGraphsScreen(viewModel: MonitorViewModel, onClose: () -> Unit, pageLinks: PageLinks? = null) {
     val state by viewModel.graphScreen.collectAsStateWithLifecycle()
-    val period by viewModel.graphPeriod.collectAsStateWithLifecycle()
     com.jd.core.ui.GraphsOverlay(
         title = stringResource(R.string.graphs_title),
         state = state,
-        period = period,
         onPeriod = viewModel::setGraphPeriod,
         onClose = onClose,
         onNow = { viewModel.showGraphsAt(null) },
+        onWindow = viewModel::changeGraphWindow,
         pageLinks = pageLinks
     )
 }

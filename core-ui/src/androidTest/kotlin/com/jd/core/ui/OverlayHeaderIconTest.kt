@@ -75,8 +75,7 @@ class OverlayHeaderIconTest {
         show {
             GraphsOverlay(
                 title = "GRAPHS",
-                state = GraphScreenState(startMs = 0L, endMs = 3_600_000L, period = ViewPeriod.HOUR),
-                period = ViewPeriod.HOUR,
+                state = GraphScreenState(startMs = 0L, endMs = 3_600_000L, window = com.jd.core.shared.GraphWindow(ViewPeriod.HOUR.durationMs)),
                 onPeriod = {},
                 onClose = {},
                 pageLinks = it

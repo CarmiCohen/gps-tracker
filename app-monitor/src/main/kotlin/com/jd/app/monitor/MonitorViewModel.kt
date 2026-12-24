@@ -17,6 +17,8 @@ import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.GRAPH_REQUEST_INTERVAL_MS
 import com.jd.core.shared.GRAPH_SECONDS_REQUEST_INTERVAL_MS
 import com.jd.core.shared.GraphScreenState
+import com.jd.core.shared.GraphWindow
+import kotlinx.coroutines.flow.update
 import com.jd.core.shared.graphScreenClock
 import com.jd.core.shared.monitorGraphScreen
 import com.jd.core.shared.GeofenceConfig
@@ -668,24 +670,29 @@ class MonitorViewModel @Inject constructor(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), InfoScreenState())
 
-    private val _graphPeriod = MutableStateFlow(ViewPeriod.DAY)
-
-    /** The period the Graphs screen shows; kept here so it survives a rotation (ISSUE-NOV10.8-O84 part 3). */
-    val graphPeriod: StateFlow<ViewPeriod> = _graphPeriod.asStateFlow()
+    /** The window the Graphs screen shows; kept here so it survives a rotation (ISSUE-NOV10.8-O84 part 3, ISSUE-DEC24.2-O292). */
+    private val graphWindow = MutableStateFlow(GraphWindow())
 
     fun setGraphPeriod(period: ViewPeriod) {
-        _graphPeriod.value = period
+        graphWindow.update { it.withPeriod(period, System.currentTimeMillis()) }
+    }
+
+    /** A pinch or a drag on the Graphs (ISSUE-DEC24.2-O292), applied to the window as it is now. */
+    fun changeGraphWindow(change: (GraphWindow) -> GraphWindow) {
+        graphWindow.update(change)
     }
 
     private val graphFocus = MutableStateFlow<Long?>(null)
 
     /**
-     * Opens the Graphs around an event's [timeMs], over the hour around it, or with null over the period ending now
-     * (ISSUE-NOV15.6-O100 part 4).
+     * Opens the Graphs around an event's [timeMs], over the hour around it, or with null over the window's span ending
+     * now (ISSUE-NOV15.6-O100 part 4).
      */
     fun showGraphsAt(timeMs: Long?) {
         graphFocus.value = timeMs
-        if (timeMs != null) _graphPeriod.value = ViewPeriod.HOUR
+        graphWindow.update {
+            if (timeMs == null) GraphWindow(it.spanMs) else GraphWindow.around(ViewPeriod.HOUR, timeMs, System.currentTimeMillis())
+        }
     }
 
     /**
@@ -694,7 +701,7 @@ class MonitorViewModel @Inject constructor(
      * [GRAPH_SECONDS_REQUEST_INTERVAL_MS] (ISSUE-NOV30.1-O180). Emits nothing.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val graphRequests: Flow<GraphScreenState> = graphPeriod.map { it.isShort }.distinctUntilChanged().flatMapLatest { isShort ->
+    private val graphRequests: Flow<GraphScreenState> = graphWindow.map { it.isShort }.distinctUntilChanged().flatMapLatest { isShort ->
         flow {
             while (true) {
                 identityManager.targetId.first()?.let { target ->
@@ -718,10 +725,10 @@ class MonitorViewModel @Inject constructor(
             combine(graphs.sensor.samples, graphs.sensorSeconds.samples, ::Pair),
             graphs.own.samples,
             combine(eventLog.events, identityManager.targetId, ::Pair),
-            combine(graphPeriod, graphFocus, ::Pair),
-            graphPeriod.flatMapLatest { graphScreenClock(it) }
-        ) { (sensorSamples, sensorSeconds), ownSamples, (events, trackerId), (period, focus), now ->
-            monitorGraphScreen(sensorSamples, ownSamples, period, now, events, focus, trackerId, sensorSeconds)
+            combine(graphWindow, graphFocus, ::Pair),
+            graphWindow.map { it.isShort }.distinctUntilChanged().flatMapLatest { graphScreenClock(it) }
+        ) { (sensorSamples, sensorSeconds), ownSamples, (events, trackerId), (window, focus), now ->
+            monitorGraphScreen(sensorSamples, ownSamples, window, now, events, focus, trackerId, sensorSeconds)
         }
     )
         .flowOn(Dispatchers.Default)

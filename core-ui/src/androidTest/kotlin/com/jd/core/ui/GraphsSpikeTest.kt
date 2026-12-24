@@ -13,6 +13,7 @@ import com.jd.core.shared.GraphPanel
 import com.jd.core.shared.GraphScreenState
 import com.jd.core.shared.GraphSection
 import com.jd.core.shared.GraphTone
+import com.jd.core.shared.GraphWindow
 import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.plainText
 import org.junit.Assert.assertTrue
@@ -58,12 +59,13 @@ class GraphsSpikeTest {
             summaryText = plainText("Newest 300 · range 300 to 9555")
         )
         val state = GraphScreenState(
-            startMs = 0L, endMs = 3_600_000L, sections = listOf(GraphSection(plainText("CONNECTION"), listOf(panel))), period = ViewPeriod.HOUR
+            startMs = 0L, endMs = 3_600_000L, sections = listOf(GraphSection(plainText("CONNECTION"), listOf(panel))),
+            window = GraphWindow(ViewPeriod.HOUR.durationMs)
         )
         composeRule.setContent {
             inset = with(LocalDensity.current) { (graphLineWidth(GraphTone.MAIN, false).toPx() / 2).toInt() }
-            RevolutionTheme {
-                GraphsOverlay(title = "Graphs", state = state, period = ViewPeriod.HOUR, onPeriod = {}, onClose = {})
+            RevolutionTheme(appColor = MonitorPurple) {
+                GraphsOverlay(title = "Graphs", state = state, onPeriod = {}, onClose = {})
             }
         }
         val image = composeRule.onAllNodesWithTag(GRAPH_PLOT_TAG)[0].captureToImage().toPixelMap()

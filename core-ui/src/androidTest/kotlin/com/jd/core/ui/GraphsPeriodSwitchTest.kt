@@ -10,6 +10,7 @@ import com.jd.core.shared.GraphPanel
 import com.jd.core.shared.GraphScreenState
 import com.jd.core.shared.GraphSection
 import com.jd.core.shared.GraphTone
+import com.jd.core.shared.GraphWindow
 import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.plainText
 import org.junit.Assert.assertEquals
@@ -21,7 +22,7 @@ import org.junit.runner.RunWith
 /**
  * ISSUE-DEC22.10-O268: a period chip changes a frame or more before the state of the new period arrives. In that gap
  * the time axis followed the chip's step over the old span: 7 d with the 1 min step is 60 480 tick labels a graph, a
- * frame of 13 s and an ANR on the A15. The axis follows the state's own period.
+ * frame of 13 s and an ANR on the A15. The axis follows the span the state was built over (ISSUE-DEC24.2-O292).
  */
 @RunWith(AndroidJUnit4::class)
 class GraphsPeriodSwitchTest {
@@ -46,12 +47,13 @@ class GraphsPeriodSwitchTest {
             startMs = 1_800_000_000_000L - week,
             endMs = 1_800_000_000_000L,
             sections = listOf(GraphSection(plainText("PHONE HEALTH"), listOf(panel))),
-            period = ViewPeriod.WEEK
+            // A window record out of step with the span built: the axis must follow the span.
+            window = GraphWindow(ViewPeriod.MINUTE.durationMs)
         )
         val startedMs = System.currentTimeMillis()
         composeRule.setContent {
-            RevolutionTheme {
-                GraphsOverlay(title = "GRAPHS", state = state, period = ViewPeriod.MINUTE, onPeriod = {}, onClose = {})
+            RevolutionTheme(appColor = MonitorPurple) {
+                GraphsOverlay(title = "GRAPHS", state = state, onPeriod = {}, onClose = {})
             }
         }
         composeRule.waitForIdle()

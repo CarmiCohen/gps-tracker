@@ -16,7 +16,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -25,6 +24,7 @@ import com.jd.core.shared.GraphPanel
 import com.jd.core.shared.GraphScreenState
 import com.jd.core.shared.GraphSection
 import com.jd.core.shared.GraphTone
+import com.jd.core.shared.GraphWindow
 import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.plainText
 import org.junit.Assert.assertEquals
@@ -39,8 +39,8 @@ import kotlin.math.roundToInt
 
 /**
  * ISSUE-DEC23.7-O276: a touch on a graph sets a gold dashed cursor at one time across all graphs, lined up although
- * their scales differ in width, and shows them compact without their texts; a sideways drag moves it; the Details chip,
- * a double tap and Back return to the detailed view.
+ * their scales differ in width, and shows them compact without their texts; a drag after a long press moves it (a
+ * plain drag moves the window, ISSUE-DEC24.2-O292); the Details chip, a double tap and Back return to the detailed view.
  */
 @RunWith(AndroidJUnit4::class)
 class GraphsCursorTest {
@@ -66,11 +66,11 @@ class GraphsCursorTest {
             startMs = 0L,
             endMs = 3_600_000L,
             sections = listOf(GraphSection(plainText("SECTION"), listOf(panel("Latency", 600f, SUMMARY), panel("Vibration", 0.025f, "Newest 0.0125")))),
-            period = ViewPeriod.HOUR
+            window = GraphWindow(ViewPeriod.HOUR.durationMs)
         )
         composeRule.setContent {
-            RevolutionTheme {
-                GraphsOverlay(title = "Graphs", state = state, period = ViewPeriod.HOUR, onPeriod = {}, onClose = { closes++ })
+            RevolutionTheme(appColor = MonitorPurple) {
+                GraphsOverlay(title = "Graphs", state = state, onPeriod = {}, onClose = { closes++ })
             }
         }
     }
@@ -127,12 +127,17 @@ class GraphsCursorTest {
     }
 
     @Test
-    fun aDragMovesTheCursorAndDetailsDoubleTapAndBackRestoreTheDetails() {
+    fun aDragAfterALongPressMovesTheCursorAndDetailsDoubleTapAndBackRestoreTheDetails() {
         show()
         tapFirstPlot(0.2f)
         val tapTime = composeRule.onNodeWithTag(GRAPH_CURSOR_TAG).text()
 
-        plot(1).performTouchInput { swipe(Offset(width * 0.2f, height / 2f), Offset(width * 0.8f, height / 2f), durationMillis = 400) }
+        plot(1).performTouchInput {
+            down(Offset(width * 0.2f, height / 2f))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100L)
+            (1..10).forEach { step -> moveTo(Offset(width * (0.2f + 0.06f * step), height / 2f)) }
+            up()
+        }
         composeRule.waitForIdle()
         assertNotEquals("the cursor's time follows the drag", tapTime, composeRule.onNodeWithTag(GRAPH_CURSOR_TAG).text())
         listOf(0, 1).forEach { index ->

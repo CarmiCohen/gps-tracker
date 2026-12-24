@@ -35,7 +35,7 @@ class AlarmOverlayActivity : ComponentActivity() {
         enableAppEdgeToEdge()
 
         setContent {
-            RevolutionTheme {
+            RevolutionTheme(appColor = com.jd.core.ui.MonitorPurple) {
                 val book by alarmEngine.alarms.collectAsStateWithLifecycle()
                 val trackerId by identityManager.targetId.collectAsStateWithLifecycle(initialValue = null)
                 val settings by dataStore.alertSettings.collectAsStateWithLifecycle(initialValue = null)

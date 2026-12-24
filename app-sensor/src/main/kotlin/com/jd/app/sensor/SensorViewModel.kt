@@ -127,40 +127,46 @@ class SensorViewModel @Inject constructor(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), InfoScreenState())
 
-    private val _graphPeriod = MutableStateFlow(ViewPeriod.DAY)
-
-    /** The period the Graphs screen shows; kept here so it survives a rotation (ISSUE-NOV10.8-O84 part 3). */
-    val graphPeriod: StateFlow<ViewPeriod> = _graphPeriod.asStateFlow()
+    /** The window the Graphs screen shows; kept here so it survives a rotation (ISSUE-NOV10.8-O84 part 3, ISSUE-DEC24.2-O292). */
+    private val graphWindow = MutableStateFlow(com.jd.core.shared.GraphWindow())
 
     fun setGraphPeriod(period: ViewPeriod) {
-        _graphPeriod.value = period
+        graphWindow.update { it.withPeriod(period, System.currentTimeMillis()) }
+    }
+
+    /** A pinch or a drag on the Graphs (ISSUE-DEC24.2-O292), applied to the window as it is now. */
+    fun changeGraphWindow(change: (com.jd.core.shared.GraphWindow) -> com.jd.core.shared.GraphWindow) {
+        graphWindow.update(change)
     }
 
     private val graphFocus = MutableStateFlow<Long?>(null)
 
     /**
-     * Opens the Graphs around an event's [timeMs], over the hour around it, or with null over the period ending now
-     * (ISSUE-NOV15.6-O100 part 4).
+     * Opens the Graphs around an event's [timeMs], over the hour around it, or with null over the window's span ending
+     * now (ISSUE-NOV15.6-O100 part 4).
      */
     fun showGraphsAt(timeMs: Long?) {
         graphFocus.value = timeMs
-        if (timeMs != null) _graphPeriod.value = ViewPeriod.HOUR
+        graphWindow.update {
+            if (timeMs == null) com.jd.core.shared.GraphWindow(it.spanMs)
+            else com.jd.core.shared.GraphWindow.around(ViewPeriod.HOUR, timeMs, System.currentTimeMillis())
+        }
     }
 
     /**
-     * The Graphs screen, rebuilt at each new sample, event, period and minute while it is open (ISSUE-NOV10.8-O84 part 3);
-     * the events give the service's stops (ISSUE-NOV15.6-O100 part 3); a short period each second, with noise and light
+     * The Graphs screen, rebuilt at each new sample, event, window and minute while it is open (ISSUE-NOV10.8-O84 part 3);
+     * the events give the service's stops (ISSUE-NOV15.6-O100 part 3); a short window each second, with noise and light
      * from the per-second samples (ISSUE-NOV30.1-O180).
      */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val graphScreen: StateFlow<GraphScreenState> = combine(
         combine(graphHistory.samples, secondHistory.samples, ::Pair),
         eventLog.events,
-        graphPeriod,
+        graphWindow,
         graphFocus,
-        graphPeriod.flatMapLatest { graphScreenClock(it) }
-    ) { (samples, seconds), events, period, focus, now ->
-        sensorGraphScreen(samples, period, now, events, focus, seconds)
+        graphWindow.map { it.isShort }.distinctUntilChanged().flatMapLatest { graphScreenClock(it) }
+    ) { (samples, seconds), events, window, focus, now ->
+        sensorGraphScreen(samples, window, now, events, focus, seconds)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), GraphScreenState())

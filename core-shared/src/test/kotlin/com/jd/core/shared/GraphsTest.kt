@@ -16,10 +16,11 @@ class GraphsTest {
 
     @Test
     fun `a graph has one point a minute up to 360`() {
-        assertEquals(60, graphPointCount(ViewPeriod.HOUR))
-        assertEquals(360, graphPointCount(ViewPeriod.SIX_HOURS))
-        assertEquals(360, graphPointCount(ViewPeriod.DAY))
-        assertEquals(360, graphPointCount(ViewPeriod.WEEK))
+        assertEquals(60, graphPointCount(ViewPeriod.HOUR.durationMs))
+        assertEquals(210, graphPointCount(210 * GRAPH_SAMPLE_INTERVAL_MS))
+        assertEquals(360, graphPointCount(ViewPeriod.SIX_HOURS.durationMs))
+        assertEquals(360, graphPointCount(ViewPeriod.DAY.durationMs))
+        assertEquals(360, graphPointCount(ViewPeriod.WEEK.durationMs))
     }
 
     @Test
@@ -134,7 +135,8 @@ class GraphsTest {
                 val sensor = sensorGraphScreen(emptyList(), period, nowMs, focusMs = focus)
                 val monitor = monitorGraphScreen(emptyList(), emptyList(), period, nowMs, focusMs = focus)
                 listOf(sensor, monitor).forEach { screen ->
-                    assertEquals(period, screen.period)
+                    assertEquals(period.durationMs, screen.window.spanMs)
+                    assertEquals(period.durationMs, screen.endMs - screen.startMs)
                     assertTrue("$period, focus $focus: ${screen.ticks(utc).size} ticks", screen.ticks(utc).size in 1..8)
                 }
             }
@@ -333,9 +335,9 @@ class GraphsTest {
 
     @Test
     fun `the graphs of an event are centred on its time, but never run past now`() {
-        assertEquals(nowMs, graphPeriodEndMs(ViewPeriod.HOUR, nowMs, null))
-        assertEquals(nowMs - 90 * minute, graphPeriodEndMs(ViewPeriod.HOUR, nowMs, nowMs - 120 * minute))
-        assertEquals(nowMs, graphPeriodEndMs(ViewPeriod.HOUR, nowMs, nowMs - 10 * minute))
+        assertEquals(GraphWindow(ViewPeriod.HOUR.durationMs), presetGraphWindow(ViewPeriod.HOUR, nowMs))
+        assertEquals(nowMs - 90 * minute, presetGraphWindow(ViewPeriod.HOUR, nowMs, nowMs - 120 * minute).endAt(nowMs))
+        assertTrue(presetGraphWindow(ViewPeriod.HOUR, nowMs, nowMs - 10 * minute).isLive)
 
         val focusMs = nowMs - 120 * minute
         val screen = sensorGraphScreen(listOf(sample(120, GraphField.VIBRATION_G to 0.8)), ViewPeriod.HOUR, nowMs, focusMs = focusMs)

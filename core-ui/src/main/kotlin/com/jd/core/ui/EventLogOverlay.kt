@@ -133,7 +133,7 @@ fun EventLogOverlay(
             val header = @Composable { headerActions: @Composable RowScope.() -> Unit ->
                 OverlayHeader(
                     title = stringResource(R.string.events_title),
-                    color = MonitorPurple,
+                    color = LocalAppColor.current,
                     onClose = onClose,
                     fontSize = 18.sp,
                     subtitle = pluralStringResource(R.plurals.events_count, listed.size, listed.size),
@@ -258,7 +258,7 @@ private fun FilterChoice(option: EventFilter, chosen: EventFilter, modifier: Mod
     EventChip(
         stringResource(filterLabel(option)),
         isOn = option == chosen,
-        color = if (option == EventFilter.ALARMS) Rose500 else MonitorPurple,
+        markColor = if (option == EventFilter.ALARMS) Rose500 else null,
         modifier = modifier,
         onClick = { onChoose(option) }
     )
@@ -314,9 +314,9 @@ private fun EventDetail(event: EventEntry, onClose: () -> Unit, onShowGraphs: ()
             Text(textResource(R.string.events_source_level, stringResource(sourceLabel(event.source)), stringResource(levelLabel(event.level))), color = levelColor(event.level), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(event.message, fontSize = 13.sp)
             TextButton(onClick = onShowGraphs, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                Icon(GraphsIcon, contentDescription = null, tint = MonitorPurple, modifier = Modifier.size(16.dp))
+                Icon(GraphsIcon, contentDescription = null, tint = LocalAppColor.current, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.events_graphs_at_time), color = MonitorPurple, fontSize = 12.sp)
+                Text(stringResource(R.string.events_graphs_at_time), color = LocalAppColor.current, fontSize = 12.sp)
             }
             actions()
         }
@@ -324,13 +324,14 @@ private fun EventDetail(event: EventEntry, onClose: () -> Unit, onShowGraphs: ()
 }
 
 /**
- * A period or filter chip of the Events list, also used by the Graphs (ISSUE-NOV10.8-O84 part 3). A [color] other than
- * the brand's marks the chip in it even when off, as the red Alarms filter (ISSUE-NOV25.12-O142).
+ * A period or filter chip of the Events list, also used by the Graphs (ISSUE-NOV10.8-O84 part 3), in the app's colour
+ * (ISSUE-DEC24.2-O291). A [markColor] marks the chip in it even when off, as the red Alarms filter (ISSUE-NOV25.12-O142).
  */
 @Composable
-internal fun EventChip(label: String, isOn: Boolean, modifier: Modifier = Modifier, color: Color = MonitorPurple, onClick: () -> Unit) {
+internal fun EventChip(label: String, isOn: Boolean, modifier: Modifier = Modifier, markColor: Color? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
-    val isMarked = color != MonitorPurple
+    val isMarked = markColor != null
+    val color = markColor ?: LocalAppColor.current
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier

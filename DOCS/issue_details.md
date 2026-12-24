@@ -83,6 +83,9 @@ User report 2026-12-23 (with O269). Noise and light compare with the few seconds
 ## Open Gaps
 The sit limits (O155, O163 learning, O173) stay below as sub-sections of O188 (Work Queue).
 
+### ISSUE-DEC24.2-O291, O292 limits (Low) - App colours and the Graphs' pinch zoom (Dec24.2)
+User question and request 2026-12-24: the shared pages took the Monitor's purple as a fixed accent; now `LocalAppColor` (set by `RevolutionTheme`) colours headers, chips and buttons, and section titles take the colour of the phone they describe (Graphs by line tones, both phones white; Info by `InfoSection.owner`). The Graphs' window (`GraphWindow`) is zoomed by a pinch to any span from 1 min to 7 d (the retention) and moved by a drag; a long press sets the cursor. Seen live on the A15 by the user ("feels wonderful"). Limits: every gesture step rebuilds the whole screen state (a 7 d window may lag on a slow phone); a short window (6 min or less) away from now shows no noise or light, as the per-second samples are kept 6 min only; a pinch counts the fingers' sideways gap only. `RevolutionTheme`'s `appColor` defaults to the Monitor's purple for test screens; `EdgeToEdgeSetupTest` makes every activity name its own.
+
 ### ISSUE-DEC24.1-O290 limits (Low) - The Monitor's Sitting and Distance from home lines in the Sensor's green (Dec24.1)
 User question 2026-12-24: the two minute-only panels on the Monitor were built from their plain specs, so their main line kept the `MAIN` tone, drawn in the Monitor's purple. Now `monitorGraphScreen` builds them with `ofPhone(..., SENSOR)`. Limit: not yet seen on a phone.
 

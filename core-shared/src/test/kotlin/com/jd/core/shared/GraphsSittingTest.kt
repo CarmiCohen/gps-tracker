@@ -67,7 +67,7 @@ class GraphsSittingTest {
                 GraphField.SEAT_DECODER_SITS to 1
             ))
         )
-        val panel = sittingPanel(samples, start, nowMs, graphPointCount(ViewPeriod.HOUR))
+        val panel = sittingPanel(samples, start, nowMs, graphPointCount(ViewPeriod.HOUR.durationMs))
         assertTrue(panel.hasDecoder)
         assertEquals(listOf(SeatGraphState.EMPTY, SeatGraphState.OCCUPIED), panel.decoder.filterNotNull())
         assertEquals("The decoder's minute is drawn one before its sample's (O224)", listOf(8, 18), panel.decoder.indices.filter { panel.decoder[it] != null })
@@ -77,7 +77,7 @@ class GraphsSittingTest {
         assertEquals(0, panel.decoderStandUps.count { it })
         assertTrue(panel.summary, panel.summary.endsWith("· decoder: occupied 50% · 1 sits"))
 
-        val rulesOnly = sittingPanel(samples.map { GraphSample.of(it.timeMs, mapOf(GraphField.SIT_STATE to it[GraphField.SIT_STATE])) }, start, nowMs, graphPointCount(ViewPeriod.HOUR))
+        val rulesOnly = sittingPanel(samples.map { GraphSample.of(it.timeMs, mapOf(GraphField.SIT_STATE to it[GraphField.SIT_STATE])) }, start, nowMs, graphPointCount(ViewPeriod.HOUR.durationMs))
         assertFalse(rulesOnly.hasDecoder)
         assertFalse(rulesOnly.summary.contains("decoder"))
     }
@@ -188,19 +188,19 @@ class GraphsSittingTest {
             GraphSample.of(nowMs - 19 * GRAPH_SAMPLE_INTERVAL_MS, mapOf(GraphField.SIT_STATE to SitGraphState.MOVING.code)),
             GraphSample.of(nowMs - 18 * GRAPH_SAMPLE_INTERVAL_MS, mapOf(GraphField.SIT_STATE to SitGraphState.EMPTY.code))
         )
-        val sitting = sittingPanel(samples, nowMs - ViewPeriod.WEEK.durationMs, nowMs, graphPointCount(ViewPeriod.WEEK))
+        val sitting = sittingPanel(samples, nowMs - ViewPeriod.WEEK.durationMs, nowMs, graphPointCount(ViewPeriod.WEEK.durationMs))
         assertEquals(listOf(SitGraphState.MOVING), sitting.states.filterNotNull())
     }
 
     @Test
     fun `the short periods are the Graphs' alone, with second ticks`() {
         assertEquals(listOf(ViewPeriod.HOUR, ViewPeriod.SIX_HOURS, ViewPeriod.DAY, ViewPeriod.WEEK), ViewPeriod.eventPeriods)
-        assertEquals(1, graphPointCount(ViewPeriod.MINUTE))
-        assertEquals(6, graphPointCount(ViewPeriod.SIX_MINUTES))
-        assertEquals(60, graphSecondCount(ViewPeriod.MINUTE))
-        assertEquals(360, graphSecondCount(ViewPeriod.SIX_MINUTES))
-        assertEquals(listOf(0L, 10L, 20L, 30L, 40L, 50L, 60L), graphTicks(ViewPeriod.MINUTE, nowMs, nowMs + 60_000L) { 0 }.map { (it.timeMs - nowMs) / 1_000L })
-        assertEquals(7, graphTicks(ViewPeriod.SIX_MINUTES, nowMs, nowMs + 360_000L) { 0 }.size)
+        assertEquals(1, graphPointCount(ViewPeriod.MINUTE.durationMs))
+        assertEquals(6, graphPointCount(ViewPeriod.SIX_MINUTES.durationMs))
+        assertEquals(60, graphSecondCount(ViewPeriod.MINUTE.durationMs))
+        assertEquals(360, graphSecondCount(ViewPeriod.SIX_MINUTES.durationMs))
+        assertEquals(listOf(0L, 10L, 20L, 30L, 40L, 50L, 60L), graphTicks(nowMs, nowMs + 60_000L) { 0 }.map { (it.timeMs - nowMs) / 1_000L })
+        assertEquals(7, graphTicks(nowMs, nowMs + 360_000L) { 0 }.size)
     }
 
     @Test

@@ -26,6 +26,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,8 +64,13 @@ fun ComponentActivity.enableAppEdgeToEdge() {
     enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT))
 }
 
+/**
+ * [appColor]: the colour of the app's own phone ([LocalAppColor], ISSUE-DEC24.2-O291); each activity names its own, the
+ * default serves the test screens.
+ */
 @Composable
 fun RevolutionTheme(
+    appColor: Color = MonitorPurple,
     darkTheme: Boolean = isSystemInDarkTheme(),
     // Dynamic color is available on Android 12+
     dynamicColor: Boolean = true,
@@ -92,7 +98,9 @@ fun RevolutionTheme(
         colorScheme = colorScheme,
         typography = Typography
     ) {
-        SystemBarsFrame(statusBarColor = colorScheme.primary, content = content)
+        CompositionLocalProvider(LocalAppColor provides appColor) {
+            SystemBarsFrame(statusBarColor = colorScheme.primary, content = content)
+        }
     }
 }
 

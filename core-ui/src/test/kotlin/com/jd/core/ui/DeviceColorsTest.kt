@@ -90,12 +90,25 @@ class DeviceColorsTest {
             listOf(GraphTone.MONITOR, GraphTone.SECOND, GraphTone.LIMIT)
         )
         assertEquals(GraphTone.entries.toSet(), groups.flatten().toSet())
-        groups.forEach { group ->
-            val tones = group.map(::toneColor)
+        // The main line takes the app's colour (ISSUE-DEC24.2-O291), so each app's is checked.
+        for (appColor in listOf(MonitorPurple, SensorGreen)) groups.forEach { group ->
+            val tones = group.map { toneColor(it, appColor) }
             for (i in tones.indices) for (j in i + 1 until tones.size) {
                 assertTrue("${group[i]} and ${group[j]} too close", hueDistance(tones[i], tones[j]) >= 30f)
             }
         }
+    }
+
+    @Test
+    fun aOnePhoneGraphAndItsSectionTitleTakeThatPhonesColour() {
+        // ISSUE-DEC24.2-O291: the Sensor app's own graphs are green, not the Monitor's purple.
+        assertEquals(SensorGreen, toneColor(GraphTone.MAIN, SensorGreen))
+        assertEquals(MonitorPurple, toneColor(GraphTone.MAIN, MonitorPurple))
+        assertEquals(SensorGreen, toneColor(GraphTone.SENSOR, MonitorPurple))
+        assertEquals(SensorGreen, sectionColor(listOf(GraphTone.MAIN, GraphTone.LIMIT, GraphTone.SECOND), SensorGreen))
+        assertEquals(SensorGreen, sectionColor(listOf(GraphTone.SENSOR, GraphTone.LIMIT), MonitorPurple))
+        assertEquals(MonitorPurple, sectionColor(listOf(GraphTone.MONITOR, GraphTone.SECOND), MonitorPurple))
+        assertEquals("A section of both phones", Color.White, sectionColor(listOf(GraphTone.SENSOR, GraphTone.MONITOR, GraphTone.SENSOR), MonitorPurple))
     }
 
     @Test

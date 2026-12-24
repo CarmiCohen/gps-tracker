@@ -96,7 +96,7 @@ class MonitorActivity : ComponentActivity() {
         enableAppEdgeToEdge()
 
         setContent {
-            RevolutionTheme {
+            RevolutionTheme(appColor = com.jd.core.ui.MonitorPurple) {
                 // Back never closes the Monitor: screens deeper in register their own handlers (composed later,
                 // so they win); at the top level the app only goes to the background.
                 BackHandler { moveTaskToBack(true) }

@@ -3,7 +3,9 @@ package com.jd.core.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -28,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -53,6 +56,9 @@ import com.jd.core.shared.GraphScreenState
 import com.jd.core.shared.GraphSpan
 import com.jd.core.shared.ServiceStop
 import com.jd.core.shared.GraphTone
+import com.jd.core.shared.GraphWindow
+import com.jd.core.shared.graphSpanText
+import com.jd.core.shared.graphTickStepMs
 import com.jd.core.shared.SitGraphState
 import com.jd.core.shared.SittingPanel
 import com.jd.core.shared.SeatGraphState
@@ -63,7 +69,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The menu's Graphs screen of both apps (ISSUE-NOV10.8-O84 part 3): each section's graphs over the chosen [period],
+ * The menu's Graphs screen of both apps (ISSUE-NOV10.8-O84 part 3): each section's graphs over the chosen window,
  * built by core-shared (`sensorGraphScreen`, `monitorGraphScreen`). A gap in a line is a time without samples; where
  * the Sensor's service was stopped its graphs are shaded gray and the stops are listed with their reasons
  * (ISSUE-NOV15.6-O100 part 3), so a remaining gap means the Monitor did not receive those samples yet. On a Monitor the
@@ -74,34 +80,53 @@ import java.util.Locale
  * event's time, marked by a dashed white line, and [onNow] returns to the period ending now (part 4). When wider than
  * tall the header, periods, notes and service stops form a side column beside the graphs, as in the Events list
  * (ISSUE-NOV25.25-O161). A touch on a graph sets a cursor, a gold dashed line at one time across all graphs, and shows
- * them compact, without their texts, so more fit on a page (ISSUE-DEC23.7-O276).
+ * them compact, without their texts, so more fit on a page (ISSUE-DEC23.7-O276). A pinch zooms the time axis to any
+ * length from a minute to the week kept, a drag sideways moves it in time, a long press sets the cursor and a drag
+ * after it moves the cursor (ISSUE-DEC24.2-O292); [onWindow] applies such a change to the window shown.
  */
 @Composable
 fun GraphsOverlay(
     title: String,
     state: GraphScreenState,
-    period: ViewPeriod,
     onPeriod: (ViewPeriod) -> Unit,
     onClose: () -> Unit,
     onNow: () -> Unit = {},
+    onWindow: ((GraphWindow) -> GraphWindow) -> Unit = {},
     pageLinks: PageLinks? = null
 ) {
-    // The axis and times follow the period the state was built for, not [period], the chip just tapped: the state
-    // arrives a frame or more later, and the new step over the old span made tens of thousands of ticks (ISSUE-DEC22.10-O268).
-    val shown = state.period
-    // A period centred on an older event needs its date as well.
-    val withDate = shown.durationMs >= DAY_MS || state.focusMs != null
+    // The axis and times follow the span the state was built for, not the window just chosen: the state arrives a frame
+    // or more later, and the new step over the old span made tens of thousands of ticks (ISSUE-DEC22.10-O268).
+    val window = state.window
+    val spanMs = state.endMs - state.startMs
+    // A window not ending now needs its date as well.
+    val withDate = spanMs >= DAY_MS || !window.isLive || state.focusMs != null
     val timeFormat = remember(withDate) { SimpleDateFormat(if (withDate) "dd/MM HH:mm" else "HH:mm", Locale.getDefault()) }
-    // Ticks and their labels on the time axis (ISSUE-NOV25.17-O143): clock times, days on 7 d.
-    val ticks = remember(shown, state.startMs, state.endMs) { state.ticks() }
-    val tickFormat = remember(shown) {
-        val pattern = when (shown) {
-            ViewPeriod.WEEK -> "dd/MM"
-            ViewPeriod.MINUTE -> "HH:mm:ss"
+    // Ticks and their labels on the time axis (ISSUE-NOV25.17-O143): clock times, seconds on a short span, days on a week.
+    val ticks = remember(state.startMs, state.endMs) { state.ticks() }
+    val tickStepMs = graphTickStepMs(spanMs)
+    val tickFormat = remember(tickStepMs) {
+        val pattern = when {
+            tickStepMs >= DAY_MS -> "dd/MM"
+            tickStepMs < MINUTE_MS -> "HH:mm:ss"
             else -> "HH:mm"
         }
         SimpleDateFormat(pattern, Locale.getDefault())
     }
+    val appColor = LocalAppColor.current
+    // A span no chip has, from a pinch, is named beside the chips.
+    val spanLabel = @Composable {
+        if (ViewPeriod.entries.none { it.durationMs == window.spanMs }) {
+            Text(
+                graphSpanText(window.spanMs),
+                color = appColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier.testTag(GRAPH_SPAN_TAG)
+            )
+        }
+    }
+    val isAway = !window.isLive || state.focusMs != null
     val tickLabels = remember(ticks, tickFormat) { ticks.map { it.fraction to tickFormat.format(Date(it.timeMs)) } }
     val texts = rememberTexts()
     // The key, service stops and Monitor off time behind the Summary button, so the graphs get the screen
@@ -115,9 +140,9 @@ fun GraphsOverlay(
     var isCompact by rememberSaveable { mutableStateOf(false) }
     var cursorMs by rememberSaveable { mutableStateOf<Long?>(null) }
     val cursorFraction = cursorMs?.let { state.fractionOf(it) }
-    val cursorFormat = remember(shown, withDate) {
+    val cursorFormat = remember(spanMs >= DAY_MS, withDate) {
         val pattern = when {
-            shown.durationMs >= DAY_MS -> "dd/MM HH:mm"
+            spanMs >= DAY_MS -> "dd/MM HH:mm"
             withDate -> "dd/MM HH:mm:ss"
             else -> "HH:mm:ss"
         }
@@ -173,7 +198,14 @@ fun GraphsOverlay(
                     cursorMs = state.timeAt(it)
                     isCompact = true
                 },
-                onDetails = { isCompact = false }
+                onDetails = { isCompact = false },
+                onPan = { fraction -> onWindow { it.panned(fraction, System.currentTimeMillis()) } },
+                onZoom = { factor, atFraction, panFraction ->
+                    onWindow {
+                        val nowMs = System.currentTimeMillis()
+                        it.zoomed(factor, atFraction, nowMs).panned(panFraction, nowMs)
+                    }
+                }
             )
             BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
                 if (maxWidth > maxHeight) {
@@ -183,16 +215,17 @@ fun GraphsOverlay(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             // The narrow column has no room for the icons beside the title.
-                            OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, actions = summaryButton)
+                            OverlayHeader(title = title, color = appColor, onClose = onClose, fontSize = 18.sp, actions = summaryButton)
                             pageLinks?.let { Row { PageLinkIcons(it, MenuPage.GRAPHS) } }
                             ViewPeriod.entries.chunked(2).forEach { pair ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     pair.forEach { option ->
-                                        EventChip(option.label, isOn = option == period, modifier = Modifier.weight(1f), onClick = { onPeriod(option) })
+                                        EventChip(option.label, isOn = option.durationMs == window.spanMs, modifier = Modifier.weight(1f), onClick = { onPeriod(option) })
                                     }
                                 }
                             }
-                            if (state.focusMs != null) {
+                            spanLabel()
+                            if (isAway) {
                                 EventChip(stringResource(R.string.graphs_now), isOn = false, modifier = Modifier.fillMaxWidth(), onClick = onNow)
                             }
                             detailsChip(Modifier.fillMaxWidth())
@@ -204,7 +237,7 @@ fun GraphsOverlay(
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        OverlayHeader(title = title, color = MonitorPurple, onClose = onClose, fontSize = 18.sp, pageLinks = pageLinks, page = MenuPage.GRAPHS, actions = summaryButton)
+                        OverlayHeader(title = title, color = appColor, onClose = onClose, fontSize = 18.sp, pageLinks = pageLinks, page = MenuPage.GRAPHS, actions = summaryButton)
                         // Six periods: scrolls sideways where the phone is too narrow for them.
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -212,9 +245,10 @@ fun GraphsOverlay(
                             modifier = Modifier.horizontalScroll(rememberScrollState())
                         ) {
                             ViewPeriod.entries.forEach { option ->
-                                EventChip(option.label, isOn = option == period, onClick = { onPeriod(option) })
+                                EventChip(option.label, isOn = option.durationMs == window.spanMs, onClick = { onPeriod(option) })
                             }
-                            if (state.focusMs != null) {
+                            spanLabel()
+                            if (isAway) {
                                 Spacer(Modifier.width(6.dp))
                                 EventChip(stringResource(R.string.graphs_now), isOn = false, onClick = onNow)
                             }
@@ -247,7 +281,8 @@ fun GraphsOverlay(
 private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, String>>, texts: Texts, isKeyShown: Boolean, frame: GraphFrame, modifier: Modifier) {
     // Composed after the header, so Back leaves the compact view before it closes the page.
     BackHandler(enabled = frame.isCompact, onBack = frame.onDetails)
-    Column(modifier = modifier) {
+    val appColor = LocalAppColor.current
+    Column(modifier = modifier.timeWindowInput(frame)) {
         LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
             state.connectionStrip?.let { strip ->
                 item(key = "connection-strip") { ConnectionStripView(strip, state.monitorOffSpans, state.focusFraction, tickLabels, texts, frame) }
@@ -265,7 +300,7 @@ private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, Stri
                     item(key = "section-${section.title}") {
                         Text(
                             section.titleText.display(texts),
-                            color = MonitorPurple,
+                            color = sectionColor(section.panels.flatMap { panel -> panel.lines.map { it.tone } }, appColor),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
@@ -321,7 +356,7 @@ private fun ConnectionStripView(
             .fillMaxWidth()
             .padding(top = if (frame.isCompact) COMPACT_GAP else 6.dp, bottom = if (frame.isCompact) COMPACT_GAP else 3.dp)
             .background(Color.White.copy(alpha = 0.03f), RoundedCornerShape(6.dp))
-            .padding(if (frame.isCompact) COMPACT_PADDING else 6.dp)
+            .padding(if (frame.isCompact) COMPACT_PADDING else PANEL_PADDING)
     ) {
         if (!frame.isCompact) {
             PanelHeader(stringResource(R.string.graphs_connection), strip.summaryText.display(texts))
@@ -488,18 +523,19 @@ private fun GraphPanelView(
     overlay: DrawScope.() -> Unit = {}
 ) {
     val title = panel.titleText.display(texts) + if (panel.unit.isEmpty()) "" else " (${panel.unit})"
+    val appColor = LocalAppColor.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = if (frame.isCompact) COMPACT_GAP else 3.dp)
             .background(Color.White.copy(alpha = 0.03f), RoundedCornerShape(6.dp))
-            .padding(if (frame.isCompact) COMPACT_PADDING else 6.dp)
+            .padding(if (frame.isCompact) COMPACT_PADDING else PANEL_PADDING)
     ) {
         // The compact view (ISSUE-DEC23.7-O276) keeps the graph only: its title inside it, the time labels under the list.
         if (!frame.isCompact) PanelHeader(title, summary)
         if (!frame.isCompact && (panel.lines.size > 1 || panel.bands.isNotEmpty() || extraLegend.isNotEmpty())) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 2.dp)) {
-                panel.lines.forEach { Legend(it.labelText.display(texts), toneColor(it.tone)) }
+                panel.lines.forEach { Legend(it.labelText.display(texts), toneColor(it.tone, appColor)) }
                 // Bands sharing a label (both phones charging, ISSUE-DEC22.10-O267) are keyed once, in a neutral colour.
                 panel.bands.groupBy { it.labelText }.forEach { (label, bands) ->
                     Legend(label.display(texts), if (bands.size > 1) SHARED_BAND_KEY_COLOR else bandColor(bands.first().tone))
@@ -545,7 +581,7 @@ private fun GraphPanelView(
                             drawSpans(stoppedSpans, STOPPED_COLOR.copy(alpha = 0.3f))
                             drawHatch(monitorOffSpans, MONITOR_OFF_COLOR.copy(alpha = 0.45f))
                             drawTicks(tickLabels)
-                            drawPanel(panel)
+                            drawPanel(panel, appColor)
                             overlay()
                             focusFraction?.let { drawFocus(it) }
                             frame.cursorFraction?.let { drawCursor(it) }
@@ -607,10 +643,17 @@ private class GraphFrame(
     val cursorFraction: Float?,
     /** The cursor set at a share of the period's width; also opens the compact view. */
     val onCursor: (Float) -> Unit,
-    val onDetails: () -> Unit
+    val onDetails: () -> Unit,
+    /** The window moved by a share of its width, a drag to the right going back in time (ISSUE-DEC24.2-O292). */
+    val onPan: (Float) -> Unit = {},
+    /** A pinch: the span times a factor around a share of its width, then moved by a share as the fingers moved. */
+    val onZoom: (Float, Float, Float) -> Unit = { _, _, _ -> }
 )
 
-/** A touch on a graph sets the cursor where it lands, a drag sideways moves it, a double tap shows the details (ISSUE-DEC23.7-O276). */
+/**
+ * A tap on a graph sets the cursor where it lands, a long press too and a drag after it moves it, a double tap shows
+ * the details (ISSUE-DEC23.7-O276); a plain drag moves the window ([timeWindowInput], ISSUE-DEC24.2-O292).
+ */
 @Composable
 private fun Modifier.cursorInput(frame: GraphFrame): Modifier {
     val current by rememberUpdatedState(frame)
@@ -622,11 +665,104 @@ private fun Modifier.cursorInput(frame: GraphFrame): Modifier {
             )
         }
         .pointerInput(Unit) {
-            detectHorizontalDragGestures(onDragStart = { current.onCursor(it.x / size.width) }) { change, _ ->
+            detectDragGesturesAfterLongPress(onDragStart = { current.onCursor(it.x / size.width) }) { change, _ ->
                 change.consume()
                 current.onCursor(change.position.x / size.width)
             }
         }
+}
+
+private enum class WindowGesture { UNDECIDED, DRAG, PINCH }
+
+/**
+ * A pinch zooms the time axis and a drag sideways moves it (ISSUE-DEC24.2-O292), over the whole list, so the two
+ * fingers may rest on different graphs. The list's events are seen here first ([PointerEventPass.Initial]) and taken
+ * only once they are a pinch or a sideways drag: a drag up or down still scrolls the list, and a tap or a long press
+ * still reaches the graph under the finger for the cursor.
+ */
+@Composable
+private fun Modifier.timeWindowInput(frame: GraphFrame): Modifier {
+    val current by rememberUpdatedState(frame)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val slop = viewConfiguration.touchSlop
+            val longPressMs = viewConfiguration.longPressTimeoutMillis
+            val minGap = MIN_PINCH_GAP.toPx()
+            var mode = WindowGesture.UNDECIDED
+            var lastTimeMs = down.uptimeMillis
+            var lastX = down.position.x
+            var lastGap = 0f
+            var lastCentre = 0f
+            while (true) {
+                // The graphs' plot, where the time axis runs: past the panel's padding and the scale column.
+                val inset = (if (current.isCompact) COMPACT_PADDING else PANEL_PADDING).toPx()
+                val plotStart = inset + (current.axisWidth + AXIS_GAP).toPx()
+                val plotWidth = (size.width - inset - plotStart).coerceAtLeast(1f)
+                val event = if (mode == WindowGesture.UNDECIDED) {
+                    // A finger held still is a long press, the graph's cursor: left to it.
+                    val remainingMs = longPressMs - (lastTimeMs - down.uptimeMillis)
+                    if (remainingMs <= 0L) return@awaitEachGesture
+                    withTimeoutOrNull(remainingMs) { awaitPointerEvent(PointerEventPass.Initial) } ?: return@awaitEachGesture
+                } else {
+                    awaitPointerEvent(PointerEventPass.Initial)
+                }
+                val pressed = event.changes.filter { it.pressed }
+                if (pressed.isEmpty()) return@awaitEachGesture
+                if (mode == WindowGesture.UNDECIDED && event.changes.any { it.isConsumed }) return@awaitEachGesture
+                lastTimeMs = event.changes.maxOf { it.uptimeMillis }
+                if (pressed.size >= 2) {
+                    val gap = kotlin.math.abs(pressed[0].position.x - pressed[1].position.x)
+                    val centre = (pressed[0].position.x + pressed[1].position.x) / 2f
+                    if (mode == WindowGesture.PINCH && lastGap >= minGap && gap >= minGap) {
+                        current.onZoom(lastGap / gap, ((centre - plotStart) / plotWidth).coerceIn(0f, 1f), (centre - lastCentre) / plotWidth)
+                    }
+                    mode = WindowGesture.PINCH
+                    lastGap = gap
+                    lastCentre = centre
+                    event.changes.forEach { it.consume() }
+                    continue
+                }
+                val change = pressed.first()
+                when (mode) {
+                    WindowGesture.UNDECIDED -> {
+                        val dx = change.position.x - down.position.x
+                        val dy = change.position.y - down.position.y
+                        // Up or down: the list scrolls.
+                        if (kotlin.math.abs(dy) > slop && kotlin.math.abs(dy) >= kotlin.math.abs(dx)) return@awaitEachGesture
+                        if (kotlin.math.abs(dx) > slop) {
+                            mode = WindowGesture.DRAG
+                            lastX = change.position.x
+                            change.consume()
+                        }
+                    }
+                    WindowGesture.DRAG -> {
+                        current.onPan((change.position.x - lastX) / plotWidth)
+                        lastX = change.position.x
+                        change.consume()
+                    }
+                    // One finger left after a pinch: nothing until it lifts.
+                    WindowGesture.PINCH -> change.consume()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A section's title in the colour of the phone its graphs show (ISSUE-DEC24.2-O291): the Sensor's green, the Monitor's
+ * purple, a graph of the app's own phone alone in [appColor]; white for a section of both phones.
+ */
+internal fun sectionColor(tones: List<GraphTone>, appColor: Color): Color {
+    val phones = tones.mapNotNull { tone ->
+        when (tone) {
+            GraphTone.SENSOR -> SensorGreen
+            GraphTone.MONITOR -> MonitorPurple
+            GraphTone.MAIN -> appColor
+            GraphTone.SECOND, GraphTone.LIMIT -> null
+        }
+    }.toSet()
+    return phones.singleOrNull() ?: Color.White
 }
 
 /**
@@ -716,7 +852,7 @@ private fun ShadingLegend(label: String, shading: Shading) {
     }
 }
 
-private fun DrawScope.drawPanel(panel: GraphPanel) {
+private fun DrawScope.drawPanel(panel: GraphPanel, appColor: Color) {
     val count = panel.lines.firstOrNull()?.points?.size ?: return
     if (count == 0) return
     val step = size.width / count
@@ -738,7 +874,7 @@ private fun DrawScope.drawPanel(panel: GraphPanel) {
     val isBoth = isBothPhones(panel.lines.map { it.tone })
     val inset = (panel.lines.maxOfOrNull { graphLineWidth(it.tone, isBoth).toPx() } ?: 0f) / 2f
     fun y(value: Float) = size.height - inset - (value - panel.minY) / range * (size.height - 2 * inset)
-    panel.lines.forEach { line -> drawGraphLine(line, graphLineWidth(line.tone, isBoth).toPx(), step, panel.maxY, ::y) }
+    panel.lines.forEach { line -> drawGraphLine(line, toneColor(line.tone, appColor), graphLineWidth(line.tone, isBoth).toPx(), step, panel.maxY, ::y) }
 }
 
 /** Times shaded in [color] (a Sensor service stop, the Monitor off); at least a pixel wide, so a short one in a week shows. */
@@ -809,8 +945,7 @@ internal fun graphSegments(points: List<Float?>, top: Float): List<GraphSegment>
  * A point above [top] (a spike above the usual values, ISSUE-DEC22.10-O267) is drawn on the top edge, the pieces
  * reaching it dashed. A limit line is dashed throughout.
  */
-private fun DrawScope.drawGraphLine(line: GraphLine, width: Float, step: Float, top: Float, y: (Float) -> Float) {
-    val color = toneColor(line.tone)
+private fun DrawScope.drawGraphLine(line: GraphLine, color: Color, width: Float, step: Float, top: Float, y: (Float) -> Float) {
     val solid = Path()
     val dashed = Path()
     fun point(index: Int) = Offset((index + 0.5f) * step, y(minOf(line.points[index]!!, top)))
@@ -832,9 +967,10 @@ private fun DrawScope.drawGraphLine(line: GraphLine, width: Float, step: Float, 
     drawPath(dashed, color, style = Stroke(width = width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))))
 }
 
-internal fun toneColor(tone: GraphTone): Color = when (tone) {
-    GraphTone.MAIN -> MonitorPurple
-    GraphTone.SECOND -> Color(0xFF60A5FA) // light blue: far from the purple main line (ISSUE-NOV19.2-O123)
+/** [appColor]: a graph of the app's own phone alone draws its main line in that phone's colour (ISSUE-DEC24.2-O291). */
+internal fun toneColor(tone: GraphTone, appColor: Color): Color = when (tone) {
+    GraphTone.MAIN -> appColor
+    GraphTone.SECOND -> Color(0xFF60A5FA) // light blue: far from both phones' colours (ISSUE-NOV19.2-O123)
     GraphTone.LIMIT -> Rose500
     GraphTone.SENSOR -> SensorGreen
     GraphTone.MONITOR -> MonitorPurple
@@ -857,7 +993,8 @@ internal fun isBothPhones(tones: List<GraphTone>): Boolean = GraphTone.SENSOR in
 
 /** A band in its phone's colour in a graph of both phones (ISSUE-DEC22.7-O266), otherwise the charging green. */
 internal fun bandColor(tone: GraphTone): Color = when (tone) {
-    GraphTone.SENSOR, GraphTone.MONITOR -> toneColor(tone)
+    GraphTone.SENSOR -> SensorGreen
+    GraphTone.MONITOR -> MonitorPurple
     else -> BAND_COLOR
 }
 
@@ -877,6 +1014,15 @@ val GraphsIcon: ImageVector = materialIcon(name = "Filled.ShowChart") {
 }
 
 private val GRAPH_HEIGHT = 80.dp
+
+/** A panel's padding around its scale and plot; [COMPACT_PADDING] in the compact view. */
+private val PANEL_PADDING = 6.dp
+
+/** Fingers closer than this sideways give no zoom: a pinch along the time axis only. */
+private val MIN_PINCH_GAP = 24.dp
+
+/** The span label of a window no chip has, for the phone tests (ISSUE-DEC24.2-O292). */
+const val GRAPH_SPAN_TAG = "graph_span"
 
 /** A graph's drawing area, for the phone tests. */
 const val GRAPH_PLOT_TAG = "graph_plot"
@@ -907,3 +1053,4 @@ internal val MONITOR_OFF_COLOR = Color(0xFFE2E8F0)
 private val HATCH_GAP = 5.dp
 private const val MAX_STOPS_LISTED = 3
 private const val DAY_MS = 24 * 3_600_000L
+private const val MINUTE_MS = 60_000L

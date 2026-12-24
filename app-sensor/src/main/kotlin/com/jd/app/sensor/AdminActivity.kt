@@ -88,7 +88,7 @@ class AdminActivity : ComponentActivity() {
         )
         enableAppEdgeToEdge()
         setContent {
-            RevolutionTheme {
+            RevolutionTheme(appColor = com.jd.core.ui.SensorGreen) {
                 // Back never closes the Sensor: screens deeper in register their own handlers (composed later,
                 // so they win); at the top level the app only goes to the background.
                 BackHandler { moveTaskToBack(true) }
@@ -211,14 +211,13 @@ class AdminActivity : ComponentActivity() {
                                 )
                             } else if (top == SensorPage.GRAPHS) {
                                 val graphScreen by viewModel.graphScreen.collectAsStateWithLifecycle()
-                                val graphPeriod by viewModel.graphPeriod.collectAsStateWithLifecycle()
                                 com.jd.core.ui.GraphsOverlay(
                                     title = stringResource(R.string.sensor_graphs_title),
                                     state = graphScreen,
-                                    period = graphPeriod,
                                     onPeriod = viewModel::setGraphPeriod,
                                     onClose = closePage,
                                     onNow = { viewModel.showGraphsAt(null) },
+                                    onWindow = viewModel::changeGraphWindow,
                                     pageLinks = pageLinks
                                 )
                             } else if (top == SensorPage.EVENTS) {

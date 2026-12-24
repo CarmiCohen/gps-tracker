@@ -23,6 +23,7 @@ import com.jd.core.shared.GraphPanel
 import com.jd.core.shared.GraphScreenState
 import com.jd.core.shared.GraphSection
 import com.jd.core.shared.GraphTone
+import com.jd.core.shared.GraphWindow
 import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.plainText
 import org.junit.Assert.assertEquals
@@ -56,20 +57,21 @@ class GraphsDirectionTest {
             summaryText = plainText("0.4 g")
         )
         val state = GraphScreenState(
-            startMs = 0L, endMs = 3_600_000L, sections = listOf(GraphSection(plainText("תנועה"), listOf(panel))), period = ViewPeriod.HOUR
+            startMs = 0L, endMs = 3_600_000L, sections = listOf(GraphSection(plainText("תנועה"), listOf(panel))),
+            window = GraphWindow(ViewPeriod.HOUR.durationMs)
         )
         // Hebrew whatever the phone's language, so the title is Hebrew (רטט).
         val base = InstrumentationRegistry.getInstrumentation().targetContext
         val config = Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag("iw")) }
         val hebrew = base.createConfigurationContext(config)
         composeRule.setContent {
-            RevolutionTheme {
+            RevolutionTheme(appColor = MonitorPurple) {
                 CompositionLocalProvider(
                     LocalContext provides hebrew,
                     LocalConfiguration provides config,
                     LocalLayoutDirection provides LayoutDirection.Rtl
                 ) {
-                    GraphsOverlay(title = "גרפים", state = state, period = ViewPeriod.HOUR, onPeriod = {}, onClose = {})
+                    GraphsOverlay(title = "גרפים", state = state, onPeriod = {}, onClose = {})
                 }
             }
         }

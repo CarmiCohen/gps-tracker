@@ -57,7 +57,7 @@ class GraphsLayoutTest {
             RevolutionTheme {
                 // Required, so a landscape size is kept on a phone held upright.
                 Box(Modifier.requiredSize(width, height)) {
-                    GraphsOverlay(title = "GRAPHS", state = state, period = ViewPeriod.DAY, onPeriod = {}, onClose = {})
+                    GraphsOverlay(title = "GRAPHS", state = state, onPeriod = {}, onClose = {})
                 }
             }
         }
