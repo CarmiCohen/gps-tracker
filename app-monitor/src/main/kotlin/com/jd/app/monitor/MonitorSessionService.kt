@@ -44,6 +44,7 @@ class MonitorSessionService : Service() {
     @Inject lateinit var graphs: MonitorGraphs
     @Inject lateinit var setupReports: SensorSetupReports
     @Inject lateinit var driveQuestion: DriveQuestion
+    @Inject lateinit var chaseCommandSender: ChaseCommandSender
     @Inject lateinit var ownTrail: OwnTrailRecorder
     @Inject lateinit var ownGnss: OwnGnss
     @Inject lateinit var locationSource: MonitorLocationSource
@@ -68,6 +69,7 @@ class MonitorSessionService : Service() {
         startSignaling()
         alarmEngine.watch(serviceScope)
         driveQuestion.watch(serviceScope) // ISSUE-NOV26.0-O163 part 1: the after-drive question
+        chaseCommandSender.watch(serviceScope) // ISSUE-DEC25.16-O264: the chase command until confirmed
         ownTrail.watch(serviceScope) // ISSUE-NOV27.2-O170: the Monitor's own trail, also in the background
         ownGnss.watch(serviceScope) // ISSUE-DEC23.8-O277: the Monitor's own GNSS graphs
         

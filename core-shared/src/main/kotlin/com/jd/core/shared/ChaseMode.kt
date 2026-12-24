@@ -8,8 +8,8 @@ enum class ChaseCommand { AUTO, ON, OFF }
  * without outside power, the Sensor keeps only its location, the theft alarm and the battery warning. Its fix and row
  * interval grows as the battery drops ([chaseIntervalMs]). It ends when the breach ends (home again) or the phone gets
  * power; an unknown battery level starts none. The Monitor's [command] forces it on or off during a breach only; home
- * again it is [ChaseCommand.AUTO] once more. The sensing loop alone calls [update]; [isOn] and [command] may be read
- * anywhere.
+ * again it is [ChaseCommand.AUTO] once more. The command is stored, so a restart during the breach [restore]s it
+ * (ISSUE-DEC25.16-O264). The sensing loop alone calls [update]; [isOn] and [command] may be read anywhere.
  */
 class ChaseMode {
     @Volatile
@@ -22,15 +22,29 @@ class ChaseMode {
 
     enum class Change { STARTED, ENDED_HOME, ENDED_POWER, ENDED_BY_MONITOR }
 
-    /** What a received command did: taken, or ignored because the Sensor is in its home area. */
-    enum class CommandResult { TAKEN, AT_HOME }
+    /**
+     * What a received command did: taken, ignored because the Sensor is in its home area, or the one held already (the
+     * Monitor sends it again until a row reports it, ISSUE-DEC25.16-O264).
+     */
+    enum class CommandResult { TAKEN, AT_HOME, REPEATED }
+
+    /** The command stored before a restart; called before the first [update]. */
+    fun restore(command: ChaseCommand) {
+        this.command = command
+    }
 
     /**
      * Reads one tick's state with the Monitor's [newCommand] received since the last tick, if any; the change it
      * makes, or null. [commandResult] tells what that command did.
      */
     fun update(isBreached: Boolean, batteryPercent: Int?, hasPower: Boolean, newCommand: ChaseCommand? = null): Change? {
-        commandResult = newCommand?.let { if (isBreached) CommandResult.TAKEN else CommandResult.AT_HOME }
+        commandResult = newCommand?.let {
+            when {
+                !isBreached -> CommandResult.AT_HOME
+                it == command -> CommandResult.REPEATED
+                else -> CommandResult.TAKEN
+            }
+        }
         command = when {
             !isBreached -> ChaseCommand.AUTO
             newCommand != null -> newCommand
@@ -70,6 +84,48 @@ class ChaseMode {
 
         /** How long a fix stays current in chase mode: one interval and a margin for the fix's own delay. */
         fun chaseFixCurrentMs(intervalMs: Long): Long = intervalMs + 5_000L
+    }
+}
+
+/**
+ * The Monitor's chase command until a row of the Sensor reports it (ISSUE-DEC25.16-O264): the relay keeps no command for
+ * an offline Sensor, so it goes again, at most once per [resendMs], while live rows still report another one during the
+ * breach. A row stamped before the choice may send it again (it shows the Sensor online) but never confirms it; a later
+ * row confirms it, or ends it when the Sensor is home again. Rows without a breach flag (backfill) tell nothing.
+ */
+class ChaseCommandDelivery(private val resendMs: Long = RESEND_MS) {
+    var wanted: ChaseCommand? = null
+        private set
+    private var chosenAtMs = 0L
+    private var lastSentMs = 0L
+
+    /** [command] was chosen and sent at [nowMs] (wall clock, as the rows' stamps). */
+    fun chose(command: ChaseCommand, nowMs: Long) {
+        wanted = command
+        chosenAtMs = nowMs
+        lastSentMs = nowMs
+    }
+
+    fun clear() {
+        wanted = null
+    }
+
+    /** Reads one [row] of the followed Sensor, received at [nowMs]; the command to send again now, or null. */
+    fun onRow(row: LocationUpdate, nowMs: Long): ChaseCommand? {
+        val command = wanted ?: return null
+        val isBreached = row.isHomeBreached ?: return null
+        if (row.timestamp >= chosenAtMs && (!isBreached || row.chaseCommand == command)) {
+            wanted = null
+            return null
+        }
+        if (!isBreached || row.chaseCommand == command || nowMs - lastSentMs < resendMs) return null
+        lastSentMs = nowMs
+        return command
+    }
+
+    companion object {
+        /** Above chase mode's batch, so a batch reporting the command can come first. */
+        const val RESEND_MS = ChaseMode.CHASE_BATCH_MS + 10_000L
     }
 }
 

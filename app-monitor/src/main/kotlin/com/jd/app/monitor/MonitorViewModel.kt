@@ -82,6 +82,7 @@ class MonitorViewModel @Inject constructor(
     private val trailTransfer: MonitorTrailTransfer,
     private val setupReports: SensorSetupReports,
     private val driveQuestion: DriveQuestion,
+    private val chaseCommandSender: ChaseCommandSender,
     duplicateSensorWarning: DuplicateSensorWarning,
     @param:ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -299,12 +300,9 @@ class MonitorViewModel @Inject constructor(
         }
     }
 
-    /** The chase [command] to the followed Sensor (ISSUE-DEC22.7-O264 stage 2); [onResult] as above. */
+    /** The chase [command] to the followed Sensor, sent again until confirmed (ISSUE-DEC25.16-O264); [onResult] as above. */
     fun sendChaseCommand(command: com.jd.core.shared.ChaseCommand, onResult: (Boolean) -> Unit) {
-        viewModelScope.launch {
-            val target = identityManager.targetId.first()
-            onResult(target != null && signalingClient.sendChaseCommand(target, command))
-        }
+        viewModelScope.launch { onResult(chaseCommandSender.send(command)) }
     }
 
     /** A verdict on a seat event or a removed example to the followed Sensor (ISSUE-DEC1.6-O188); [onResult] as above. */

@@ -11,6 +11,7 @@ import java.io.File
 
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.BackupStoreFile
+import com.jd.core.shared.ChaseCommand
 import com.jd.core.shared.GeofenceConfig
 import com.jd.core.shared.RelayTrafficMonth
 import com.jd.core.shared.RelayTrafficReport
@@ -88,6 +89,15 @@ class SensorDataStore(context: Context) {
         dataStore.edit { it[HOME_BREACHED_KEY] = isBreached }
     }
 
+    /** The Monitor's chase command held in the breach, kept so a restart outside goes on with it (ISSUE-DEC25.16-O264). */
+    val chaseCommand: Flow<ChaseCommand> = dataStore.data.map { prefs ->
+        ChaseCommand.entries.firstOrNull { it.name == prefs[CHASE_COMMAND_KEY] } ?: ChaseCommand.AUTO
+    }
+
+    suspend fun saveChaseCommand(command: ChaseCommand) {
+        dataStore.edit { it[CHASE_COMMAND_KEY] = command.name }
+    }
+
     /** The relay traffic this month (ISSUE-NOV27.1-O166), kept across restarts as the relay keeps nothing. */
     val relayTraffic: Flow<RelayTrafficMonth> = dataStore.data.map { prefs ->
         prefs[RELAY_TRAFFIC_KEY]?.let { runCatching { Json.decodeFromString<RelayTrafficMonth>(it) }.getOrNull() } ?: RelayTrafficMonth()
@@ -151,6 +161,9 @@ internal val RELAY_TRAFFIC_KEY = stringPreferencesKey("relay_traffic_json")
 
 /** Where [SensorDataStore.homeBreached] is stored. */
 internal val HOME_BREACHED_KEY = booleanPreferencesKey("home_breached")
+
+/** Where [SensorDataStore.chaseCommand] is stored. */
+internal val CHASE_COMMAND_KEY = stringPreferencesKey("chase_command")
 
 /** Where [SensorDataStore.sensorBehaviour] is stored. */
 internal val SENSOR_BEHAVIOUR_KEY = stringPreferencesKey("sensor_behaviour_json")

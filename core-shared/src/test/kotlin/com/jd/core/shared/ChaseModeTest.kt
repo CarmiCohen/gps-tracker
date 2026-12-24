@@ -62,6 +62,62 @@ class ChaseModeTest {
         assertEquals(ChaseCommand.AUTO, chase.command)
     }
 
+    /** ISSUE-DEC25.16-O264: a resend of the held command is told apart; a stored command survives a restart in the breach. */
+    @Test
+    fun `a command sent again is repeated, and a restored command holds in the breach until home again`() {
+        val chase = ChaseMode()
+        chase.update(isBreached = true, batteryPercent = 95, hasPower = true, newCommand = ChaseCommand.ON)
+        assertNull(chase.update(isBreached = true, batteryPercent = 95, hasPower = true, newCommand = ChaseCommand.ON))
+        assertEquals(ChaseMode.CommandResult.REPEATED, chase.commandResult)
+        assertTrue(chase.isOn)
+
+        val restarted = ChaseMode()
+        restarted.restore(ChaseCommand.ON)
+        assertEquals("The forced chase goes on", ChaseMode.Change.STARTED,
+            restarted.update(isBreached = true, batteryPercent = 95, hasPower = true))
+        assertEquals(ChaseMode.Change.ENDED_HOME, restarted.update(isBreached = false, batteryPercent = 95, hasPower = true))
+        assertEquals(ChaseCommand.AUTO, restarted.command)
+
+        val restartedHome = ChaseMode()
+        restartedHome.restore(ChaseCommand.OFF)
+        assertNull(restartedHome.update(isBreached = false, batteryPercent = 40, hasPower = false))
+        assertEquals("A stored command ends at home", ChaseCommand.AUTO, restartedHome.command)
+    }
+
+    private fun sensorRow(timestamp: Long, breached: Boolean?, command: ChaseCommand = ChaseCommand.AUTO) =
+        LocationUpdate(deviceId = "S", timestamp = timestamp, isHomeBreached = breached, chaseCommand = command)
+
+    @Test
+    fun `the Monitor sends the command again while live rows report another one, until a later row reports it`() {
+        val delivery = ChaseCommandDelivery()
+        assertNull("Nothing chosen", delivery.onRow(sensorRow(0L, true), 0L))
+        delivery.chose(ChaseCommand.ON, 100_000L)
+        assertNull("Not before the resend interval", delivery.onRow(sensorRow(100_500L, true), 101_000L))
+        assertNull("A backfill row tells nothing", delivery.onRow(sensorRow(200_000L, null), 200_000L))
+        assertEquals("The Sensor back online with its held rows", ChaseCommand.ON,
+            delivery.onRow(sensorRow(90_000L, true), 100_000L + ChaseCommandDelivery.RESEND_MS))
+        assertNull("Once per interval", delivery.onRow(sensorRow(91_000L, true), 100_000L + ChaseCommandDelivery.RESEND_MS + 1_000L))
+        assertNull("An old row reporting it does not confirm", delivery.onRow(sensorRow(95_000L, true, ChaseCommand.ON), 300_000L))
+        assertEquals(ChaseCommand.ON, delivery.wanted)
+        assertNull(delivery.onRow(sensorRow(300_000L, true, ChaseCommand.ON), 300_000L))
+        assertNull("Confirmed", delivery.wanted)
+        assertNull(delivery.onRow(sensorRow(400_000L, true), 400_000L))
+    }
+
+    @Test
+    fun `home again ends the command, and an old row at home sends nothing`() {
+        val delivery = ChaseCommandDelivery()
+        delivery.chose(ChaseCommand.OFF, 100_000L)
+        assertNull("An old row at home", delivery.onRow(sensorRow(50_000L, false), 500_000L))
+        assertEquals(ChaseCommand.OFF, delivery.wanted)
+        assertNull(delivery.onRow(sensorRow(500_000L, false), 500_000L))
+        assertNull("Home again: automatic, nothing to send", delivery.wanted)
+
+        delivery.chose(ChaseCommand.ON, 600_000L)
+        delivery.clear()
+        assertNull("A new pairing drops it", delivery.onRow(sensorRow(900_000L, true), 900_000L))
+    }
+
     @Test
     fun `the fix interval grows as the battery drops, and a fix stays current one interval and a margin`() {
         assertEquals(5_000L, ChaseMode.chaseIntervalMs(89))

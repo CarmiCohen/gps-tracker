@@ -352,6 +352,7 @@ class SensorService : Service(), SensorEventListener {
                 )
                 serviceStatus.setNextSequence(sequenceIdCounter.get())
                 homeBreach.restore(sensorDataStore.homeBreached.first()) // Before the first fix (ISSUE-DEC2.11-O194).
+                chaseMode.restore(sensorDataStore.chaseCommand.first()) // ISSUE-DEC25.16-O264
                 SystemLogger.i("SensorService", "ForensicBuffer initialized asynchronously. Next seq: ${sequenceIdCounter.get()}")
             } catch (e: Exception) {
                 SystemLogger.e("SensorService", "Async ForensicBuffer initialization failed: ${e.message}")
@@ -1350,6 +1351,7 @@ class SensorService : Service(), SensorEventListener {
         recordChaseCommand(chaseMode.commandResult)
         val step = if (chaseMode.isOn) ChaseMode.chaseIntervalMs(battery) else null
         val isCommandChanged = chaseMode.command != commandBefore
+        if (isCommandChanged) sensorDataStore.saveChaseCommand(chaseMode.command) // In order, rare (ISSUE-DEC25.16-O264).
         if (change == null && step == chaseStepMs) return isCommandChanged // A new command goes to the Monitor at once.
         chaseStepMs = step
         fixStore.setCurrentMs(step?.let(ChaseMode::chaseFixCurrentMs) ?: FIX_CURRENT_MS)
@@ -1382,9 +1384,16 @@ class SensorService : Service(), SensorEventListener {
         return change != null || isCommandChanged
     }
 
-    /** The event of a Monitor's chase command: what it holds now, or that it was ignored at home (O264 stage 2). */
+    /**
+     * The event of a Monitor's chase command: what it holds now, or that it was ignored at home (O264 stage 2); the one
+     * held already, sent again until a row reports it, is logged only.
+     */
     private fun recordChaseCommand(result: ChaseMode.CommandResult?) {
         val key = when (result ?: return) {
+            ChaseMode.CommandResult.REPEATED -> {
+                SystemLogger.i("SensorService", "Chase command: ${chaseMode.command} again")
+                return
+            }
             ChaseMode.CommandResult.AT_HOME -> UserTextKey.CHASE_COMMAND_AT_HOME
             ChaseMode.CommandResult.TAKEN -> when (chaseMode.command) {
                 ChaseCommand.AUTO -> UserTextKey.CHASE_COMMAND_AUTO

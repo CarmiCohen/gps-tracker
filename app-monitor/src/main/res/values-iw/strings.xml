@@ -80,7 +80,7 @@
     <string name="map_in">הגדלה</string>
     <string name="map_out">הקטנה</string>
     <string name="map_sensor">חיישן</string>
-    <string name="map_local">מקומי</string>
+    <string name="map_local">אני</string>
     <string name="map_home">בית</string>
     <string name="map_radius">רדיוס</string>
     <string name="map_fence">גדר</string>
