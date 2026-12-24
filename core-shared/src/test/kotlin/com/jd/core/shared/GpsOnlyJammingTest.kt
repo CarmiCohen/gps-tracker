@@ -1,0 +1,192 @@
+package com.jd.core.shared
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * ISSUE-DEC24.6-O296: a GPS-only jammer fades nearly all of a band's satellites at once, evenly and from every side,
+ * and lowers the band's gain, while the phone lies still; one side blocked, an uneven fall without a gain fall, too
+ * few satellites, motion, a pressure change, a slow fade or a stopped engine is none.
+ */
+class GpsOnlyJammingTest {
+
+    /** Eight L1 satellites, two in each quarter of the sky, 30 to 44 dB-Hz (median 37). */
+    private val l1 = listOf(10f, 60f, 100f, 150f, 200f, 250f, 290f, 340f)
+        .mapIndexed { i, azimuth -> SkySatellite(skySatelliteId(1, i + 1), 1575, 30f + 2 * i, azimuth) }
+    /** GLONASS's own band, which an L1 jammer leaves alone. */
+    private val glonass = (1..4).map { SkySatellite(skySatelliteId(3, it), 1602, 35f, it * 90f - 45f) }
+
+    private fun sky(atS: Int, satellites: List<SkySatellite>?, gain: Float? = null, still: Boolean = true, hPa: Float? = 1013f) =
+        SkySample(atS * 1_000L, satellites, gain?.let { mapOf(1575 to it) }.orEmpty(), still, hPa)
+
+    private fun lose(db: Float, satellites: List<SkySatellite> = l1) =
+        satellites.map { it.copy(cn0DbHz = it.cn0DbHz - db) }.filter { it.cn0DbHz > 0f } + glonass
+
+    /** One sample a second: [clearS] seconds of a clear sky, then the jammed one; the alerts, by second. */
+    private fun run(
+        watch: GpsOnlyJammingWatch = GpsOnlyJammingWatch(),
+        clearS: Int = 60,
+        jammedS: Int = 30,
+        jammed: (Int) -> SkySample = { sky(it, lose(15f)) },
+        clear: (Int) -> SkySample = { sky(it, l1 + glonass) }
+    ): Map<Int, SkyFall> = buildMap {
+        for (s in 0 until clearS) watch.onSample(clear(s))?.let { put(s, it) }
+        for (s in clearS until clearS + jammedS) watch.onSample(jammed(s))?.let { put(s, it) }
+    }
+
+    @Test
+    fun anEvenFallOfAWholeBandFromAllSidesAlertsOnceWithTheLevels() {
+        val alerts = run()
+        assertEquals(listOf(65), alerts.keys.toList())
+        val fall = alerts.getValue(65)
+        assertEquals(1575, fall.bandMhz)
+        assertEquals(8 to 8, fall.fallen to fall.clear)
+        assertEquals(37f, fall.beforeDbHz, 0f)
+        assertEquals(22f, fall.nowDbHz, 0f)
+        assertNull(fall.gainDropDb)
+        assertEquals("satellites only, 1575 MHz: 8 of 8 fell, 37 -> 22 dB-Hz", fall.text)
+    }
+
+    @Test
+    fun aBandLostWholeAlertsAndAnotherBandUntouchedDoesNotHide() {
+        val alerts = run(jammed = { sky(it, glonass) })
+        assertEquals(listOf(65), alerts.keys.toList())
+        assertEquals(0f, alerts.getValue(65).nowDbHz, 0f)
+    }
+
+    @Test
+    fun oneSideBlockedIsAWallOrATruckNotAJammer() {
+        // The eastern half lost: half the band.
+        assertTrue(run(jammed = { sky(it, l1.filter { s -> s.azimuthDeg >= 180f } + glonass) }).isEmpty())
+        // Only the eastern half was seen (a barn's open door), all of it lost: two quarters only.
+        val east = l1.filter { it.azimuthDeg < 180f }
+        assertTrue(run(clear = { sky(it, east + glonass) }, jammed = { sky(it, glonass) }).isEmpty())
+    }
+
+    @Test
+    fun theGainFallingConfirmsAFallTheSkyShapeCannot() {
+        val east = l1.filter { it.azimuthDeg < 180f }
+        val alerts = run(clear = { sky(it, east + glonass, gain = 0f) }, jammed = { sky(it, glonass, gain = -12f) })
+        assertEquals(listOf(65), alerts.keys.toList())
+        assertEquals(12f, alerts.getValue(65).gainDropDb!!, 0f)
+        assertEquals("satellites only, 1575 MHz: 4 of 4 fell, 33 -> 0 dB-Hz, receiver gain down 12 dB", alerts.getValue(65).text)
+        // A gain fall under half the satellites' fall confirms nothing.
+        assertTrue(run(clear = { sky(it, east + glonass, gain = 0f) }, jammed = { sky(it, glonass, gain = -4f) }).isEmpty())
+    }
+
+    @Test
+    fun anUnevenFallIsABlockingUnlessTheGainFell() {
+        val losses = listOf(10f, 11f, 12f, 14f, 20f, 24f, 28f, 30f)
+        val uneven = l1.zip(losses) { s, loss -> s.copy(cn0DbHz = s.cn0DbHz - loss) } + glonass
+        assertTrue(run(jammed = { sky(it, uneven) }).isEmpty())
+        assertEquals(listOf(65), run(clear = { sky(it, l1 + glonass, gain = 1f) }, jammed = { sky(it, uneven, gain = -9f) }).keys.toList())
+    }
+
+    @Test
+    fun aSteadyGainDoesNotVetoAnEvenFallFromAllSides() {
+        // Some chips report a gain that never moves: the gain only confirms.
+        assertEquals(listOf(65), run(clear = { sky(it, l1 + glonass, gain = 1f) }, jammed = { sky(it, lose(15f), gain = 1f) }).keys.toList())
+    }
+
+    @Test
+    fun fewSatellitesOrASmallFallIsNoJammer() {
+        val three = l1.take(3)
+        assertTrue(run(clear = { sky(it, three + glonass) }, jammed = { sky(it, glonass) }).isEmpty())
+        assertTrue(run(jammed = { sky(it, lose(8f)) }).isEmpty())
+    }
+
+    @Test
+    fun motionOrAPressureChangeIsNoJammer() {
+        assertTrue(run(clear = { sky(it, l1 + glonass, still = it < 40) }).isEmpty())
+        assertTrue(run(jammed = { sky(it, lose(15f), hPa = 1012.5f) }).isEmpty())
+    }
+
+    @Test
+    fun aSlowFadeIsNoJammer() {
+        val watch = GpsOnlyJammingWatch()
+        val alerts = (0 until 360).mapNotNull { s -> watch.onSample(sky(s, lose(30f * (s / 300f).coerceAtMost(1f)))) }
+        assertTrue(alerts.isEmpty())
+    }
+
+    @Test
+    fun aFallUnderFiveSecondsIsAHiccupNotAJammer() {
+        val watch = GpsOnlyJammingWatch()
+        assertTrue(run(watch, jammedS = 5).isEmpty())
+        // The clock starts again at the next fall.
+        assertTrue(run(watch, clearS = 60, jammedS = 5, clear = { sky(65 + it, l1 + glonass) }, jammed = { sky(65 + it, lose(15f)) }).isEmpty())
+    }
+
+    @Test
+    fun aStoppedEngineIsNoFall() {
+        // The engine stopped and started again within the minute: its empty moment is no lost sky.
+        assertTrue(run(clear = { sky(it, if (it == 30) null else l1 + glonass) }).isEmpty())
+        assertTrue(run(jammed = { sky(it, null) }).isEmpty())
+    }
+
+    @Test
+    fun theWatchReArmsOnlyOnceTheBandHasRecovered() {
+        val watch = GpsOnlyJammingWatch()
+        assertEquals(listOf(65), run(watch).keys.toList())
+        assertTrue(watch.isAlerted)
+        assertTrue(run(watch, clearS = 0, jammedS = 30, jammed = { sky(90 + it, lose(15f)) }).isEmpty())
+        val again = run(watch, clearS = 60, jammedS = 10, clear = { sky(120 + it, l1 + glonass) }, jammed = { sky(120 + it, lose(15f)) })
+        assertEquals(listOf(65), again.keys.toList())
+    }
+
+    @Test
+    fun aSideOfTheSkyIsAQuarterByAzimuth() {
+        fun at(vararg azimuths: Float) = azimuths.map { SkySatellite(0, 1575, 30f, it) }
+        assertTrue(GpsOnlyJammingJudge.isFromAllSides(at(10f, 100f, 200f)))
+        assertTrue(GpsOnlyJammingJudge.isFromAllSides(at(-10f, 360f, 100f))) // 350, 0 and 100 degrees.
+        assertTrue(!GpsOnlyJammingJudge.isFromAllSides(at(10f, 80f, 100f, 170f)))
+    }
+
+    @Test
+    fun aSignalsBandIsTheNearestCentreOrItsConstellationsFirst() {
+        assertEquals(1575, gnssBandMhz(1, 1.57542e9f))
+        assertEquals(1575, gnssBandMhz(5, 1.57542e9f)) // BeiDou B1C shares L1.
+        assertEquals(1561, gnssBandMhz(5, 1.561098e9f))
+        assertEquals(1602, gnssBandMhz(3, 1.5985e9f))
+        assertEquals(1176, gnssBandMhz(6, 1.17645e9f))
+        assertEquals(1575, gnssBandMhz(6, null))
+        assertEquals(1602, gnssBandMhz(3, null))
+        assertEquals(1561, gnssBandMhz(5, 0f))
+    }
+
+    @Test
+    fun theGainOfABandIsItsReadingsMedian() {
+        val readings = listOf(
+            GainReading(1, 1.57542e9f, -3f), GainReading(6, 1.57542e9f, -5f), GainReading(6, null, -4f), GainReading(3, 1.602e9f, 2f)
+        )
+        assertEquals(mapOf(1575 to -4f, 1602 to 2f), gainByBand(readings))
+        assertEquals(emptyMap<Int, Float>(), gainByBand(emptyList()))
+    }
+
+    @Test
+    fun aReportOlderThanFiveSecondsIsNone() {
+        val report = GnssReport(1_000L, "sky")
+        assertEquals("sky", report.freshAt(6_000L))
+        assertNull(report.freshAt(6_001L))
+    }
+
+    @Test
+    fun bothChecksGiveOneAlertPerEpisode() {
+        val alerts = JammingAlerts()
+        fun radio(s: Int, cn0: Float, cell: Int?) = RadioSample(s * 1_000L, cn0, cell, isCellNoService = cell == null)
+        fun tick(s: Int, jammedSky: Boolean, cell: Int?) =
+            alerts.onSample(radio(s, if (jammedSky) 3f else 32f, cell), sky(s, if (jammedSky) glonass else l1 + glonass))
+        val texts = buildMap {
+            for (s in 0 until 60) tick(s, false, -85)?.let { put(s, it) }
+            // The satellites go first, the cellular network five seconds after the alert: still one jammer.
+            for (s in 60 until 90) tick(s, true, if (s < 70) -85 else null)?.let { put(s, it) }
+            // Both back for a minute, then both fall at once: a new episode, the O184 text.
+            for (s in 90 until 150) tick(s, false, -85)?.let { put(s, it) }
+            for (s in 150 until 160) tick(s, true, null)?.let { put(s, it) }
+        }
+        assertEquals(listOf(65, 150), texts.keys.toList())
+        assertTrue(texts.getValue(65).startsWith("satellites only, 1575 MHz"))
+        assertEquals("satellites 32 -> 3 dB-Hz, cellular -85 -> no service", texts.getValue(150))
+    }
+}

@@ -57,11 +57,10 @@ object JammingJudge {
     }
 
     /** The phone lay still and the air pressure held through the whole span of [samples]. */
-    fun isSteady(samples: List<RadioSample>): Boolean {
-        if (samples.any { !it.isStill }) return false
-        val pressures = samples.mapNotNull { it.pressureHpa }
-        return pressures.isEmpty() || pressures.max() - pressures.min() <= JAMMING_STEADY_PRESSURE_HPA
-    }
+    fun isSteady(samples: List<RadioSample>): Boolean = isSteady(samples.map { it.isStill }, samples.mapNotNull { it.pressureHpa })
+
+    internal fun isSteady(isStill: List<Boolean>, pressures: List<Float>): Boolean =
+        isStill.all { it } && (pressures.isEmpty() || pressures.max() - pressures.min() <= JAMMING_STEADY_PRESSURE_HPA)
 
     /** The jamming signature: both signals fell while the phone lay still. */
     fun judge(samples: List<RadioSample>): RadioDrop? = bothFell(samples)?.takeIf { isSteady(samples) }
@@ -74,6 +73,7 @@ object JammingJudge {
 class JammingWatch {
     private val samples = ArrayDeque<RadioSample>()
     private var alerted: RadioDrop? = null
+    val isAlerted: Boolean get() = alerted != null
 
     fun onSample(sample: RadioSample): RadioDrop? {
         samples.addLast(sample)
@@ -92,7 +92,26 @@ class JammingWatch {
     }
 }
 
-private fun List<Float>.median(): Float? {
+/**
+ * Both jamming judgments, the cellular one (O184) and the GPS-only one (ISSUE-DEC24.6-O296), as one alert per episode:
+ * a watch that fires while the other still holds its own alert adds none. Returns the alert's text.
+ */
+class JammingAlerts(
+    private val radioWatch: JammingWatch = JammingWatch(),
+    private val skyWatch: GpsOnlyJammingWatch = GpsOnlyJammingWatch()
+) {
+    fun onSample(radio: RadioSample, sky: SkySample): String? {
+        val drop = radioWatch.onSample(radio)
+        val fall = skyWatch.onSample(sky)
+        return when {
+            drop != null -> drop.text.takeUnless { fall == null && skyWatch.isAlerted }
+            fall != null -> fall.text.takeUnless { radioWatch.isAlerted }
+            else -> null
+        }
+    }
+}
+
+internal fun List<Float>.median(): Float? {
     if (isEmpty()) return null
     val sorted = sorted()
     val mid = size / 2

@@ -15,6 +15,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.location.GnssMeasurementsEvent
 import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -54,6 +55,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -156,7 +158,13 @@ class SensorService : Service(), SensorEventListener {
     private var isGnssRegistered = false // Main thread only.
     // The jamming check (ISSUE-DEC1.2-O184): the cellular level, and the watch fed on the sensing loop only.
     private val cellSignalWatch by lazy { CellSignalWatch(this) }
-    private val jammingWatch = JammingWatch()
+    private val jammingAlerts = JammingAlerts()
+    // The GPS-only jamming check (ISSUE-DEC24.6-O296): each satellite's band and side, and the chip's gain per band.
+    @Volatile private var skyReport = GnssReport(0L, emptyList<SkySatellite>())
+    @Volatile private var gainReport = GnssReport(0L, emptyMap<Int, Float>())
+    private var isGnssMeasurementsRegistered = false // Main thread only.
+    private var gainEventsWithout = 0 // Main thread only; -1 once the chip's gain support is logged.
+    private var loggedGains = emptyMap<Int, Float>() // Main thread only.
     // The light detection (ISSUE-NOV22.4-O130), created with the sensor manager; it runs while light detection is on.
     private lateinit var lightMonitor: LightMonitor
     @Volatile private var selfId = ""
@@ -178,12 +186,40 @@ class SensorService : Service(), SensorEventListener {
             satellites = (0 until status.satelliteCount).map { i ->
                 SatelliteReading(status.getSvid(i), status.getConstellationType(i), status.getCn0DbHz(i), status.usedInFix(i))
             }
+            skyReport = GnssReport(SystemClock.elapsedRealtime(), (0 until status.satelliteCount).map { i ->
+                val type = status.getConstellationType(i)
+                val carrierHz = if (status.hasCarrierFrequencyHz(i)) status.getCarrierFrequencyHz(i) else null
+                SkySatellite(skySatelliteId(type, status.getSvid(i)), gnssBandMhz(type, carrierHz), status.getCn0DbHz(i), status.getAzimuthDegrees(i))
+            })
             // The GPS LED means satellites (Nov19.5): the same count the rows carry as `sats`.
             if (com.jd.core.ui.isSatelliteFix(satellites.count { it.usedInFix })) fixStore.markSatelliteFix(System.currentTimeMillis())
         }
 
         override fun onStopped() {
             satellites = emptyList()
+            skyReport = GnssReport(0L, emptyList())
+        }
+    }
+
+    // The chip's gain control per band (ISSUE-DEC24.6-O296); the support is logged once, as chips differ.
+    private val gnssMeasurementsCallback = object : GnssMeasurementsEvent.Callback() {
+        override fun onGnssMeasurementsReceived(event: GnssMeasurementsEvent) {
+            val gains = gainByBand(gainReadings(event))
+            if (gains.isNotEmpty()) gainReport = GnssReport(SystemClock.elapsedRealtime(), gains)
+            // A change of 1 dB or more is logged, for the field checks: a real gain moves, a fixed one never does.
+            if (gains.isNotEmpty() && gainEventsWithout < 0 && gains.any { (band, db) -> abs(db - (loggedGains[band] ?: db)) >= 1f }) {
+                SystemLogger.i("Location", "GNSS gain control changed: " + gains.entries.joinToString { "${it.key} MHz ${"%.1f".format(it.value)} dB" })
+                loggedGains = gains
+            }
+            if (gainEventsWithout < 0) return
+            loggedGains = gains
+            if (gains.isNotEmpty()) {
+                SystemLogger.i("Location", "GNSS gain control reported: " + gains.entries.joinToString { "${it.key} MHz ${"%.1f".format(it.value)} dB" })
+                gainEventsWithout = -1
+            } else if (++gainEventsWithout >= 30) {
+                SystemLogger.i("Location", "GNSS gain control not reported by this chip: the GPS-only jamming check judges the sky alone")
+                gainEventsWithout = -1
+            }
         }
     }
 
@@ -987,17 +1023,46 @@ class SensorService : Service(), SensorEventListener {
         registerGnssStatus()
     }
 
-    /** The satellites for the Info screens and the rows (ISSUE-NOV10.8-O84 part 2); once per service. Main thread. */
+    /**
+     * The satellites for the Info screens and the rows (ISSUE-NOV10.8-O84 part 2) and the measurements' gain control for
+     * the jamming check (ISSUE-DEC24.6-O296); once per service. Main thread.
+     */
     private fun registerGnssStatus() {
-        if (isGnssRegistered) return
+        if (isGnssRegistered && isGnssMeasurementsRegistered) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
         val locationManager = getSystemService(LocationManager::class.java) ?: return
-        try {
-            isGnssRegistered = LocationManagerCompat.registerGnssStatusCallback(locationManager, ContextCompat.getMainExecutor(this), gnssCallback)
-        } catch (e: SecurityException) {
-            SystemLogger.e("Location", "GNSS status refused: ${e.message}")
+        if (!isGnssRegistered) {
+            try {
+                isGnssRegistered = LocationManagerCompat.registerGnssStatusCallback(locationManager, ContextCompat.getMainExecutor(this), gnssCallback)
+            } catch (e: SecurityException) {
+                SystemLogger.e("Location", "GNSS status refused: ${e.message}")
+            }
+            if (!isGnssRegistered) SystemLogger.w("Location", "No GNSS status: the Info shows no satellites")
         }
-        if (!isGnssRegistered) SystemLogger.w("Location", "No GNSS status: the Info shows no satellites")
+        if (isGnssMeasurementsRegistered) return
+        try {
+            isGnssMeasurementsRegistered = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                locationManager.registerGnssMeasurementsCallback(ContextCompat.getMainExecutor(this), gnssMeasurementsCallback)
+            } else {
+                @Suppress("DEPRECATION")
+                locationManager.registerGnssMeasurementsCallback(gnssMeasurementsCallback, Handler(Looper.getMainLooper()))
+            }
+        } catch (e: SecurityException) {
+            SystemLogger.e("Location", "GNSS measurements refused: ${e.message}")
+        }
+        if (!isGnssMeasurementsRegistered) SystemLogger.w("Location", "No GNSS measurements: no gain control for the jamming check")
+    }
+
+    /** The gain readings of [event]: the band list on Android 13+, else each measurement's own (ISSUE-DEC24.6-O296). */
+    @Suppress("DEPRECATION")
+    private fun gainReadings(event: GnssMeasurementsEvent): List<GainReading> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val bands = event.gnssAutomaticGainControls
+            if (bands.isNotEmpty()) return bands.map { GainReading(it.constellationType, it.carrierFrequencyHz.toFloat(), it.levelDb.toFloat()) }
+        }
+        return event.measurements.filter { it.hasAutomaticGainControlLevelDb() }.map {
+            GainReading(it.constellationType, if (it.hasCarrierFrequencyHz()) it.carrierFrequencyHz else null, it.automaticGainControlLevelDb.toFloat())
+        }
     }
 
     /**
@@ -1233,13 +1298,13 @@ class SensorService : Service(), SensorEventListener {
                     PendingAlarms.Alarm(it.status.name, userText(UserTextKey.VIOLATION_DETECTED, it.status, it.reason))
                 }
 
-                // Still: rested by the motion sentinel and not moving by GPS (ISSUE-DEC1.2-O184).
-                val radio = RadioSample(
-                    SystemClock.elapsedRealtime(), update.gnssCn0DbHz, cell.dbm, cell.isNoService,
-                    isStill = motionSentinel.isArmed && !fixStore.isMoving,
-                    pressureHpa = motionSentinel.pressureHpa?.toFloat()
-                )
-                jammingWatch.onSample(radio)?.let { queueAlert(JAMMING_ALERT_STATUS, userText(UserTextKey.JAMMING_SUSPECTED, it.text)) }
+                // Still: rested by the motion sentinel and not moving by GPS (ISSUE-DEC1.2-O184); the sky (ISSUE-DEC24.6-O296).
+                val radioAtMs = SystemClock.elapsedRealtime()
+                val isStill = motionSentinel.isArmed && !fixStore.isMoving
+                val pressureHpa = motionSentinel.pressureHpa?.toFloat()
+                val radio = RadioSample(radioAtMs, update.gnssCn0DbHz, cell.dbm, cell.isNoService, isStill, pressureHpa)
+                val sky = SkySample(radioAtMs, skyReport.freshAt(radioAtMs), gainReport.freshAt(radioAtMs).orEmpty(), isStill, pressureHpa)
+                jammingAlerts.onSample(radio, sky)?.let { queueAlert(JAMMING_ALERT_STATUS, userText(UserTextKey.JAMMING_SUSPECTED, it)) }
 
                 // One alarm per row, the oldest waiting; the others follow on the next ticks, run at once (SIMP-NOV8.103-S1).
                 pendingAlarms.takeForTick(breach, movement)?.let { reportViolation(update, it.status, it.logLine) }
@@ -1526,6 +1591,7 @@ class SensorService : Service(), SensorEventListener {
             motionThread?.quitSafely()
             fusedLocationClient.removeLocationUpdates(locationCallback)
             if (isGnssRegistered) getSystemService(LocationManager::class.java)?.let { LocationManagerCompat.unregisterGnssStatusCallback(it, gnssCallback) }
+            if (isGnssMeasurementsRegistered) getSystemService(LocationManager::class.java)?.unregisterGnssMeasurementsCallback(gnssMeasurementsCallback)
             cellSignalWatch.stop()
             try { unregisterReceiver(batteryReceiver) } catch (e: Exception) {}
             try { unregisterReceiver(lastWordReceiver) } catch (e: Exception) {}

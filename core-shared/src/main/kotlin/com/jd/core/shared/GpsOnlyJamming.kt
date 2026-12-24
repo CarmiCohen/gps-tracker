@@ -1,0 +1,189 @@
+package com.jd.core.shared
+
+import kotlin.math.abs
+
+/**
+ * GPS-only jamming (ISSUE-DEC24.6-O296): most jammers block only the satellites' band, so the cellular fall the O184
+ * check also needs never comes. A jammer raises the band's noise floor: every satellite in it, on every side of the sky,
+ * loses about the same dB at once, and the chip's gain control (AGC) falls with the extra power. A wall, a door or a
+ * parked truck blocks one side, by a different amount per satellite, and leaves the gain as it was. The signature:
+ * within [JAMMING_DROP_WITHIN_MS], while the phone lies still and the pressure holds, nearly all of one band's
+ * satellites fell by [JAMMING_GNSS_DROP_DB] or were lost, and either the band's gain fell too or the fall was even and
+ * came from three sides of the sky.
+ */
+
+/** Of a band's satellites clear before, at least this many, and at least this share of them fallen. */
+const val JAMMING_SKY_MIN_SATELLITES = 4
+const val JAMMING_SKY_FALLEN_SHARE = 0.8f
+/** The fallen satellites lie in at least this many quarters of the sky, by azimuth. */
+const val JAMMING_SKY_MIN_QUARTERS = 3
+/** An even fall: this share of the satellites still tracked lost within [JAMMING_SKY_EVEN_DB] of their median loss. */
+const val JAMMING_SKY_EVEN_DB = 4f
+const val JAMMING_SKY_EVEN_SHARE = 0.75f
+/** The gain follows the noise floor's rise; half the satellites' fall leaves room for the chip's own regulation. */
+const val JAMMING_AGC_DROP_DB = JAMMING_GNSS_DROP_DB / 2
+/** The fall must hold this long, so one odd status report (a chip's hiccup) is no jammer. */
+const val JAMMING_SKY_HOLD_MS = 5_000L
+/** A satellite status or gain report older than this counts as none: the GNSS engine has stopped. */
+const val GNSS_REPORT_FRESH_MS = 5_000L
+
+/** The centres of the GNSS bands, MHz: L5/E5a, E5b/B2I, G2, L2, B3, E6, B1I, L1/E1/B1C, G1. */
+private val GNSS_BAND_CENTRES_MHZ = intArrayOf(1176, 1207, 1227, 1246, 1268, 1278, 1561, 1575, 1602)
+
+/**
+ * The band a signal belongs to, as its centre in MHz: the nearest centre to [carrierHz], or the constellation's first
+ * civil band when the chip gives no carrier. A jammer covers a band, so each band is judged on its own.
+ */
+fun gnssBandMhz(constellation: Int, carrierHz: Float?): Int {
+    val mhz = carrierHz?.takeIf { it > 0f }?.div(1_000_000f)
+        ?: return when (constellation) {
+            CONSTELLATION_GLONASS -> 1602
+            CONSTELLATION_BEIDOU -> 1561
+            CONSTELLATION_IRNSS -> 1176
+            else -> 1575
+        }
+    return GNSS_BAND_CENTRES_MHZ.minBy { abs(it - mhz) }
+}
+
+private const val CONSTELLATION_GLONASS = 3 // Android's GnssStatus values.
+private const val CONSTELLATION_BEIDOU = 5
+private const val CONSTELLATION_IRNSS = 7
+
+/** One satellite for the jamming check: [id] tells it apart across constellations, [azimuthDeg] its side of the sky. */
+data class SkySatellite(val id: Int, val bandMhz: Int, val cn0DbHz: Float, val azimuthDeg: Float)
+
+fun skySatelliteId(constellation: Int, svid: Int): Int = constellation * 1000 + svid
+
+/** One gain control reading of the chip: [levelDb] for a [constellation]'s signal at [carrierHz]. */
+data class GainReading(val constellation: Int, val carrierHz: Float?, val levelDb: Float)
+
+/** The median gain of each band, keyed by [gnssBandMhz]. */
+fun gainByBand(readings: List<GainReading>): Map<Int, Float> =
+    readings.groupBy { gnssBandMhz(it.constellation, it.carrierHz) }.mapValues { (_, band) -> band.map { it.levelDb }.median()!! }
+
+/** A report with the monotonic time it came; [freshAt] gives it while not older than [GNSS_REPORT_FRESH_MS]. */
+data class GnssReport<T>(val atMs: Long, val value: T) {
+    fun freshAt(nowMs: Long): T? = value.takeIf { nowMs - atMs <= GNSS_REPORT_FRESH_MS }
+}
+
+/**
+ * One moment's sky: [satellites] null while the GNSS engine reports none (stopped), [gainDbByBand] empty where the chip
+ * gives no gain control.
+ */
+data class SkySample(
+    val atMs: Long,
+    val satellites: List<SkySatellite>?,
+    val gainDbByBand: Map<Int, Float> = emptyMap(),
+    val isStill: Boolean = true,
+    val pressureHpa: Float? = null
+)
+
+/**
+ * A band's fall: [fallen] of its [clear] satellites, their median level before and now, and the gain's fall where the
+ * chip reports one and it fell; [levelsBefore] the clear satellites' levels, for the recovery.
+ */
+data class SkyFall(
+    val bandMhz: Int,
+    val fallen: Int,
+    val clear: Int,
+    val beforeDbHz: Float,
+    val nowDbHz: Float,
+    val gainDropDb: Float?,
+    val levelsBefore: Map<Int, Float>
+) {
+    val text: String
+        get() = "satellites only, $bandMhz MHz: $fallen of $clear fell, ${beforeDbHz.toInt()} -> ${nowDbHz.toInt()} dB-Hz" +
+            (gainDropDb?.let { ", receiver gain down ${it.toInt()} dB" } ?: "")
+}
+
+object GpsOnlyJammingJudge {
+
+    /** The jamming signature in one band; [samples] oldest first, the last one is now. */
+    fun judge(samples: List<SkySample>): SkyFall? {
+        val now = samples.lastOrNull() ?: return null
+        val sky = now.satellites ?: return null
+        if (samples.any { it.satellites == null }) return null // The engine stopped within the minute.
+        if (!JammingJudge.isSteady(samples.map { it.isStill }, samples.mapNotNull { it.pressureHpa })) return null
+        val before = samples.filter { now.atMs - it.atMs in JAMMING_DROP_WITHIN_MS..JAMMING_BEFORE_FROM_MS }
+        if (before.isEmpty()) return null
+        val levelNow = sky.associate { it.id to it.cn0DbHz }
+        return levelsBefore(before).groupBy { it.bandMhz }.firstNotNullOfOrNull { (band, satellites) ->
+            judgeBand(band, satellites, levelNow, before, now)
+        }
+    }
+
+    /** Each satellite seen before, its level the median over [before], a sample without it counting 0. */
+    private fun levelsBefore(before: List<SkySample>): List<SkySatellite> {
+        val latest = before.flatMap { it.satellites.orEmpty() }.associateBy { it.id }
+        val levels = before.map { sample -> sample.satellites.orEmpty().associate { it.id to it.cn0DbHz } }
+        return latest.values.map { satellite -> satellite.copy(cn0DbHz = levels.map { it[satellite.id] ?: 0f }.median()!!) }
+    }
+
+    private fun judgeBand(band: Int, satellites: List<SkySatellite>, levelNow: Map<Int, Float>, before: List<SkySample>, now: SkySample): SkyFall? {
+        val clear = satellites.filter { it.cn0DbHz >= JAMMING_GNSS_DROP_DB }
+        if (clear.size < JAMMING_SKY_MIN_SATELLITES) return null
+        val fallen = clear.filter { (levelNow[it.id] ?: 0f) <= it.cn0DbHz - JAMMING_GNSS_DROP_DB }
+        if (fallen.size < clear.size * JAMMING_SKY_FALLEN_SHARE) return null
+        val gainBefore = before.mapNotNull { it.gainDbByBand[band] }.median()
+        val gainDrop = now.gainDbByBand[band]?.let { gainBefore?.minus(it) }?.takeIf { it >= JAMMING_AGC_DROP_DB }
+        if (gainDrop == null && !(isFromAllSides(fallen) && isEven(clear, levelNow))) return null
+        return SkyFall(
+            band, fallen.size, clear.size,
+            clear.map { it.cn0DbHz }.median()!!, clear.map { levelNow[it.id] ?: 0f }.median()!!,
+            gainDrop, clear.associate { it.id to it.cn0DbHz }
+        )
+    }
+
+    /** The fallen satellites lie in at least [JAMMING_SKY_MIN_QUARTERS] quarters of the sky: no one wall did it. */
+    internal fun isFromAllSides(fallen: List<SkySatellite>): Boolean =
+        fallen.map { (((it.azimuthDeg % 360f) + 360f) % 360f / 90f).toInt().coerceAtMost(3) }.distinct().size >= JAMMING_SKY_MIN_QUARTERS
+
+    /**
+     * The satellites still tracked lost about the same dB, as a raised noise floor does; with fewer than three still
+     * tracked there is nothing to compare, and the fall counts as even.
+     */
+    internal fun isEven(clear: List<SkySatellite>, levelNow: Map<Int, Float>): Boolean {
+        val losses = clear.mapNotNull { satellite -> levelNow[satellite.id]?.takeIf { it > 0f }?.let { satellite.cn0DbHz - it } }
+        if (losses.size < 3) return true
+        val median = losses.median()!!
+        return losses.count { abs(it - median) <= JAMMING_SKY_EVEN_DB } >= losses.size * JAMMING_SKY_EVEN_SHARE
+    }
+}
+
+/**
+ * The Sensor's GPS-only jamming watch: [onSample] each sensing tick, monotonic time; it returns the fall once per
+ * episode, once it has held [JAMMING_SKY_HOLD_MS], and re-arms when the fallen band's satellites are back within
+ * [JAMMING_GNSS_RECOVERED_DB] of their level.
+ */
+class GpsOnlyJammingWatch {
+    private val samples = ArrayDeque<SkySample>()
+    private var alerted: SkyFall? = null
+    private var fallingSinceMs: Long? = null
+    val isAlerted: Boolean get() = alerted != null
+
+    fun onSample(sample: SkySample): SkyFall? {
+        samples.addLast(sample)
+        while (sample.atMs - samples.first().atMs > JAMMING_BEFORE_FROM_MS) samples.removeFirst()
+        alerted?.let { fall ->
+            if (!isRecovered(fall, sample)) return null
+            alerted = null
+        }
+        val fall = GpsOnlyJammingJudge.judge(samples)
+        if (fall == null) {
+            fallingSinceMs = null
+            return null
+        }
+        val since = fallingSinceMs ?: sample.atMs.also { fallingSinceMs = it }
+        if (sample.atMs - since < JAMMING_SKY_HOLD_MS) return null
+        fallingSinceMs = null
+        alerted = fall
+        return fall
+    }
+
+    private fun isRecovered(fall: SkyFall, now: SkySample): Boolean {
+        val sky = now.satellites ?: return false
+        val levelNow = sky.associate { it.id to it.cn0DbHz }
+        val median = fall.levelsBefore.keys.map { levelNow[it] ?: 0f }.median() ?: return false
+        return median >= fall.beforeDbHz - JAMMING_GNSS_RECOVERED_DB
+    }
+}
