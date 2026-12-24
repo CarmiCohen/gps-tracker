@@ -9,11 +9,13 @@ import android.location.LocationManager
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import androidx.core.location.GnssStatusCompat
+import androidx.core.location.LocationRequestCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.location.LocationListenerCompat
 import com.jd.core.shared.GnssSummary
 import com.jd.core.shared.SatelliteReading
 import com.jd.core.shared.gnssSummary
+import com.jd.core.ui.FixReading
 import com.jd.core.ui.toFixReading
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
@@ -95,6 +97,30 @@ open class MonitorLocationSource @Inject constructor(
         awaitClose { if (isRegistered) LocationManagerCompat.unregisterGnssStatusCallback(locationManager, callback) }
     }
 
+    /**
+     * The GNSS chip's own fixes, also on a Monitor standing still, for the accuracy of its GNSS graph
+     * (ISSUE-DEC23.8-O277): [fixes] wait for 10 m of movement and may be network fixes. Emits nothing without fine
+     * location. The chip already runs for [fixes], so this request adds no GPS time.
+     */
+    @SuppressLint("MissingPermission")
+    fun gnssFixes(): Flow<FixReading> = callbackFlow {
+        val locationManager = context.getSystemService(LocationManager::class.java)
+        val listener = LocationListenerCompat { trySend(it.toFixReading()) }
+        val isRegistered = try {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+                LocationManager.GPS_PROVIDER in locationManager.allProviders &&
+                run {
+                    LocationManagerCompat.requestLocationUpdates(
+                        locationManager, LocationManager.GPS_PROVIDER, GNSS_GRAPH_REQUEST, ContextCompat.getMainExecutor(context), listener
+                    )
+                    true
+                }
+        } catch (e: SecurityException) {
+            false
+        }
+        awaitClose { if (isRegistered) LocationManagerCompat.removeUpdates(locationManager, listener) }
+    }
+
     private fun Location.toLocalFix() = LocalFix(MapPosition(latitude, longitude), toFixReading())
 
     companion object {
@@ -105,6 +131,12 @@ open class MonitorLocationSource @Inject constructor(
         private const val UPDATE_INTERVAL_MS = 10_000L
         private const val UPDATE_DISTANCE_M = 10f
         const val TWO_MINUTES_MS = 120_000L
+
+        /** [gnssFixes]: every fix of the chip, standing still too, at the trail's pace. */
+        val GNSS_GRAPH_REQUEST: LocationRequestCompat = LocationRequestCompat.Builder(UPDATE_INTERVAL_MS)
+            .setMinUpdateDistanceMeters(0f)
+            .setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY)
+            .build()
 
         /**
          * Determines whether a new [location] fix is better than the [currentBestLocation].

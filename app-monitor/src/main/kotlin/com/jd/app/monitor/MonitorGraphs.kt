@@ -64,8 +64,8 @@ fun monitorGraphSample(
 data class OwnGnssReading(val status: GnssSummary? = null, val fixAccuracyM: Float? = null)
 
 /**
- * The accuracy of [fix] if it came in the minute before [timeMs]: a Monitor standing still gets no new fixes (they wait
- * for 10 m of movement), and an older fix's accuracy says nothing of now.
+ * The accuracy of the GNSS chip's [fix] if it came in the minute before [timeMs]: an older fix's accuracy says nothing
+ * of now (the chip lost its fix, e.g. indoors).
  */
 fun ownFixAccuracy(fix: FixReading?, timeMs: Long): Float? =
     fix?.takeIf { it.accuracyMeters > 0f && it.timeMs > timeMs - GRAPH_SAMPLE_INTERVAL_MS }?.accuracyMeters
@@ -90,9 +90,9 @@ class OwnGnss @Inject constructor(private val locationSource: MonitorLocationSou
                     .catch { e -> SystemLogger.w("OwnGnss", "The Monitor's GNSS status stopped: ${e.message}") }
                     .collect { status = it }
             }
-            locationSource.fixes()
-                .catch { e -> SystemLogger.w("OwnGnss", "The Monitor's fixes stopped: ${e.message}") }
-                .collect { fix = it.reading }
+            locationSource.gnssFixes()
+                .catch { e -> SystemLogger.w("OwnGnss", "The Monitor's GNSS fixes stopped: ${e.message}") }
+                .collect { fix = it }
         }
     }
 

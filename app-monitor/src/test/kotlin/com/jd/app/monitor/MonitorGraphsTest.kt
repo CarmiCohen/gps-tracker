@@ -6,6 +6,8 @@ import com.jd.core.ui.BatteryReading
 import com.jd.core.ui.FixReading
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import androidx.core.location.LocationRequestCompat
 import org.junit.Test
 
 /** Chapter 192 (ISSUE-NOV10.8-O84 part 3): what the Monitor's own minute sample holds. */
@@ -58,8 +60,17 @@ class MonitorGraphsTest {
         val timeMs = 1_800_000_060_000L
         fun fix(ageMs: Long, accuracy: Float = 5f) = FixReading(timeMs - ageMs, accuracy, null)
         assertEquals(5f, ownFixAccuracy(fix(10_000L), timeMs))
-        assertNull("A Monitor standing still: the fix is old", ownFixAccuracy(fix(60_000L), timeMs))
+        assertNull("The chip lost its fix: the last one is old", ownFixAccuracy(fix(60_000L), timeMs))
         assertNull("A fix without accuracy", ownFixAccuracy(fix(10_000L, accuracy = 0f), timeMs))
         assertNull(ownFixAccuracy(null, timeMs))
+    }
+
+    @Test
+    fun `the own accuracy comes from GNSS fixes that do not wait for movement`() {
+        // ISSUE-DEC23.8-O277: a Monitor standing still keeps a fix in every minute.
+        val request = MonitorLocationSource.GNSS_GRAPH_REQUEST
+        assertEquals(0f, request.minUpdateDistanceMeters)
+        assertTrue("A fix in every minute sample", request.intervalMillis < com.jd.core.shared.GRAPH_SAMPLE_INTERVAL_MS)
+        assertEquals(LocationRequestCompat.QUALITY_HIGH_ACCURACY, request.quality)
     }
 }
