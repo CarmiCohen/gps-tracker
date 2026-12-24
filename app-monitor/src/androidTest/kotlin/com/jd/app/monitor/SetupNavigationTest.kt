@@ -21,6 +21,7 @@ import com.jd.core.ui.systemLanguage
 import com.jd.core.ui.texts
 import com.jd.core.ui.isXiaomi
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -203,6 +204,18 @@ class SetupNavigationTest {
 
     @Test
     fun cleanSetupHeaderAndBackClose() = assertNoXAndBackCloses("MAINTENANCE", "MAINTENANCE & CLEAN SETUP")
+
+    /** The four page buttons are at the Setup dialog's top, above the identities (ISSUE-DEC24.5-O295). */
+    @Test
+    fun pageButtonsAreAboveTheIdentities() {
+        showMap()
+        composeRule.onNodeWithContentDescription("Setup").performClick()
+        val firstIdentityTop = composeRule.onNodeWithText("Monitor ID", substring = true).fetchSemanticsNode().boundsInRoot.top
+        listOf("ALERTS", "SIREN", "PHONE", "MAINTENANCE").forEach { button ->
+            val bottom = composeRule.onNodeWithText(button).fetchSemanticsNode().boundsInRoot.bottom
+            assertTrue("$button below the identities", bottom <= firstIdentityTop)
+        }
+    }
 
     @Test
     fun backFromEventsReturnsToTheMap() {

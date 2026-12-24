@@ -1227,6 +1227,7 @@ fun MonitorScreen(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    SetupPageButtons(pages)
                     // The pairing identities in one framed group, each with its own action (ISSUE-NOV25.25-O157).
                     SetupIdentityGroup {
                         // The Monitor's own ID is set here; the Sensor shows the one it heard last (ISSUE-NOV22.7-O135).
@@ -1319,55 +1320,37 @@ fun MonitorScreen(
                     // The relay state is on the Info screen and the SRV LED only (SIMP-NOV15.5-S1).
                     Text(sensorSetupStatusText(sensorSetup, setupWarnings.size, com.jd.core.ui.rememberTexts()))
                     Text(sensorBehaviourStatusText(sensorSetup, alertSettings.sensorRevision, com.jd.core.ui.rememberTexts()))
-
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                pages.open(MonitorPage.ALERTS)
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(stringResource(R.string.setup_alerts), fontSize = 10.sp)
-                        }
-                        Button(
-                            onClick = {
-                                pages.open(MonitorPage.SOUND)
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(stringResource(R.string.setup_siren), fontSize = 10.sp)
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                pages.open(MonitorPage.PHONE_SETUP)
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(stringResource(R.string.setup_phone), fontSize = 10.sp)
-                        }
-                        Button(
-                            onClick = {
-                                pages.open(MonitorPage.CLEAN)
-                            },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = com.jd.core.ui.StatusRed)
-                        ) {
-                            Text(stringResource(R.string.setup_maintenance), fontSize = 10.sp)
-                        }
-                    }
                 }
             },
             confirmButton = {}
         )
+    }
+}
+
+/** The Setup dialog's four page buttons, at its top so they are seen without scrolling (ISSUE-DEC24.5-O295). */
+@Composable
+private fun SetupPageButtons(pages: com.jd.core.ui.PageStack<MonitorPage>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { pages.open(MonitorPage.ALERTS) }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.setup_alerts), fontSize = 10.sp)
+            }
+            Button(onClick = { pages.open(MonitorPage.SOUND) }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.setup_siren), fontSize = 10.sp)
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { pages.open(MonitorPage.PHONE_SETUP) }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.setup_phone), fontSize = 10.sp)
+            }
+            Button(
+                onClick = { pages.open(MonitorPage.CLEAN) },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = com.jd.core.ui.StatusRed)
+            ) {
+                Text(stringResource(R.string.setup_maintenance), fontSize = 10.sp)
+            }
+        }
     }
 }
 
