@@ -115,7 +115,7 @@ fun GraphsOverlay(
     val appColor = LocalAppColor.current
     // A span no chip has, from a pinch, is named beside the chips.
     val spanLabel = @Composable {
-        if (ViewPeriod.entries.none { it.durationMs == window.spanMs }) {
+        if (ViewPeriod.entries.none { window.isPeriod(it) }) {
             Text(
                 graphSpanText(window.spanMs),
                 color = appColor,
@@ -220,7 +220,7 @@ fun GraphsOverlay(
                             ViewPeriod.entries.chunked(2).forEach { pair ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     pair.forEach { option ->
-                                        EventChip(option.label, isOn = option.durationMs == window.spanMs, modifier = Modifier.weight(1f), onClick = { onPeriod(option) })
+                                        EventChip(option.label, isOn = window.isPeriod(option), modifier = Modifier.weight(1f), onClick = { onPeriod(option) })
                                     }
                                 }
                             }
@@ -238,19 +238,21 @@ fun GraphsOverlay(
                 } else {
                     Column(modifier = Modifier.fillMaxSize()) {
                         OverlayHeader(title = title, color = appColor, onClose = onClose, fontSize = 18.sp, pageLinks = pageLinks, page = MenuPage.GRAPHS, actions = summaryButton)
-                        // Six periods: scrolls sideways where the phone is too narrow for them.
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.horizontalScroll(rememberScrollState())
-                        ) {
-                            ViewPeriod.entries.forEach { option ->
-                                EventChip(option.label, isOn = option.durationMs == window.spanMs, onClick = { onPeriod(option) })
-                            }
+                        // The span label and Now stay in sight before the six periods, which scroll sideways where the
+                        // phone is too narrow for them; after them a narrow phone cut them off (ISSUE-DEC24.13-O306).
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             spanLabel()
                             if (isAway) {
-                                Spacer(Modifier.width(6.dp))
-                                EventChip(stringResource(R.string.graphs_now), isOn = false, onClick = onNow)
+                                EventChip(stringResource(R.string.graphs_now), isOn = false, modifier = Modifier.testTag(GRAPH_NOW_TAG), onClick = onNow)
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())
+                            ) {
+                                ViewPeriod.entries.forEach { option ->
+                                    EventChip(option.label, isOn = window.isPeriod(option), onClick = { onPeriod(option) })
+                                }
                             }
                         }
                         if (isCompact || cursorFraction != null) {
@@ -1023,6 +1025,9 @@ private val MIN_PINCH_GAP = 24.dp
 
 /** The span label of a window no chip has, for the phone tests (ISSUE-DEC24.2-O292). */
 const val GRAPH_SPAN_TAG = "graph_span"
+
+/** The Now chip of a window away from now, for the phone tests. */
+const val GRAPH_NOW_TAG = "graph_now"
 
 /** A graph's drawing area, for the phone tests. */
 const val GRAPH_PLOT_TAG = "graph_plot"

@@ -15,7 +15,7 @@ class GraphWindowTest {
     private val hour = 60 * minute
 
     @Test
-    fun `a pinch apart zooms in around the fingers, together zooms out, within a minute and the week kept`() {
+    fun `a pinch apart zooms in around the fingers, together zooms out, within six minutes and the week kept`() {
         val day = GraphWindow(24 * hour, nowMs - 10 * hour)
         val zoomedIn = day.zoomed(0.5f, 0.25f, nowMs)
         assertEquals(12 * hour, zoomedIn.spanMs)
@@ -23,7 +23,8 @@ class GraphWindowTest {
         val anchor = day.endAt(nowMs) - 24 * hour + 6 * hour
         assertEquals(anchor, zoomedIn.endAt(nowMs) - 12 * hour + 3 * hour)
 
-        assertEquals(GraphWindow.MIN_SPAN_MS, GraphWindow(2 * minute).zoomed(0.01f, 0.5f, nowMs).spanMs)
+        assertEquals(GraphWindow.MIN_ZOOM_SPAN_MS, GraphWindow(hour).zoomed(0.01f, 0.5f, nowMs).spanMs)
+        assertEquals("A shorter period's chip only widens", 2 * minute, GraphWindow(2 * minute).zoomed(0.01f, 0.5f, nowMs).spanMs)
         assertEquals(GraphWindow.MAX_SPAN_MS, GraphWindow(24 * hour).zoomed(100f, 0.5f, nowMs).spanMs)
         assertEquals("3.5 h, as the user asked", 210 * minute, GraphWindow(7 * hour, nowMs - hour).zoomed(0.5f, 0.5f, nowMs).spanMs)
     }
@@ -68,6 +69,20 @@ class GraphWindowTest {
         assertTrue(GraphWindow(ViewPeriod.SIX_MINUTES.durationMs).isShort)
         assertTrue(GraphWindow(4 * minute).isShort)
         assertFalse(GraphWindow(6 * minute + 1_000L).isShort)
+    }
+
+    @Test
+    fun `a pinch to six minutes keeps the minute panels and names its span, the 6 min chip is short`() {
+        // ISSUE-DEC24.13-O307: the panels vanished under the fingers and the place in the list was lost.
+        val pinched = GraphWindow(hour).zoomed(0.01f, 0.5f, nowMs)
+        assertFalse("Still long", pinched.isShort)
+        assertFalse("Not the 6 min chip", pinched.isPeriod(ViewPeriod.SIX_MINUTES))
+        assertFalse("A drag keeps it long", pinched.panned(0.5f, nowMs).isShort)
+        assertTrue("Widened, an ordinary window again", pinched.zoomed(2f, 0.5f, nowMs).let { !it.isPinchedMinutes && !it.isShort })
+        val chip = GraphWindow(ViewPeriod.SIX_MINUTES.durationMs)
+        assertTrue(chip.isPeriod(ViewPeriod.SIX_MINUTES))
+        assertTrue("The chip pinched in stays short", chip.zoomed(0.5f, 0.5f, nowMs).isShort)
+        assertTrue("A chip after the pinch is short", pinched.withPeriod(ViewPeriod.SIX_MINUTES, nowMs).isShort)
     }
 
     @Test

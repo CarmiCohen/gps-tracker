@@ -1,6 +1,14 @@
 package com.jd.core.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -52,8 +60,19 @@ class GraphsZoomTest {
         summaryText = plainText("Newest 50")
     )
 
-    private fun show(appColor: Color = MonitorPurple) {
+    /** On a phone [widthDp] wide at [fontScale], the S21FE's 339 dp at 1.3 for the narrow tests. */
+    private fun show(appColor: Color = MonitorPurple, widthDp: Int? = null, fontScale: Float? = null) {
         composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale ?: density.fontScale)) {
+                Box(if (widthDp != null) Modifier.width(widthDp.dp) else Modifier) { overlay(appColor) }
+            }
+        }
+    }
+
+    @Composable
+    private fun overlay(appColor: Color) {
+        run {
             val nowMs = System.currentTimeMillis()
             val endMs = window.endAt(nowMs)
             val state = GraphScreenState(
@@ -80,8 +99,20 @@ class GraphsZoomTest {
         }
         composeRule.waitForIdle()
         assertTrue("zoomed in: ${window.spanMs}", window.spanMs < ViewPeriod.SIX_HOURS.durationMs / 2)
-        assertTrue(window.spanMs >= GraphWindow.MIN_SPAN_MS)
+        assertTrue(window.spanMs >= GraphWindow.MIN_ZOOM_SPAN_MS)
         assertNotNull(composeRule.onNodeWithTag(GRAPH_SPAN_TAG).fetchSemanticsNode())
+    }
+
+    @Test
+    fun onANarrowPhoneTheSpanLabelAndNowStayWhole() {
+        // ISSUE-DEC24.13-O306: after the six periods the S21FE showed `4 s` of `9 min 14 s`, the rest off the screen.
+        window = GraphWindow(554_000L, System.currentTimeMillis() - 3_600_000L)
+        show(widthDp = 339, fontScale = 1.3f)
+        composeRule.waitForIdle()
+        listOf(GRAPH_SPAN_TAG, GRAPH_NOW_TAG).forEach { tag ->
+            val node = composeRule.onNodeWithTag(tag).fetchSemanticsNode()
+            assertEquals("$tag shown whole", node.size.width.toFloat(), node.boundsInRoot.width, 1f)
+        }
     }
 
     @Test

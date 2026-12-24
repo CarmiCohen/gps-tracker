@@ -2,14 +2,18 @@ package com.jd.core.shared
 
 /**
  * The time the Graphs show (ISSUE-DEC24.2-O292): [spanMs] long, ending now while [endMs] is null (live), otherwise at
- * [endMs]. A period chip sets a preset span, a pinch any span from [MIN_SPAN_MS] to [MAX_SPAN_MS], a drag moves it in
- * time, never past now nor before the kept history. Up to [SHORT_SPAN_MS] it is short: noise and light a point a
- * second, the minute-only panels left out, as in the 1 min and 6 min periods.
+ * [endMs]. A period chip sets a preset span, a pinch any span from [MIN_ZOOM_SPAN_MS] to [MAX_SPAN_MS], a drag moves it
+ * in time, never past now nor before the kept history. Up to [SHORT_SPAN_MS] it is short: noise and light a point a
+ * second, the minute-only panels left out, as in the 1 min and 6 min periods. A pinch never makes a window short
+ * ([isPinchedMinutes]): the panels would vanish under the fingers and the place in the list be lost (ISSUE-DEC24.13-O307).
  */
-data class GraphWindow(val spanMs: Long = ViewPeriod.DAY.durationMs, val endMs: Long? = null) {
+data class GraphWindow(val spanMs: Long = ViewPeriod.DAY.durationMs, val endMs: Long? = null, val isPinchedMinutes: Boolean = false) {
     val isLive: Boolean get() = endMs == null
 
-    val isShort: Boolean get() = spanMs <= SHORT_SPAN_MS
+    val isShort: Boolean get() = spanMs <= SHORT_SPAN_MS && !isPinchedMinutes
+
+    /** A preset's span from its chip, not a pinch that stopped on the same length. */
+    fun isPeriod(period: ViewPeriod): Boolean = period.durationMs == spanMs && !isPinchedMinutes
 
     /** Its end at [nowMs]: now while live, never past now. */
     fun endAt(nowMs: Long): Long = minOf(nowMs, endMs ?: nowMs)
@@ -23,18 +27,25 @@ data class GraphWindow(val spanMs: Long = ViewPeriod.DAY.durationMs, val endMs: 
 
     /** Moved by [fraction] of its width: a drag to the right (a positive fraction) goes back in time. */
     fun panned(fraction: Float, nowMs: Long): GraphWindow =
-        placed(spanMs, endAt(nowMs) - (spanMs * fraction.toDouble()).toLong(), nowMs)
+        placed(spanMs, endAt(nowMs) - (spanMs * fraction.toDouble()).toLong(), nowMs, isPinchedMinutes)
 
-    /** Its span times [factor], the time at [atFraction] of its width staying where it is on the screen. */
+    /**
+     * Its span times [factor], the time at [atFraction] of its width staying where it is on the screen; never below
+     * [MIN_ZOOM_SPAN_MS] (a shorter period's chip may only widen), and a long window stays long.
+     */
     fun zoomed(factor: Float, atFraction: Float, nowMs: Long): GraphWindow {
-        val span = (spanMs * factor.toDouble()).toLong().coerceIn(MIN_SPAN_MS, MAX_SPAN_MS)
+        val span = (spanMs * factor.toDouble()).toLong().coerceIn(minOf(MIN_ZOOM_SPAN_MS, spanMs), MAX_SPAN_MS)
         val share = atFraction.coerceIn(0f, 1f).toDouble()
         val anchorMs = endAt(nowMs) - spanMs + (spanMs * share).toLong()
-        return placed(span, anchorMs - (span * share).toLong() + span, nowMs)
+        val pinchedMinutes = span <= SHORT_SPAN_MS && !isShort
+        return placed(span, anchorMs - (span * share).toLong() + span, nowMs, pinchedMinutes)
     }
 
     companion object {
         const val MIN_SPAN_MS = 60_000L
+
+        /** A pinch's shortest span: the 6 min period's. */
+        const val MIN_ZOOM_SPAN_MS = 6 * 60_000L
 
         /** The history kept: the events' and graph samples' 7 days. */
         const val MAX_SPAN_MS = EventLog.RETENTION_MS
@@ -47,10 +58,10 @@ data class GraphWindow(val spanMs: Long = ViewPeriod.DAY.durationMs, val endMs: 
             placed(period.durationMs, timeMs + period.durationMs / 2, nowMs)
 
         /** [spanMs] ending at [endMs]; live when that is now or later, and not starting before the kept history. */
-        fun placed(spanMs: Long, endMs: Long, nowMs: Long): GraphWindow {
+        fun placed(spanMs: Long, endMs: Long, nowMs: Long, isPinchedMinutes: Boolean = false): GraphWindow {
             val span = spanMs.coerceIn(MIN_SPAN_MS, MAX_SPAN_MS)
             val end = maxOf(endMs, nowMs - MAX_SPAN_MS + span)
-            return if (end >= nowMs) GraphWindow(span) else GraphWindow(span, end)
+            return GraphWindow(span, end.takeIf { it < nowMs }, isPinchedMinutes && span <= SHORT_SPAN_MS)
         }
     }
 }
