@@ -19,9 +19,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Chapter 242 (SIMP-NOV22.3-S1): the thirteen settings messages leave through one sender, so each one is sent only while
+ * Chapter 242 (SIMP-NOV22.3-S1): the fourteen settings messages leave through one sender, so each one is sent only while
  * connected, as one `settings_update` counted in the data use, a Monitor's stamped with its own ID and a Sensor's
- * carrying the Sensor's ID. The Sensor's shared geofence came with ISSUE-NOV22.7-O134.
+ * carrying the Sensor's ID. The Sensor's shared geofence came with ISSUE-NOV22.7-O134, its shared detection set with
+ * ISSUE-DEC23.20-O287.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsSenderTest {
@@ -29,7 +30,7 @@ class SettingsSenderTest {
     private fun TestScope.client(socket: FakeSocket) =
         SocketioSignalingClient(FakeSocketFactory(socket), StandardTestDispatcher(testScheduler))
 
-    /** The thirteen settings senders (the teach page's and the verdict's with ISSUE-DEC1.6-O188, the chase command's with O264), each named by the wire type it must send; the Monitor's come first. */
+    /** The fourteen settings senders (the teach page's and the verdict's with ISSUE-DEC1.6-O188, the chase command's with O264), each named by the wire type it must send; the Monitor's come first. */
     private val senders: List<Pair<String, suspend SocketioSignalingClient.() -> Boolean>> = listOf(
         GeofenceWire.TYPE to { sendGeofence("T", GeofenceConfig()) },
         SensorBehaviourWire.TYPE to { sendSensorBehaviour("T", SensorBehaviour()) },
@@ -43,7 +44,8 @@ class SettingsSenderTest {
         SensorEventsWire.TYPE to { sendSensorEvents(emptyList(), null) },
         SensorInfoWire.TYPE to { sendSensorInfo(SensorInfo()) },
         GraphSamplesWire.TYPE to { sendGraphSamples(emptyList(), compressed = false) },
-        GeofenceWire.TYPE to { shareGeofence(GeofenceConfig()) }
+        GeofenceWire.TYPE to { shareGeofence(GeofenceConfig()) },
+        SensorBehaviourWire.TYPE to { shareSensorBehaviour(SensorBehaviour()) }
     )
     private val monitorSenderCount = 8
 

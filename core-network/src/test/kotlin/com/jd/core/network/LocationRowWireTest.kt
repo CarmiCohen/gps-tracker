@@ -41,6 +41,15 @@ class LocationRowWireTest {
         assertEquals(0.25f, decoded.vibrationG, 0.001f)
     }
 
+    /** ISSUE-DEC23.20-O285: only the relay marks its join replay; a Sensor's own row never carries the mark. */
+    @Test
+    fun theRelaysReplayMarkIsReadAndNeverSent() {
+        val live = LocationRowWire.encode(row(), "S1", live = true)
+        assertFalse(live.has("replay"))
+        assertFalse(LocationRowWire.decode(live).isRelayReplay)
+        assertTrue(LocationRowWire.decode(live.put("replay", true)).isRelayReplay)
+    }
+
     @Test
     fun liveRowCarriesTheVibrationAsVib() {
         val live = LocationRowWire.encode(row(), "S1", live = true)

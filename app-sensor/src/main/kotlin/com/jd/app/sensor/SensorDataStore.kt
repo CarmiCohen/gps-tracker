@@ -55,16 +55,14 @@ class SensorDataStore(context: Context) {
     /** The detection settings last received from the Monitor, kept across restarts (ISSUE-NOV10.8-O83). */
     val sensorBehaviour: Flow<SensorBehaviour> = dataStore.data.map { prefs -> decodeSensorBehaviour(prefs[SENSOR_BEHAVIOUR_KEY]) }
 
-    /** Stores [behaviour] unless the stored one is as new or newer; returns true when stored. */
-    suspend fun saveSensorBehaviour(behaviour: SensorBehaviour): Boolean {
-        var stored = false
+    /** Stores [behaviour] unless the stored one is as new or newer; returns the set kept, [behaviour] itself when stored. */
+    suspend fun saveSensorBehaviour(behaviour: SensorBehaviour): SensorBehaviour {
+        var kept = behaviour
         dataStore.edit { prefs ->
-            if (behaviour.revision > decodeSensorBehaviour(prefs[SENSOR_BEHAVIOUR_KEY]).revision) {
-                prefs[SENSOR_BEHAVIOUR_KEY] = Json.encodeToString(behaviour)
-                stored = true
-            }
+            val current = decodeSensorBehaviour(prefs[SENSOR_BEHAVIOUR_KEY])
+            if (behaviour.supersedes(current)) prefs[SENSOR_BEHAVIOUR_KEY] = Json.encodeToString(behaviour) else kept = current
         }
-        return stored
+        return kept
     }
 
     /** The geofence last received from the Monitor, kept across restarts so it is enforced offline (ISSUE-NOV8.13-O51). */

@@ -110,9 +110,16 @@ interface SignalingClient {
     suspend fun shareGeofence(config: GeofenceConfig): Boolean
 
     /**
-     * Sensor: the detection settings sent by the paired Monitor (ISSUE-NOV10.8-O83).
+     * Every detection set sent in the room: the Sensor reads the Monitors' sets (ISSUE-NOV10.8-O83); a Monitor reads
+     * the set the Sensor sends back and another Monitor's edits (ISSUE-DEC23.20-O287). Each phone keeps only a newer one.
      */
     val sensorBehaviourFlow: Flow<SensorBehaviour>
+
+    /**
+     * Sensor: sends the detection set it uses to the Monitors of its room, when a Monitor sent an older one, so every
+     * Monitor shows and alarms by the one shared set (ISSUE-DEC23.20-O287). Returns false when not connected.
+     */
+    suspend fun shareSensorBehaviour(behaviour: SensorBehaviour): Boolean
 
     /**
      * Monitor: sends the Sensor's detection settings to the tracker [targetId] (ISSUE-NOV10.8-O83). Returns false when

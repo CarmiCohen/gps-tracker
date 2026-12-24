@@ -319,6 +319,9 @@ private val SETTING_KEYS: List<Pair<UserTextKey, (AlertSettings) -> UserTextArg>
 fun sharedHomePointsEvent(config: GeofenceConfig): LoggedEvent =
     loggedEvent(EventLevel.INFO, userText(UserTextKey.HOME_POINTS_SHARED, config.points.size, config.radiusMeters.toInt()))
 
+/** A settings activity, so a detail (ISSUE-DEC23.17-O282): the one shared detection set taken (ISSUE-DEC23.20-O287). */
+fun sharedSensorBehaviourEvent(): LoggedEvent = loggedEvent(EventLevel.DETAIL, userText(UserTextKey.SENSOR_BEHAVIOUR_SHARED))
+
 fun relayLinkEvent(isConnected: Boolean): LoggedEvent =
     if (isConnected) loggedEvent(EventLevel.INFO, userText(UserTextKey.RELAY_CONNECTED))
     else loggedEvent(EventLevel.WARNING, userText(UserTextKey.RELAY_CONNECTION_LOST))

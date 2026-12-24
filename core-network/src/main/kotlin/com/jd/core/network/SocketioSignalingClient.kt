@@ -511,6 +511,9 @@ class SocketioSignalingClient @Inject constructor(
     override suspend fun sendSensorBehaviour(targetId: String, behaviour: SensorBehaviour): Boolean =
         emitFromMonitor { SensorBehaviourWire.encode(targetId, behaviour) }
 
+    override suspend fun shareSensorBehaviour(behaviour: SensorBehaviour): Boolean =
+        emitFromSensor { deviceId -> SensorBehaviourWire.encode(deviceId, behaviour) }
+
     override suspend fun sendSensorSetup(report: SensorSetupReport): Boolean =
         emitFromSensor { deviceId ->
             SensorSetupWire.encode(report.trackerId.ifEmpty { deviceId }, report, sentAtMs = System.currentTimeMillis())
@@ -672,6 +675,7 @@ object LocationRowWire {
             cellDbm = if (data.has("cellDbm")) data.optInt("cellDbm") else null,
             isCellNoService = data.optBoolean("cellNone", false),
             isChaseMode = data.optBoolean("chase", false), // ISSUE-DEC22.7-O264
+            isRelayReplay = data.optBoolean("replay", false), // The relay's join replay (ISSUE-DEC23.20-O285).
             chaseCommand = ChaseCommandWire.parse(data.optString("chaseCmd")) ?: com.jd.core.shared.ChaseCommand.AUTO
         )
     }

@@ -38,7 +38,11 @@ data class LocationUpdate(
     var gnssCn0DbHz: Float? = null,
     var networkType: String = "--",
     var isBuffered: Boolean = false,
-    var isHistoricalLkg: Boolean = false,
+    /**
+     * The relay's copy of the Sensor's last row, sent to a phone as it joins (ISSUE-DEC23.20-O285): last known state,
+     * possibly old, not the Sensor's report now; `replay` on the wire, set by the relay only.
+     */
+    var isRelayReplay: Boolean = false,
     /** Battery temperature, null when not known: any number, also -1 or below zero, is a real reading (SIMP-NOV17.7-S1). */
     var tempCelsius: Float? = null,
     var isThermalThrottled: Boolean = false,
@@ -95,7 +99,7 @@ data class LocationUpdate(
         timestamp = 0L; monotonicNanos = 0L; serverArrivalTs = 0L; sequenceId = 0L
         isCharging = false; isPluggedIn = null; batteryLevel = null; networkType = "--"
         cellDbm = null; isCellNoService = false; gnssCn0DbHz = null
-        isBuffered = false; isHistoricalLkg = false; tempCelsius = null
+        isBuffered = false; isRelayReplay = false; tempCelsius = null
         isThermalThrottled = false; cumulativeBytesSent = 0L; status = "VALID"; isNoiseDetectionOff = false; isCritical = false
         satsUsed = -1; satsInView = -1; meanCn0DbHz = null; noiseDbfs = null; lightLux = null; vibrationG = 0f
         isSeated = false; sitForMs = null; sitAgoMs = null; heldBackAlerts = 0; isHomeBreached = null; pacedFromSeq = null
@@ -341,6 +345,33 @@ data class AlertSettings(
 
     fun withStyle(kind: AlertKind, style: AlarmStyle): AlertSettings = copy(alarmStyles = alarmStyles + (kind to style))
 
+    /**
+     * These settings with [behaviour] as their Sensor part, under its revision (ISSUE-DEC23.20-O287): the one shared
+     * detection set, taken from the Sensor or another Monitor. The siren, the styles and the volume stay this Monitor's.
+     */
+    fun adopting(behaviour: SensorBehaviour): AlertSettings {
+        val shared = behaviour.placement
+        val placements = if (seatPlacements.any { it.id == shared.id }) seatPlacements.map { if (it.id == shared.id) shared else it }
+        else seatPlacements + shared
+        return copy(
+            tiltAlert = behaviour.tiltAlert,
+            tamperAlert = behaviour.vibrationAlert,
+            acousticAlert = behaviour.noiseAlert,
+            liftAlert = behaviour.liftAlert,
+            tiltSensitivity = behaviour.tiltSensitivity,
+            vibrationSensitivity = behaviour.vibrationSensitivity,
+            noiseSensitivity = behaviour.noiseSensitivity,
+            lightAlert = behaviour.lightAlert,
+            lightSensitivity = behaviour.lightSensitivity,
+            sitAlert = behaviour.sitAlert,
+            useMicrophone = behaviour.useMicrophone,
+            seatPlacements = placements,
+            activePlacementId = shared.id,
+            trafficPlan = behaviour.trafficPlan,
+            sensorRevision = behaviour.revision
+        )
+    }
+
     /** These settings with a new [sensorRevision] when their Sensor part differs from [previous]'s, else with [previous]'s. */
     fun revisedAfter(previous: AlertSettings, nowMs: Long): AlertSettings {
         val changed = sensorBehaviour().copy(revision = 0L) != previous.sensorBehaviour().copy(revision = 0L)
@@ -375,6 +406,9 @@ data class SensorBehaviour(
     /** A Monitor before O166 sends none: the defaults (ISSUE-NOV27.1-O166). */
     val trafficPlan: TrafficPlan = TrafficPlan()
 ) {
+    /** Only a newer revision replaces a set; the same revision never, so no reply loop (ISSUE-DEC23.20-O287). */
+    fun supersedes(other: SensorBehaviour): Boolean = revision > other.revision
+
     /** False for an alert [status] whose kind is switched off: it is detected and sent, but inhibited on the Monitor. */
     fun allows(status: String): Boolean = when (status) {
         TILT_ALERT_STATUS -> tiltAlert

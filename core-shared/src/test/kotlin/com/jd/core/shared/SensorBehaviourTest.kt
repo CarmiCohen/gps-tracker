@@ -46,6 +46,47 @@ class SensorBehaviourTest {
         )
     }
 
+    /** ISSUE-DEC23.20-O287: one shared detection set; the siren, the styles and the volume stay the Monitor's. */
+    @Test
+    fun `a Monitor takes the shared set as its Sensor part under the set's revision`() {
+        val sofa = SeatPlacement(id = 7L, name = "Sofa", type = SeatType.SOFA)
+        val shared = SensorBehaviour(
+            tiltAlert = false, vibrationAlert = false, noiseAlert = false, liftAlert = false, lightAlert = false, sitAlert = false,
+            tiltSensitivity = 0.2f, vibrationSensitivity = 0.3f, noiseSensitivity = 0.4f, lightSensitivity = 0.6f,
+            useMicrophone = false, placement = sofa, trafficPlan = TrafficPlan(limitMb = 900), revision = 9_000L
+        )
+        val own = AlertSettings(
+            globalMute = true, alarmVolume = 0.3f, useCustomVolume = true, sirenType = "Beep", lowBattery = false,
+            alarmStyles = mapOf(AlertKind.TILT to AlarmStyle(sound = false)), sensorRevision = 1_000L
+        )
+
+        val taken = own.adopting(shared)
+        assertEquals("The Sensor part is the shared set, revision too", shared, taken.sensorBehaviour())
+        assertEquals(listOf(DEFAULT_SEAT_PLACEMENT, sofa), taken.seatPlacements)
+        assertEquals(
+            "The Monitor's own settings stay",
+            own.copy(sensorRevision = 0L), taken.copy(
+                tiltAlert = true, tamperAlert = true, acousticAlert = true, liftAlert = true, lightAlert = true, sitAlert = true,
+                tiltSensitivity = own.tiltSensitivity, vibrationSensitivity = own.vibrationSensitivity,
+                noiseSensitivity = own.noiseSensitivity, lightSensitivity = own.lightSensitivity, useMicrophone = true,
+                seatPlacements = own.seatPlacements, activePlacementId = own.activePlacementId, trafficPlan = own.trafficPlan,
+                sensorRevision = 0L
+            )
+        )
+        assertEquals("Taking it is no edit of its own: no new revision", 9_000L, taken.revisedAfter(taken, nowMs = 20_000L).sensorRevision)
+
+        val renamed = taken.adopting(shared.copy(placement = sofa.copy(name = "Couch"), revision = 9_001L))
+        assertEquals("A known placement is updated, not added", listOf(DEFAULT_SEAT_PLACEMENT, sofa.copy(name = "Couch")), renamed.seatPlacements)
+    }
+
+    @Test
+    fun `only a newer detection set replaces one`() {
+        val older = SensorBehaviour(revision = 5L)
+        assertTrue(SensorBehaviour(revision = 6L).supersedes(older))
+        assertFalse("An older set never replaces a newer one", older.supersedes(SensorBehaviour(revision = 6L)))
+        assertFalse("The same revision: no reply, no loop", older.supersedes(older.copy(tiltAlert = false)))
+    }
+
     @Test
     fun `a switched-off kind sends no alert, other rows always pass`() {
         val behaviour = SensorBehaviour(tiltAlert = false, vibrationAlert = false, noiseAlert = false, liftAlert = false, sitAlert = false)

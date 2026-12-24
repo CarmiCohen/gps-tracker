@@ -134,6 +134,15 @@ class MonitorSessionService : Service() {
                     }
                 }
             }
+            // One shared detection set (ISSUE-DEC23.20-O287): a newer set from the Sensor or another Monitor replaces this one's.
+            launch {
+                signalingClient.sensorBehaviourFlow.collect { behaviour ->
+                    if (dataStore.adoptSensorBehaviour(behaviour)) {
+                        SystemLogger.i("MonitorService", "Shared sensor behaviour rev ${behaviour.revision} taken")
+                        eventLog.record(sharedSensorBehaviourEvent())
+                    }
+                }
+            }
             // The Sensor's detection switches and limits are set here and sent the same way (ISSUE-NOV10.8-O83).
             launch {
                 peerDeliveries(dataStore.alertSettings.map { it.sensorBehaviour() }, signalingClient.viewerStatusFlow).collect { behaviour ->

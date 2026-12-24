@@ -151,6 +151,7 @@ enum class UserTextKey(val english: String) {
     RELAY_CONNECTED("Relay connected"),
     RELAY_CONNECTION_LOST("Relay connection lost"),
     HOME_POINTS_SHARED("Home points updated to the shared set: %1\$s, radius %2\$s m"),
+    SENSOR_BEHAVIOUR_SHARED("Sensor detection settings updated to the shared set"),
     HOME_RADIUS_SET("Settings: Home radius %1\$s m"),
 
     // The Monitor's settings-change event: a list of label and value pairs; the labels follow the settings screens.

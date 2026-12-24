@@ -294,6 +294,7 @@ class FakeSignalingClient : SignalingClient {
     override suspend fun shareGeofence(config: com.jd.core.shared.GeofenceConfig): Boolean = true
     override val sensorBehaviourFlow: Flow<com.jd.core.shared.SensorBehaviour> = MutableSharedFlow()
     override suspend fun sendSensorBehaviour(targetId: String, behaviour: com.jd.core.shared.SensorBehaviour): Boolean = true
+    override suspend fun shareSensorBehaviour(behaviour: com.jd.core.shared.SensorBehaviour): Boolean = true
     override val sensorSetupFlow: StateFlow<com.jd.core.shared.SensorSetupReport?> = MutableStateFlow(null)
     override suspend fun sendSensorSetup(report: com.jd.core.shared.SensorSetupReport): Boolean = true
     override val sensorEventsFlow: Flow<com.jd.core.shared.SensorEventBatch> = MutableSharedFlow()

@@ -179,7 +179,9 @@ data class TrackerReading(
     val cellDbm: Int? = null,
     val isCellNoService: Boolean = false,
     /** The Sensor runs only its location to save its battery during a breach (ISSUE-DEC22.7-O264). */
-    val isChaseMode: Boolean = false
+    val isChaseMode: Boolean = false,
+    /** The relay's join replay of the last row (ISSUE-DEC23.20-O285): last known state, not the Sensor's report now. */
+    val isRelayReplay: Boolean = false
 ) {
     /** A charger is connected; without the plugged-in flag, charging is the best guess. */
     val hasPower: Boolean get() = isPluggedIn ?: isCharging
@@ -205,7 +207,8 @@ fun LocationUpdate.toTrackerReading(receivedAtMs: Long) =
         gnssCn0DbHz = gnssCn0DbHz,
         cellDbm = cellDbm,
         isCellNoService = isCellNoService,
-        isChaseMode = isChaseMode
+        isChaseMode = isChaseMode,
+        isRelayReplay = isRelayReplay
     )
 
 /** A sitting period's end as the Sensor measured it (ISSUE-NOV29.4-O173): how long the person sat, and when, Monitor time. */
@@ -272,12 +275,25 @@ fun alarmConditions(
         if (isLost) add(AlarmType.RELAY_DISCONNECTED)
     }
     if (!isLocalInternet) add(AlarmType.LOCAL_INTERNET_OFFLINE)
-    if (reading != null && nowMs - reading.receivedAtMs < TRACKER_PRESENT_MS && !reading.hasGpsSignal() &&
+    if (reading == null) return@buildSet
+    val fromRow = rowAlarms(reading, nowMs, active, noGpsSignalSinceMs, isOldBreachHeld)
+    // ISSUE-DEC23.20-O285: the relay's replay may be old, so it keeps or ends the alarms its row tells, never raises one.
+    addAll(if (reading.isRelayReplay) fromRow intersect active else fromRow)
+}
+
+/** The alarms [reading] itself tells; see [alarmConditions]. */
+private fun rowAlarms(
+    reading: TrackerReading,
+    nowMs: Long,
+    active: Set<AlarmType>,
+    noGpsSignalSinceMs: Long?,
+    isOldBreachHeld: Boolean
+): Set<AlarmType> = buildSet {
+    if (nowMs - reading.receivedAtMs < TRACKER_PRESENT_MS && !reading.hasGpsSignal() &&
         noGpsSignalSinceMs != null && nowMs - noGpsSignalSinceMs >= GPS_SIGNAL_LOSS_AFTER_MS
     ) {
         add(AlarmType.GPS_SIGNAL_LOSS)
     }
-    if (reading == null) return@buildSet
     // A Sensor violation arrives only as the status of its critical telemetry row (SIMP-NOV8.13-S2).
     SENSOR_VIOLATION_ALARMS[reading.status]?.let(::add)
     if (reading.isSeated) add(AlarmType.SIT_ALERT) // The sit holds while the person sits (ISSUE-NOV29.4-O173).
@@ -472,9 +488,14 @@ fun alarmBooks(
                 // A row that does not tell the breach (backfill) keeps the one known (ISSUE-DEC2.11-O194).
                 val told = if (event.reading.isHomeBreached != null) event.reading
                 else event.reading.copy(isHomeBreached = state.reading?.isHomeBreached)
+                // A replay of a row already read must not turn the live row into a replay (ISSUE-DEC23.20-O285).
+                if (told.isRelayReplay && state.reading != null && told.sensorTimeMs <= state.reading.sensorTimeMs) {
+                    return@scan state
+                }
                 val reading = newerReading(state.reading, told)
-                // A copy of a row already read (relay and push) is no new evidence.
-                val isNew = state.reading == null || event.reading.sensorTimeMs > state.reading.sensorTimeMs
+                // A copy of a row already read (relay and push) is no new evidence, nor is the relay's replay (O285).
+                val isNew = (state.reading == null || event.reading.sensorTimeMs > state.reading.sensorTimeMs) &&
+                    !told.isRelayReplay
                 // A breach from a Sensor that does not tell its end (before Dec2.12) holds until acknowledged.
                 val isOldBreach = isNew && told.isHomeBreached == null && told.status == com.jd.core.shared.GEOFENCE_BREACH_STATUS
                 state.copy(
@@ -536,8 +557,9 @@ fun alarmBooks(
         val isHeard = isTrackerHeard(next.reading, watchingSinceMs, nowMs, next.silence?.cause)
         val isSilent = next.isRelayConnected && next.isLocalInternet &&
             !isTrackerHeard(next.reading, watchingSinceMs, nowMs, next.silence?.cause, next.linkBackAtMs)
+        // ISSUE-DEC23.20-O286: online only once the Sensor itself is heard: no row yet, or the relay's replay, is not it.
         val isOnline = when {
-            isHeard -> true
+            isHeard && next.reading?.isRelayReplay == false -> true
             isSilent -> next.book.isTrackerOnline?.let { false }
             else -> next.book.isTrackerOnline
         }

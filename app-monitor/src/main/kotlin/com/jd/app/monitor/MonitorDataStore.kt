@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.map
 
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.GeofenceConfig
+import com.jd.core.shared.SensorBehaviour
 import com.jd.core.shared.importedOver
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -217,6 +218,23 @@ class MonitorDataStore(private val store: DataStore<Preferences>) {
 
     suspend fun setDndBypass(enabled: Boolean) {
         store.edit { it[isDndBypassEnabledKey] = enabled }
+    }
+
+    /**
+     * Takes [behaviour], received from the Sensor or another Monitor, as the Sensor part of the stored settings, with its
+     * own revision, when it is newer, so this Monitor alarms by the one shared detection set (ISSUE-DEC23.20-O287);
+     * returns true when taken.
+     */
+    suspend fun adoptSensorBehaviour(behaviour: SensorBehaviour): Boolean {
+        var taken = false
+        store.edit { prefs ->
+            val current = decodeAlertSettings(prefs[alertSettingsKey])
+            if (behaviour.supersedes(current.sensorBehaviour())) {
+                prefs[alertSettingsKey] = Json.encodeToString(current.adopting(behaviour))
+                taken = true
+            }
+        }
+        return taken
     }
 
     /**
