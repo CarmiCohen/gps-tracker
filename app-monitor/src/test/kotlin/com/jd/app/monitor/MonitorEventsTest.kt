@@ -12,7 +12,6 @@ import com.jd.core.shared.SeatType
 import com.jd.core.shared.TILT_ALERT_STATUS
 import com.jd.core.shared.UserText
 import com.jd.core.shared.UserTextKey
-import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.shown
 import com.jd.core.ui.shown
 import org.junit.Assert.assertEquals
@@ -218,11 +217,10 @@ class MonitorEventsTest {
             EventEntry("m-info", t + 4_000, EventSource.MONITOR, EventLevel.INFO, "Monitor info")
         )
         val details = sensorEventIds(events)
-        val nowMs = t + 5_000
         assertEquals(setOf("s-alarm", "s-info", "s-warning"), details)
-        assertEquals(listOf("m-alarm"), events.shown(ViewPeriod.HOUR, EventFilter.ALARMS, nowMs, details).map { it.id })
-        assertEquals(listOf("m-info", "m-alarm"), events.shown(ViewPeriod.HOUR, EventFilter.MAIN, nowMs, details).map { it.id })
-        assertEquals(5, events.shown(ViewPeriod.HOUR, EventFilter.ALL, nowMs, details).size)
+        assertEquals(listOf("m-alarm"), events.shown(EventFilter.ALARMS, details).map { it.id })
+        assertEquals(listOf("m-info", "m-alarm"), events.shown(EventFilter.MAIN, details).map { it.id })
+        assertEquals(5, events.shown(EventFilter.ALL, details).size)
     }
 
     /**

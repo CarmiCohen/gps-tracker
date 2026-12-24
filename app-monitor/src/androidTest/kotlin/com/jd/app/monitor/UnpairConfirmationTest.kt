@@ -125,7 +125,8 @@ class UnpairConfirmationTest {
         showMonitorScreen()
         composeRule.onNodeWithContentDescription("Events").performClick()
         composeRule.onNodeWithText("EVENTS").assertExists()
-        composeRule.onNodeWithText("24 h").assertExists()
+        composeRule.onNodeWithText("Main").assertExists()
+        composeRule.onNodeWithText("24 h").assertDoesNotExist() // ISSUE-DEC24.4-O294: no period chips.
         Espresso.pressBack()
         composeRule.onNodeWithText("EVENTS").assertDoesNotExist()
     }

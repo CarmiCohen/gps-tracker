@@ -83,6 +83,9 @@ User report 2026-12-23 (with O269). Noise and light compare with the few seconds
 ## Open Gaps
 The sit limits (O155, O163 learning, O173) stay below as sub-sections of O188 (Work Queue).
 
+### ISSUE-DEC24.4-O294 limits (Low) - The Events list without periods (Dec24.4)
+User question 2026-12-24: the 1 h / 6 h / 24 h / 7 d chips only hid older rows of a newest-first list, so they are gone; the list always holds the whole log (7 days, up to 5000 events), today's rows with the time, older ones with `dd/MM HH:mm` (`eventListTime`); Share exports the whole log under the chosen filter. Limits: no jump to a day in a long log, only scrolling (the Graphs of an event still open at its time); an export is the whole filtered week; not yet seen in Hebrew on the S21FE.
+
 ### ISSUE-DEC24.3-O293 limits (Low) - The HUD line in one bold font, cells for the usual values (Dec24.3)
 User request 2026-12-24 (tried live on the S21FE step by step): the whole HUD line (ID, LEDs, battery, temperature, accuracy, age, speed) has one bold monospace font, fitted to the free width up to 18 sp (`HudLine`); the `km/h` stays 6 sp. The ID, age and speed cells hold the usual values (`WWW`, `999s`, `99.9`), not the longest, and the LED boxes have 1 dp side padding, so the font is larger. The lines shown together share their cell widths (`hudColumns`): a wider value widens its column for both lines, so they stay in columns. Limits: while a long value shows (an ID over 3 characters, an age from 1000 s, a speed from 100 km/h) the whole line's font is smaller, and the font changes when such a value comes or goes; the Sensor app's one line uses its own widths; the leftover gap after the LEDs is up to one half-sp step of the line (about 13 dp on a 384 dp phone); with the LEDs at the numbers' size the compact line is 2 dp taller (the boxes' padding).
 

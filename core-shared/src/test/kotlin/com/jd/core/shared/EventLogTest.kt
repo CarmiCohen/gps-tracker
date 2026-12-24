@@ -175,19 +175,30 @@ class EventLogTest {
         assertTrue(ids.all { it.startsWith("S") })
     }
 
+    /** ISSUE-DEC24.4-O294: no period: the whole log, newest first. */
     @Test
-    fun `the list shows the chosen period, newest first, details only on request`() {
+    fun `the list shows the whole log, newest first, details only on request`() {
         val events = listOf(
-            event("week", ageMs = 3 * 24 * 3_600_000L),
             event("hours", ageMs = 2 * 3_600_000L),
+            event("week", ageMs = 6 * 24 * 3_600_000L),
             event("detail", ageMs = 60_000, level = EventLevel.DETAIL),
             event("now", ageMs = 1_000, level = EventLevel.ALARM)
         )
-        assertEquals(listOf("now"), events.shown(ViewPeriod.HOUR, EventFilter.MAIN, nowMs = nowMs).map { it.id })
-        assertEquals(listOf("now", "detail"), events.shown(ViewPeriod.HOUR, EventFilter.ALL, nowMs = nowMs).map { it.id })
-        assertEquals(listOf("now", "hours"), events.shown(ViewPeriod.SIX_HOURS, EventFilter.MAIN, nowMs = nowMs).map { it.id })
-        assertEquals(listOf("now", "hours", "week"), events.shown(ViewPeriod.WEEK, EventFilter.MAIN, nowMs = nowMs).map { it.id })
+        assertEquals(listOf("now", "hours", "week"), events.shown(EventFilter.MAIN).map { it.id })
+        assertEquals(listOf("now", "detail", "hours", "week"), events.shown(EventFilter.ALL).map { it.id })
         assertEquals(EventLog.RETENTION_MS, ViewPeriod.WEEK.durationMs)
+    }
+
+    /** ISSUE-DEC24.4-O294: today's rows by the time alone, any other day's with their date. */
+    @Test
+    fun `a row of another day shows its date`() {
+        val zone = java.util.TimeZone.getTimeZone("Asia/Jerusalem")
+        val day = java.util.Calendar.getInstance(zone).apply { clear(); set(2026, java.util.Calendar.DECEMBER, 24, 0, 0, 5) }.timeInMillis
+        val now = day + 10 * 3_600_000L
+        assertEquals("00:00:05", eventListTime(day, now, zone))
+        assertEquals("10:00:04", eventListTime(now - 1_000L, now, zone))
+        assertEquals("23/12 23:59", eventListTime(day - 6_000L, now, zone))
+        assertEquals("A year back is not today", "24/12 10:00", eventListTime(now - 365 * 24 * 3_600_000L, now, zone))
     }
 
     /**
@@ -204,9 +215,9 @@ class EventLogTest {
             event("alarm", ageMs = 1_000, level = EventLevel.ALARM)
         )
         val echo = setOf("echo")
-        assertEquals(listOf("alarm"), events.shown(ViewPeriod.HOUR, EventFilter.ALARMS, nowMs = nowMs, detailIds = echo).map { it.id })
-        assertEquals(listOf("alarm", "info", "warning"), events.shown(ViewPeriod.HOUR, EventFilter.MAIN, nowMs = nowMs, detailIds = echo).map { it.id })
-        assertEquals(listOf("alarm", "detail", "info", "echo", "warning"), events.shown(ViewPeriod.HOUR, EventFilter.ALL, nowMs = nowMs, detailIds = echo).map { it.id })
+        assertEquals(listOf("alarm"), events.shown(EventFilter.ALARMS, detailIds = echo).map { it.id })
+        assertEquals(listOf("alarm", "info", "warning"), events.shown(EventFilter.MAIN, detailIds = echo).map { it.id })
+        assertEquals(listOf("alarm", "detail", "info", "echo", "warning"), events.shown(EventFilter.ALL, detailIds = echo).map { it.id })
         assertEquals(listOf("Alarms", "Main", "All"), EventFilter.entries.map { it.label })
     }
 
@@ -214,8 +225,8 @@ class EventLogTest {
     @Test
     fun `a saved file's event is listed only under All`() {
         val saved = listOf(event("saved", ageMs = 1_000, level = FILE_SAVED_LEVEL))
-        assertEquals(emptyList<String>(), saved.shown(ViewPeriod.HOUR, EventFilter.MAIN, nowMs = nowMs).map { it.id })
-        assertEquals(listOf("saved"), saved.shown(ViewPeriod.HOUR, EventFilter.ALL, nowMs = nowMs).map { it.id })
+        assertEquals(emptyList<String>(), saved.shown(EventFilter.MAIN).map { it.id })
+        assertEquals(listOf("saved"), saved.shown(EventFilter.ALL).map { it.id })
         assertEquals(emptyList<EventEntry>(), saved.forPeer())
     }
 
@@ -223,9 +234,9 @@ class EventLogTest {
     @Test
     fun `a settings activity is listed only under All`() {
         val changed = listOf(event("settings", ageMs = 1_000, level = SETTINGS_EVENT_LEVEL))
-        assertEquals(emptyList<String>(), changed.shown(ViewPeriod.HOUR, EventFilter.MAIN, nowMs = nowMs).map { it.id })
-        assertEquals(emptyList<String>(), changed.shown(ViewPeriod.HOUR, EventFilter.ALARMS, nowMs = nowMs).map { it.id })
-        assertEquals(listOf("settings"), changed.shown(ViewPeriod.HOUR, EventFilter.ALL, nowMs = nowMs).map { it.id })
+        assertEquals(emptyList<String>(), changed.shown(EventFilter.MAIN).map { it.id })
+        assertEquals(emptyList<String>(), changed.shown(EventFilter.ALARMS).map { it.id })
+        assertEquals(listOf("settings"), changed.shown(EventFilter.ALL).map { it.id })
         assertEquals(emptyList<EventEntry>(), changed.forPeer())
     }
 
@@ -246,8 +257,8 @@ class EventLogTest {
     @Test
     fun `the given detail ids show only under All, and the Home Points received still go to the Monitor`() {
         val events = listOf(event("echo", ageMs = 2_000, level = EventLevel.ALARM), event("now", ageMs = 1_000, level = EventLevel.ALARM))
-        assertEquals(listOf("now"), events.shown(ViewPeriod.HOUR, EventFilter.MAIN, nowMs = nowMs, detailIds = setOf("echo")).map { it.id })
-        assertEquals(listOf("now", "echo"), events.shown(ViewPeriod.HOUR, EventFilter.ALL, nowMs = nowMs, detailIds = setOf("echo")).map { it.id })
+        assertEquals(listOf("now"), events.shown(EventFilter.MAIN, detailIds = setOf("echo")).map { it.id })
+        assertEquals(listOf("now", "echo"), events.shown(EventFilter.ALL, detailIds = setOf("echo")).map { it.id })
 
         val homePoints = event("home", ageMs = 0, level = EventLevel.DETAIL)
             .copy(message = "$HOME_POINTS_RECEIVED: 2, radius 50 m", kind = HOME_POINTS_RECEIVED_KIND)

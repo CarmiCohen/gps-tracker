@@ -182,11 +182,11 @@
     <string name="events_clear_title">Clear all events?</string>
     <string name="events_clear_text">Every event of the last 7 days on this phone is deleted. This cannot be undone.</string>
     <string name="events_export">Export</string>
-    <string name="events_none">No events in the last %1$s</string>
-    <string name="events_none_alarms">No alarms in the last %1$s</string>
+    <string name="events_none">No events</string>
+    <string name="events_none_alarms">No alarms</string>
     <string name="events_source_level">%1$s phone - %2$s</string>
     <string name="events_graphs_at_time">Graphs at this time</string>
-    <string name="events_export_subject">Events of the last %1$s</string>
+    <string name="events_export_subject">Events</string>
     <string name="events_export_chooser">Export events</string>
     <string name="events_export_no_app">No app can receive the events file</string>
     <string name="events_export_failed">Export failed: %1$s</string>

@@ -96,11 +96,11 @@
     <string name="events_clear_title">למחוק את כל האירועים?</string>
     <string name="events_clear_text">כל האירועים של 7 הימים האחרונים בטלפון הזה נמחקים. אי אפשר לבטל את זה.</string>
     <string name="events_export">ייצוא</string>
-    <string name="events_none">אין אירועים בטווח של %1$s</string>
-    <string name="events_none_alarms">אין אזעקות בטווח של %1$s</string>
+    <string name="events_none">אין אירועים</string>
+    <string name="events_none_alarms">אין אזעקות</string>
     <string name="events_source_level">טלפון %1$s - %2$s</string>
     <string name="events_graphs_at_time">גרפים בזמן הזה</string>
-    <string name="events_export_subject">אירועים בטווח של %1$s</string>
+    <string name="events_export_subject">אירועים</string>
     <string name="events_export_chooser">ייצוא אירועים</string>
     <string name="events_export_no_app">אין אפליקציה שיכולה לקבל את קובץ האירועים</string>
     <string name="events_export_failed">הייצוא נכשל: %1$s</string>

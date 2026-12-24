@@ -23,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.Layout
 import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -37,10 +36,10 @@ import androidx.core.content.FileProvider
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventFilter
 import com.jd.core.shared.EventLevel
-import com.jd.core.shared.ViewPeriod
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.SeatFeedback
 import com.jd.core.shared.UserText
+import com.jd.core.shared.eventListTime
 import com.jd.core.shared.eventLogText
 import com.jd.core.shared.shown
 import kotlinx.coroutines.delay
@@ -50,14 +49,14 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The menu's Events list of both apps (ISSUE-NOV10.8-O84): the [events] of the chosen period, newest first, through one
- * filter of three, Alarms (red), Main and All ([EventFilter], ISSUE-NOV25.25-O156), Export through the share sheet, and
+ * The menu's Events list of both apps (ISSUE-NOV10.8-O84): the whole log of [events] (7 days), newest first, with no
+ * period to choose (ISSUE-DEC24.4-O294), through one filter of three, Alarms (red), Main and All ([EventFilter], ISSUE-NOV25.25-O156), Export through the share sheet, and
  * Clear after a confirmation. [showSource] marks each event with
  * the phone it happened on, for the Monitor, whose list also holds the Sensor's events. A selected event's details
  * open the Graphs around its time with [onShowGraphs] (ISSUE-NOV15.6-O100 part 4). The events of [detailIds] are listed
  * only under All, like the DETAIL ones (ISSUE-NOV23.4-O139). Under Alarms and Main an event of [summaries] is shown, and
  * exported, with that text instead of its own (SIMP-NOV25.0-S1: one row per finished alarm). On a screen wider than
- * tall the header, periods and filters form a side column beside the list (ISSUE-NOV25.25-O156).
+ * tall the header and filters form a side column beside the list (ISSUE-NOV25.25-O156).
  */
 @Composable
 fun EventLogOverlay(
@@ -75,7 +74,6 @@ fun EventLogOverlay(
     pageLinks: PageLinks? = null
 ) {
     val context = LocalContext.current
-    var period by rememberSaveable { mutableStateOf(ViewPeriod.DAY) }
     var filter by rememberSaveable { mutableStateOf(initialFilter) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var isConfirmingClear by rememberSaveable { mutableStateOf(false) }
@@ -85,12 +83,10 @@ fun EventLogOverlay(
             value = System.currentTimeMillis()
         }
     }
-    // A new event moves the period's end too, so it is listed at once.
-    val endMs = maxOf(nowMs, events.lastOrNull()?.timestampMs ?: 0L)
     val texts = rememberTexts()
     // Each event's text in the phone's language where it has one by key (ISSUE-NOV25.22-O152), as listed and exported.
-    val listed = remember(events, period, filter, endMs, detailIds, summaries, texts) {
-        events.shown(period, filter, endMs, detailIds).map { event ->
+    val listed = remember(events, filter, detailIds, summaries, texts) {
+        events.shown(filter, detailIds).map { event ->
             val summary = summaries[event.id]?.takeIf { filter != EventFilter.ALL }
             event.copy(message = summary?.let { it.shown(texts) ?: it.english() } ?: event.shownText(texts))
         }
@@ -122,7 +118,7 @@ fun EventLogOverlay(
         BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
             val isLandscape = maxWidth > maxHeight
             val actions: @Composable RowScope.() -> Unit = {
-                IconButton(onClick = { shareEvents(context, listed.reversed(), period) }, enabled = listed.isNotEmpty()) {
+                IconButton(onClick = { shareEvents(context, listed.reversed()) }, enabled = listed.isNotEmpty()) {
                     Icon(Icons.Default.Share, contentDescription = stringResource(R.string.events_export), tint = if (listed.isNotEmpty()) Color.White else Slate500)
                 }
                 IconButton(onClick = { isConfirmingClear = true }, enabled = events.isNotEmpty()) {
@@ -145,14 +141,13 @@ fun EventLogOverlay(
             val list = @Composable { modifier: Modifier ->
                 Box(modifier = modifier) {
                     if (listed.isEmpty()) {
-                        Text(stringResource(if (filter == EventFilter.ALARMS) R.string.events_none_alarms else R.string.events_none, period.label), color = Slate500, modifier = Modifier.align(Alignment.Center))
+                        Text(stringResource(if (filter == EventFilter.ALARMS) R.string.events_none_alarms else R.string.events_none), color = Slate500, modifier = Modifier.align(Alignment.Center))
                     } else {
-                        val timeFormat = remember(period) { SimpleDateFormat(if (period.durationMs > DAY_MS) "dd/MM HH:mm" else "HH:mm:ss", Locale.getDefault()) }
                         LazyColumn(modifier = Modifier.fillMaxSize()) {
                             items(listed, key = { it.id }) { event ->
                                 EventRow(
                                     event = event,
-                                    time = timeFormat.format(Date(event.timestampMs)),
+                                    time = eventListTime(event.timestampMs, nowMs),
                                     showSource = showSource,
                                     isSelected = event.id == selectedId,
                                     onClick = { selectedId = if (event.id == selectedId) null else event.id }
@@ -178,13 +173,6 @@ fun EventLogOverlay(
                         header {} // The narrow column has no room for the buttons and icons beside the title.
                         pageLinks?.let { Row { PageLinkIcons(it, MenuPage.EVENTS) } }
                         Row(content = actions)
-                        ViewPeriod.eventPeriods.chunked(2).forEach { pair ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                pair.forEach { option ->
-                                    EventChip(option.label, isOn = option == period, modifier = Modifier.weight(1f), onClick = { period = option })
-                                }
-                            }
-                        }
                         Spacer(Modifier.height(4.dp))
                         EventFilter.entries.forEach { option ->
                             FilterChoice(option, filter, Modifier.fillMaxWidth(), onChoose = { filter = it })
@@ -199,22 +187,10 @@ fun EventLogOverlay(
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
                     header(actions)
-                    // Seven chips: 4 dp apart, so they fit one line on the narrow S21FE with its large font (ISSUE-NOV25.12-O142).
-                    // The filters follow on the same line when they fit, else on the next, at the right (ISSUE-NOV26.29-O165).
-                    PeriodsAndFilters(
-                        periods = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                ViewPeriod.eventPeriods.forEach { option ->
-                                    EventChip(option.label, isOn = option == period, onClick = { period = option })
-                                }
-                            }
-                        },
-                        filters = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                EventFilter.entries.forEach { option -> FilterChoice(option, filter, onChoose = { filter = it }) }
-                            }
-                        }
-                    )
+                    // The filters at the line's end, the left in a right-to-left language.
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
+                        EventFilter.entries.forEach { option -> FilterChoice(option, filter, onChoose = { filter = it }) }
+                    }
                     Spacer(Modifier.height(6.dp))
                     list(Modifier.weight(1f).fillMaxWidth())
                     detail()
@@ -224,35 +200,7 @@ fun EventLogOverlay(
     }
 }
 
-/**
- * The portrait list's [periods] and [filters]: one line when both fit with [FILTER_GAP] between them, the filters at the
- * right; else the filters on a second line, at the right (ISSUE-NOV26.29-O165: `All` was cut off by the S21FE's large
- * font).
- */
-@Composable
-private fun PeriodsAndFilters(periods: @Composable () -> Unit, filters: @Composable () -> Unit) {
-    Layout(contents = listOf(periods, filters)) { (periodMeasurables, filterMeasurables), constraints ->
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val periodsPlaceable = periodMeasurables.first().measure(loose)
-        val filtersPlaceable = filterMeasurables.first().measure(loose)
-        val width = constraints.maxWidth
-        val gap = FILTER_GAP.roundToPx()
-        val isOneLine = fitsOneLine(periodsPlaceable.width, filtersPlaceable.width, gap, width)
-        val filtersY = if (isOneLine) 0 else periodsPlaceable.height + ROW_GAP.roundToPx()
-        val height = if (isOneLine) maxOf(periodsPlaceable.height, filtersPlaceable.height) else filtersY + filtersPlaceable.height
-        layout(width, height) {
-            // Relative: in a right-to-left language the periods start at the right and the filters end at the left.
-            periodsPlaceable.placeRelative(0, 0)
-            filtersPlaceable.placeRelative(maxOf(0, width - filtersPlaceable.width), filtersY)
-        }
-    }
-}
-
-/** True when the periods and the filters, [gap] apart, fit one line of [width] (ISSUE-NOV26.29-O165). */
-internal fun fitsOneLine(periodsWidth: Int, filtersWidth: Int, gap: Int, width: Int): Boolean =
-    periodsWidth + gap + filtersWidth <= width
-
-/** One of the three filters, highlighted when chosen like the periods; Alarms is red (ISSUE-NOV25.25-O156). */
+/** One of the three filters, highlighted when chosen; Alarms is red (ISSUE-NOV25.25-O156). */
 @Composable
 private fun FilterChoice(option: EventFilter, chosen: EventFilter, modifier: Modifier = Modifier, onChoose: (EventFilter) -> Unit) {
     EventChip(
@@ -324,7 +272,7 @@ private fun EventDetail(event: EventEntry, onClose: () -> Unit, onShowGraphs: ()
 }
 
 /**
- * A period or filter chip of the Events list, also used by the Graphs (ISSUE-NOV10.8-O84 part 3), in the app's colour
+ * A filter chip of the Events list, also the Graphs' period chips (ISSUE-NOV10.8-O84 part 3), in the app's colour
  * (ISSUE-DEC24.2-O291). A [markColor] marks the chip in it even when off, as the red Alarms filter (ISSUE-NOV25.12-O142).
  */
 @Composable
@@ -369,7 +317,7 @@ internal fun sourceColor(source: EventSource): Color = when (source) {
  * Writes [events], oldest first, to a text file in the app's cache and opens the share sheet for it, so the user can
  * save or send it. The file goes through a FileProvider, as a list of 7 days can exceed what an Intent may carry.
  */
-private fun shareEvents(context: Context, events: List<EventEntry>, period: ViewPeriod) {
+private fun shareEvents(context: Context, events: List<EventEntry>) {
     try {
         val directory = File(context.cacheDir, EXPORT_DIRECTORY).apply { mkdirs() }
         directory.listFiles()?.forEach { it.delete() } // Only the newest export is kept.
@@ -379,7 +327,7 @@ private fun shareEvents(context: Context, events: List<EventEntry>, period: View
         val send = Intent(Intent.ACTION_SEND)
             .setType("text/plain")
             .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_SUBJECT, context.texts().get(R.string.events_export_subject, period.label))
+            .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.events_export_subject))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(Intent.createChooser(send, context.getString(R.string.events_export_chooser)))
     } catch (e: ActivityNotFoundException) {
@@ -390,7 +338,7 @@ private fun shareEvents(context: Context, events: List<EventEntry>, period: View
 }
 
 /**
- * The key under which an app's `SaveableStateHolder` keeps the Events list's period and selection while the Graphs of
+ * The key under which an app's `SaveableStateHolder` keeps the Events list's filter and selection while the Graphs of
  * an event cover it (ISSUE-NOV15.6-O100 part 4).
  */
 const val EVENTS_STATE_KEY = "events"
@@ -425,10 +373,6 @@ private const val NOW_REFRESH_MS = 30_000L
  */
 internal val SIDE_COLUMN_WIDTH = 150.dp
 
-/** The least room between the periods and the filters on one line, and between the two lines when they wrap. */
-private val FILTER_GAP = 8.dp
-private val ROW_GAP = 4.dp
-private const val DAY_MS = 24 * 3_600_000L
 private const val EXPORT_DIRECTORY = "event_exports"
 
 /** Matches the provider in this module's manifest. */

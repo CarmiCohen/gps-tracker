@@ -193,8 +193,7 @@ class GraphsSittingTest {
     }
 
     @Test
-    fun `the short periods are the Graphs' alone, with second ticks`() {
-        assertEquals(listOf(ViewPeriod.HOUR, ViewPeriod.SIX_HOURS, ViewPeriod.DAY, ViewPeriod.WEEK), ViewPeriod.eventPeriods)
+    fun `the short periods have second ticks`() {
         assertEquals(1, graphPointCount(ViewPeriod.MINUTE.durationMs))
         assertEquals(6, graphPointCount(ViewPeriod.SIX_MINUTES.durationMs))
         assertEquals(60, graphSecondCount(ViewPeriod.MINUTE.durationMs))

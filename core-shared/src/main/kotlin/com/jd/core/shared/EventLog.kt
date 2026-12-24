@@ -16,8 +16,10 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.Executors
 import kotlin.random.Random
 
@@ -135,20 +137,30 @@ enum class EventFilter(val label: String) {
     ALL("All")
 }
 
-/** The events of [period] before [nowMs] that pass [filter], newest first; see [EventFilter] for [detailIds]. */
-fun List<EventEntry>.shown(
-    period: ViewPeriod,
-    filter: EventFilter,
-    nowMs: Long,
-    detailIds: Set<String> = emptySet()
-): List<EventEntry> =
+/**
+ * The events of the whole log that pass [filter], newest first; see [EventFilter] for [detailIds]. No period: the log
+ * keeps [EventLog.RETENTION_MS] and older events are reached by scrolling (ISSUE-DEC24.4-O294).
+ */
+fun List<EventEntry>.shown(filter: EventFilter, detailIds: Set<String> = emptySet()): List<EventEntry> =
     filter {
-        it.timestampMs >= nowMs - period.durationMs && when (filter) {
+        when (filter) {
             EventFilter.ALL -> true
             EventFilter.MAIN -> it.level != EventLevel.DETAIL && it.id !in detailIds
             EventFilter.ALARMS -> it.level == EventLevel.ALARM && it.id !in detailIds
         }
     }.sortedByDescending { it.timestampMs }
+
+/**
+ * An event's time in the Events list (ISSUE-DEC24.4-O294): `HH:mm:ss` on the day of [nowMs], `dd/MM HH:mm` on any other
+ * day, so an older row is never read as today's.
+ */
+fun eventListTime(timeMs: Long, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): String {
+    val pattern = if (dayOf(timeMs, zone) == dayOf(nowMs, zone)) "HH:mm:ss" else "dd/MM HH:mm"
+    return SimpleDateFormat(pattern, Locale.US).apply { timeZone = zone }.format(Date(timeMs))
+}
+
+private fun dayOf(timeMs: Long, zone: TimeZone): Pair<Int, Int> =
+    Calendar.getInstance(zone).apply { timeInMillis = timeMs }.let { it.get(Calendar.YEAR) to it.get(Calendar.DAY_OF_YEAR) }
 
 /**
  * The events the Sensor sends its Monitors (ISSUE-NOV10.8-O84): all but the DETAIL ones, oldest first; the Home Points
