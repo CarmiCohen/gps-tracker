@@ -1,6 +1,8 @@
 package com.jd.core.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -14,7 +16,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +26,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** The pages of the menu bar, and the main screen it sits on: the Monitor's map, the Sensor's console. */
 enum class MenuPage { MAIN, SETUP, EVENTS, INFO, GRAPHS }
@@ -76,15 +80,19 @@ fun RowScope.PageLinkIcons(links: PageLinks, current: MenuPage) {
 
 /**
  * The Setup dialog's title, as the pages' headers: in the app's own colour, with the other pages' icons after it
- * (ISSUE-DEC24.7-O297).
+ * (ISSUE-DEC24.7-O297). One line: a long title (Hebrew, large font scale) shrinks to fit beside the icons instead of
+ * wrapping (ISSUE-DEC24.9-O299).
  */
 @Composable
 fun SetupDialogTitle(title: String, links: PageLinks) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
+        val style = LocalTextStyle.current.merge(color = LocalAppColor.current, fontWeight = FontWeight.Bold)
+        BasicText(
             title,
-            color = LocalAppColor.current,
-            fontWeight = FontWeight.Bold,
+            style = style,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = SETUP_TITLE_MIN_FONT, maxFontSize = style.fontSize),
             modifier = Modifier.weight(1f).testTag(SETUP_DIALOG_TITLE_TAG)
         )
         PageLinkIcons(links, MenuPage.SETUP)
@@ -92,6 +100,8 @@ fun SetupDialogTitle(title: String, links: PageLinks) {
 }
 
 const val SETUP_DIALOG_TITLE_TAG = "setup_dialog_title"
+
+private val SETUP_TITLE_MIN_FONT = 12.sp
 
 /** Narrower than a menu bar icon, so four fit beside a title on the S21FE and in a landscape side column. */
 val PAGE_LINK_WIDTH = 36.dp
