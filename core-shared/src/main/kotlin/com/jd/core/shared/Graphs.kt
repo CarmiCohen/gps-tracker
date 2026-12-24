@@ -54,9 +54,18 @@ data class GraphSectionSpec(val titleText: UserText, val panels: List<GraphPanel
     val title: String get() = titleText.message()
 }
 
-/** A line's value at each point of the period, oldest first; null where no sample fell. */
-data class GraphLine(val labelText: UserText, val tone: GraphTone, val points: List<Float?>) {
+/** A line's value at each point of the period, oldest first; null where no sample fell. [decimals]: its values' digits. */
+data class GraphLine(val labelText: UserText, val tone: GraphTone, val points: List<Float?>, val decimals: Int = 1) {
     val label: String get() = labelText.message()
+
+    /** The value of the point at [fraction] of the period's width (the cursor's, ISSUE-DEC23.7-O276), null in a gap. */
+    fun valueAt(fraction: Float): Float? {
+        if (points.isEmpty()) return null
+        return points[(fraction * points.size).toInt().coerceIn(0, points.lastIndex)]
+    }
+
+    /** [value] written as the line's values are. */
+    fun valueText(value: Float): String = "%.${decimals}f".format(Locale.US, value)
 }
 
 /** Where a background band is shaded, one entry per point. */
@@ -71,15 +80,14 @@ data class GraphPanel(
     val minY: Float,
     val maxY: Float,
     /** The first line's newest value and its range over the period, or a note that there is none; in a graph of both phones each phone's. */
-    val summaryText: UserText
+    val summaryText: UserText,
+    /** The scale's round labels inside [minY]..[maxY], with a grid line each (ISSUE-DEC23.7-O276). */
+    val ticks: List<Float> = graphTicks(minY, maxY)
 ) {
     val title: String get() = titleText.message()
     val summary: String get() = summaryText.message()
 
     val hasData: Boolean get() = lines.any { line -> line.points.any { it != null } }
-
-    /** The scale's middle value, at the middle grid line (ISSUE-NOV25.22-O144). */
-    val midY: Float get() = (minY + maxY) / 2f
 }
 
 /** A part of the period as shares of its width, from 0 (the start) to 1 (the end). */
@@ -560,7 +568,9 @@ fun graphPanel(
     ownSamples: List<GraphSample> = emptyList()
 ): GraphPanel {
     fun from(source: GraphSource) = if (source == GraphSource.MONITOR) ownSamples else samples
-    val lines = spec.lines.map { GraphLine(UserText(it.label), it.tone, graphPoints(from(it.source), it.field, startMs, endMs, count, intervalMs)) }
+    val lines = spec.lines.map {
+        GraphLine(UserText(it.label), it.tone, graphPoints(from(it.source), it.field, startMs, endMs, count, intervalMs), it.field.decimals)
+    }
     val values = lines.flatMap { line -> line.points.filterNotNull() }
     val low = listOfNotNull(spec.floor, values.minOrNull()).minOrNull() ?: 0f
     // The scale fits the usual values; limit lines and the ceiling stay in view (ISSUE-DEC22.10-O267).
@@ -578,7 +588,8 @@ fun graphPanel(
         },
         minY = scale.minY,
         maxY = scale.maxY,
-        summaryText = panelSummary(spec, lines)
+        summaryText = panelSummary(spec, lines),
+        ticks = scale.ticks
     )
 }
 

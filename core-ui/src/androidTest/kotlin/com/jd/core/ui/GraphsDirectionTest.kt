@@ -99,7 +99,8 @@ class GraphsDirectionTest {
     @Test
     fun theScaleStaysAtTheLeft() {
         val width = composeRule.onRoot().getBoundsInRoot().right
-        val scale = composeRule.onNodeWithText("7.5").getBoundsInRoot()
+        // The scale 0 to 7.5 is labelled 0, 3, 6 (ISSUE-DEC23.7-O276).
+        val scale = composeRule.onNodeWithText("6").getBoundsInRoot()
         assertTrue("scale at the left, was at ${scale.left} of $width", scale.left < width / 4)
     }
 }

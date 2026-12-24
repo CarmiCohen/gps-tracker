@@ -19,7 +19,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.jd.core.shared.ConnectionStrip
 import com.jd.core.shared.GraphLine
+import com.jd.core.shared.LinkPoint
 import com.jd.core.shared.GraphPanel
 import com.jd.core.shared.GraphScreenState
 import com.jd.core.shared.GraphSection
@@ -53,7 +55,7 @@ class GraphsCursorTest {
     private fun panel(title: String, maxY: Float, summary: String) = GraphPanel(
         titleText = plainText(title),
         unit = "",
-        lines = listOf(GraphLine(plainText(title), GraphTone.MAIN, List(60) { maxY / 2 })),
+        lines = listOf(GraphLine(plainText(title), GraphTone.MAIN, List(60) { maxY / 2 }, decimals = 4)),
         bands = emptyList(),
         minY = 0f,
         maxY = maxY,
@@ -66,6 +68,7 @@ class GraphsCursorTest {
             startMs = 0L,
             endMs = 3_600_000L,
             sections = listOf(GraphSection(plainText("SECTION"), listOf(panel("Latency", 600f, SUMMARY), panel("Vibration", 0.025f, "Newest 0.0125")))),
+            connectionStrip = ConnectionStrip(List(60) { LinkPoint.CONNECTED }, plainText("Connected 100 %")),
             window = GraphWindow(ViewPeriod.HOUR.durationMs)
         )
         composeRule.setContent {
@@ -87,9 +90,10 @@ class GraphsCursorTest {
         return (0 until height).count { row -> columns.any { isCursor(this[it, row]) } }.toFloat() / height
     }
 
-    /** A tap is taken once the double tap's wait is over, on the test's clock. */
+    /** A tap, then the test's clock past a double tap's timeout, so the next tap is not its second. */
     private fun tapFirstPlot(fraction: Float) {
         plot(0).performTouchInput { click(Offset(width * fraction, height / 2f)) }
+        composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(DOUBLE_TAP_WAIT_MS)
         composeRule.waitForIdle()
     }
@@ -107,10 +111,20 @@ class GraphsCursorTest {
         show()
         assertTrue("the detailed view shows the summaries", isSummaryShown())
         val detailedGap = plot(1).getBoundsInRoot().top - plot(0).getBoundsInRoot().top
+        assertTrue("no strip title inside the strip in the detailed view", composeRule.onAllNodesWithTag(GRAPH_STRIP_TITLE_TAG).fetchSemanticsNodes().isEmpty())
 
-        tapFirstPlot(0.25f)
+        // Taken at once: the test's clock does not move on past a double tap's wait.
+        plot(0).performTouchInput { click(Offset(width * 0.25f, height / 2f)) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(GRAPH_CURSOR_TAG).assertIsDisplayed()
+        composeRule.mainClock.advanceTimeBy(DOUBLE_TAP_WAIT_MS)
+        composeRule.waitForIdle()
 
         assertFalse("the compact view hides the summaries", isSummaryShown())
+        composeRule.onNodeWithTag(GRAPH_STRIP_TITLE_TAG).assertIsDisplayed()
+        val values = composeRule.onAllNodesWithTag(GRAPH_VALUE_TAG, useUnmergedTree = true).fetchSemanticsNodes()
+            .map { node -> node.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text } }
+        assertEquals("each graph's value at the cursor", listOf("300.0000", "0.0125"), values)
         composeRule.onNodeWithText(details).assertIsDisplayed()
         composeRule.onNodeWithTag(GRAPH_CURSOR_TAG).assertIsDisplayed()
         val compactGap = plot(1).getBoundsInRoot().top - plot(0).getBoundsInRoot().top

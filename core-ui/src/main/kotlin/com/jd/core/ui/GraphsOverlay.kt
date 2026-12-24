@@ -6,7 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -67,6 +67,7 @@ import com.jd.core.shared.durationText
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * The menu's Graphs screen of both apps (ISSUE-NOV10.8-O84 part 3): each section's graphs over the chosen window,
@@ -373,24 +374,40 @@ private fun ConnectionStripView(
             Row {
                 Spacer(Modifier.width(frame.axisWidth + AXIS_GAP))
                 Column(modifier = Modifier.weight(1f).cursorInput(frame)) {
-                    Canvas(modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT)) {
-                        drawRect(Color.White.copy(alpha = 0.06f))
-                        val step = if (strip.points.isEmpty()) 0f else size.width / strip.points.size
-                        strip.points.forEachIndexed { index, point ->
-                            val color = when (point) {
-                                LinkPoint.CONNECTED -> StatusGreen
-                                LinkPoint.NOT_CONNECTED -> Rose500
-                                null -> return@forEachIndexed
+                    // In the compact view its title sits inside the strip, which grows to the text where a large font needs it.
+                    Box(modifier = Modifier.fillMaxWidth().heightIn(min = STRIP_HEIGHT)) {
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            drawRect(Color.White.copy(alpha = 0.06f))
+                            val step = if (strip.points.isEmpty()) 0f else size.width / strip.points.size
+                            strip.points.forEachIndexed { index, point ->
+                                val color = when (point) {
+                                    LinkPoint.CONNECTED -> StatusGreen
+                                    LinkPoint.NOT_CONNECTED -> Rose500
+                                    null -> return@forEachIndexed
+                                }
+                                // A hair wider than a point, so neighbours join without seams.
+                                drawRect(color, topLeft = Offset(index * step, 0f), size = Size(step + 0.5f, size.height))
                             }
-                            // A hair wider than a point, so neighbours join without seams.
-                            drawRect(color, topLeft = Offset(index * step, 0f), size = Size(step + 0.5f, size.height))
+                            // The link is not known while the Monitor was off: its points are covered.
+                            drawSpans(monitorOffSpans, Slate900)
+                            drawHatch(monitorOffSpans, MONITOR_OFF_COLOR)
+                            drawTicks(tickLabels)
+                            focusFraction?.let { drawFocus(it) }
+                            frame.cursorFraction?.let { drawCursor(it) }
                         }
-                        // The link is not known while the Monitor was off: its points are covered.
-                        drawSpans(monitorOffSpans, Slate900)
-                        drawHatch(monitorOffSpans, MONITOR_OFF_COLOR)
-                        drawTicks(tickLabels)
-                        focusFraction?.let { drawFocus(it) }
-                        frame.cursorFraction?.let { drawCursor(it) }
+                        if (frame.isCompact) {
+                            Text(
+                                stringResource(R.string.graphs_connection),
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 8.sp,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .background(Slate900.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
+                                    .padding(horizontal = 3.dp)
+                                    .testTag(GRAPH_STRIP_TITLE_TAG)
+                            )
+                        }
                     }
                     if (!frame.isCompact) TickLabels(tickLabels)
                 }
@@ -551,16 +568,7 @@ private fun GraphPanelView(
                     if (strip != null) Spacer(Modifier.height(STRIP_HEIGHT + STRIP_GAP))
                     if (strip2 != null) Spacer(Modifier.height(STRIP_HEIGHT + STRIP_GAP))
                     // One width for all graphs' scales, so their plots line up under the cursor (ISSUE-DEC23.7-O276).
-                    Column(
-                        modifier = Modifier.width(frame.axisWidth).height(GRAPH_HEIGHT),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        horizontalAlignment = Alignment.End
-                    ) {
-                        // Three equal labels spaced between: the middle one sits at the middle grid line (ISSUE-NOV25.22-O144).
-                        AxisLabel(panel.maxY)
-                        AxisLabel(panel.midY)
-                        AxisLabel(panel.minY)
-                    }
+                    AxisLabels(panel, Modifier.width(frame.axisWidth).height(GRAPH_HEIGHT))
                 }
                 Spacer(Modifier.width(AXIS_GAP))
                 Column(modifier = Modifier.weight(1f).cursorInput(frame)) {
@@ -588,18 +596,10 @@ private fun GraphPanelView(
                             focusFraction?.let { drawFocus(it) }
                             frame.cursorFraction?.let { drawCursor(it) }
                         }
-                        if (frame.isCompact) {
-                            Text(
-                                title,
-                                color = Color.White.copy(alpha = 0.85f),
-                                fontSize = 9.sp,
-                                maxLines = 1,
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .background(Slate900.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
-                                    .padding(horizontal = 3.dp)
-                            )
-                        }
+                        val readout = frame.cursorFraction?.let { fraction ->
+                            panel.lines.mapNotNull { line -> line.valueAt(fraction)?.let { line.valueText(it) to toneColor(line.tone, appColor) } }
+                        }.orEmpty()
+                        PlotLabels(title.takeIf { frame.isCompact }, readout, frame.cursorFraction, Modifier.matchParentSize())
                         if (!panel.hasData) {
                             Text(stringResource(R.string.graphs_no_data), color = Slate500, fontSize = 11.sp, modifier = Modifier.align(Alignment.Center))
                         }
@@ -610,6 +610,66 @@ private fun GraphPanelView(
         }
     }
 }
+
+/** The scale's round labels, each centred at its value's height and kept inside the graph (ISSUE-DEC23.7-O276). */
+@Composable
+private fun AxisLabels(panel: GraphPanel, modifier: Modifier) {
+    Layout(content = { panel.ticks.forEach { AxisLabel(it) } }, modifier = modifier) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val height = constraints.maxHeight
+        layout(constraints.maxWidth, height) {
+            placeables.forEachIndexed { index, placeable ->
+                val y = tickY(panel.minY, panel.maxY, panel.ticks[index], height.toFloat()) - placeable.height / 2f
+                placeable.place(constraints.maxWidth - placeable.width, y.roundToInt().coerceIn(0, maxOf(0, height - placeable.height)))
+            }
+        }
+    }
+}
+
+/** The height of [value] in a graph [height] high, its scale [minY]..[maxY], from the top. */
+internal fun tickY(minY: Float, maxY: Float, value: Float, height: Float): Float =
+    height - (value - minY) / (maxY - minY) * height
+
+/**
+ * Over a plot: its title at the top left in the compact view, and the lines' values at the cursor beside its line
+ * (ISSUE-DEC23.7-O276), each in its line's colour; under the title where they would cover it.
+ */
+@Composable
+private fun PlotLabels(title: String?, readout: List<Pair<String, Color>>, cursorFraction: Float?, modifier: Modifier) {
+    val chip = Modifier.background(Slate900.copy(alpha = 0.6f), RoundedCornerShape(3.dp)).padding(horizontal = 3.dp)
+    Layout(
+        content = {
+            if (title != null) Text(title, color = Color.White.copy(alpha = 0.85f), fontSize = 9.sp, maxLines = 1, modifier = chip)
+            if (readout.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = chip) {
+                    readout.forEach { (text, color) ->
+                        Text(
+                            text, color = color, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                            modifier = Modifier.testTag(GRAPH_VALUE_TAG)
+                        )
+                    }
+                }
+            }
+        },
+        modifier = modifier
+    ) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val titlePlaceable = if (title != null) placeables.first() else null
+        val readoutPlaceable = if (readout.isNotEmpty()) placeables.last() else null
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            titlePlaceable?.place(0, 0)
+            readoutPlaceable?.let { placeable ->
+                val cursorX = ((cursorFraction ?: 0f) * constraints.maxWidth).roundToInt()
+                val x = readoutX(cursorX, placeable.width, constraints.maxWidth, READOUT_GAP.roundToPx())
+                placeable.place(x, if (titlePlaceable != null && x < titlePlaceable.width) titlePlaceable.height else 0)
+            }
+        }
+    }
+}
+
+/** The readout's x: right of the cursor at [cursorX], or left of it where the plot ends first. */
+internal fun readoutX(cursorX: Int, width: Int, plotWidth: Int, gap: Int): Int =
+    if (cursorX + gap + width <= plotWidth) cursorX + gap else maxOf(0, cursorX - gap - width)
 
 /** A scale label in the normal font with even-width digits: the monospace font spread its digits apart (ISSUE-DEC22.10-O267). */
 @Composable
@@ -624,7 +684,7 @@ private fun axisLabelStyle(): TextStyle = LocalTextStyle.current.copy(color = Sl
 @Composable
 private fun rememberAxisWidth(state: GraphScreenState): Dp {
     val labels = (listOfNotNull(state.sitting?.breath, state.homeDistance) + state.sections.flatMap { it.panels })
-        .flatMap { listOf(it.maxY, it.midY, it.minY) }
+        .flatMap { it.ticks }
         .map(::axisLabel)
         .distinct()
     val style = axisLabelStyle()
@@ -653,18 +713,27 @@ private class GraphFrame(
 )
 
 /**
- * A tap on a graph sets the cursor where it lands, a long press too and a drag after it moves it, a double tap shows
- * the details (ISSUE-DEC23.7-O276); a plain drag moves the window ([timeWindowInput], ISSUE-DEC24.2-O292).
+ * A tap on a graph sets the cursor where it lands at once; a second tap soon after at the same place shows the details
+ * instead ([TapPairing]): a double tap held every single tap back for its wait (ISSUE-DEC23.7-O276). A long press sets
+ * the cursor too and a drag after it moves it; a plain drag moves the window ([timeWindowInput], ISSUE-DEC24.2-O292).
  */
 @Composable
 private fun Modifier.cursorInput(frame: GraphFrame): Modifier {
     val current by rememberUpdatedState(frame)
+    val pairing = remember { TapPairing() }
     return this
         .pointerInput(Unit) {
-            detectTapGestures(
-                onTap = { current.onCursor(it.x / size.width) },
-                onDoubleTap = { current.onDetails() }
-            )
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                // A long press is the cursor's drag, below.
+                if (up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
+                up.consume()
+                val isSecond = pairing.isSecondTap(
+                    down.uptimeMillis, up.uptimeMillis, up.position, viewConfiguration.doubleTapTimeoutMillis, DOUBLE_TAP_SLOP.toPx()
+                )
+                if (isSecond) current.onDetails() else current.onCursor(up.position.x / size.width)
+            }
         }
         .pointerInput(Unit) {
             detectDragGesturesAfterLongPress(onDragStart = { current.onCursor(it.x / size.width) }) { change, _ ->
@@ -672,6 +741,21 @@ private fun Modifier.cursorInput(frame: GraphFrame): Modifier {
                 current.onCursor(change.position.x / size.width)
             }
         }
+}
+
+/** Pairs a graph's taps into double taps (ISSUE-DEC23.7-O276); a third tap starts a new pair. */
+internal class TapPairing {
+    private var lastUpMs: Long? = null
+    private var lastPosition = Offset.Zero
+
+    /** Whether this tap starts within [timeoutMs] of the last one's end and within [slopPx] of it. */
+    fun isSecondTap(downMs: Long, upMs: Long, position: Offset, timeoutMs: Long, slopPx: Float): Boolean {
+        val previousUpMs = lastUpMs
+        val isSecond = previousUpMs != null && downMs - previousUpMs <= timeoutMs && (position - lastPosition).getDistance() <= slopPx
+        lastUpMs = if (isSecond) null else upMs
+        lastPosition = position
+        return isSecond
+    }
 }
 
 private enum class WindowGesture { UNDECIDED, DRAG, CURSOR, PINCH }
@@ -875,8 +959,9 @@ private fun DrawScope.drawPanel(panel: GraphPanel, appColor: Color) {
             if (isOn) drawRect(color, topLeft = Offset(index * step, row * bandHeight), size = Size(step, bandHeight))
         }
     }
-    // Top, middle and bottom grid lines.
-    listOf(0f, size.height / 2f, size.height).forEach { y ->
+    // A grid line at each scale label.
+    panel.ticks.forEach { tick ->
+        val y = tickY(panel.minY, panel.maxY, tick, size.height)
         drawLine(Color.White.copy(alpha = 0.08f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
     }
     val range = panel.maxY - panel.minY
@@ -1046,10 +1131,22 @@ const val GRAPH_PLOT_TAG = "graph_plot"
 /** The cursor's time above the graphs, for the phone tests. */
 const val GRAPH_CURSOR_TAG = "graph_cursor"
 internal val CURSOR_COLOR = BrandGold
+
+/** The lines' values at the cursor (ISSUE-DEC23.7-O276). */
+internal const val GRAPH_VALUE_TAG = "graph-value"
+
+/** The connection strip's title in the compact view (ISSUE-DEC23.7-O276). */
+internal const val GRAPH_STRIP_TITLE_TAG = "graph-strip-title"
 private val AXIS_GAP = 4.dp
 private val COMPACT_GAP = 1.dp
 private val COMPACT_PADDING = 3.dp
 private val STRIP_HEIGHT = 10.dp
+
+/** How far a second tap may land from the first to make a double tap. */
+private val DOUBLE_TAP_SLOP = 48.dp
+
+/** The cursor's values' distance from its line. */
+private val READOUT_GAP = 3.dp
 private val STRIP_GAP = 2.dp
 private val SIT_START_COLOR = StatusYellow
 private val SIT_END_COLOR = StatusOrange

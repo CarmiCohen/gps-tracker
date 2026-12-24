@@ -95,8 +95,8 @@ class GraphsTest {
             noise, listOf(sample(1, GraphField.NOISE_DBFS to -70, GraphField.NOISE_LIMIT_DBFS to -42)), nowMs - 3_600_000L, nowMs, 60
         )
         assertEquals(listOf(-42f), new.lines.single { it.label == "Limit" }.points.filterNotNull())
-        // ISSUE-DEC22.10-O267: the scale's top is the round step above the limit.
-        assertEquals(-40f, new.maxY)
+        // ISSUE-DEC23.7-O276: the scale's top is the limit itself.
+        assertEquals(-42f, new.maxY)
         assertEquals("Newest -70.0 · range -70.0", new.summary)
     }
 
@@ -106,24 +106,39 @@ class GraphsTest {
         val latencySamples = (2..60).map { sample(it, GraphField.LATENCY_MS to 200 + it * 6) } + sample(1, GraphField.LATENCY_MS to 9555)
         val latency = sensorGraphSections().single { it.title == "CONNECTION" }.panels.single { it.title == "Latency" }
         val panel = graphPanel(latency, latencySamples, nowMs - 3_600_000L, nowMs, 60)
-        assertEquals(0f to 600f, panel.minY to panel.maxY)
+        assertEquals("The 95th percentile's minute is the top", 0f to 548f, panel.minY to panel.maxY)
         assertEquals("Newest 9555 · range 212 to 9555", panel.summary)
 
         val light = sensorGraphSections().single { it.title == "MOTION" }.panels.single { it.title == "Light" }
         val bright = (2..60).map { sample(it, GraphField.LIGHT_LUX to 50, GraphField.LIGHT_LIMIT_LUX to 1500) } +
             sample(1, GraphField.LIGHT_LUX to 200_000, GraphField.LIGHT_LIMIT_LUX to 1500)
-        assertEquals("The limit line stays in view", 1600f, graphPanel(light, bright, nowMs - 3_600_000L, nowMs, 60).maxY)
+        assertEquals("The limit line stays in view", 1500f, graphPanel(light, bright, nowMs - 3_600_000L, nowMs, 60).maxY)
     }
 
     @Test
-    fun `the scale's middle value is halfway between its bottom and top`() {
+    fun `the scale's labels are round values inside it`() {
         val battery = sensorGraphSections().single { it.title == "PHONE HEALTH" }.panels.first()
-        assertEquals(50f, graphPanel(battery, listOf(sample(1, GraphField.BATTERY_PERCENT to 64)), nowMs - 3_600_000L, nowMs, 60).midY)
+        assertEquals(listOf(0f, 50f, 100f), graphPanel(battery, listOf(sample(1, GraphField.BATTERY_PERCENT to 64)), nowMs - 3_600_000L, nowMs, 60).ticks)
         val noise = sensorGraphSections().single { it.title == "MOTION" }.panels.single { it.title == "Noise" }
         val panel = graphPanel(
             noise, listOf(sample(2, GraphField.NOISE_DBFS to -70), sample(1, GraphField.NOISE_DBFS to -40)), nowMs - 3_600_000L, nowMs, 60
         )
-        assertEquals("-70 to -40 on a round scale: -80, -60, -40 (ISSUE-DEC22.10-O267)", -60f, panel.midY)
+        assertEquals("-70 to -40 fills the height (ISSUE-DEC23.7-O276)", -70f to -40f, panel.minY to panel.maxY)
+        assertEquals(listOf(-60f, -40f), panel.ticks)
+    }
+
+    @Test
+    fun `a line's value at the cursor is its point there, written with the field's digits`() {
+        // ISSUE-DEC23.7-O276
+        val noise = sensorGraphSections().single { it.title == "MOTION" }.panels.single { it.title == "Noise" }
+        val line = graphPanel(noise, listOf(sample(1, GraphField.NOISE_DBFS to -70)), nowMs - 3_600_000L, nowMs, 60).lines.first()
+        assertEquals("The newest point, the minute before now", -70f, line.valueAt(58.5f / 60))
+        assertEquals("-70.0", line.valueText(line.valueAt(58.5f / 60)!!))
+        assertEquals("A gap has no value", null, line.valueAt(0.5f))
+        assertEquals("The right edge is the last point", line.points.last(), line.valueAt(1f))
+        val battery = sensorGraphSections().single { it.title == "PHONE HEALTH" }.panels.first()
+        val percent = graphPanel(battery, listOf(sample(1, GraphField.BATTERY_PERCENT to 64)), nowMs - 3_600_000L, nowMs, 60).lines.first()
+        assertEquals("64", percent.valueText(64f))
     }
 
     @Test
