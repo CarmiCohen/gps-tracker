@@ -63,7 +63,7 @@ data class FeatureSample(
  * material for recorded demonstrations and the live decoder. Sensor thread writes, any thread reads;
  * [onRow] gets each new row on the sensor thread.
  */
-class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private val onRow: ((FeatureSample) -> Unit)? = null) {
+class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = DEFAULT_PERIOD_MS, private val onRow: ((FeatureSample) -> Unit)? = null) {
     private val rows = ArrayDeque<FeatureSample>(capacity)
     private var windowStartMs = -1L
     private var count = 0
@@ -175,6 +175,9 @@ class FeatureBuffer(val capacity: Int = 600, val periodMs: Long = 100L, private 
     }
 
     companion object {
+        /** One row per 100 ms; the magnetometer is sampled at this period (ISSUE-DEC25.8-O321). */
+        const val DEFAULT_PERIOD_MS = 100L
+
         /** Takes recorded before Dec8.14: no gravity direction per row. */
         const val CSV_COLUMNS_NO_DOWN = "time_ms,vertical_mean,vertical_peak,horizontal_mean,horizontal_peak,energy,tilt_deg,pressure_hpa"
         /** Takes recorded before Dec9.7: no vibration per row. */

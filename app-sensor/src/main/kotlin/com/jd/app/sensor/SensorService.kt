@@ -93,7 +93,6 @@ class SensorService : Service(), SensorEventListener {
 
     // Raw IMU caches, written on the motion sensor thread.
     private var lastAccel = DoubleArray(3)
-    private var lastGravity = DoubleArray(3)
     // Tilt, lift (ISSUE-NOV5.2-O11 Group 5), and vibration (Group 7) of the resting tracker; its gravity estimate also
     // replaces the gravity sensor that phones like the A15 lack, whose vibration value was always 0 before Nov9.0.
     // Sit checks with a force but no sign go to logcat only, for tuning on the phone (ISSUE-NOV25.22-O150).
@@ -105,7 +104,6 @@ class SensorService : Service(), SensorEventListener {
     // The phone's own ringing shakes it like a knock (ISSUE-NOV9.2-O62): vibration alerts pause while it rings.
     private var ownVibrationWatch: OwnVibrationWatch? = null
     private var motionThread: HandlerThread? = null
-    private var hasGravitySensor = false
     @Volatile private var hasBarometer = false // Written on the main thread, read with the sit examples.
     private var publishedMotionArmed: Boolean? = null // Motion sensor thread only.
     private var publishedVibrationArmed: Boolean? = null // Motion sensor thread only.
@@ -1018,23 +1016,17 @@ class SensorService : Service(), SensorEventListener {
     }
 
     /**
-     * The accelerometer runs at about 50 Hz (`SENSOR_DELAY_GAME`), which the lift integration needs; the barometer, where
-     * there is one, at the normal rate. The magnetometer, where there is one, feeds the seat's rows a swivel's heading
-     * (ISSUE-DEC1.6-O188). Events arrive on their own thread, not the main one.
+     * The sensors and rates of [MotionSensors] (ISSUE-DEC25.8-O321); the magnetometer, where there is one, feeds the
+     * seat's rows a swivel's heading (ISSUE-DEC1.6-O188). Events arrive on their own thread, not the main one.
      */
     private fun registerSensors() {
-        val accel = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        val gravity = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
-        val pressure = sensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE)
-        val magnetic = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
-        hasGravitySensor = gravity != null
-        hasBarometer = pressure != null
         val handler = Handler(HandlerThread("MotionSensors").also { it.start(); motionThread = it }.looper)
-
-        accel?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME, handler) }
-        gravity?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME, handler) }
-        pressure?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL, handler) }
-        magnetic?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME, handler) }
+        val found = MotionSensors.registrations.mapNotNull { r ->
+            sensorManager.getDefaultSensor(r.type)?.also { sensorManager.registerListener(this, it, r.samplingPeriodUs, handler) }?.type
+        }.toSet()
+        val accel = Sensor.TYPE_ACCELEROMETER in found
+        val magnetic = Sensor.TYPE_MAGNETIC_FIELD in found
+        hasBarometer = Sensor.TYPE_PRESSURE in found
         ownVibrationWatch = OwnVibrationWatch(this) { isOwn ->
             motionSentinel.isOwnVibrationActive = isOwn
             acousticMonitor.isOwnSoundActive = isOwn
@@ -1046,10 +1038,10 @@ class SensorService : Service(), SensorEventListener {
             if (SilentNotificationListener.isGranted(this)) "Notification access granted: silent notifications are the phone's own vibration"
             else "Notification access not granted: a silent notification's vibration can count as a knock at the highest settings"
         )
-        serviceStatus.setMotion(MotionState(isRunning = accel != null, hasBarometer = hasBarometer))
+        serviceStatus.setMotion(MotionState(isRunning = accel, hasBarometer = hasBarometer))
         SystemLogger.i(
             "Motion",
-            "Accelerometer: ${accel != null}, gravity sensor: $hasGravitySensor, barometer: $hasBarometer, magnetometer: ${magnetic != null}. Tilt, lift and sit arm after ${MOTION_ARM_AFTER_STILL_MS / 1000} s of rest"
+            "Accelerometer: $accel, barometer: $hasBarometer, magnetometer: $magnetic. Tilt, lift and sit arm after ${MOTION_ARM_AFTER_STILL_MS / 1000} s of rest"
         )
     }
 
@@ -1157,11 +1149,6 @@ class SensorService : Service(), SensorEventListener {
                     eventLog.record(EventLevel.DETAIL, UserText(if (motionSentinel.isVibrationArmed) UserTextKey.VIBRATION_ARMED else UserTextKey.VIBRATION_WAITING))
                 }
             }
-            Sensor.TYPE_GRAVITY -> {
-                lastGravity[0] = event.values[0].toDouble()
-                lastGravity[1] = event.values[1].toDouble()
-                lastGravity[2] = event.values[2].toDouble()
-            }
             Sensor.TYPE_PRESSURE -> {
                 featureBuffer.onPressure(event.values[0].toDouble())
                 sensorSeat?.onPressure(event.values[0].toDouble())
@@ -1243,7 +1230,7 @@ class SensorService : Service(), SensorEventListener {
             initJob?.join()
             val update = PoolRegistry.locationUpdatePool.acquire()
             try {
-                val gravity = if (hasGravitySensor) lastGravity else motionSentinel.gravity() ?: lastGravity
+                val gravity = motionSentinel.gravity() ?: DoubleArray(3)
                 val worldAccel = SensingEngine.rotateToWorldSpace(
                     lastAccel[0], lastAccel[1], lastAccel[2],
                     gravity[0], gravity[1], gravity[2]
