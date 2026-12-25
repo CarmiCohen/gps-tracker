@@ -29,17 +29,17 @@ enum class SensorSetupItem(val labelKey: UserTextKey, val optional: Boolean = fa
 
 /**
  * What the running Sensor cannot do now although its Phone Setup allows it (ISSUE-NOV10.8-O83 part 2). [text] is the
- * Monitor's warning; [isMicrophone] faults matter only while noise detection is switched on, [isLight] ones only while
- * light detection is (ISSUE-NOV22.4-O130). A Monitor before Nov22.4 ignores a fault it does not know.
+ * Monitor's warning; [isMicrophone] faults matter only while the microphone is used. A light fault is always a warning:
+ * light detection runs whatever the light alarm's switch (ISSUE-DEC25.2-O316).
  */
-enum class SensorFault(val textKey: UserTextKey, val isMicrophone: Boolean = false, val isLight: Boolean = false) {
+enum class SensorFault(val textKey: UserTextKey, val isMicrophone: Boolean = false) {
     LOCATION_NEEDS_TAP(UserTextKey.FAULT_LOCATION_NEEDS_TAP),
     MICROPHONE_NEEDS_TAP(UserTextKey.FAULT_MICROPHONE_NEEDS_TAP, isMicrophone = true),
     MICROPHONE_SILENCED(UserTextKey.FAULT_MICROPHONE_SILENCED, isMicrophone = true),
     MICROPHONE_UNAVAILABLE(UserTextKey.FAULT_MICROPHONE_UNAVAILABLE, isMicrophone = true),
-    NO_LIGHT_SENSOR(UserTextKey.FAULT_NO_LIGHT_SENSOR, isLight = true),
+    NO_LIGHT_SENSOR(UserTextKey.FAULT_NO_LIGHT_SENSOR),
     /** ISSUE-DEC1.3-O187: without the camera a 0 lx the light sensor cannot measure is held as the last light. */
-    CAMERA_NEEDS_TAP(UserTextKey.FAULT_CAMERA_NEEDS_TAP, isLight = true);
+    CAMERA_NEEDS_TAP(UserTextKey.FAULT_CAMERA_NEEDS_TAP);
 
     /** The fault's English text (ISSUE-NOV25.22-O152: [textKey] in each phone's language). */
     val text: String get() = textKey.english

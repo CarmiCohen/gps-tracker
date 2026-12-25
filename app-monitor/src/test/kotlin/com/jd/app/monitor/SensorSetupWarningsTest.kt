@@ -75,12 +75,12 @@ class SensorSetupWarningsTest {
         }
     }
 
-    /** Chapter 237 (ISSUE-NOV22.4-O130). */
+    /** Chapter 237 (ISSUE-NOV22.4-O130); the light alarm's switch decides only the red alert (ISSUE-DEC25.2-O316). */
     @Test
-    fun `a missing light sensor is a warning only while light detection is switched on`() {
+    fun `a missing light sensor is a warning whatever the light alarm's switch`() {
         val report = SensorSetupReport(trackerId = "T", faults = listOf(SensorFault.NO_LIGHT_SENSOR))
         assertEquals(listOf("The Sensor phone has no light sensor"), warnings(report))
-        assertTrue(warnings(report, settings.copy(lightAlert = false)).isEmpty())
+        assertEquals(listOf("The Sensor phone has no light sensor"), warnings(report, settings.copy(lightAlert = false)))
         assertEquals("Noise off does not hide it", 1, warnings(report, settings.copy(useMicrophone = false)).size)
     }
 

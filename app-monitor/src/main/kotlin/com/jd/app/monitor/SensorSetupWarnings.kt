@@ -33,15 +33,15 @@ import com.jd.core.ui.display
 /**
  * What the Monitor user must fix on the Sensor phone, one line each, from the Sensor's setup [report]
  * (ISSUE-NOV10.8-O83 part 2); empty while no report has arrived. A microphone problem is no warning while `Use
- * microphone` is off here: the Sensor keeps its microphone closed then (ISSUE-NOV25.9-O140). Likewise a missing light
- * sensor while the light alarm is (ISSUE-NOV22.4-O130).
+ * microphone` is off here: the Sensor keeps its microphone closed then (ISSUE-NOV25.9-O140). A light fault is always
+ * one: the light alarm's switch only decides the red alert (ISSUE-DEC25.2-O316).
  */
 fun sensorSetupWarnings(report: SensorSetupReport?, settings: AlertSettings, texts: Texts): List<String> {
     report ?: return emptyList()
     val isNoiseOn = settings.useMicrophone
     return report.missing.filter { isNoiseOn || it != SensorSetupItem.MICROPHONE }
         .map { texts.get(R.string.sensor_setup_item_missing, it.labelText(report.language).display(texts)) } +
-        report.faults.filter { (isNoiseOn || !it.isMicrophone) && (settings.lightAlert || !it.isLight) }.map { UserText(it.textKey).display(texts) }
+        report.faults.filter { isNoiseOn || !it.isMicrophone }.map { UserText(it.textKey).display(texts) }
 }
 
 /** The warning line under the Monitor's status lines. */

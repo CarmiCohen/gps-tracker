@@ -8,12 +8,11 @@ import com.jd.core.shared.SIT_MOVEMENT_BREATH_ACROSS_MG
 import com.jd.core.shared.SeatMinute
 import com.jd.core.shared.SitMinute
 import com.jd.core.shared.STANDARD_GRAVITY
-import com.jd.core.shared.SensorBehaviour
 
 /**
  * The Sensor's sample of one minute for the Graphs (ISSUE-NOV10.8-O84 part 3). The peaks are those of the minute, the
- * rest is read at its end. A limit is left out while its kind is switched off on the Monitor, since nothing alerts then;
- * the service's "unknown" readings (battery -1, temperature -1, no fix, no GNSS status) stay unknown.
+ * rest is read at its end. A limit is kept also while its kind is switched off on the Monitor, since its detections are
+ * still logged as events (ISSUE-DEC25.2-O316); the service's "unknown" readings (battery -1, temperature -1, no fix, no GNSS status) stay unknown.
  */
 fun sensorGraphSample(
     timeMs: Long,
@@ -21,7 +20,6 @@ fun sensorGraphSample(
     tiltPeakDeg: Double?,
     noisePeakDbfs: Double?,
     lightPeakLux: Double?,
-    behaviour: SensorBehaviour,
     vibrationLimitMps2: Double,
     tiltLimitDeg: Double,
     /** The level that alerts at the minute's end; null while not listening (ISSUE-NOV25.22-O144). */
@@ -46,9 +44,9 @@ fun sensorGraphSample(
     timeMs,
     mapOf(
         GraphField.VIBRATION_G to vibrationPeakMps2?.let { it / STANDARD_GRAVITY },
-        GraphField.VIBRATION_LIMIT_G to (vibrationLimitMps2 / STANDARD_GRAVITY).takeIf { behaviour.vibrationAlert },
+        GraphField.VIBRATION_LIMIT_G to vibrationLimitMps2 / STANDARD_GRAVITY,
         GraphField.TILT_DEG to tiltPeakDeg,
-        GraphField.TILT_LIMIT_DEG to tiltLimitDeg.takeIf { behaviour.tiltAlert },
+        GraphField.TILT_LIMIT_DEG to tiltLimitDeg,
         GraphField.NOISE_DBFS to noisePeakDbfs,
         GraphField.ACCURACY_M to fixAccuracyM,
         GraphField.SATS_USED to gnss?.used,
@@ -61,8 +59,8 @@ fun sensorGraphSample(
         GraphField.CHARGING to batteryPercent?.let { if (isCharging) 1 else 0 },
         GraphField.TEMPERATURE_C to temperatureC,
         GraphField.LIGHT_LUX to lightPeakLux,
-        GraphField.NOISE_LIMIT_DBFS to noiseLimitDbfs?.takeIf { behaviour.noiseAlert },
-        GraphField.LIGHT_LIMIT_LUX to lightLimitLux?.takeIf { behaviour.lightAlert },
+        GraphField.NOISE_LIMIT_DBFS to noiseLimitDbfs,
+        GraphField.LIGHT_LIMIT_LUX to lightLimitLux,
         GraphField.SIT_STATE to sit?.state?.code,
         GraphField.SIT_STARTS to sit?.starts,
         GraphField.SIT_ENDS to sit?.ends,
@@ -84,15 +82,14 @@ fun sensorSecondSample(
     timeMs: Long,
     noisePeakDbfs: Double?,
     lightPeakLux: Double?,
-    behaviour: SensorBehaviour,
     noiseLimitDbfs: Double?,
     lightLimitLux: Double?
 ): GraphSample = GraphSample.of(
     timeMs,
     mapOf(
         GraphField.NOISE_DBFS to noisePeakDbfs,
-        GraphField.NOISE_LIMIT_DBFS to noiseLimitDbfs?.takeIf { behaviour.noiseAlert },
+        GraphField.NOISE_LIMIT_DBFS to noiseLimitDbfs,
         GraphField.LIGHT_LUX to lightPeakLux,
-        GraphField.LIGHT_LIMIT_LUX to lightLimitLux?.takeIf { behaviour.lightAlert }
+        GraphField.LIGHT_LIMIT_LUX to lightLimitLux
     )
 )

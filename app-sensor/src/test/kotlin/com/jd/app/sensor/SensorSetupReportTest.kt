@@ -92,11 +92,10 @@ class SensorSetupReportTest {
     @Test
     fun `the camera refused after a restart is a light fault`() {
         assertEquals(listOf(SensorFault.CAMERA_NEEDS_TAP), report(refused = RefusedAccess(camera = true)).faults)
-        assertTrue(SensorFault.CAMERA_NEEDS_TAP.isLight)
         assertTrue(allGranted.copy(camera = false).missingItems(sensorSetupItems(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, "samsung", usesCameraCheck = true)).isEmpty())
     }
 
-    /** Chapter 237 (ISSUE-NOV22.4-O130): the Monitor shows it only while its light detection is on. */
+    /** Chapter 237 (ISSUE-NOV22.4-O130). */
     @Test
     fun `a phone without a light sensor reports it last`() {
         assertEquals(

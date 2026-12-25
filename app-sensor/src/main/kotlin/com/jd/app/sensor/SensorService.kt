@@ -927,7 +927,6 @@ class SensorService : Service(), SensorEventListener {
                         noisePeakDbfs = acousticMonitor.levelSecondPeaks.take(),
                         // The light sensor reports changes only: a steady light keeps its last reading.
                         lightPeakLux = lightMonitor.luxSecondPeaks.take() ?: lightMonitor.lux,
-                        behaviour = sensorBehaviour,
                         noiseLimitDbfs = acousticMonitor.limitDbfs,
                         lightLimitLux = lightMonitor.limitLux
                     )
@@ -944,7 +943,6 @@ class SensorService : Service(), SensorEventListener {
                         tiltPeakDeg = tiltPeaks.take(),
                         noisePeakDbfs = acousticMonitor.levelPeaks.take(),
                         lightPeakLux = lightMonitor.luxPeaks.take(),
-                        behaviour = sensorBehaviour,
                         vibrationLimitMps2 = motionSentinel.vibrationThreshold,
                         tiltLimitDeg = motionSentinel.tiltThresholdDegrees,
                         noiseLimitDbfs = acousticMonitor.limitDbfs,

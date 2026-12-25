@@ -565,7 +565,7 @@ fun MonitorScreen(
     val pages = com.jd.core.ui.rememberPageStack<MonitorPage>()
     // What the Sensor phone lacks, as the Sensor reports it (ISSUE-NOV10.8-O83 part 2).
     val setupTexts = com.jd.core.ui.rememberTexts()
-    val setupWarnings = remember(sensorSetup, alertSettings.useMicrophone, alertSettings.lightAlert, setupTexts) {
+    val setupWarnings = remember(sensorSetup, alertSettings.useMicrophone, setupTexts) {
         sensorSetupWarnings(sensorSetup, alertSettings, setupTexts)
     }
     var showSetupWarnings by rememberSaveable { mutableStateOf(false) }

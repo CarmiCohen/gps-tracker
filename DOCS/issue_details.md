@@ -140,6 +140,9 @@ The Monitor's settings change, home radius, Monitor ID, trail folder and setting
 ### ISSUE-DEC23.6-O274 (Focus 4) - An active sonar trial on the Redmi (user request 2026-12-23)
 The idea: the speaker plays an inaudible tone (about 18 to 22 kHz) and the same phone's microphone hears its echoes; a person moving in the room changes them. The phone's own echo cancellation must be off: the `UNPROCESSED` audio source (or `VOICE_RECOGNITION`), `AcousticEchoCanceler`, `NoiseSuppressor` and `AutomaticGainControl` disabled; vendor processing may still filter, so each phone is tested. Step 1, read-only: the Redmi's `PROPERTY_SUPPORT_MIC_NEAR_ULTRASOUND`, `PROPERTY_SUPPORT_SPEAKER_NEAR_ULTRASOUND` and `PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED`. Step 2, if supported: play a tone, record, check the echo arrives unfiltered. A trial only; into JD only by the user's decision.
 
+### ISSUE-DEC25.2-O316 limits (Low) - An alarm's On box decides the red alert only (Dec25.2)
+With its box cleared a kind keeps its red limit line in the Graphs (vibration, tilt, noise, light) and its light faults as Monitor warnings. Given up: graph minutes recorded before Dec25.2 with the box cleared have no line. Not yet seen on a phone.
+
 ### ISSUE-DEC23.12-O269 step 1 limits (Low) - What the switched-off alarms' info lines give up (Dec23.12)
 A type switched on while its detection still holds raises no alarm line (it stays counted as acknowledged), yet its end is then logged as `Ended: <type>` with no alarm line before it. Not yet seen on the S21FE: install release Monitor Dec23.12 there and watch the Events for some days of step 1.
 

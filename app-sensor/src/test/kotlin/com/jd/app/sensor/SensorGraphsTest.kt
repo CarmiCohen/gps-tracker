@@ -5,7 +5,6 @@ import com.jd.core.shared.GraphField
 import com.jd.core.shared.HomeDistance
 import com.jd.core.shared.SIT_MOVEMENT_BREATH_ACROSS_MG
 import com.jd.core.shared.STANDARD_GRAVITY
-import com.jd.core.shared.SensorBehaviour
 import com.jd.core.shared.SitGraphState
 import com.jd.core.shared.SitMinute
 import org.junit.Assert.assertEquals
@@ -17,7 +16,6 @@ import org.junit.Test
 class SensorGraphsTest {
 
     private fun sample(
-        behaviour: SensorBehaviour = SensorBehaviour(),
         vibrationPeak: Double? = 0.5 * STANDARD_GRAVITY,
         gnss: GnssSummary? = GnssSummary(26, 55, 23.94f),
         battery: Int? = 87,
@@ -31,7 +29,6 @@ class SensorGraphsTest {
         tiltPeakDeg = 4.0,
         noisePeakDbfs = -61.0,
         lightPeakLux = lightPeak,
-        behaviour = behaviour,
         vibrationLimitMps2 = 0.8 * STANDARD_GRAVITY,
         tiltLimitDeg = 15.0,
         noiseLimitDbfs = noiseLimit,
@@ -71,19 +68,15 @@ class SensorGraphsTest {
     }
 
     @Test
-    fun `a switched-off kind has no limit, and an unknown reading stays unknown`() {
+    fun `an unknown reading stays unknown, the limits stay`() {
         val sample = sample(
-            behaviour = SensorBehaviour(vibrationAlert = false, tiltAlert = false, noiseAlert = false, lightAlert = false),
             vibrationPeak = null,
             gnss = null,
             battery = null,
             temperature = null,
             lightPeak = null
         )
-        assertNull(sample[GraphField.VIBRATION_LIMIT_G])
-        assertNull(sample[GraphField.TILT_LIMIT_DEG])
-        assertNull(sample[GraphField.NOISE_LIMIT_DBFS])
-        assertNull(sample[GraphField.LIGHT_LIMIT_LUX])
+        assertEquals(0.8f, sample[GraphField.VIBRATION_LIMIT_G])
         assertNull(sample[GraphField.VIBRATION_G])
         assertNull(sample[GraphField.SATS_USED])
         assertNull(sample[GraphField.SIGNAL_DBHZ])
@@ -91,6 +84,22 @@ class SensorGraphsTest {
         assertNull(sample[GraphField.CHARGING])
         assertNull(sample[GraphField.TEMPERATURE_C])
         assertNull("Light detection off or no light sensor", sample[GraphField.LIGHT_LUX])
+    }
+
+    /**
+     * A kind switched off on the Monitor keeps its limit line (ISSUE-DEC25.2-O316): its detections are still logged as
+     * events, so the line shows where one is made. The sample has no switch to read.
+     */
+    @Test
+    fun `the limits do not depend on the kinds' alarm switches`() {
+        val sample = sample()
+        assertEquals(0.8f, sample[GraphField.VIBRATION_LIMIT_G])
+        assertEquals(15f, sample[GraphField.TILT_LIMIT_DEG])
+        assertEquals(-42f, sample[GraphField.NOISE_LIMIT_DBFS])
+        assertEquals(1_249f, sample[GraphField.LIGHT_LIMIT_LUX])
+        val second = sensorSecondSample(1_800_000_001_000L, -33.0, 12.0, -42.0, 30.0)
+        assertEquals(-42f, second[GraphField.NOISE_LIMIT_DBFS])
+        assertEquals(30f, second[GraphField.LIGHT_LIMIT_LUX])
     }
 
     @Test
@@ -106,7 +115,7 @@ class SensorGraphsTest {
     fun `the seat and the distance from home land in their fields, unknown when not given`() {
         val sample = sensorGraphSample(
             timeMs = 1_800_000_000_000L, vibrationPeakMps2 = null, tiltPeakDeg = null, noisePeakDbfs = null, lightPeakLux = null,
-            behaviour = SensorBehaviour(), vibrationLimitMps2 = 1.0, tiltLimitDeg = 15.0, noiseLimitDbfs = null, lightLimitLux = null,
+            vibrationLimitMps2 = 1.0, tiltLimitDeg = 15.0, noiseLimitDbfs = null, lightLimitLux = null,
             fixAccuracyM = null, gnss = null, linkUpPercent = 100f, latencyMs = null, queuedRows = 0, batteryPercent = null,
             isCharging = false, temperatureC = null,
             sit = SitMinute(SitGraphState.CONFIRMED, starts = 1, ends = 0, breathAcrossPeakMg = 1.734),
@@ -127,15 +136,15 @@ class SensorGraphsTest {
     }
 
     @Test
-    fun `a second's sample holds only noise and light, with limits only for the kinds that alert`() {
-        val second = sensorSecondSample(1_800_000_001_000L, -33.0, 12.0, SensorBehaviour(), -42.0, 30.0)
+    fun `a second's sample holds only noise and light and their limits`() {
+        val second = sensorSecondSample(1_800_000_001_000L, -33.0, 12.0, -42.0, 30.0)
         assertEquals(-33f, second[GraphField.NOISE_DBFS])
         assertEquals(12f, second[GraphField.LIGHT_LUX])
-        assertEquals(GraphField.entries.filter { second[it] != null }.toSet(), setOf(GraphField.NOISE_DBFS, GraphField.LIGHT_LUX) + listOfNotNull(
-            GraphField.NOISE_LIMIT_DBFS.takeIf { SensorBehaviour().noiseAlert },
-            GraphField.LIGHT_LIMIT_LUX.takeIf { SensorBehaviour().lightAlert }
-        ))
-        val silent = sensorSecondSample(1_800_000_001_000L, null, null, SensorBehaviour(noiseAlert = false, lightAlert = false), -42.0, 30.0)
-        assertTrue(GraphField.entries.all { silent[it] == null })
+        assertEquals(
+            setOf(GraphField.NOISE_DBFS, GraphField.LIGHT_LUX, GraphField.NOISE_LIMIT_DBFS, GraphField.LIGHT_LIMIT_LUX),
+            GraphField.entries.filter { second[it] != null }.toSet()
+        )
+        val silent = sensorSecondSample(1_800_000_001_000L, null, null, null, null)
+        assertTrue("Not measuring", GraphField.entries.all { silent[it] == null })
     }
 }
