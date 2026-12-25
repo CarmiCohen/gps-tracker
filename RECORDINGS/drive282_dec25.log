@@ -1,0 +1,454 @@
+--------- beginning of main
+12-25 12:57:09.957 I/REV_SensorService( 8403): Telemetry sent. Seq: 303105994 | Interval: 10000ms
+12-25 12:57:19.960 I/REV_SensorService( 8403): Telemetry sent. Seq: 303105995 | Interval: 10000ms
+12-25 12:57:29.963 I/REV_SensorService( 8403): Telemetry sent. Seq: 303105996 | Interval: 10000ms
+12-25 12:57:39.959 I/REV_SensorService( 8403): Telemetry sent. Seq: 303105997 | Interval: 10000ms
+12-25 12:57:49.962 I/REV_SensorService( 8403): Telemetry sent. Seq: 303105998 | Interval: 10000ms
+12-25 12:57:59.968 I/REV_SensorService( 8403): Telemetry sent. Seq: 303105999 | Interval: 10000ms
+12-25 12:58:09.973 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106000 | Interval: 10000ms
+12-25 12:58:19.976 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106001 | Interval: 10000ms
+12-25 12:58:29.978 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106002 | Interval: 10000ms
+12-25 12:58:39.984 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106003 | Interval: 10000ms
+12-25 12:58:49.987 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106004 | Interval: 10000ms
+12-25 12:58:59.992 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106005 | Interval: 10000ms
+12-25 12:59:09.990 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106006 | Interval: 10000ms
+12-25 12:59:19.996 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106007 | Interval: 10000ms
+12-25 12:59:30.000 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106008 | Interval: 10000ms
+12-25 12:59:40.002 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106009 | Interval: 10000ms
+12-25 12:59:48.913 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 12:59:50.004 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106010 | Interval: 10000ms
+12-25 13:00:00.008 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106011 | Interval: 10000ms
+12-25 13:00:05.589 I/REV_Event( 8403): A Monitor is connected
+12-25 13:00:05.589 I/REV_Event( 8403): Heard from Monitor M-S21
+12-25 13:00:05.658 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:00:05.662 I/REV_Event( 8403): Detection settings applied (saved 12:38): Sit: Alarm, placement Chair; Vibration: Alarm, alert above 0.13 g; Tilt: Alarm, alert above 15°; Noise: Inhibited, alert above 16 dB over the background; Light: Inhibited, alert above 4× the background; Lift: Alarm
+12-25 13:00:10.010 I/REV_SensorService( 8403): Rows: every row, a Monitor is on screen (Monitor in room: true)
+12-25 13:00:10.010 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106012 | Interval: 10000ms
+12-25 13:00:20.009 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106013 | Interval: 10000ms
+12-25 13:00:30.015 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106014 | Interval: 10000ms
+12-25 13:00:40.012 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106015 | Interval: 10000ms
+12-25 13:00:49.095 I/REV_SensorService( 8403): onStartCommand received. Handling FGS activation...
+12-25 13:00:49.099 I/REV_SensorService( 8403): Sensing loop initializing...
+12-25 13:00:49.100 W/REV_Event( 8403): Phone setup needs attention: The microphone is off since the Sensor phone restarted: tap its notification or open the Sensor app
+12-25 13:00:49.105 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106016 | Interval: 10000ms
+12-25 13:00:49.200 I/REV_Event( 8403): Phone setup complete
+12-25 13:00:59.111 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106017 | Interval: 10000ms
+12-25 13:01:09.106 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106018 | Interval: 10000ms
+12-25 13:01:19.113 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106019 | Interval: 10000ms
+12-25 13:01:29.109 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106020 | Interval: 10000ms
+12-25 13:01:39.119 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106021 | Interval: 10000ms
+12-25 13:01:49.112 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106022 | Interval: 10000ms
+12-25 13:01:59.116 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106023 | Interval: 10000ms
+12-25 13:02:03.493 I/REV_Event( 8403): Vibration waiting for the phone to rest
+12-25 13:02:03.494 W/REV_Event( 8403): Vibration alert: 4 hits in 2.2 s, strongest 0.35 g (limit 0.13 g)
+12-25 13:02:03.499 I/REV_SensorService( 8403): Sampling Updated: 1000ms (Speed: 2.41739E-10m/s, moving: false, Bat: 100%, Temp: 26.0C, Alarm window: true)
+12-25 13:02:10.513 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106031 | Interval: 1000ms
+12-25 13:02:20.533 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106041 | Interval: 1000ms
+12-25 13:02:29.093 I/REV_Event( 8403): Light alert: 212 lx, background 33 lx, 6.4× (inhibited on the Monitor)
+12-25 13:02:30.093 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106051 | Interval: 1000ms
+12-25 13:02:40.116 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106061 | Interval: 1000ms
+12-25 13:02:50.130 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106071 | Interval: 1000ms
+12-25 13:03:00.152 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106081 | Interval: 1000ms
+12-25 13:03:10.169 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106091 | Interval: 1000ms
+12-25 13:03:20.204 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106101 | Interval: 1000ms
+12-25 13:03:30.223 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106111 | Interval: 1000ms
+12-25 13:03:40.250 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106121 | Interval: 1000ms
+12-25 13:03:44.456 I/REV_Event( 8403): Vibration armed
+12-25 13:03:50.279 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106131 | Interval: 1000ms
+12-25 13:03:56.894 I/REV_Event( 8403): Vibration waiting for the phone to rest
+12-25 13:03:56.906 W/REV_Event( 8403): Vibration alert: 4 hits in 2.0 s, strongest 1.09 g (limit 0.13 g)
+12-25 13:04:00.916 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106142 | Interval: 1000ms
+12-25 13:04:10.943 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106152 | Interval: 1000ms
+12-25 13:04:20.966 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106162 | Interval: 1000ms
+12-25 13:04:26.894 I/REV_Event( 8403): Vibration armed
+12-25 13:04:30.988 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106172 | Interval: 1000ms
+12-25 13:04:40.007 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106181 | Interval: 1000ms
+12-25 13:04:48.737 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:04:50.036 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106191 | Interval: 1000ms
+12-25 13:05:00.060 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106201 | Interval: 1000ms
+12-25 13:05:10.080 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106211 | Interval: 1000ms
+12-25 13:05:20.097 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106221 | Interval: 1000ms
+12-25 13:05:20.374 I/REV_Event( 8403): Vibration waiting for the phone to rest
+12-25 13:05:20.388 W/REV_Event( 8403): Vibration alert: 4 hits in 2.8 s, strongest 0.39 g (limit 0.13 g)
+12-25 13:05:20.396 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106222 | Interval: 1000ms
+12-25 13:05:30.413 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106232 | Interval: 1000ms
+12-25 13:05:40.431 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106242 | Interval: 1000ms
+12-25 13:05:50.451 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106252 | Interval: 1000ms
+12-25 13:05:51.481 I/REV_Event( 8403): Vibration armed
+12-25 13:06:00.472 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106262 | Interval: 1000ms
+12-25 13:06:10.498 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106272 | Interval: 1000ms
+12-25 13:06:20.523 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106282 | Interval: 1000ms
+12-25 13:06:30.550 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106292 | Interval: 1000ms
+12-25 13:06:31.587 W/REV_Event( 8403): Sit alert (checking): first move down 0.11 m/s², jolt 0.78 g, tilt 0.1 deg
+12-25 13:06:40.607 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106303 | Interval: 1000ms
+12-25 13:06:50.627 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106313 | Interval: 1000ms
+12-25 13:07:00.651 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106323 | Interval: 1000ms
+12-25 13:07:10.675 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106333 | Interval: 1000ms
+12-25 13:07:20.702 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106343 | Interval: 1000ms
+12-25 13:07:30.728 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106353 | Interval: 1000ms
+12-25 13:07:31.574 I/REV_Event( 8403): Sit unconfirmed: no movement within 1 min (an empty seat or a still sitter)
+12-25 13:07:40.752 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106363 | Interval: 1000ms
+12-25 13:07:50.777 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106373 | Interval: 1000ms
+12-25 13:08:00.800 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106383 | Interval: 1000ms
+12-25 13:08:10.820 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106393 | Interval: 1000ms
+12-25 13:08:20.847 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106403 | Interval: 1000ms
+12-25 13:08:30.870 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106413 | Interval: 1000ms
+12-25 13:08:40.893 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106423 | Interval: 1000ms
+12-25 13:08:46.977 I/REV_Event( 8403): Sit ended: seated under 1 min (13:06 to 13:06)
+12-25 13:08:50.998 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106434 | Interval: 1000ms
+12-25 13:08:52.560 I/REV_Event( 8403): Vibration waiting for the phone to rest
+12-25 13:08:52.572 W/REV_Event( 8403): Vibration alert: 4 hits in 1.0 s, strongest 0.19 g (limit 0.13 g)
+12-25 13:09:00.588 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106444 | Interval: 1000ms
+12-25 13:09:04.896 I/REV_Event( 8403): Tilt, lift and sit waiting for the phone to rest
+12-25 13:09:04.898 W/REV_Event( 8403): Tilt alert: tilted 35 deg (limit 15 deg)
+12-25 13:09:10.912 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106455 | Interval: 1000ms
+12-25 13:09:13.217 I/REV_Event( 8403): Light alert: 142 lx, background 25 lx, 5.7× (inhibited on the Monitor)
+12-25 13:09:20.234 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106465 | Interval: 1000ms
+12-25 13:09:30.259 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106475 | Interval: 1000ms
+12-25 13:09:40.283 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106485 | Interval: 1000ms
+12-25 13:09:42.240 I/REV_Event( 8403): Tilt, lift and sit armed
+12-25 13:09:42.241 I/REV_Event( 8403): Vibration armed
+12-25 13:09:48.305 I/REV_SensorService( 8403): Rows: one per 10 s, no Monitor on screen (Monitor in room: true)
+12-25 13:09:48.673 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:09:50.305 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106495 | Interval: 1000ms
+12-25 13:09:55.775 I/REV_Event( 8403): Tilt alert: tilted 27 deg (limit 15 deg): not sent, the same kind alerted less than 60 s ago
+12-25 13:09:55.776 I/REV_Event( 8403): Tilt, lift and sit waiting for the phone to rest
+12-25 13:09:56.001 I/REV_Event( 8403): Vibration waiting for the phone to rest
+12-25 13:09:56.003 W/REV_Event( 8403): Vibration alert: 4 hits in 1.7 s, strongest 0.30 g (limit 0.13 g)
+12-25 13:10:00.011 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106505 | Interval: 1000ms
+12-25 13:10:10.033 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106515 | Interval: 1000ms
+12-25 13:10:18.642 I/REV_Event( 8403): Light alert: 629 lx, background 29 lx, 21.6× (inhibited on the Monitor)
+12-25 13:10:20.647 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106526 | Interval: 1000ms
+12-25 13:10:30.663 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106536 | Interval: 1000ms
+12-25 13:10:35.602 I/REV_Event( 8403): Light alert: 247 lx, background 26 lx, 9.5×: not sent, the same kind alerted less than 60 s ago
+12-25 13:10:40.682 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106546 | Interval: 1000ms
+12-25 13:10:50.705 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106556 | Interval: 1000ms
+12-25 13:10:56.238 I/REV_Event( 8403): Light alert: 735 lx, background 170 lx, 4.3×: not sent, the same kind alerted less than 60 s ago
+12-25 13:11:00.729 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106566 | Interval: 1000ms
+12-25 13:11:10.746 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106576 | Interval: 1000ms
+12-25 13:11:20.765 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106586 | Interval: 1000ms
+12-25 13:11:30.784 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106596 | Interval: 1000ms
+12-25 13:11:40.809 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106606 | Interval: 1000ms
+12-25 13:11:50.833 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106616 | Interval: 1000ms
+12-25 13:12:00.360 I/REV_Event( 8403): Tilt, lift and sit armed
+12-25 13:12:00.362 I/REV_Event( 8403): Vibration armed
+12-25 13:12:00.857 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106626 | Interval: 1000ms
+12-25 13:12:10.878 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106636 | Interval: 1000ms
+12-25 13:12:20.901 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106646 | Interval: 1000ms
+12-25 13:12:27.296 W/REV_Event( 8403): Sit alert (checking): first move down 0.06 m/s², jolt 0.24 g, tilt 0.2 deg
+12-25 13:12:30.302 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106656 | Interval: 1000ms
+12-25 13:12:38.655 I/REV_Event( 8403): Sit confirmed: the sitter moved 11 s after sitting down
+12-25 13:12:40.325 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106666 | Interval: 1000ms
+12-25 13:12:50.355 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106676 | Interval: 1000ms
+12-25 13:13:00.377 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106686 | Interval: 1000ms
+12-25 13:13:05.841 W/REV_Event( 8403): Relay connection lost
+12-25 13:13:05.841 I/REV_Event( 8403): No Monitor connected
+12-25 13:13:06.367 I/REV_Event( 8403): Tilt, lift and sit waiting for the phone to rest
+12-25 13:13:06.374 W/REV_Event( 8403): Lift alert: accelerometer, about 40 cm up for 1.0 s
+12-25 13:13:08.237 I/REV_Event( 8403): Relay connected
+12-25 13:13:08.498 I/REV_Event( 8403): A Monitor is connected
+12-25 13:13:08.516 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:13:09.384 I/REV_SensorService( 8403): Rows: every row, a Monitor is on screen (Monitor in room: true)
+12-25 13:13:10.387 I/REV_SensorService( 8403): Rows: one per 10 s, no Monitor on screen (Monitor in room: true)
+12-25 13:13:10.387 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106697 | Interval: 1000ms
+12-25 13:13:20.410 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106707 | Interval: 1000ms
+12-25 13:13:22.414 W/REV_Event( 8403): Geofence breach: 116 m from the nearest home point (radius 50 m, accuracy 10 m)
+12-25 13:13:22.431 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:13:30.431 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106717 | Interval: 1000ms
+12-25 13:13:40.456 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106727 | Interval: 1000ms
+12-25 13:13:50.481 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106737 | Interval: 1000ms
+12-25 13:14:00.509 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106747 | Interval: 1000ms
+12-25 13:14:10.528 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106757 | Interval: 1000ms
+12-25 13:14:20.555 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106767 | Interval: 1000ms
+12-25 13:14:30.578 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106777 | Interval: 1000ms
+12-25 13:14:40.606 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106787 | Interval: 1000ms
+12-25 13:14:48.562 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:14:50.635 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106797 | Interval: 1000ms
+12-25 13:15:00.656 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106807 | Interval: 1000ms
+12-25 13:15:10.676 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106817 | Interval: 1000ms
+12-25 13:15:20.699 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106827 | Interval: 1000ms
+12-25 13:15:30.720 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106837 | Interval: 1000ms
+12-25 13:15:40.741 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106847 | Interval: 1000ms
+12-25 13:15:50.764 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106857 | Interval: 1000ms
+12-25 13:16:00.786 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106867 | Interval: 1000ms
+12-25 13:16:10.807 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106877 | Interval: 1000ms
+12-25 13:16:20.832 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106887 | Interval: 1000ms
+12-25 13:16:30.855 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106897 | Interval: 1000ms
+12-25 13:16:40.879 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106907 | Interval: 1000ms
+12-25 13:16:50.901 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106917 | Interval: 1000ms
+12-25 13:17:00.922 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106927 | Interval: 1000ms
+12-25 13:17:10.946 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106937 | Interval: 1000ms
+12-25 13:17:20.964 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106947 | Interval: 1000ms
+12-25 13:17:30.000 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106956 | Interval: 1000ms
+12-25 13:17:40.019 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106966 | Interval: 1000ms
+12-25 13:17:50.047 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106976 | Interval: 1000ms
+12-25 13:18:00.078 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106986 | Interval: 1000ms
+12-25 13:18:10.104 I/REV_SensorService( 8403): Telemetry sent. Seq: 303106996 | Interval: 1000ms
+12-25 13:18:20.127 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107006 | Interval: 1000ms
+12-25 13:18:30.151 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107016 | Interval: 1000ms
+12-25 13:18:40.175 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107026 | Interval: 1000ms
+12-25 13:18:50.202 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107036 | Interval: 1000ms
+12-25 13:19:00.231 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107046 | Interval: 1000ms
+12-25 13:19:10.252 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107056 | Interval: 1000ms
+12-25 13:19:20.280 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107066 | Interval: 1000ms
+12-25 13:19:30.306 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107076 | Interval: 1000ms
+12-25 13:19:40.328 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107086 | Interval: 1000ms
+12-25 13:19:48.558 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:19:50.355 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107096 | Interval: 1000ms
+12-25 13:20:00.376 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107106 | Interval: 1000ms
+12-25 13:20:10.397 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107116 | Interval: 1000ms
+12-25 13:20:20.423 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107126 | Interval: 1000ms
+12-25 13:20:30.447 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107136 | Interval: 1000ms
+12-25 13:20:40.472 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107146 | Interval: 1000ms
+12-25 13:20:50.495 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107156 | Interval: 1000ms
+12-25 13:21:00.519 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107166 | Interval: 1000ms
+12-25 13:21:10.544 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107176 | Interval: 1000ms
+12-25 13:21:20.572 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107186 | Interval: 1000ms
+12-25 13:21:30.596 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107196 | Interval: 1000ms
+12-25 13:21:40.618 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107206 | Interval: 1000ms
+12-25 13:21:50.642 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107216 | Interval: 1000ms
+12-25 13:22:00.663 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107226 | Interval: 1000ms
+12-25 13:22:02.995 I/REV_SensorService( 8403): Sampling Updated: 10000ms (Speed: 0.0m/s, moving: false, Bat: 100%, Temp: 28.0C, Alarm window: false)
+12-25 13:22:02.998 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107229 | Interval: 10000ms
+12-25 13:22:13.008 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107230 | Interval: 10000ms
+12-25 13:22:23.008 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107231 | Interval: 10000ms
+12-25 13:22:33.013 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107232 | Interval: 10000ms
+12-25 13:22:43.010 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107233 | Interval: 10000ms
+12-25 13:22:47.979 I/REV_SensorService( 8403): Sampling Updated: 1000ms (Speed: 6.316671m/s, moving: true, Bat: 100%, Temp: 28.0C, Alarm window: false)
+12-25 13:22:50.993 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107237 | Interval: 1000ms
+12-25 13:23:00.012 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107246 | Interval: 1000ms
+12-25 13:23:10.031 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107256 | Interval: 1000ms
+12-25 13:23:20.053 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107266 | Interval: 1000ms
+12-25 13:23:30.076 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107276 | Interval: 1000ms
+12-25 13:23:40.099 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107286 | Interval: 1000ms
+12-25 13:23:43.985 I/REV_SensorService( 8403): Sampling Updated: 10000ms (Speed: 0.0m/s, moving: false, Bat: 100%, Temp: 28.0C, Alarm window: false)
+12-25 13:23:43.988 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107290 | Interval: 10000ms
+12-25 13:23:53.993 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107291 | Interval: 10000ms
+12-25 13:24:03.999 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107292 | Interval: 10000ms
+12-25 13:24:13.998 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107293 | Interval: 10000ms
+12-25 13:24:24.003 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107294 | Interval: 10000ms
+12-25 13:24:33.999 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107295 | Interval: 10000ms
+12-25 13:24:35.464 I/REV_Event( 8403): Tilt, lift and sit armed
+12-25 13:24:44.004 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107296 | Interval: 10000ms
+12-25 13:24:48.839 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:24:54.006 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107297 | Interval: 10000ms
+12-25 13:25:04.005 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107298 | Interval: 10000ms
+12-25 13:25:14.007 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107299 | Interval: 10000ms
+12-25 13:25:24.012 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107300 | Interval: 10000ms
+12-25 13:25:34.013 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107301 | Interval: 10000ms
+12-25 13:25:44.019 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107302 | Interval: 10000ms
+12-25 13:25:54.020 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107303 | Interval: 10000ms
+12-25 13:26:04.024 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107304 | Interval: 10000ms
+12-25 13:26:14.027 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107305 | Interval: 10000ms
+12-25 13:26:24.026 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107306 | Interval: 10000ms
+12-25 13:26:34.029 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107307 | Interval: 10000ms
+12-25 13:26:44.030 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107308 | Interval: 10000ms
+12-25 13:26:54.035 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107309 | Interval: 10000ms
+12-25 13:27:04.038 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107310 | Interval: 10000ms
+12-25 13:27:14.042 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107311 | Interval: 10000ms
+12-25 13:27:24.044 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107312 | Interval: 10000ms
+12-25 13:27:34.043 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107313 | Interval: 10000ms
+12-25 13:27:44.046 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107314 | Interval: 10000ms
+12-25 13:27:54.045 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107315 | Interval: 10000ms
+12-25 13:28:04.051 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107316 | Interval: 10000ms
+12-25 13:28:14.053 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107317 | Interval: 10000ms
+12-25 13:28:24.057 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107318 | Interval: 10000ms
+12-25 13:28:34.060 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107319 | Interval: 10000ms
+12-25 13:28:44.063 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107320 | Interval: 10000ms
+12-25 13:28:54.065 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107321 | Interval: 10000ms
+12-25 13:29:04.068 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107322 | Interval: 10000ms
+12-25 13:29:14.068 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107323 | Interval: 10000ms
+12-25 13:29:24.073 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107324 | Interval: 10000ms
+12-25 13:29:34.075 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107325 | Interval: 10000ms
+12-25 13:29:42.146 I/REV_Event( 8403): Tilt, lift and sit waiting for the phone to rest
+12-25 13:29:42.147 W/REV_Event( 8403): Tilt alert: tilted 106 deg (limit 15 deg)
+12-25 13:29:42.157 I/REV_SensorService( 8403): Sampling Updated: 1000ms (Speed: 0.0m/s, moving: false, Bat: 99%, Temp: 28.8C, Alarm window: true)
+12-25 13:29:42.506 I/REV_Event( 8403): Light alert: 2122 lx, background 3 lx, 648.1× (inhibited on the Monitor)
+12-25 13:29:48.551 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:29:50.522 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107335 | Interval: 1000ms
+12-25 13:30:00.548 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107345 | Interval: 1000ms
+12-25 13:30:03.226 I/REV_Event( 8403): Vibration waiting for the phone to rest
+12-25 13:30:03.227 W/REV_Event( 8403): Vibration alert: 4 hits in 9.5 s, strongest 3.48 g (limit 1.00 g while seated)
+12-25 13:30:10.244 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107355 | Interval: 1000ms
+12-25 13:30:20.265 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107365 | Interval: 1000ms
+12-25 13:30:30.285 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107375 | Interval: 1000ms
+12-25 13:30:40.306 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107385 | Interval: 1000ms
+12-25 13:30:50.326 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107395 | Interval: 1000ms
+12-25 13:31:00.352 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107405 | Interval: 1000ms
+12-25 13:31:06.367 W/REV_Event( 8403): Violation: JUMP - Kinematic Violation: 10.0 m/s, 10 m in 1.0 s, accuracy 1 to 1 m; GPS speed 0.2 m/s, reachable 4 m
+12-25 13:31:10.374 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107415 | Interval: 1000ms
+12-25 13:31:20.394 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107425 | Interval: 1000ms
+12-25 13:31:30.415 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107435 | Interval: 1000ms
+12-25 13:31:40.444 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107445 | Interval: 1000ms
+12-25 13:31:50.471 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107455 | Interval: 1000ms
+12-25 13:31:53.469 W/REV_Event( 8403): Violation: JUMP - Kinematic Violation: 5.1 m/s, 5 m in 1.0 s, accuracy 1 to 1 m; GPS speed 0.6 m/s, reachable 4 m
+12-25 13:32:00.482 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107465 | Interval: 1000ms
+12-25 13:32:10.505 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107475 | Interval: 1000ms
+12-25 13:32:20.527 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107485 | Interval: 1000ms
+12-25 13:32:30.552 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107495 | Interval: 1000ms
+12-25 13:32:40.577 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107505 | Interval: 1000ms
+12-25 13:32:50.600 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107515 | Interval: 1000ms
+12-25 13:33:00.626 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107525 | Interval: 1000ms
+12-25 13:33:10.646 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107535 | Interval: 1000ms
+12-25 13:33:20.679 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107545 | Interval: 1000ms
+12-25 13:33:30.699 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107555 | Interval: 1000ms
+12-25 13:33:40.722 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107565 | Interval: 1000ms
+12-25 13:33:50.747 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107575 | Interval: 1000ms
+12-25 13:34:00.769 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107585 | Interval: 1000ms
+12-25 13:34:10.791 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107595 | Interval: 1000ms
+12-25 13:34:20.817 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107605 | Interval: 1000ms
+12-25 13:34:30.837 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107615 | Interval: 1000ms
+12-25 13:34:40.860 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107625 | Interval: 1000ms
+12-25 13:34:48.553 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:34:50.886 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107635 | Interval: 1000ms
+12-25 13:35:00.910 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107645 | Interval: 1000ms
+12-25 13:35:10.934 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107655 | Interval: 1000ms
+12-25 13:35:20.958 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107665 | Interval: 1000ms
+12-25 13:35:30.985 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107675 | Interval: 1000ms
+12-25 13:35:40.004 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107684 | Interval: 1000ms
+12-25 13:35:50.025 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107694 | Interval: 1000ms
+12-25 13:36:00.047 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107704 | Interval: 1000ms
+12-25 13:36:10.073 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107714 | Interval: 1000ms
+12-25 13:36:20.094 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107724 | Interval: 1000ms
+12-25 13:36:30.116 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107734 | Interval: 1000ms
+12-25 13:36:40.135 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107744 | Interval: 1000ms
+12-25 13:36:50.161 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107754 | Interval: 1000ms
+12-25 13:37:00.188 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107764 | Interval: 1000ms
+12-25 13:37:10.211 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107774 | Interval: 1000ms
+12-25 13:37:20.237 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107784 | Interval: 1000ms
+12-25 13:37:30.264 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107794 | Interval: 1000ms
+12-25 13:37:40.288 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107804 | Interval: 1000ms
+12-25 13:37:50.311 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107814 | Interval: 1000ms
+12-25 13:38:00.333 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107824 | Interval: 1000ms
+12-25 13:38:01.994 I/REV_SensorService( 8403): Sampling Updated: 10000ms (Speed: 0.0m/s, moving: false, Bat: 99%, Temp: 30.0C, Alarm window: false)
+12-25 13:38:01.998 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107826 | Interval: 10000ms
+12-25 13:38:12.009 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107827 | Interval: 10000ms
+12-25 13:38:22.005 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107828 | Interval: 10000ms
+12-25 13:38:32.014 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107829 | Interval: 10000ms
+12-25 13:38:33.986 I/REV_SensorService( 8403): Sampling Updated: 1000ms (Speed: 5.8822455m/s, moving: true, Bat: 99%, Temp: 30.0C, Alarm window: false)
+12-25 13:38:40.004 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107836 | Interval: 1000ms
+12-25 13:38:50.024 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107846 | Interval: 1000ms
+12-25 13:39:00.051 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107856 | Interval: 1000ms
+12-25 13:39:10.072 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107866 | Interval: 1000ms
+12-25 13:39:20.095 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107876 | Interval: 1000ms
+12-25 13:39:30.118 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107886 | Interval: 1000ms
+12-25 13:39:40.143 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107896 | Interval: 1000ms
+12-25 13:39:48.663 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:39:50.167 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107906 | Interval: 1000ms
+12-25 13:40:00.191 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107916 | Interval: 1000ms
+12-25 13:40:10.213 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107926 | Interval: 1000ms
+12-25 13:40:20.237 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107936 | Interval: 1000ms
+12-25 13:40:30.258 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107946 | Interval: 1000ms
+12-25 13:40:40.278 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107956 | Interval: 1000ms
+12-25 13:40:41.280 I/REV_Event( 8403): Home again: 52 m from the nearest home point
+12-25 13:40:41.292 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:40:49.890 W/REV_Event( 8403): Relay connection lost
+12-25 13:40:49.891 I/REV_Event( 8403): No Monitor connected
+12-25 13:40:50.302 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107966 | Interval: 1000ms
+12-25 13:40:52.256 I/REV_Event( 8403): Relay connected
+12-25 13:40:52.667 I/REV_Event( 8403): A Monitor is connected
+12-25 13:40:52.679 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:40:53.307 I/REV_SensorService( 8403): Rows: every row, a Monitor is on screen (Monitor in room: true)
+12-25 13:41:00.324 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107976 | Interval: 1000ms
+12-25 13:41:06.990 I/REV_SensorService( 8403): Sampling Updated: 10000ms (Speed: 0.0m/s, moving: false, Bat: 98%, Temp: 30.4C, Alarm window: false)
+12-25 13:41:06.994 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107983 | Interval: 10000ms
+12-25 13:41:17.007 I/REV_SensorService( 8403): Rows: one per 10 s, no Monitor on screen (Monitor in room: true)
+12-25 13:41:17.007 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107984 | Interval: 10000ms
+12-25 13:41:27.008 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107985 | Interval: 10000ms
+12-25 13:41:37.008 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107986 | Interval: 10000ms
+12-25 13:41:47.010 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107987 | Interval: 10000ms
+12-25 13:41:57.010 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107988 | Interval: 10000ms
+12-25 13:42:03.483 I/REV_Event( 8403): Tilt, lift and sit armed
+12-25 13:42:03.484 I/REV_Event( 8403): Vibration armed
+12-25 13:42:07.012 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107989 | Interval: 10000ms
+12-25 13:42:17.014 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107990 | Interval: 10000ms
+12-25 13:42:27.017 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107991 | Interval: 10000ms
+12-25 13:42:37.020 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107992 | Interval: 10000ms
+12-25 13:42:47.018 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107993 | Interval: 10000ms
+12-25 13:42:57.021 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107994 | Interval: 10000ms
+12-25 13:43:07.023 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107995 | Interval: 10000ms
+12-25 13:43:17.030 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107996 | Interval: 10000ms
+12-25 13:43:27.029 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107997 | Interval: 10000ms
+12-25 13:43:37.040 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107998 | Interval: 10000ms
+12-25 13:43:47.039 I/REV_SensorService( 8403): Telemetry sent. Seq: 303107999 | Interval: 10000ms
+12-25 13:43:57.040 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108000 | Interval: 10000ms
+12-25 13:44:07.041 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108001 | Interval: 10000ms
+12-25 13:44:17.048 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108002 | Interval: 10000ms
+12-25 13:44:27.052 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108003 | Interval: 10000ms
+12-25 13:44:37.053 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108004 | Interval: 10000ms
+12-25 13:44:47.056 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108005 | Interval: 10000ms
+12-25 13:44:48.820 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:44:57.058 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108006 | Interval: 10000ms
+12-25 13:45:07.062 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108007 | Interval: 10000ms
+12-25 13:45:17.063 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108008 | Interval: 10000ms
+12-25 13:45:27.063 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108009 | Interval: 10000ms
+12-25 13:45:37.068 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108010 | Interval: 10000ms
+12-25 13:45:47.072 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108011 | Interval: 10000ms
+12-25 13:45:57.072 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108012 | Interval: 10000ms
+12-25 13:46:07.072 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108013 | Interval: 10000ms
+12-25 13:46:17.077 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108014 | Interval: 10000ms
+12-25 13:46:27.074 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108015 | Interval: 10000ms
+12-25 13:46:37.079 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108016 | Interval: 10000ms
+12-25 13:46:47.081 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108017 | Interval: 10000ms
+12-25 13:46:57.084 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108018 | Interval: 10000ms
+12-25 13:47:07.087 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108019 | Interval: 10000ms
+12-25 13:47:17.091 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108020 | Interval: 10000ms
+12-25 13:47:27.091 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108021 | Interval: 10000ms
+12-25 13:47:37.097 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108022 | Interval: 10000ms
+12-25 13:47:47.097 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108023 | Interval: 10000ms
+12-25 13:47:57.103 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108024 | Interval: 10000ms
+12-25 13:48:07.104 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108025 | Interval: 10000ms
+12-25 13:48:17.106 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108026 | Interval: 10000ms
+12-25 13:48:27.109 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108027 | Interval: 10000ms
+12-25 13:48:37.110 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108028 | Interval: 10000ms
+12-25 13:48:47.110 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108029 | Interval: 10000ms
+12-25 13:48:57.114 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108030 | Interval: 10000ms
+12-25 13:49:07.116 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108031 | Interval: 10000ms
+12-25 13:49:17.119 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108032 | Interval: 10000ms
+12-25 13:49:27.123 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108033 | Interval: 10000ms
+12-25 13:49:37.122 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108034 | Interval: 10000ms
+12-25 13:49:47.126 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108035 | Interval: 10000ms
+12-25 13:49:48.668 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:49:57.124 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108036 | Interval: 10000ms
+12-25 13:50:07.128 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108037 | Interval: 10000ms
+12-25 13:50:17.132 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108038 | Interval: 10000ms
+12-25 13:50:27.135 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108039 | Interval: 10000ms
+12-25 13:50:37.135 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108040 | Interval: 10000ms
+12-25 13:50:47.139 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108041 | Interval: 10000ms
+12-25 13:50:57.141 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108042 | Interval: 10000ms
+12-25 13:51:07.145 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108043 | Interval: 10000ms
+12-25 13:51:17.144 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108044 | Interval: 10000ms
+12-25 13:51:27.149 I/REV_SensorService( 8403): Rows: every row, a Monitor is on screen (Monitor in room: true)
+12-25 13:51:27.150 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108045 | Interval: 10000ms
+12-25 13:51:37.148 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108046 | Interval: 10000ms
+12-25 13:51:46.522 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:51:46.531 I/REV_Event( 8403): Detection settings applied (saved 13:51): Sit: Alarm, placement Chair (car seat); Vibration: Alarm, alert above 0.13 g; Tilt: Alarm, alert above 15°; Noise: Inhibited, alert above 16 dB over the background; Light: Inhibited, alert above 4× the background; Lift: Alarm
+12-25 13:51:47.151 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108047 | Interval: 10000ms
+12-25 13:51:55.216 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12-25 13:51:55.220 I/REV_Event( 8403): Detection settings applied (saved 13:51): Sit: Alarm, placement ברכב (chair); Vibration: Alarm, alert above 0.13 g; Tilt: Alarm, alert above 15°; Noise: Inhibited, alert above 16 dB over the background; Light: Inhibited, alert above 4× the background; Lift: Alarm
+12-25 13:51:57.151 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108048 | Interval: 10000ms
+12-25 13:52:07.156 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108049 | Interval: 10000ms
+12-25 13:52:17.159 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108050 | Interval: 10000ms
+12-25 13:52:27.162 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108051 | Interval: 10000ms
+12-25 13:52:37.165 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108052 | Interval: 10000ms
+12-25 13:52:47.167 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108053 | Interval: 10000ms
+12-25 13:52:57.169 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108054 | Interval: 10000ms
+12-25 13:53:07.174 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108055 | Interval: 10000ms
+12-25 13:53:17.174 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108056 | Interval: 10000ms
+12-25 13:53:23.705 I/REV_Event( 8403): Tilt, lift and sit waiting for the phone to rest
+12-25 13:53:23.706 W/REV_Event( 8403): Tilt alert: tilted 136 deg (limit 15 deg)
+12-25 13:53:23.714 I/REV_SensorService( 8403): Sampling Updated: 1000ms (Speed: 0.0m/s, moving: false, Bat: 98%, Temp: 30.4C, Alarm window: true)
+12-25 13:53:24.107 I/REV_Event( 8403): Light alert: 30 lx, background 0 lx (inhibited on the Monitor)
+12-25 13:53:26.204 I/REV_Event( 8403): Vibration waiting for the phone to rest
+12-25 13:53:26.205 W/REV_Event( 8403): Vibration alert: 4 hits in 4.2 s, strongest 1.17 g (limit 1.00 g while seated)
+12-25 13:53:30.214 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108065 | Interval: 1000ms
+12-25 13:53:40.236 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108075 | Interval: 1000ms
+12-25 13:53:50.255 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108085 | Interval: 1000ms
+12-25 13:54:00.276 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108095 | Interval: 1000ms
+12-25 13:54:10.296 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108105 | Interval: 1000ms
+12-25 13:54:20.316 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108115 | Interval: 1000ms
+12-25 13:54:30.337 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108125 | Interval: 1000ms
+12-25 13:54:40.360 I/REV_SensorService( 8403): Telemetry sent. Seq: 303108135 | Interval: 1000ms
+12-25 13:54:44.875 I/REV_Event( 8403): Light alert: 28 lx, background 1 lx, 47.3× (inhibited on the Monitor)
+12-25 13:54:48.789 I/REV_SensorService( 8403): Connecting to relay https://gps-survival-relay.onrender.com as S-A15
+12
