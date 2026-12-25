@@ -39,7 +39,7 @@
 
     <!-- Console -->
     <string name="sensor_admin_title">SENSOR ADMIN</string>
-    <string name="sensor_admin_id">ID: %1$s…</string>
+    <string name="sensor_admin_id">ID: %1$s</string>
     <string name="sensor_relay_url_value">Relay URL: %1$s</string>
     <string name="sensor_version_value">Version: %1$s</string>
     <string name="sensor_service_running">SERVICE: RUNNING</string>

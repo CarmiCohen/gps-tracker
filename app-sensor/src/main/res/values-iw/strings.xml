@@ -38,7 +38,7 @@
 
     <!-- Console -->
     <string name="sensor_admin_title">ניהול החיישן</string>
-    <string name="sensor_admin_id">מזהה: %1$s…</string>
+    <string name="sensor_admin_id">מזהה: %1$s</string>
     <string name="sensor_relay_url_value">כתובת הממסר: %1$s</string>
     <string name="sensor_version_value">גרסה: %1$s</string>
     <string name="sensor_service_running">השירות: פועל</string>

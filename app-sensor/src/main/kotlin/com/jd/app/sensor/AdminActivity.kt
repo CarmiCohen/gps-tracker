@@ -328,6 +328,12 @@ fun idleTextColor(onBackground: Color): Color = onBackground.copy(alpha = IDLE_T
 
 const val IDLE_TEXT_ALPHA = 0.6f
 
+/** The console's ID line: the whole ID, or its first [ADMIN_ID_MAX_CHARS] and an ellipsis when cut (ISSUE-DEC25.7-O318). */
+internal fun adminIdText(id: String): String =
+    if (id.length <= ADMIN_ID_MAX_CHARS) id else id.take(ADMIN_ID_MAX_CHARS) + "…"
+
+internal const val ADMIN_ID_MAX_CHARS = 12
+
 /** Starts [SensorService], or sends a running one a new start command. */
 fun startSensorService(context: android.content.Context) {
     val intent = Intent(context, SensorService::class.java)
@@ -697,7 +703,7 @@ fun SensorAdminConsole(
                 fontWeight = FontWeight.Bold
             )
 
-            Text(text = textResource(R.string.sensor_admin_id, trackerId.take(12)), fontSize = 12.sp, color = Color.Gray)
+            Text(text = textResource(R.string.sensor_admin_id, adminIdText(trackerId)), fontSize = 12.sp, color = Color.Gray)
             Text(text = textResource(R.string.sensor_relay_url_value, relayUrl), fontSize = 12.sp, color = Color.Gray)
             Text(text = textResource(R.string.sensor_version_value, getAppVersionName(context)), fontSize = 12.sp, color = Color.Gray)
 

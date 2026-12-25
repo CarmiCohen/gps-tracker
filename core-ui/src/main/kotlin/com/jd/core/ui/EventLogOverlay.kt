@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -94,6 +96,27 @@ fun EventLogOverlay(
     val selected = listed.find { it.id == selectedId }
     val seatFeedback = remember(events) { SeatFeedback(events) }
 
+    // The list keeps its first row by key, so newer rows would land above the screen (ISSUE-DEC25.7-O319): while the
+    // user has not scrolled away from the top it follows the newest row, and a filter change opens at the newest.
+    val listState = rememberLazyListState()
+    var followsNewest by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(listState) {
+        // Decided when a scroll ends: a row arriving moves the first row without a scroll and changes nothing.
+        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+            if (!scrolling) followsNewest = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        }
+    }
+    val chooseFilter = { chosen: EventFilter ->
+        if (chosen != filter) {
+            filter = chosen
+            followsNewest = true
+        }
+    }
+    val newestId = listed.firstOrNull()?.id
+    LaunchedEffect(newestId, filter, followsNewest) {
+        if (followsNewest && newestId != null && !listState.isScrollInProgress) listState.scrollToItem(0)
+    }
+
     if (isConfirmingClear) {
         AlertDialog(
             onDismissRequest = { isConfirmingClear = false },
@@ -143,7 +166,7 @@ fun EventLogOverlay(
                     if (listed.isEmpty()) {
                         Text(stringResource(if (filter == EventFilter.ALARMS) R.string.events_none_alarms else R.string.events_none), color = Slate500, modifier = Modifier.align(Alignment.Center))
                     } else {
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(modifier = Modifier.fillMaxSize().testTag(EVENTS_LIST_TAG), state = listState) {
                             items(listed, key = { it.id }) { event ->
                                 EventRow(
                                     event = event,
@@ -175,7 +198,7 @@ fun EventLogOverlay(
                         Row(content = actions)
                         Spacer(Modifier.height(4.dp))
                         EventFilter.entries.forEach { option ->
-                            FilterChoice(option, filter, Modifier.fillMaxWidth(), onChoose = { filter = it })
+                            FilterChoice(option, filter, Modifier.fillMaxWidth(), onChoose = chooseFilter)
                         }
                     }
                     Spacer(Modifier.width(8.dp))
@@ -189,7 +212,7 @@ fun EventLogOverlay(
                     header(actions)
                     // The filters at the line's end, the left in a right-to-left language.
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
-                        EventFilter.entries.forEach { option -> FilterChoice(option, filter, onChoose = { filter = it }) }
+                        EventFilter.entries.forEach { option -> FilterChoice(option, filter, onChoose = chooseFilter) }
                     }
                     Spacer(Modifier.height(6.dp))
                     list(Modifier.weight(1f).fillMaxWidth())
@@ -340,6 +363,9 @@ private fun shareEvents(context: Context, events: List<EventEntry>) {
  * an event cover it (ISSUE-NOV15.6-O100 part 4).
  */
 const val EVENTS_STATE_KEY = "events"
+
+/** The Events list itself, for the phone tests. */
+const val EVENTS_LIST_TAG = "events_list"
 
 /** The shown names of the filters, phones and levels; the exported file keeps the English ones (ISSUE-NOV25.22-O152). */
 @StringRes
