@@ -40,6 +40,7 @@ import com.jd.core.shared.*
 import com.jd.core.ui.FIX_CURRENT_MS
 import com.jd.core.ui.getAppVersionName
 import com.jd.core.ui.readPhoneState
+import com.jd.core.ui.registerSystemReceiver
 import com.jd.core.ui.texts
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
@@ -440,8 +441,8 @@ class SensorService : Service(), SensorEventListener {
     private fun registerLastWordReceiver() {
         try {
             val filter = IntentFilter().apply { LAST_WORD_ACTIONS.forEach(::addAction) }
-            // System broadcasts reach an unexported receiver too; other apps cannot fake them.
-            ContextCompat.registerReceiver(this, lastWordReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            // Protected system broadcasts: other apps cannot fake them; the SIM's comes from the phone process (ISSUE-DEC25.8-O320).
+            registerSystemReceiver(this, lastWordReceiver, filter)
         } catch (e: Exception) {
             SystemLogger.e("SensorService", "Failed to register the last-word receiver: ${e.message}")
         }
@@ -466,7 +467,7 @@ class SensorService : Service(), SensorEventListener {
         val userManager = getSystemService(UserManager::class.java)
         if (userManager.isUserUnlocked) return unlockGate.onUnlocked()
         SystemLogger.i("SensorService", "Started before the phone's first unlock: the seat waits for it")
-        ContextCompat.registerReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_UNLOCKED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        registerSystemReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_UNLOCKED))
         isUnlockReceiverRegistered = true
         if (userManager.isUserUnlocked) unlockGate.onUnlocked() // Unlocked while registering.
     }
