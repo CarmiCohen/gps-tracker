@@ -146,9 +146,6 @@ With its box cleared a kind keeps its red limit line in the Graphs (vibration, t
 ### ISSUE-DEC23.12-O269 step 1 limits (Low) - What the switched-off alarms' info lines give up (Dec23.12)
 A type switched on while its detection still holds raises no alarm line (it stays counted as acknowledged), yet its end is then logged as `Ended: <type>` with no alarm line before it. Not yet seen on the S21FE: install release Monitor Dec23.12 there and watch the Events for some days of step 1.
 
-### ISSUE-DEC23.6-O275 (Low) - core-ui phone tests with English literals fail on a Hebrew phone (Dec23.6)
-`PhoneSetupStatusButtonsTest` looks for English texts (`Allow All the Time`, `Missing`) and fails 2/2 on the A15 since its system language is Hebrew (seen 2026-12-23); other core-ui phone tests may do the same. Fix: read the texts from resources, as `MicrophoneSettingsTest` does, or pin the test's locale.
-
 ### ISSUE-DEC24.13-O306, O307 limits (Low) - What the Graphs' span label and pinch floor give up (Dec24.13)
 (1) In portrait the span label and Now come before the periods, so on a narrow phone the periods scroll sooner (`7 d` may need a sideways swipe). (2) A pinch stops at 6 min; shorter only by the 1 min chip, and a pinch from the 1 min or 6 min chip only widens. (3) A window pinched to 6 min keeps minute points (6 per panel), not the 6 min chip's point a second. (4) The pinch floor seen on the S21FE; the label's new place seen there only in the phone test's S21FE size.
 

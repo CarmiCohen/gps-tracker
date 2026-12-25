@@ -18,11 +18,13 @@ import com.jd.core.shared.MotionLabel
 import com.jd.core.shared.SeatFeedback
 import com.jd.core.shared.SeatPlacement
 import com.jd.core.shared.SeatRetraining
+import com.jd.core.shared.SeatSpanEvent
 import com.jd.core.shared.SeatTeach
 import com.jd.core.shared.SeatTeachRequest
 import com.jd.core.shared.SeatType
 import com.jd.core.shared.SeatVerdict
 import com.jd.core.shared.SeatVerdictRequest
+import com.jd.core.shared.UserText
 import com.jd.core.shared.seatSpanKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -33,6 +35,7 @@ import org.junit.runner.RunWith
 /**
  * ISSUE-DEC9.6-O225: the Monitor's teach page ([SeatTeachOverlay]) and the seat feedback under an event
  * ([SeatEventActions]): what each button sends, what the page shows of the sending and of the Sensor's answers.
+ * The page's texts come from the resources, so the test holds in the phone's language (ISSUE-DEC23.6-O275).
  */
 @RunWith(AndroidJUnit4::class)
 class SeatTeachScreensTest {
@@ -44,6 +47,8 @@ class SeatTeachScreensTest {
     private val verdicts = mutableListOf<SeatVerdictRequest>()
     private var online = true
     private val texts = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.texts()
+    private fun t(id: Int, vararg args: Any) = texts.get(id, *args)
+    private fun labelText(label: MotionLabel) = UserText(SeatSpanEvent.labelKey(label)).display(texts)
 
     private val teach: (SeatTeachRequest, (Boolean) -> Unit) -> Unit = { request, done -> sent += request; done(online) }
     private val verdict: SeatVerdictSender = { request, done -> verdicts += request; done(online) }
@@ -66,13 +71,13 @@ class SeatTeachScreensTest {
         assertEquals(MotionLabel.SIT, tap.motionLabel())
         assertEquals(PLACEMENT.id, tap.placementId)
         assertEquals(tap.tapMs, tap.sentMs)
-        composeRule.onNodeWithText("Sit down, sent", substring = true).assertExists()
+        composeRule.onNodeWithText("${SeatTeach.buttonText(MotionLabel.SIT)}, ${t(R.string.teach_sent)}", substring = true).assertExists()
         composeRule.onAllNodesWithText(texts.get(R.string.teach_no_answer)).assertCountEquals(2)
 
         online = false
         composeRule.onNodeWithText(SeatTeach.buttonText(MotionLabel.EMPTY)).performScrollTo().performClick()
         assertEquals(MotionLabel.EMPTY, sent.last().motionLabel())
-        composeRule.onNodeWithText("Seat empty now, not sent: offline", substring = true).assertExists()
+        composeRule.onNodeWithText("${SeatTeach.buttonText(MotionLabel.EMPTY)}, ${t(R.string.teach_not_sent)}", substring = true).assertExists()
     }
 
     @Test
@@ -89,21 +94,21 @@ class SeatTeachScreensTest {
     @Test
     fun retrainAndUndoGoOutAtOnceClearOnlyAfterItsConfirmation() {
         showPage()
-        composeRule.onNodeWithText("Retrain from the taught examples").performScrollTo().performClick()
+        composeRule.onNodeWithText(t(R.string.teach_retrain)).performScrollTo().performClick()
         assertEquals(SeatTeachRequest.command(PLACEMENT.id, SeatRetraining.RETRAIN), sent.last())
-        composeRule.onNodeWithText("Retrain: sent; the answer comes below").assertExists()
-        composeRule.onNodeWithText("Undo the last retrain").performScrollTo().performClick()
+        composeRule.onNodeWithText(t(R.string.teach_command_sent, "Retrain")).assertExists()
+        composeRule.onNodeWithText(t(R.string.teach_undo)).performScrollTo().performClick()
         assertEquals(SeatTeachRequest.command(PLACEMENT.id, SeatRetraining.UNDO), sent.last())
 
-        composeRule.onNodeWithText("Clear all taught examples").performScrollTo().performClick()
+        composeRule.onNodeWithText(t(R.string.teach_clear)).performScrollTo().performClick()
         composeRule.onNodeWithText(texts.get(R.string.teach_clear_note)).assertExists()
-        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.onNodeWithText(t(R.string.cancel)).performClick()
         assertEquals(SeatRetraining.UNDO, sent.last { it.command != null }.command)
 
-        composeRule.onNodeWithText("Clear all taught examples").performScrollTo().performClick()
-        composeRule.onNodeWithText("Clear").performClick()
+        composeRule.onNodeWithText(t(R.string.teach_clear)).performScrollTo().performClick()
+        composeRule.onNodeWithText(t(R.string.clear)).performClick()
         assertEquals(SeatTeachRequest.command(PLACEMENT.id, SeatRetraining.CLEAR), sent.last())
-        composeRule.onNodeWithText("Clear: sent; the answer comes below").assertExists()
+        composeRule.onNodeWithText(t(R.string.teach_command_sent, "Clear")).assertExists()
     }
 
     @Test
@@ -123,9 +128,9 @@ class SeatTeachScreensTest {
         composeRule.onAllNodesWithText("Retrained with 1 taught example", substring = true).assertCountEquals(2)
         composeRule.onAllNodesWithText("Taught: sit, movement 1.2 s", substring = true).assertCountEquals(1)
 
-        composeRule.onAllNodesWithText("Remove this example").assertCountEquals(1)
-        composeRule.onNodeWithText("Remove this example").performScrollTo().performClick()
-        composeRule.onNodeWithText("Remove").performClick()
+        composeRule.onAllNodesWithText(t(R.string.verdict_remove)).assertCountEquals(1)
+        composeRule.onNodeWithText(t(R.string.verdict_remove)).performScrollTo().performClick()
+        composeRule.onNodeWithText(t(R.string.remove)).performClick()
         assertEquals(listOf(SeatVerdictRequest.remove("t1")), verdicts)
     }
 
@@ -135,16 +140,16 @@ class SeatTeachScreensTest {
         composeRule.setContent { RevolutionTheme { SeatEventActions(span, SeatFeedback(listOf(span)), verdict) } }
         composeRule.onNodeWithText(texts.get(R.string.verdict_note)).assertExists()
 
-        composeRule.onNodeWithText("Right").performClick()
+        composeRule.onNodeWithText(t(R.string.verdict_right)).performClick()
         assertEquals(SeatVerdictRequest.judge("s1", MotionLabel.SIT), verdicts.last())
-        composeRule.onNodeWithText("sent; the Sensor's answer comes in the list").assertExists()
+        composeRule.onNodeWithText(t(R.string.verdict_sent)).assertExists()
 
-        composeRule.onNodeWithText("Wrong, it was...").performClick()
-        composeRule.onNodeWithText("sit").assertDoesNotExist()
+        composeRule.onNodeWithText(t(R.string.verdict_wrong)).performClick()
+        composeRule.onNodeWithText(labelText(MotionLabel.SIT)).assertDoesNotExist()
         online = false
-        composeRule.onNodeWithText("knock").performClick()
+        composeRule.onNodeWithText(labelText(MotionLabel.KNOCK)).performClick()
         assertEquals(SeatVerdictRequest.judge("s1", MotionLabel.KNOCK), verdicts.last())
-        composeRule.onNodeWithText("not sent: offline").assertExists()
+        composeRule.onNodeWithText(t(R.string.teach_not_sent)).assertExists()
     }
 
     @Test
@@ -164,14 +169,14 @@ class SeatTeachScreensTest {
                 Column { listOf(span, replaced, kept, removed, other).forEach { SeatEventActions(it, feedback, verdict) } }
             }
         }
-        composeRule.onNodeWithText("Sensor: Corrected: sit to shift").assertExists()
-        composeRule.onNodeWithText("Replaced by a later verdict on the same movement").assertExists()
-        composeRule.onNodeWithText("Example removed").assertExists()
-        composeRule.onAllNodesWithText("Remove this example").assertCountEquals(1)
-        composeRule.onAllNodesWithText("Right").assertCountEquals(1)
+        composeRule.onNodeWithText(t(R.string.verdict_sensor_answer, "Corrected: sit to shift")).assertExists()
+        composeRule.onNodeWithText(t(R.string.verdict_replaced)).assertExists()
+        composeRule.onNodeWithText(t(R.string.verdict_removed)).assertExists()
+        composeRule.onAllNodesWithText(t(R.string.verdict_remove)).assertCountEquals(1)
+        composeRule.onAllNodesWithText(t(R.string.verdict_right)).assertCountEquals(1)
 
-        composeRule.onNodeWithText("Remove this example").performClick()
-        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.onNodeWithText(t(R.string.verdict_remove)).performClick()
+        composeRule.onNodeWithText(t(R.string.cancel)).performClick()
         assertTrue("Cancel sends nothing", verdicts.isEmpty())
     }
 
@@ -181,8 +186,8 @@ class SeatTeachScreensTest {
         val taught = event("t1", nowMs, "Taught: sit", SeatTeach.kind(MotionLabel.SIT))
         val cleared = event("c1", nowMs + 1_000L, SeatVerdict.clearedMessage(1).english()!!, SeatVerdict.CLEARED_KIND)
         composeRule.setContent { RevolutionTheme { SeatEventActions(taught, SeatFeedback(listOf(taught, cleared)), verdict) } }
-        composeRule.onNodeWithText("Example cleared with all the others").assertExists()
-        composeRule.onNodeWithText("Remove this example").assertDoesNotExist()
+        composeRule.onNodeWithText(t(R.string.verdict_cleared)).assertExists()
+        composeRule.onNodeWithText(t(R.string.verdict_remove)).assertDoesNotExist()
     }
 
     private companion object {
