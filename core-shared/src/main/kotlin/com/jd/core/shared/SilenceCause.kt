@@ -12,8 +12,8 @@ enum class SilenceCause(val wire: String, val isForced: Boolean) {
     /** The relay saw the Sensor's socket closed without a last word and no return: the app was killed. */
     CLOSED("closed", isForced = true),
 
-    /** The owner pressed STOP: no alarm at all. */
-    OWNER_STOP("owner_stop", isForced = false),
+    /** STOP was pressed in the Sensor app: forced, since the Sensor cannot tell the owner from someone else (ISSUE-DEC24.20-O314). */
+    OWNER_STOP("owner_stop", isForced = true),
 
     /** The phone shut down with an empty battery: only the battery-low alarm. */
     BATTERY_EMPTY("battery_empty", isForced = false),

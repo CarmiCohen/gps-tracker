@@ -233,7 +233,7 @@ fun newerReading(current: TrackerReading?, incoming: TrackerReading): TrackerRea
  * [linkBackAtMs] is when the Monitor's own link (relay and internet) last came back, or null if never lost.
  *
  * An unheard tracker (ISSUE-NOV22.10-O137): with the Monitor's own relay or internet down, only that path's alarm;
- * after the owner's STOP nothing; after an empty battery only the battery alarm; after a forced cause, or a silence
+ * after an empty battery only the battery alarm; after a forced cause (STOP too, ISSUE-DEC24.20-O314), or a silence
  * within [FORCED_AFTER_ALARM_MS] of a Sensor alarm, the forced disconnection; otherwise the lost connection.
  * ISSUE-DEC2.6-O192: the tracker's silence counts only from [linkBackAtMs], since rows could not arrive while the
  * Monitor's own link was down; and a relay lost with the Monitor's internet gives only the internet alarm.
@@ -261,7 +261,6 @@ fun alarmConditions(
         val lastHeardMs = reading?.receivedAtMs ?: watchingSinceMs
         val isSoonAfterAlarm = lastSensorAlarmAtMs != null && lastHeardMs - lastSensorAlarmAtMs <= FORCED_AFTER_ALARM_MS
         when {
-            silenceCause == SilenceCause.OWNER_STOP -> Unit
             silenceCause == SilenceCause.BATTERY_EMPTY -> add(AlarmType.LOW_BATTERY)
             silenceCause?.isForced == true || isSoonAfterAlarm -> add(AlarmType.TRACKER_FORCED_OFFLINE)
             else -> add(AlarmType.TRACKER_OFFLINE)

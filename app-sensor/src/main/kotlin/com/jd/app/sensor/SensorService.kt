@@ -532,7 +532,7 @@ class SensorService : Service(), SensorEventListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP_SERVICE) {
             SystemLogger.i("SensorService", "Stop action received via intent. Stopping service...")
-            sayStopWord(SilenceCause.OWNER_STOP) // The owner's STOP raises no alarm on the Monitor (ISSUE-NOV22.10-O137).
+            sayStopWord(SilenceCause.OWNER_STOP) // The Monitor raises the forced disconnection (ISSUE-DEC24.20-O314).
             stopSelf()
             return START_NOT_STICKY
         }

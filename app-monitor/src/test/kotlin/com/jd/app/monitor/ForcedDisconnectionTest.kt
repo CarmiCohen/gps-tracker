@@ -51,7 +51,10 @@ class ForcedDisconnectionTest {
             assertEquals(cause.name, forced, conditions(cause = cause))
         }
         assertEquals(
-            listOf(SilenceCause.CLOSED, SilenceCause.SHUTDOWN, SilenceCause.AIRPLANE_MODE, SilenceCause.SIM_REMOVED, SilenceCause.SERVICE_STOPPED),
+            listOf(
+                SilenceCause.CLOSED, SilenceCause.OWNER_STOP, SilenceCause.SHUTDOWN, SilenceCause.AIRPLANE_MODE,
+                SilenceCause.SIM_REMOVED, SilenceCause.SERVICE_STOPPED
+            ),
             SilenceCause.entries.filter { it.isForced }
         )
     }
@@ -64,9 +67,10 @@ class ForcedDisconnectionTest {
     }
 
     @Test
-    fun theOwnersStopRaisesNothingAndAnEmptyBatteryOnlyTheBatteryAlarm() {
-        assertEquals(none, conditions(cause = SilenceCause.OWNER_STOP))
-        assertEquals(none, conditions(cause = SilenceCause.OWNER_STOP, now = start + 10 * TRACKER_PRESENT_MS))
+    fun theStopRaisesTheForcedDisconnectionAndAnEmptyBatteryOnlyTheBatteryAlarm() {
+        // ISSUE-DEC24.20-O314: the Sensor cannot tell who pressed STOP, so it is a forced disconnection like a force stop.
+        assertEquals(forced, conditions(cause = SilenceCause.OWNER_STOP))
+        assertEquals(forced, conditions(cause = SilenceCause.OWNER_STOP, now = start + 10 * TRACKER_PRESENT_MS))
         assertEquals(setOf(AlarmType.LOW_BATTERY), conditions(cause = SilenceCause.BATTERY_EMPTY))
         assertEquals(setOf(AlarmType.LOW_BATTERY), conditions(reading(battery = null), cause = SilenceCause.BATTERY_EMPTY))
     }
@@ -155,14 +159,17 @@ class ForcedDisconnectionTest {
     }
 
     @Test
-    fun theOwnersStopKeepsTheBookQuietButTheTrackerUnheard() = runBlocking {
+    fun theStopRaisesTheForcedAlarmAndTheSensorsReturnEndsIt() = runBlocking {
         val watch = Watch(this)
         watch.ready()
         watch.relay.emit(row(sentAtMs = 1_000L))
         watch.awaitBook { it.isTrackerOnline == true }
         watch.silences.emit(SensorSilence("T", 1_100L, 1L, 100L, SilenceCause.OWNER_STOP))
-        val book = watch.awaitBook { it.isTrackerOnline == false }
-        assertEquals(emptyList<Alarm>(), book.alarms)
+        val book = watch.awaitBook { it.has(AlarmType.TRACKER_FORCED_OFFLINE) }
+        assertEquals(false, book.isTrackerOnline)
+        assertTrue(book.needsSiren)
+        watch.relay.emit(row(sentAtMs = 2_000L))
+        assertFalse(watch.awaitBook { it.isTrackerOnline == true }.has(AlarmType.TRACKER_FORCED_OFFLINE))
         watch.job.cancel()
     }
 
