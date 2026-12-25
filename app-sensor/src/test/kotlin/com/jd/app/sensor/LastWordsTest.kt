@@ -13,10 +13,11 @@ class LastWordsTest {
         action: String?,
         airplane: Boolean = false,
         sim: String? = null,
-        mobileData: Boolean = false,
+        simSlot: Int = 0,
+        cellularSlot: Int? = null,
         battery: Int? = 50,
         plugged: Boolean = false
-    ) = lastWordFor(action, airplane, sim, mobileData, battery, plugged)
+    ) = lastWordFor(action, airplane, sim, simSlot, cellularSlot, battery, plugged)
 
     @Test
     fun aShutdownIsAShutdownOrAnEmptyBattery() {
@@ -33,9 +34,52 @@ class LastWordsTest {
 
     @Test
     fun aRemovedSimOnlyOnMobileData() {
-        assertEquals(SilenceCause.SIM_REMOVED, word(ACTION_SIM_STATE_CHANGED, sim = "ABSENT", mobileData = true))
-        assertNull("On Wi-Fi the Sensor stays connected", word(ACTION_SIM_STATE_CHANGED, sim = "ABSENT", mobileData = false))
-        assertNull(word(ACTION_SIM_STATE_CHANGED, sim = "READY", mobileData = true))
+        assertEquals(SilenceCause.SIM_REMOVED, word(ACTION_SIM_STATE_CHANGED, sim = "ABSENT", cellularSlot = 0))
+        assertNull("On Wi-Fi the Sensor stays connected", word(ACTION_SIM_STATE_CHANGED, sim = "ABSENT", cellularSlot = null))
+        assertNull(word(ACTION_SIM_STATE_CHANGED, sim = "READY", cellularSlot = 0))
+    }
+
+    // ISSUE-DEC25.9-O322: a dual-SIM phone's other slot is not the data's SIM.
+    @Test
+    fun theOtherSlotsSimIsNotTheDatasSim() {
+        assertNull(word(ACTION_SIM_STATE_CHANGED, sim = "ABSENT", simSlot = 0, cellularSlot = 1))
+        assertEquals(SilenceCause.SIM_REMOVED, word(ACTION_SIM_STATE_CHANGED, sim = "ABSENT", simSlot = 1, cellularSlot = 1))
+    }
+
+    @Test
+    fun aSlotNotKnownOnEitherSideMatches() {
+        assertEquals(SilenceCause.SIM_REMOVED, word(ACTION_SIM_STATE_CHANGED, sim = "ABSENT", simSlot = NO_SLOT, cellularSlot = 1))
+        assertEquals(SilenceCause.SIM_REMOVED, word(ACTION_SIM_STATE_CHANGED, sim = "ABSENT", simSlot = 0, cellularSlot = NO_SLOT))
+        assertEquals("Android's default-slot value is not a slot", SilenceCause.SIM_REMOVED,
+            word(ACTION_SIM_STATE_CHANGED, sim = "ABSENT", simSlot = Int.MAX_VALUE, cellularSlot = 1))
+    }
+
+    // ISSUE-DEC25.9-O322: the Redmi drops the data 135 ms before the SIM broadcast; the network lost last counts.
+    @Test
+    fun theCellularNetworkLostBeforeTheBroadcastStillCounts() {
+        val path = DataPathWatch()
+        path.onDefaultNetwork(isCellular = true, slot = 1)
+        // The cellular network is lost; no other network becomes the default.
+        assertEquals(SilenceCause.SIM_REMOVED, word(ACTION_SIM_STATE_CHANGED, sim = "ABSENT", simSlot = 1, cellularSlot = path.cellularSlot))
+    }
+
+    @Test
+    fun wiFiAfterMobileDataEndsTheDataSim() {
+        val path = DataPathWatch()
+        path.onDefaultNetwork(isCellular = true, slot = 1)
+        path.onDefaultNetwork(isCellular = false, slot = NO_SLOT)
+        assertNull(path.cellularSlot)
+        assertNull(word(ACTION_SIM_STATE_CHANGED, sim = "ABSENT", simSlot = 1, cellularSlot = path.cellularSlot))
+    }
+
+    @Test
+    fun aCellularSlotNotKnownIsKeptAsNotKnown() {
+        val path = DataPathWatch()
+        assertNull("Nothing heard yet", path.cellularSlot)
+        path.onDefaultNetwork(isCellular = true, slot = -1)
+        assertEquals(NO_SLOT, path.cellularSlot)
+        path.onDefaultNetwork(isCellular = true, slot = Int.MAX_VALUE)
+        assertEquals(NO_SLOT, path.cellularSlot)
     }
 
     @Test

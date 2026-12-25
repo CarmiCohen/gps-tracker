@@ -18,6 +18,7 @@ import android.hardware.SensorManager
 import android.location.GnssMeasurementsEvent
 import android.location.LocationManager
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
@@ -28,6 +29,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.os.UserManager
+import android.telephony.SubscriptionManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.location.GnssStatusCompat
@@ -242,7 +244,8 @@ class SensorService : Service(), SensorEventListener {
 
     private val lastWordReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            val cause = lastWordFor(intent, isOnMobileData(), lastBatteryLevel, lastIsPluggedIn) ?: return
+            if (isInitialStickyBroadcast) return // The SIM's state at registration, not a change.
+            val cause = lastWordFor(intent, dataPath.cellularSlot, lastBatteryLevel, lastIsPluggedIn) ?: return
             eventLog.record(EventLevel.WARNING, userText(UserTextKey.GOING_SILENT, cause.wire))
             if (intent.action == Intent.ACTION_SHUTDOWN) sayStopWord(cause) else signalingClient.sendLastWord(cause)
         }
@@ -303,11 +306,24 @@ class SensorService : Service(), SensorEventListener {
         signalingClient.sendLastWord(cause)
     }
 
-    private fun isOnMobileData(): Boolean {
-        val connectivity = getSystemService(ConnectivityManager::class.java) ?: return false
-        return connectivity.getNetworkCapabilities(connectivity.activeNetwork)
-            ?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+    // The SIM carrying the data, kept past the network's loss: a pulled SIM's data ends before its broadcast (ISSUE-DEC25.9-O322).
+    private val dataPath = DataPathWatch()
+
+    private val defaultNetworkCallback = object : ConnectivityManager.NetworkCallback() {
+        private var defaultNetwork: Network? = null // The callback's thread only.
+
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            if (network == defaultNetwork) return // A network's transport never changes; its signal does, often.
+            defaultNetwork = network
+            val isCellular = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+            dataPath.onDefaultNetwork(isCellular, if (isCellular) dataSimSlot() else NO_SLOT)
+        }
     }
+
+    private fun dataSimSlot(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            SubscriptionManager.getSlotIndex(SubscriptionManager.getDefaultDataSubscriptionId())
+        } else NO_SLOT
 
     private fun parseBatteryIntent(intent: Intent) {
         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
@@ -439,6 +455,11 @@ class SensorService : Service(), SensorEventListener {
     }
 
     private fun registerLastWordReceiver() {
+        try {
+            getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(defaultNetworkCallback)
+        } catch (e: Exception) {
+            SystemLogger.e("SensorService", "Failed to watch the default network: ${e.message}")
+        }
         try {
             val filter = IntentFilter().apply { LAST_WORD_ACTIONS.forEach(::addAction) }
             // Protected system broadcasts: other apps cannot fake them; the SIM's comes from the phone process (ISSUE-DEC25.8-O320).
@@ -1631,6 +1652,7 @@ class SensorService : Service(), SensorEventListener {
             cellSignalWatch.stop()
             try { unregisterReceiver(batteryReceiver) } catch (e: Exception) {}
             try { unregisterReceiver(lastWordReceiver) } catch (e: Exception) {}
+            try { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(defaultNetworkCallback) } catch (e: Exception) {}
             try { unregisterReceiver(demoReceiver) } catch (e: Exception) {}
             if (isUnlockReceiverRegistered) try { unregisterReceiver(unlockReceiver) } catch (e: Exception) {}
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
