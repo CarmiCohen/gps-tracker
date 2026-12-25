@@ -714,13 +714,12 @@ class SensorService : Service(), SensorEventListener {
     private fun setupSensorBehaviourListener() {
         signalingClient.sensorBehaviourFlow
             .onEach { behaviour ->
-                val kept = sensorDataStore.saveSensorBehaviour(behaviour)
-                val stored = kept === behaviour
+                val (stored, shareBack) = takeSensorBehaviour(behaviour, sensorDataStore::saveSensorBehaviour)
                 SystemLogger.i("SensorBehaviour", "Received rev ${behaviour.revision} (stored: $stored)")
                 // One shared set (ISSUE-DEC23.20-O287): a Monitor that sent an older set gets the one in use back.
-                if (kept.supersedes(behaviour)) {
-                    val sent = signalingClient.shareSensorBehaviour(kept)
-                    SystemLogger.i("SensorBehaviour", "Rev ${behaviour.revision} is older than rev ${kept.revision} in use: sent back to the Monitors: $sent")
+                if (shareBack != null) {
+                    val sent = signalingClient.shareSensorBehaviour(shareBack)
+                    SystemLogger.i("SensorBehaviour", "Rev ${behaviour.revision} is older than rev ${shareBack.revision} in use: sent back to the Monitors: $sent")
                 }
                 // A revision not stored comes from a Monitor that came online and sent what it holds: it gets the setup
                 // report, also when another Monitor was already there. A stored one changes the report, which sends it.

@@ -3,6 +3,7 @@ package com.jd.app.sensor
 import android.content.Context
 import android.os.Build
 import androidx.datastore.core.DataMigration
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -22,29 +23,31 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * SensorDataStore: Hardened for Direct Boot (Point 77).
- * Refactored Revol30.1: Identity management moved to ForensicIdentityManager.
+ * SensorDataStore: the Sensor's settings in Direct Boot storage. [dataStore] is the app's settings file; the unit
+ * tests pass their own (ISSUE-DEC23.20-O287).
  */
-class SensorDataStore(context: Context) {
-    
-    private val protectedContext = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-        context.createDeviceProtectedStorageContext()
-    } else context
-
-    private val dataStore = PreferenceDataStoreFactory.create(
-        migrations = listOf(RemoveSirenTypeMigration, LegacyAlertSettingsMigration),
-        // ISSUE-NOV10.8-O80 part 2: in files/datastore so Auto Backup copies it; moved once from no_backup.
-        produceFile = {
-            BackupStoreFile.moveIfNeeded(
-                legacy = File(protectedContext.noBackupFilesDir, FILE_NAME),
-                target = BackupStoreFile.location(protectedContext.filesDir, FILE_NAME)
-            )
-        }
-    )
+class SensorDataStore(private val dataStore: DataStore<Preferences>) {
+    constructor(context: Context) : this(openSettingsStore(context))
 
     companion object {
         /** The store's file; the backup rules in res/xml name it too. */
         const val FILE_NAME = "sensor_settings.preferences_pb"
+
+        private fun openSettingsStore(context: Context): DataStore<Preferences> {
+            val protectedContext = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                context.createDeviceProtectedStorageContext()
+            } else context
+            return PreferenceDataStoreFactory.create(
+                migrations = listOf(RemoveSirenTypeMigration, LegacyAlertSettingsMigration),
+                // ISSUE-NOV10.8-O80 part 2: in files/datastore so Auto Backup copies it; moved once from no_backup.
+                produceFile = {
+                    BackupStoreFile.moveIfNeeded(
+                        legacy = File(protectedContext.noBackupFilesDir, FILE_NAME),
+                        target = BackupStoreFile.location(protectedContext.filesDir, FILE_NAME)
+                    )
+                }
+            )
+        }
     }
 
     private val simHashKey = stringPreferencesKey("sim_iccid_hash")
