@@ -165,6 +165,7 @@ class SensorService : Service(), SensorEventListener {
     private var isGnssMeasurementsRegistered = false // Main thread only.
     private var gainEventsWithout = 0 // Main thread only; -1 once the chip's gain support is logged.
     private var loggedGains = emptyMap<Int, Float>() // Main thread only.
+    private val gnssStatusWatch = GnssStatusWatch() // Main thread only (ISSUE-DEC25.15-O325).
     // The light detection (ISSUE-NOV22.4-O130), created with the sensor manager; it runs while light detection is on.
     private lateinit var lightMonitor: LightMonitor
     @Volatile private var selfId = ""
@@ -183,6 +184,9 @@ class SensorService : Service(), SensorEventListener {
 
     private val gnssCallback = object : GnssStatusCompat.Callback() {
         override fun onSatelliteStatusChanged(status: GnssStatusCompat) {
+            if (gnssStatusWatch.onStatus(status.satelliteCount) == GnssStatusWatch.Action.STATUS_BACK) {
+                SystemLogger.i("Location", "GNSS status back with ${status.satelliteCount} satellites after ${gnssStatusWatch.restarts} restart(s) of its callbacks")
+            }
             satellites = (0 until status.satelliteCount).map { i ->
                 SatelliteReading(status.getSvid(i), status.getConstellationType(i), status.getCn0DbHz(i), status.usedInFix(i))
             }
@@ -204,6 +208,11 @@ class SensorService : Service(), SensorEventListener {
     // The chip's gain control per band (ISSUE-DEC24.6-O296); the support is logged once, as chips differ.
     private val gnssMeasurementsCallback = object : GnssMeasurementsEvent.Callback() {
         override fun onGnssMeasurementsReceived(event: GnssMeasurementsEvent) {
+            if (gnssStatusWatch.onMeasurements(event.measurements.size, SystemClock.elapsedRealtime()) == GnssStatusWatch.Action.RESTART_GNSS) {
+                SystemLogger.w("Location", "GNSS status silent while the measurements see ${event.measurements.size} satellites: its callbacks registered anew (restart ${gnssStatusWatch.restarts})")
+                restartGnssCallbacks()
+                return
+            }
             val gains = gainByBand(gainReadings(event))
             if (gains.isNotEmpty()) gainReport = GnssReport(SystemClock.elapsedRealtime(), gains)
             // A change of 1 dB or more is logged, for the field checks: a real gain moves, a fixed one never does.
@@ -1087,6 +1096,16 @@ class SensorService : Service(), SensorEventListener {
             SystemLogger.e("Location", "GNSS measurements refused: ${e.message}")
         }
         if (!isGnssMeasurementsRegistered) SystemLogger.w("Location", "No GNSS measurements: no gain control for the jamming check")
+    }
+
+    /** Registers the status and measurements callbacks anew, for a status gone silent (ISSUE-DEC25.15-O325). Main thread. */
+    private fun restartGnssCallbacks() {
+        val locationManager = getSystemService(LocationManager::class.java) ?: return
+        if (isGnssRegistered) LocationManagerCompat.unregisterGnssStatusCallback(locationManager, gnssCallback)
+        if (isGnssMeasurementsRegistered) locationManager.unregisterGnssMeasurementsCallback(gnssMeasurementsCallback)
+        isGnssRegistered = false
+        isGnssMeasurementsRegistered = false
+        registerGnssStatus()
     }
 
     /** The gain readings of [event]: the band list on Android 13+, else each measurement's own (ISSUE-DEC24.6-O296). */
