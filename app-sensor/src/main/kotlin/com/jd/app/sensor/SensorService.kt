@@ -46,6 +46,7 @@ import com.jd.core.ui.registerSystemReceiver
 import com.jd.core.ui.texts
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -425,10 +426,7 @@ class SensorService : Service(), SensorEventListener {
             }
             // A new Sensor connects only once its user chose an ID on the first screen, so it never joins as another
             // Sensor's `T` (ISSUE-DEC13.5-O237).
-            combine(identityManager.selfId.filter(ForensicIdentity::isValid), sensorDataStore.relayUrl) { selfId, rawUrl ->
-                val url = RelayConfig.resolve(rawUrl)
-                selfId to url
-            }.collect { (selfId, url) ->
+            relayTargets(identityManager.selfId, sensorDataStore.relayUrl).collect { (selfId, url) ->
                 this@SensorService.selfId = selfId
                 SystemLogger.i("SensorService", "Connecting to relay $url as $selfId")
                 signalingClient.connect(
@@ -1650,3 +1648,11 @@ class SensorService : Service(), SensorEventListener {
         super.onDestroy()
     }
 }
+
+/**
+ * The relay address and ID the Sensor joins under, once per real change: the data store re-emits on every write
+ * to any of its keys, which joined and logged "Connecting to relay" again for nothing (ISSUE-DEC25.11-O324).
+ */
+internal fun relayTargets(selfIds: Flow<String>, rawUrls: Flow<String?>): Flow<Pair<String, String>> =
+    combine(selfIds.filter(ForensicIdentity::isValid), rawUrls) { selfId, rawUrl -> selfId to RelayConfig.resolve(rawUrl) }
+        .distinctUntilChanged()

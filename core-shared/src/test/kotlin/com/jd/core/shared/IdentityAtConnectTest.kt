@@ -36,9 +36,10 @@ class IdentityAtConnectTest {
         val admin = read("app-sensor/src/main/kotlin/com/jd/app/sensor/AdminActivity.kt")
         assertFalse(service.contains("ensureIdentityGenerated"), "the Sensor service must not give itself the default ID")
         assertFalse(admin.contains("ensureIdentityGenerated"), "the Sensor's screen must not give it the default ID unasked")
-        val filtered = service.indexOf("identityManager.selfId.filter(ForensicIdentity::isValid)")
+        val joined = service.indexOf("relayTargets(identityManager.selfId,")
         val connect = service.indexOf("signalingClient.connect(")
-        assertTrue(filtered >= 0 && connect > filtered, "the Sensor must connect only with a set ID")
+        assertTrue(joined >= 0 && connect > joined, "the Sensor must connect only through relayTargets")
+        assertTrue(service.contains("combine(selfIds.filter(ForensicIdentity::isValid)"), "relayTargets must pass a set ID only")
         assertTrue(admin.contains("trackerId == ForensicIdentity.PENDING_ID"), "a Sensor without an ID must show its first screen")
     }
 
