@@ -67,10 +67,13 @@ fun firstStartLanguage(isDefaultApplied: Boolean, current: AppLanguage): AppLang
 private const val LANGUAGE_PREFS = "app_language"
 private const val DEFAULT_APPLIED_KEY = "default_applied"
 
-/** Applies [firstStartLanguage] once per install; called before any activity starts. */
+/**
+ * Applies [firstStartLanguage] once per install; called before any activity starts. Its flag is device-protected: the
+ * Sensor's app starts before the phone's first unlock after a reboot (ISSUE-DEC24.20-O313).
+ */
 @RequiresApi(33)
 fun applyDefaultLanguage(context: Context) {
-    val prefs = context.getSharedPreferences(LANGUAGE_PREFS, Context.MODE_PRIVATE)
+    val prefs = context.createDeviceProtectedStorageContext().getSharedPreferences(LANGUAGE_PREFS, Context.MODE_PRIVATE)
     val isApplied = prefs.getBoolean(DEFAULT_APPLIED_KEY, false)
     firstStartLanguage(isApplied, appLanguage(context))?.let { setAppLanguage(context, it) }
     if (!isApplied) prefs.edit().putBoolean(DEFAULT_APPLIED_KEY, true).apply()

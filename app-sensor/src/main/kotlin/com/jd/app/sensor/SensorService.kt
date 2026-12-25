@@ -27,6 +27,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.os.UserManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.location.GnssStatusCompat
@@ -59,11 +60,8 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * SensorService: Ultimate Hardened Version.
- * Refactored for Revol30.1: Robust API 34 compliance and periodic trace confirmation.
- * Updated Nov1.7: Fixed API 34 Permission Regression and suppressed StackLog leaks (R-ID 10/86).
- * Remediation: Deferred sensitive registrations to post-permission verification.
- * Iteration 4: Removed redundant Network Callback registration to achieve absolute StackLog silence.
+ * SensorService: the Sensor's foreground service: the sensing loop, its detectors and the relay link. Registrations that
+ * need a permission wait until it is granted.
  */
 @AndroidEntryPoint
 class SensorService : Service(), SensorEventListener {
@@ -261,12 +259,17 @@ class SensorService : Service(), SensorEventListener {
 
     private val demoReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            // Recordings and the seat's files are on external storage, closed until the first unlock (ISSUE-DEC24.20-O313).
+            val seat = sensorSeat ?: run {
+                resultData = "error: the phone was not unlocked since its start"
+                return
+            }
             val now = System.currentTimeMillis()
             val result = when (val command = intent.getStringExtra(DEMO_EXTRA_COMMAND)) {
                 "start" -> { demoRecorder.start(now); "started" }
                 "save" -> demoRecorder.save(intent.getStringExtra(DEMO_EXTRA_NAME).orEmpty(), now)
                     ?.let { "saved ${it.absolutePath}" } ?: "error: invalid name or nothing recorded"
-                else -> sensorSeat.command(command, intent.getStringExtra(DEMO_EXTRA_SEAT)) ?: "error: unknown command"
+                else -> seat.command(command, intent.getStringExtra(DEMO_EXTRA_SEAT)) ?: "error: unknown command"
             }
             SystemLogger.i("DemoRecorder", result)
             resultData = result
@@ -274,13 +277,19 @@ class SensorService : Service(), SensorEventListener {
     }
 
     // The seat (ISSUE-DEC1.6-O188): its live decoder, teach mode, retraining, verdicts and decoder-driven sit alarm,
-    // in its own class so the wiring is tested (ISSUE-DEC9.6-O225). Created in onCreate, once the event log is injected.
-    private lateinit var sensorSeat: SensorSeat
+    // in its own class so the wiring is tested (ISSUE-DEC9.6-O225). Its files are on external storage, so it is made
+    // at the phone's first unlock since its start, null until then (ISSUE-DEC24.20-O313).
+    @Volatile private var sensorSeat: SensorSeat? = null
+    private val unlockGate = UnlockGate()
+    private var isUnlockReceiverRegistered = false
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = unlockGate.onUnlocked()
+    }
 
-    /** A Monitor's teach page and its verdicts on the seat's events go to the seat. */
+    /** A Monitor's teach page and its verdicts on the seat's events go to the seat; before the first unlock, nowhere. */
     private fun setupSeatMessages() {
-        signalingClient.seatTeachFlow.onEach(sensorSeat::onTeachRequest).launchIn(serviceScope)
-        signalingClient.seatVerdictFlow.onEach(sensorSeat::onVerdictRequest).launchIn(serviceScope)
+        signalingClient.seatTeachFlow.onEach { sensorSeat?.onTeachRequest(it) }.launchIn(serviceScope)
+        signalingClient.seatVerdictFlow.onEach { sensorSeat?.onVerdictRequest(it) }.launchIn(serviceScope)
         signalingClient.chaseCommandFlow.onEach {
             pendingChaseCommand.set(it)
             orchestrator.preemptLoop("chase_command") // Applied by the next tick, not after a chase step's wait.
@@ -327,16 +336,7 @@ class SensorService : Service(), SensorEventListener {
     override fun onCreate() {
         super.onCreate()
         SystemLogger.i("SensorService", "onCreate called. Version: ${getAppVersionName(this)}")
-        sensorSeat = SensorSeat(
-            modelsDir = { File(getExternalFilesDir(null) ?: filesDir, "models") },
-            events = eventLog,
-            motion = motionSentinel,
-            seatedRows = seatedRows,
-            scope = serviceScope,
-            sendSitAlert = { queueAlert(SIT_ALERT_STATUS, it) },
-            elapsedMs = SystemClock::elapsedRealtime
-        )
-        
+
         val protectedContext = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             createDeviceProtectedStorageContext()
         } else this
@@ -385,7 +385,8 @@ class SensorService : Service(), SensorEventListener {
         setupRelayTraffic()
         setupSeatMessages()
         setupGraphs()
-        sensorSeat.start()
+        unlockGate.whenUnlocked(::startSeat)
+        registerUnlockReceiver()
         registerSensors()
         startLocationUpdates()
         cellSignalWatch.start()
@@ -404,7 +405,8 @@ class SensorService : Service(), SensorEventListener {
         serviceScope.launch {
             // The relay tells two phones under one ID apart by this token (ISSUE-DEC15.4-O243).
             val installToken = withContext(Dispatchers.IO) {
-                InstallToken.readOrCreate(java.io.File(noBackupFilesDir, InstallToken.FILE_NAME))
+                // Device-protected, as it is read before the first unlock after a reboot (ISSUE-DEC24.20-O313).
+                InstallToken.readOrCreate(java.io.File(createDeviceProtectedStorageContext().noBackupFilesDir, InstallToken.FILE_NAME))
             }
             // A new Sensor connects only once its user chose an ID on the first screen, so it never joins as another
             // Sensor's `T` (ISSUE-DEC13.5-O237).
@@ -443,6 +445,30 @@ class SensorService : Service(), SensorEventListener {
         } catch (e: Exception) {
             SystemLogger.e("SensorService", "Failed to register the last-word receiver: ${e.message}")
         }
+    }
+
+    /** The seat starts once external storage is open: at once, or at the first unlock after a reboot. */
+    private fun startSeat() {
+        SystemLogger.i("SensorService", "Phone unlocked since its start: the seat starts")
+        sensorSeat = SensorSeat(
+            modelsDir = { File(getExternalFilesDir(null) ?: filesDir, "models") },
+            events = eventLog,
+            motion = motionSentinel,
+            seatedRows = seatedRows,
+            scope = serviceScope,
+            sendSitAlert = { queueAlert(SIT_ALERT_STATUS, it) },
+            elapsedMs = SystemClock::elapsedRealtime
+        ).also { it.start() }
+    }
+
+    /** Opens [unlockGate] now, or at the first unlock when the service started before it (ISSUE-DEC24.20-O313). */
+    private fun registerUnlockReceiver() {
+        val userManager = getSystemService(UserManager::class.java)
+        if (userManager.isUserUnlocked) return unlockGate.onUnlocked()
+        SystemLogger.i("SensorService", "Started before the phone's first unlock: the seat waits for it")
+        ContextCompat.registerReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_UNLOCKED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        isUnlockReceiverRegistered = true
+        if (userManager.isUserUnlocked) unlockGate.onUnlocked() // Unlocked while registering.
     }
 
     private fun registerDemoReceiver() {
@@ -933,7 +959,7 @@ class SensorService : Service(), SensorEventListener {
                         temperatureC = lastTempCelsius,
                         sit = sitGraph.take().takeIf { motionSentinel.isSitEnabled },
                         homeDistance = homeDistances.take(),
-                        seat = sensorSeat.graphMinute(timeMs)
+                        seat = sensorSeat?.graphMinute(timeMs)
                     )
                 )
                 previousLink = link
@@ -1096,7 +1122,7 @@ class SensorService : Service(), SensorEventListener {
                 lastAccel[2] = event.values[2].toDouble()
                 motionSentinel.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], eventMs).forEach(::onMotionAlert)
                 featureBuffer.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], motionSentinel.gravity(), eventMs)
-                sensorSeat.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], motionSentinel.gravity(), eventMs)
+                sensorSeat?.onAccelerometer(lastAccel[0], lastAccel[1], lastAccel[2], motionSentinel.gravity(), eventMs)
                 sitGraph.onSeated(motionSentinel.isSeated)
                 vibrationPeaks.offer(motionSentinel.vibration)
                 motionSentinel.tiltDegrees?.let(tiltPeaks::offer)
@@ -1118,13 +1144,13 @@ class SensorService : Service(), SensorEventListener {
             }
             Sensor.TYPE_PRESSURE -> {
                 featureBuffer.onPressure(event.values[0].toDouble())
-                sensorSeat.onPressure(event.values[0].toDouble())
+                sensorSeat?.onPressure(event.values[0].toDouble())
                 motionSentinel.onPressure(event.values[0].toDouble(), eventMs)?.let(::onMotionAlert)
             }
             Sensor.TYPE_MAGNETIC_FIELD -> {
                 val (x, y, z) = Triple(event.values[0].toDouble(), event.values[1].toDouble(), event.values[2].toDouble())
                 featureBuffer.onMagnetic(x, y, z)
-                sensorSeat.onMagnetic(x, y, z)
+                sensorSeat?.onMagnetic(x, y, z)
             }
         }
     }
@@ -1141,12 +1167,12 @@ class SensorService : Service(), SensorEventListener {
     private fun onMotionAlert(alert: MotionSentinel.Alert) {
         // A sit the decoder in charge decides (ISSUE-DEC1.6-O188): not an alert yet.
         alert.forDecoder?.let { check ->
-            sensorSeat.onFixedSit(check.startMs, check.endMs, alert.detail)
+            sensorSeat?.onFixedSit(check.startMs, check.endMs, alert.detail)
             return
         }
         // A teach page's demonstrations, made on purpose with the Monitor in hand (ISSUE-DEC1.6-O188).
         val isRoundOwn = alert.kind == MotionSentinel.Kind.SIT || alert.kind == MotionSentinel.Kind.VIBRATION
-        val isHeld = isRoundOwn && sensorSeat.isHoldingAlerts()
+        val isHeld = isRoundOwn && sensorSeat?.isHoldingAlerts() == true
         if (alert.kind == MotionSentinel.Kind.SIT) seatedRows.onSitAlert(isHeld) // A held sit's period stays off the rows.
         if (isHeld) {
             eventLog.record(EventLevel.DETAIL, userText(UserTextKey.TEACH_ALERT_NOT_SENT, alert.kind.word, alert.detail))
@@ -1161,7 +1187,7 @@ class SensorService : Service(), SensorEventListener {
     }
 
     /** The seat decoder knows the seat's state, so it decides the sit (ISSUE-DEC1.6-O188). */
-    private fun isSeatDecoderInCharge(): Boolean = ::sensorSeat.isInitialized && sensorSeat.isDecoderInCharge
+    private fun isSeatDecoderInCharge(): Boolean = sensorSeat?.isDecoderInCharge == true
 
     /** Each stillness window feeds the Graphs' Sitting panel. Motion sensor thread. */
     private fun onStillnessWindow(window: StillnessMeter.Window) {
@@ -1177,7 +1203,7 @@ class SensorService : Service(), SensorEventListener {
     private fun onSitPeriodEvent(event: SitPeriodEvent) {
         seatedRows.onSitPeriod(event)
         // The quiet end guards against a stand-up the decoder missed: its state is unknown until a label tells it.
-        if (event.kind == SitPeriodEvent.Kind.ENDED_QUIET) sensorSeat.onQuietEnd()
+        if (event.kind == SitPeriodEvent.Kind.ENDED_QUIET) sensorSeat?.onQuietEnd()
         if (event.kind == SitPeriodEvent.Kind.CONFIRMED) sitGraph.onConfirmed()
         if (event.isEnd) orchestrator.preemptLoop("sensing_loop")
         val wallOffsetMs = System.currentTimeMillis() - SystemClock.elapsedRealtime()
@@ -1329,6 +1355,8 @@ class SensorService : Service(), SensorEventListener {
                 if (System.currentTimeMillis() % 10000 < currentIntervalMs) {
                     SystemLogger.i("SensorService", "Telemetry sent. Seq: ${update.sequenceId} | Interval: ${currentIntervalMs}ms")
                 }
+            } catch (e: CancellationException) {
+                throw e // The service is stopping: no loop error (ISSUE-DEC24.20-O315).
             } catch (e: Exception) {
                 SystemLogger.e("SensorService", "Loop error: ${e.message}")
             } finally {
@@ -1605,6 +1633,7 @@ class SensorService : Service(), SensorEventListener {
             try { unregisterReceiver(batteryReceiver) } catch (e: Exception) {}
             try { unregisterReceiver(lastWordReceiver) } catch (e: Exception) {}
             try { unregisterReceiver(demoReceiver) } catch (e: Exception) {}
+            if (isUnlockReceiverRegistered) try { unregisterReceiver(unlockReceiver) } catch (e: Exception) {}
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 thermalListener?.let { powerManager.removeThermalStatusListener(it) }
             }

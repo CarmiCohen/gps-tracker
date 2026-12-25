@@ -39,8 +39,7 @@ interface SignalingClient {
     val backfillResponseFlow: Flow<BackfillResponse>
 
     /**
-     * Connect with Backfill support.
-     * @param lastSequenceId The last ID stored in the Monitor's local Room DB.
+     * Joins the relay as [deviceId] in the room [secret]; rows missed meanwhile are asked for by backfill requests.
      * @param installToken Sensor only: this installation's token, by which the relay tells two phones under one ID
      * from one phone reconnecting (ISSUE-DEC15.4-O243).
      */
@@ -48,16 +47,13 @@ interface SignalingClient {
         url: String, 
         deviceId: String, 
         secret: String, 
-        lastSequenceId: Long = 0L,
         installToken: String? = null
     )
 
     fun disconnect()
 
-    /**
-     * Sensor: Tracks bytes sent to provide data transparency to the user.
-     */
-    fun getMonthlyDataUsageBytes(): Long
+    /** The data payload bytes this client has sent since it was made (ISSUE-DEC24.20-O315). */
+    fun dataBytesSent(): Long
 
     suspend fun sendTelemetry(update: LocationUpdate): Boolean
 

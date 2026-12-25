@@ -42,12 +42,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * SocketioSignalingClient: Hardened implementation for Multi-Peer Resilience (ISSUE-REVOL30.0-F2).
- * Extended for Adaptive Telemetry Backfill (ISSUE-REVOL30.0-F5).
- * Hardened for Revol31.2: Exhaustive queue flushing and connection resilience (ISSUE-REVOL30.1-F2).
- * Updated Revol31.9: Increased queue capacity to 5000 for Soak Audit (ISSUE-REVOL31.9-F1).
- * Updated Nov1.2: Forensic Signaling Batching (ISSUE-REVOL33.0-F1).
- * Updated Nov1.5: Resolved data loss during batch flush transitions.
+ * SocketioSignalingClient: the relay link of both apps over Socket.IO: one room joined per session, rows sent in
+ * half-second batches, rows held offline in a queue of up to 5000 and flushed on reconnection, backfill on request.
  */
 @Singleton
 class SocketioSignalingClient @Inject constructor(
@@ -132,7 +128,7 @@ class SocketioSignalingClient @Inject constructor(
     @Volatile private var lastWordJob: Job? = null
     private var pingJob: Job? = null
 
-    private var bytesSent: Long = 0
+    private val bytesSent = java.util.concurrent.atomic.AtomicLong() // Sent from several threads (ISSUE-DEC24.20-O315).
     private val arrivalLag = ArrivalLagMeter() // Used only on the socket's event thread (ISSUE-NOV10.7-O73).
     private var currentDeviceId: String? = null
     private var currentUrl: String? = null
@@ -145,10 +141,10 @@ class SocketioSignalingClient @Inject constructor(
     private val BATCH_TIME_MS = 500L
     private val BATCH_SIZE_LIMIT = 10
 
-    override suspend fun connect(url: String, deviceId: String, secret: String, lastSequenceId: Long, installToken: String?) {
-        if (socket != null && currentDeviceId == deviceId && currentUrl == url) return
+    override suspend fun connect(url: String, deviceId: String, secret: String, installToken: String?) {
+        if (socket != null && currentDeviceId == deviceId && currentUrl == url && currentRoom == secret) return
 
-        // A changed relay or identity replaces the session; a kept socket would retry forever.
+        // A changed relay, identity or room (another Sensor, ISSUE-DEC24.20-O312) replaces the session; a kept socket would retry forever.
         disconnect()
         currentDeviceId = deviceId
         currentUrl = url
@@ -168,7 +164,6 @@ class SocketioSignalingClient @Inject constructor(
                 emit("join", JSONObject().apply {
                     put("id", deviceId)
                     put("secret", secret)
-                    put("lastSeq", lastSequenceId)
                     installToken?.let { put("token", it) } // ISSUE-DEC15.4-O243
                 })
                 pushToken?.let { emit("push_token", pushTokenPayload(it)) } // After join: the relay files it under the joined room.
@@ -360,20 +355,23 @@ class SocketioSignalingClient @Inject constructor(
         }
         if (toSend.isNotEmpty()) {
             if (!sendTelemetryBatch(toSend)) {
-                // Re-queue on failure
+                // A failed send means offline: these rows are older than any moved or queued since they were taken.
                 batchMutex.withLock {
-                    pendingBatch.addAll(0, toSend)
+                    queue.pushFront(toSend)
                 }
             }
         }
     }
 
     private suspend fun movePendingToQueue() {
-        batchMutex.withLock {
-            if (pendingBatch.isNotEmpty()) {
-                pendingBatch.forEach { queue.offer(it) }
-                pendingBatch.clear()
-            }
+        batchMutex.withLock { movePendingToQueueLocked() }
+    }
+
+    /** Under [batchMutex]: the pending rows join the offline queue ahead of any row queued after them. */
+    private fun movePendingToQueueLocked() {
+        if (pendingBatch.isNotEmpty()) {
+            pendingBatch.forEach { queue.offer(it) }
+            pendingBatch.clear()
         }
     }
 
@@ -403,7 +401,7 @@ class SocketioSignalingClient @Inject constructor(
     /** The rows held while offline; the half-second batch in transit is no backlog (ISSUE-NOV10.8-O84 part 2). */
     override fun queuedRowCount(): Int = queue.size()
 
-    override fun getMonthlyDataUsageBytes(): Long = bytesSent
+    override fun dataBytesSent(): Long = bytesSent.get()
 
     override suspend fun sendTelemetry(update: LocationUpdate): Boolean {
         currentDeviceId ?: return false
@@ -412,7 +410,11 @@ class SocketioSignalingClient @Inject constructor(
         val owned = update.snapshot()
 
         if (!_isConnected.value) {
-            queue.offer(owned)
+            // The disconnect's own move of the pending rows may not have run yet; they are older (ISSUE-DEC24.20-O315).
+            batchMutex.withLock {
+                movePendingToQueueLocked()
+                queue.offer(owned)
+            }
             return false
         }
 
@@ -558,7 +560,7 @@ class SocketioSignalingClient @Inject constructor(
      */
     private fun emitCounted(event: String, payload: Any) {
         socket?.emit(event, payload)
-        bytesSent += payload.toString().length.toLong()
+        bytesSent.addAndGet(payload.toString().length.toLong())
     }
 
     /**
@@ -596,8 +598,9 @@ object LocationRowWire {
     /**
      * One row as the Sensor sends it, live or as backfill. [live] adds what the forensic buffer does not keep:
      * `noiseOff`, the sitting period's `seated`, `sitFor` and `sitAgo` (ISSUE-NOV29.4-O173), the cool-down's `held`
-     * (ISSUE-NOV25.9-O140), the home-area breach `breach` (ISSUE-DEC2.11-O194), the pacing's `pf` (SIMP-NOV22.8-S2), and `crit`, which tells the
-     * relay to push the row to the Monitors as well (ISSUE-NOV10.8-O86).
+     * (ISSUE-NOV25.9-O140), the pacing's `pf` (SIMP-NOV22.8-S2), the chase command `chaseCmd`, the jamming signals, and
+     * `crit`, which tells the relay to push the row to the Monitors as well (ISSUE-NOV10.8-O86): a backfilled row is
+     * history, never pushed. Outside power `plg`, the breach `breach` and `chase` travel on both (ISSUE-DEC24.20-O315).
      * Satellites, signal and noise travel on both since Nov17.3 (ISSUE-NOV15.5-O99 part 2); a value not known is left out.
      * Backfilled battery, charging and temperature are real since Nov17.7 (ISSUE-NOV17.3-O102); since Nov23.1 battery and
      * temperature are left out while not known, so every number sent is a reading (SIMP-NOV17.7-S1).
@@ -622,6 +625,9 @@ object LocationRowWire {
         update.meanCn0DbHz?.let { put("snr", it.toDouble()) }
         update.noiseDbfs?.let { put("noise", it.toDouble()) }
         update.lightLux?.let { put("lux", it.toDouble()) }
+        // The buffer keeps these since Dec25.0, so backfilled rows carry them too (ISSUE-DEC24.20-O315).
+        update.isHomeBreached?.let { put("breach", it) } // ISSUE-DEC2.11-O194
+        if (update.isChaseMode) put("chase", true) // ISSUE-DEC22.7-O264
         if (live) {
             put("noiseOff", update.isNoiseDetectionOff)
             if (update.isCritical) put("crit", true)
@@ -629,9 +635,7 @@ object LocationRowWire {
             update.sitForMs?.let { put("sitFor", it) }
             update.sitAgoMs?.let { put("sitAgo", it) }
             if (update.heldBackAlerts > 0) put("held", update.heldBackAlerts) // ISSUE-NOV25.9-O140
-            update.isHomeBreached?.let { put("breach", it) } // ISSUE-DEC2.11-O194
             update.pacedFromSeq?.let { put("pf", it) } // SIMP-NOV22.8-S2
-            if (update.isChaseMode) put("chase", true) // ISSUE-DEC22.7-O264
             if (update.chaseCommand != com.jd.core.shared.ChaseCommand.AUTO) put("chaseCmd", update.chaseCommand.name) // O264 stage 2
             // The jamming check's signals (ISSUE-DEC1.2-O184); left out while not known.
             update.gnssCn0DbHz?.let { put("gnssCn0", it.toDouble()) }
@@ -653,7 +657,7 @@ object LocationRowWire {
             // Absent while not known (SIMP-NOV17.7-S1); a Sensor before Nov23.1 sent -1 then, never a real level.
             batteryLevel = data.optInt("batt", -1).takeIf { it >= 0 },
             isCharging = data.optBoolean("chg", false),
-            // Absent from Sensors before Nov17.15 and from backfill: the Monitor then reads `chg` (ISSUE-NOV17.15-O114).
+            // Absent while not known: the Monitor then reads `chg` (ISSUE-NOV17.15-O114).
             isPluggedIn = if (data.has("plg")) data.optBoolean("plg") else null,
             tempCelsius = if (data.has("temp")) data.optDouble("temp").toFloat() else null, // SIMP-NOV17.7-S1
             isNoiseDetectionOff = data.optBoolean("noiseOff", false), // Absent from Sensors before Nov9.1: no warning.
@@ -670,7 +674,7 @@ object LocationRowWire {
             sitForMs = if (data.has("sitFor")) data.optLong("sitFor") else null,
             sitAgoMs = if (data.has("sitAgo")) data.optLong("sitAgo") else null,
             heldBackAlerts = data.optInt("held", 0), // Absent before Nov29.32 and from backfill (ISSUE-NOV25.9-O140).
-            // Absent before Dec2.12 and from backfill: not known (ISSUE-DEC2.11-O194).
+            // Absent while not known (ISSUE-DEC2.11-O194).
             isHomeBreached = if (data.has("breach")) data.optBoolean("breach") else null,
             pacedFromSeq = if (data.has("pf")) data.optLong("pf") else null, // Absent before Nov29.33 and from backfill.
             // Absent before Dec7.0, from backfill, and while not known (ISSUE-DEC1.2-O184).

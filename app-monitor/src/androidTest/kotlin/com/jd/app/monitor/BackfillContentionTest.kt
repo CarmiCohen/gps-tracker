@@ -276,9 +276,9 @@ class FakeSignalingClient : SignalingClient {
 
     var onRequestBackfill: ((BackfillRequest) -> Boolean)? = null
 
-    override suspend fun connect(url: String, deviceId: String, secret: String, lastSequenceId: Long, installToken: String?) {}
+    override suspend fun connect(url: String, deviceId: String, secret: String, installToken: String?) {}
     override fun disconnect() {}
-    override fun getMonthlyDataUsageBytes(): Long = 0
+    override fun dataBytesSent(): Long = 0
     override suspend fun sendTelemetry(update: LocationUpdate): Boolean = true
     override suspend fun sendTelemetryBatch(updates: List<LocationUpdate>): Boolean = true
     override fun sendLastWord(cause: com.jd.core.shared.SilenceCause) = Unit

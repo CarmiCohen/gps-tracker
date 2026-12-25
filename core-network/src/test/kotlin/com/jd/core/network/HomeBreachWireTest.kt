@@ -4,29 +4,32 @@ import com.jd.core.shared.LocationUpdate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** ISSUE-DEC2.11-O194: the home-area breach travels on live rows as `breach`; absent means not known. */
+/** ISSUE-DEC2.11-O194: the home-area breach travels on every row as `breach`; absent means not known. */
 class HomeBreachWireTest {
 
     @Test
-    fun `the breach travels on live rows and is not known from backfill or old Sensors`() {
+    fun `the breach travels on live and backfilled rows, left out while not known`() {
         val out = LocationUpdate(deviceId = "T", timestamp = 1L, isHomeBreached = true)
         assertEquals(true, LocationRowWire.decode(LocationRowWire.encode(out, "T", live = true)).isHomeBreached)
         val home = out.copy(isHomeBreached = false)
         assertEquals(false, LocationRowWire.decode(LocationRowWire.encode(home, "T", live = true)).isHomeBreached)
-        val backfill = LocationRowWire.encode(out, "T", live = false)
-        assertFalse(backfill.has("breach"))
-        assertNull(LocationRowWire.decode(backfill).isHomeBreached)
+        // The buffer keeps the breach, so a backfilled row colours the trail by its own (ISSUE-DEC24.20-O315).
+        assertEquals(true, LocationRowWire.decode(LocationRowWire.encode(out, "T", live = false)).isHomeBreached)
+        val unknown = LocationRowWire.encode(out.copy(isHomeBreached = null), "T", live = false)
+        assertFalse(unknown.has("breach"))
+        assertNull(LocationRowWire.decode(unknown).isHomeBreached)
     }
 
     @Test
-    fun `chase mode travels on live rows only, left out while off`() {
-        // ISSUE-DEC22.7-O264.
+    fun `chase mode travels on live and backfilled rows, left out while off`() {
+        // ISSUE-DEC22.7-O264; on backfill too since ISSUE-DEC24.20-O315.
         val chase = LocationUpdate(deviceId = "T", timestamp = 1L, isChaseMode = true)
         assertEquals(true, LocationRowWire.decode(LocationRowWire.encode(chase, "T", live = true)).isChaseMode)
         assertFalse(LocationRowWire.encode(chase.copy(isChaseMode = false), "T", live = true).has("chase"))
-        assertFalse(LocationRowWire.decode(LocationRowWire.encode(chase, "T", live = false)).isChaseMode)
+        assertTrue(LocationRowWire.decode(LocationRowWire.encode(chase, "T", live = false)).isChaseMode)
     }
 
     @Test

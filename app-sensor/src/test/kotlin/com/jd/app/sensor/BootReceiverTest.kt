@@ -13,6 +13,8 @@ class BootReceiverTest {
 
     @Test
     fun startsAfterRebootAndUpdate() {
+        // ISSUE-DEC24.20-O313: a reboot starts the Sensor before the first unlock too.
+        assertTrue(BootReceiver.startsSensorOn("android.intent.action.LOCKED_BOOT_COMPLETED"))
         assertTrue(BootReceiver.startsSensorOn("android.intent.action.BOOT_COMPLETED"))
         assertTrue(BootReceiver.startsSensorOn("android.intent.action.MY_PACKAGE_REPLACED"))
     }
@@ -22,7 +24,7 @@ class BootReceiverTest {
         assertFalse(BootReceiver.startsSensorOn(null))
         // Another app's update must not start the Sensor.
         assertFalse(BootReceiver.startsSensorOn("android.intent.action.PACKAGE_REPLACED"))
-        assertFalse(BootReceiver.startsSensorOn("android.intent.action.LOCKED_BOOT_COMPLETED"))
+        assertFalse(BootReceiver.startsSensorOn("android.intent.action.USER_UNLOCKED"))
     }
 
     @Test

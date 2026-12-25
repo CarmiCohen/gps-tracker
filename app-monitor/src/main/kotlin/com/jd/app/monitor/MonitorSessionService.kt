@@ -23,13 +23,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 /**
- * MonitorSessionService: Active only while the user is actively tracking.
- * Hardened Revol30.3: Manages SignalingClient connection and triggers MonitorRepository ingestion.
+ * MonitorSessionService: active only while the user is tracking; holds the relay session of the paired Sensor.
  */
 @AndroidEntryPoint
 class MonitorSessionService : Service() {
@@ -37,7 +35,6 @@ class MonitorSessionService : Service() {
     @Inject lateinit var signalingClient: SignalingClient
     @Inject lateinit var identityManager: ForensicIdentityManager
     @Inject lateinit var repository: MonitorRepository
-    @Inject lateinit var trailDao: TrailDao
     @Inject lateinit var dataStore: MonitorDataStore
     @Inject lateinit var alarmEngine: MonitorAlarmEngine
     @Inject lateinit var eventLog: EventLog
@@ -108,11 +105,29 @@ class MonitorSessionService : Service() {
         }
     }
 
-    /** Runs once per service; a repeated start command must not add another relay collector (ISSUE-NOV8.5-O50). */
+    /**
+     * Runs once per service; a repeated start command must not add another relay collector (ISSUE-NOV8.5-O50). The relay
+     * session follows the paired Sensor: another pairing ends the old one's and starts the new one's (ISSUE-DEC24.20-O312).
+     */
     private fun startSignaling() {
         if (signalingJob?.isActive == true) return
         signalingJob = serviceScope.launch {
-            val targetId = identityManager.targetId.first() ?: return@launch
+            followPairedSensor(identityManager.targetId, onLeft = ::leaveSensor) { targetId -> followSensor(targetId) }
+        }
+    }
+
+    /** Drops what belonged to the Sensor no longer followed, so the next one's starts clean. */
+    private suspend fun leaveSensor(oldTargetId: String) {
+        SystemLogger.i("MonitorService", "No longer following $oldTargetId")
+        signalingClient.disconnect()
+        graphs.clearSensor()
+        setupReports.forget()
+        duplicateSensor.state.forget()
+        androidx.core.app.NotificationManagerCompat.from(this).cancel(DUPLICATE_SENSOR_NOTIFICATION_ID)
+    }
+
+    /** The relay session of one paired Sensor; it runs until the pairing changes or the service ends. */
+    private suspend fun followSensor(targetId: String) = coroutineScope {
             identityManager.ensureIdentityGenerated(ForensicIdentity.PREFIX_MONITOR) // ISSUE-NOV8.101-O59
 
             // The relay also pushes the tracker's alarm rows to this phone (ISSUE-NOV10.8-O86).
@@ -215,22 +230,17 @@ class MonitorSessionService : Service() {
                 }
             }
 
-            // Get last sequence ID for initial backfill handshake (R-ID 768)
-            val lastSeq = trailDao.getLastSequenceId(targetId) ?: 0L
-
             // A new Monitor ID, set in the Setup dialog, rejoins the relay under it like a new relay (ISSUE-NOV22.7-O135).
             combine(identityManager.selfId, dataStore.relayUrl) { selfId, rawUrl -> selfId to RelayConfig.resolve(rawUrl) }
                 .distinctUntilChanged()
                 .collect { (selfId, url) ->
-                    SystemLogger.i("MonitorService", "Connecting to relay $url as $selfId for target $targetId (Last Seq: $lastSeq)")
+                    SystemLogger.i("MonitorService", "Connecting to relay $url as $selfId for target $targetId")
                     signalingClient.connect(
                         url = url,
                         deviceId = selfId,
-                        secret = targetId, // Monitor joins the target's forensic room
-                        lastSequenceId = lastSeq
+                        secret = targetId // Monitor joins the target's forensic room
                     )
                 }
-        }
     }
 
     override fun onDestroy() {

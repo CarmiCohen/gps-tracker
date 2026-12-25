@@ -40,11 +40,11 @@ class SignalingClientTest {
             override val telemetryFlow = kotlinx.coroutines.flow.emptyFlow<LocationUpdate>()
             override val backfillRequestFlow = kotlinx.coroutines.flow.emptyFlow<com.jd.core.shared.BackfillRequest>()
             override val backfillResponseFlow = kotlinx.coroutines.flow.emptyFlow<com.jd.core.shared.BackfillResponse>()
-            override suspend fun connect(url: String, deviceId: String, secret: String, lastSequenceId: Long, installToken: String?) {
+            override suspend fun connect(url: String, deviceId: String, secret: String, installToken: String?) {
                 isConnected.value = true
             }
             override fun disconnect() { isConnected.value = false }
-            override fun getMonthlyDataUsageBytes(): Long = 0L
+            override fun dataBytesSent(): Long = 0L
             override suspend fun sendTelemetry(update: LocationUpdate) = true
             override suspend fun sendTelemetryBatch(updates: List<LocationUpdate>) = true
             override fun sendLastWord(cause: com.jd.core.shared.SilenceCause) = Unit

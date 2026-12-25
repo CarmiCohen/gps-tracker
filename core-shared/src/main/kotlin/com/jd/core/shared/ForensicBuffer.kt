@@ -28,14 +28,17 @@ import java.util.zip.CRC32
  * backfilled rows carry them like live rows (ISSUE-NOV15.5-O99 part 2). Version 5 (Nov17.7) also keeps the
  * battery level, charging and temperature (ISSUE-NOV17.3-O102). Version 6 (Nov22.11) also keeps the light level
  * (SIMP-NOV22.4-S1). Version 7 (Nov23.1) stores an unknown temperature as NaN instead of -1, which is also a real
- * temperature (SIMP-NOV17.7-S1); the -1 of versions 5 and 6 is read as not known. Older files are upgraded in place.
+ * temperature (SIMP-NOV17.7-S1); the -1 of versions 5 and 6 is read as not known. Version 8 also keeps the row's
+ * flags: outside power, the home-area breach, critical and chase mode (ISSUE-DEC24.20-O315), so a backfilled row
+ * colours the trail by its own breach. Older files are upgraded in place.
  */
 class ForensicBuffer(
     private val storageDir: File,
     val capacity: Int = 10000
 ) {
     private val magic = 0x5245564F 
-    private val version = 7
+    private val version = 8
+    private val versionWithNaNTemp = 7
     private val versionWithLux = 6
     private val versionWithBattery = 5
     private val versionWithSatellites = 4
@@ -69,11 +72,12 @@ class ForensicBuffer(
     private val offCharging = offBattery + 4 // 1 when charging
     private val offTemp = offCharging + 4 // NaN when not known (-1 in versions 5 and 6, SIMP-NOV17.7-S1)
     private val offLux = offTemp + 4 // NaN when not known
-    private val entryDataSize = offLux + 4
+    private val offFlags = offLux + 4 // [rowFlags]; 0 in older versions: nothing known, nothing set
+    private val entryDataSize = offFlags + 4
 
     /** The stored fields of an older version; its checksum, from version 3 on, follows them. */
     private fun legacyDataSize(storedVersion: Int) = when (storedVersion) {
-        versionWithLux -> entryDataSize
+        versionWithNaNTemp, versionWithLux -> offFlags
         versionWithBattery -> offLux
         versionWithSatellites -> offBattery
         else -> offSatsUsed
@@ -166,7 +170,7 @@ class ForensicBuffer(
     }
 
     /**
-     * Upgrades a version 2 to 6 file to version 7, keeping its entries: a reset would restart sequence
+     * Upgrades a version 2 to 7 file to version 8, keeping its entries: a reset would restart sequence
      * numbers at 0. The fields the old version lacks are stored as not known, and so is the -1 temperature of
      * versions 5 and 6, which meant not known there (SIMP-NOV17.7-S1). An entry that failed its
      * checksum stays failed. Entries are rewritten whole from their legacy bytes, and the version changes last,
@@ -207,7 +211,20 @@ class ForensicBuffer(
             entryView.putFloat(offTemp, Float.NaN)
         }
         if (from <= offLux) entryView.putFloat(offLux, Float.NaN)
+        if (from <= offFlags) entryView.putInt(offFlags, 0)
     }
+
+    // The row's flags in one Int: two bits for each yes, no or not known (0 not known, 1 no, 2 yes), one bit each for
+    // the plain ones.
+    private fun rowFlags(update: LocationUpdate): Int =
+        threeWay(update.isPluggedIn) or
+            (threeWay(update.isHomeBreached) shl 2) or
+            (if (update.isCritical) CRITICAL_BIT else 0) or
+            (if (update.isChaseMode) CHASE_BIT else 0)
+
+    private fun threeWay(value: Boolean?): Int = when (value) { null -> 0; false -> 1; true -> 2 }
+
+    private fun threeWay(bits: Int): Boolean? = when (bits and 3) { 1 -> false; 2 -> true; else -> null }
 
     private fun isHeaderConsistent(): Boolean {
         val c = count.get()
@@ -365,6 +382,11 @@ class ForensicBuffer(
                             this.isCharging = entryView.getInt(offCharging) == 1
                             this.tempCelsius = entryView.getFloat(offTemp).takeUnless { it.isNaN() }
                             this.lightLux = entryView.getFloat(offLux).takeUnless { it.isNaN() }
+                            val flags = entryView.getInt(offFlags)
+                            this.isPluggedIn = threeWay(flags)
+                            this.isHomeBreached = threeWay(flags shr 2)
+                            this.isCritical = flags and CRITICAL_BIT != 0
+                            this.isChaseMode = flags and CHASE_BIT != 0
                         }
                         result.add(update)
                     }
@@ -431,6 +453,7 @@ class ForensicBuffer(
                 entryView.putInt(offCharging, if (update.isCharging) 1 else 0)
                 entryView.putFloat(offTemp, update.tempCelsius ?: Float.NaN)
                 entryView.putFloat(offLux, update.lightLux ?: Float.NaN)
+                entryView.putInt(offFlags, rowFlags(update))
                 storeSlot(buffer, currentWrite)
 
                 // Prepare next indices
@@ -459,5 +482,10 @@ class ForensicBuffer(
                 SystemLogger.e("ForensicBuffer", "Write failed: ${e.message}")
             }
         }
+    }
+
+    private companion object {
+        const val CRITICAL_BIT = 1 shl 4
+        const val CHASE_BIT = 1 shl 5
     }
 }

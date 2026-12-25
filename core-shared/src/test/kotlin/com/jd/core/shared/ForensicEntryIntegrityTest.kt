@@ -19,6 +19,7 @@ import kotlin.test.assertTrue
  * and noise, and versions 2 and 3 are upgraded to it (ISSUE-NOV15.5-O99 part 2). Chapter 207: version 5 keeps
  * battery, charging and temperature, and version 4 is upgraded to it (ISSUE-NOV17.3-O102). Chapter 249: version 7
  * stores an unknown temperature as NaN, and the -1 of versions 5 and 6 is upgraded to not known (SIMP-NOV17.7-S1).
+ * Version 8 keeps the row's flags, and version 7 is upgraded with them not known (ISSUE-DEC24.20-O315).
  *
  * Interruptions are simulated by editing the file into the state they leave behind, because a
  * unit test cannot cut power.
@@ -34,7 +35,8 @@ class ForensicEntryIntegrityTest {
     private val versionFourChecksumOffset = 100
     private val versionFiveChecksumOffset = 112
     private val versionSixChecksumOffset = 116
-    private val currentVersion = 7
+    private val versionSevenChecksumOffset = 116
+    private val currentVersion = 8
 
     private val offVersion = 4
     private val offWriteIdx = 8
@@ -248,6 +250,39 @@ class ForensicEntryIntegrityTest {
         assertEquals((5L..14L).toList() - 7L, traces.map { it.sequenceId })
         assertTrue(traces.all { it.batteryLevel == 80 && it.isCharging && it.lightLux == 500f })
         assertTrue(traces.all { it.tempCelsius == if (it.sequenceId % 2 == 0L) 30f else null })
+        assertEquals(currentVersion, withFile { it.getInt(offVersion) })
+        assertEquals((5L..14L).toList() - 7L, sequences(openBuffer()))
+    }
+
+    /** ISSUE-DEC24.20-O315: outside power, breach, critical and chase are kept, so backfilled rows carry them. */
+    @Test
+    fun rowFlagsAreKeptAndUnknownStaysUnknown() {
+        val buffer = openBuffer()
+        buffer.writeTrace(update(0).apply { isPluggedIn = true; isHomeBreached = true; isCritical = true; isChaseMode = true })
+        buffer.writeTrace(update(1).apply { isPluggedIn = false; isHomeBreached = false })
+        buffer.writeTrace(update(2))
+
+        val (set, cleared, unknown) = openBuffer().readTraces()
+        assertEquals(true, set.isPluggedIn)
+        assertEquals(true, set.isHomeBreached)
+        assertTrue(set.isCritical && set.isChaseMode)
+        assertEquals(false, cleared.isPluggedIn)
+        assertEquals(false, cleared.isHomeBreached)
+        assertFalse(cleared.isCritical || cleared.isChaseMode)
+        assertNull(unknown.isPluggedIn)
+        assertNull(unknown.isHomeBreached)
+    }
+
+    @Test
+    fun versionSevenFileKeepsItsReadingsWithUnknownFlagsAfterUpgrade() {
+        val buffer = openBuffer()
+        (0L..14L).forEach { buffer.writeTrace(update(it).apply { lightLux = 500f; isHomeBreached = true; isChaseMode = true }) }
+        downgrade(7, versionSevenChecksumOffset, tornSlot = 7) // Slot 7 holds sequence 7.
+
+        val traces = openBuffer().readTraces()
+
+        assertEquals((5L..14L).toList() - 7L, traces.map { it.sequenceId })
+        assertTrue(traces.all { it.lightLux == 500f && it.isHomeBreached == null && !it.isChaseMode && it.isPluggedIn == null })
         assertEquals(currentVersion, withFile { it.getInt(offVersion) })
         assertEquals((5L..14L).toList() - 7L, sequences(openBuffer()))
     }

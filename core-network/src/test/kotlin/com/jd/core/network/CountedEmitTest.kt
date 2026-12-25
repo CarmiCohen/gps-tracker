@@ -48,7 +48,7 @@ class CountedEmitTest {
 
             val dataBytes = socket.emittedEvents.filter { it.first in dataEvents }
                 .sumOf { it.second.toString().length.toLong() }
-            assertEquals("Each data payload counted once, no control message", dataBytes, client.getMonthlyDataUsageBytes())
+            assertEquals("Each data payload counted once, no control message", dataBytes, client.dataBytesSent())
         } finally {
             client.disconnect()
         }

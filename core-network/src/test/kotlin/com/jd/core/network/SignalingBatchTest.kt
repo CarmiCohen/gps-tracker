@@ -257,6 +257,61 @@ class SignalingBatchTest {
         }
     }
 
+    /** ISSUE-DEC24.20-O315: a row queued offline before the disconnect's move runs still goes after the older batch. */
+    @Test
+    fun testRowsKeepTheirOrderAcrossADisconnect() = runTest {
+        val fakeSocket = FakeSocket()
+        val client = SocketioSignalingClient(FakeSocketFactory(fakeSocket), StandardTestDispatcher(testScheduler))
+
+        try {
+            client.connect("http://localhost", "test-device", "secret")
+            fakeSocket.simulateConnect()
+            runCurrent()
+
+            client.sendTelemetry(pooledUpdate(1))
+            client.sendTelemetry(pooledUpdate(2))
+            fakeSocket.disconnect() // The link drops; its move of the pending rows is launched, not yet run.
+            client.sendTelemetry(pooledUpdate(3))
+            runCurrent()
+
+            fakeSocket.simulateConnect()
+            runCurrent()
+            val sent = fakeSocket.emittedEvents.filter { it.first == "location_batch" }
+                .flatMap { (_, batch) -> (batch as JSONArray).let { array -> (0 until array.length()).map { array.getJSONObject(it).getLong("seq") } } }
+            assertEquals(listOf(1L, 2L, 3L), sent)
+        } finally {
+            client.disconnect()
+        }
+    }
+
+    /** ISSUE-DEC24.20-O312: a Monitor that follows another Sensor joins that Sensor's room. */
+    @Test
+    fun testSecretChangeJoinsTheNewRoom() = runTest {
+        val sockets = mutableListOf<FakeSocket>()
+        val factory = object : SocketFactory {
+            override fun createSocket(url: String, options: IO.Options): Socket = FakeSocket().also { sockets += it }
+        }
+        val client = SocketioSignalingClient(factory, StandardTestDispatcher(testScheduler))
+
+        try {
+            client.connect("http://relay-a", "M-1", "SENSOR-A")
+            sockets[0].simulateConnect()
+            runCurrent()
+
+            client.connect("http://relay-a", "M-1", "SENSOR-B")
+            assertEquals("Another room must open a new socket", 2, sockets.size)
+            assertFalse("The old room's socket must be closed", sockets[0].connected())
+            sockets[1].simulateConnect()
+            runCurrent()
+
+            val join = sockets[1].emittedEvents.first { it.first == "join" }.second as JSONObject
+            assertEquals("SENSOR-B", join.getString("secret"))
+            assertEquals("M-1", join.getString("id"))
+        } finally {
+            client.disconnect()
+        }
+    }
+
     @Test
     fun testViewerStatusFollowsRelayPresence() = runTest {
         val fakeSocket = FakeSocket()

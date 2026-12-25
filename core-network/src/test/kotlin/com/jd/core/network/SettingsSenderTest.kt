@@ -59,7 +59,7 @@ class SettingsSenderTest {
             runCurrent()
             senders.forEach { (type, send) -> assertFalse("$type while disconnected", client.send()) }
             assertTrue(socket.emittedEvents.none { it.first == "settings_update" })
-            assertEquals(0L, client.getMonthlyDataUsageBytes())
+            assertEquals(0L, client.dataBytesSent())
         } finally {
             client.disconnect()
         }
@@ -73,7 +73,7 @@ class SettingsSenderTest {
             client.connect("http://localhost", "D1", "T")
             socket.simulateConnect()
             runCurrent()
-            val bytesBefore = client.getMonthlyDataUsageBytes()
+            val bytesBefore = client.dataBytesSent()
 
             senders.forEachIndexed { index, (type, send) ->
                 val before = socket.emittedEvents.size
@@ -93,7 +93,7 @@ class SettingsSenderTest {
 
             val settingsBytes = socket.emittedEvents.filter { it.first == "settings_update" }
                 .sumOf { it.second.toString().length.toLong() }
-            assertEquals("Every payload is counted once", settingsBytes, client.getMonthlyDataUsageBytes() - bytesBefore)
+            assertEquals("Every payload is counted once", settingsBytes, client.dataBytesSent() - bytesBefore)
         } finally {
             client.disconnect()
         }
