@@ -112,16 +112,17 @@ class TamperAlarmTest {
         assertTrue(AlarmType.TAMPER_SUSPECTED in pending())
     }
 
+    /** ISSUE-DEC26.2-O328: alerts the cool-down held back repeat the kind already counted, so they add nothing. */
     @Test
-    fun `the same kind held back by the cool-down raises it`() = watching(AlertSettings(tamperAlert = false)) {
-        row(VIBRATION_ALERT_STATUS)
+    fun `the same kind held back by the cool-down does not raise it`() = watching(AlertSettings(tamperAlert = false)) {
+        row(ACOUSTIC_ALERT_STATUS)
         row(held = 1)
-        assertFalse("One held-back alert is no repeat", AlarmType.TAMPER_SUSPECTED in pending())
-        row(held = 1, sameAsLast = true)
-        assertFalse("A copy of the same row counts once", AlarmType.TAMPER_SUSPECTED in pending())
         row(held = 1)
-        assertEquals(listOf(AlarmType.TAMPER_SUSPECTED), latest.value!!.sounding.map { it.type })
-        assertEquals(listOf(TamperEvidence.VIBRATION, TamperEvidence.REPEATS), latest.value!!.tamperFinding!!.evidence)
+        row(held = 3)
+        assertFalse("One noise repeating is one kind", AlarmType.TAMPER_SUSPECTED in pending())
+        row(LIGHT_ALERT_STATUS)
+        assertTrue("A second kind raises it", AlarmType.TAMPER_SUSPECTED in pending())
+        assertEquals(listOf(TamperEvidence.NOISE, TamperEvidence.LIGHT), latest.value!!.tamperFinding!!.evidence)
     }
 
     @Test

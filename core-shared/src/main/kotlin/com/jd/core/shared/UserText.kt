@@ -220,7 +220,6 @@ enum class UserTextKey(val english: String) {
     EVIDENCE_LIFT("lift"),
     EVIDENCE_NOISE("noise"),
     EVIDENCE_LIGHT("light"),
-    EVIDENCE_REPEATS("repeated alerts"),
     EVIDENCE_OFFLINE("offline right after"),
 
     // The Monitor's alarm screen: an alarm since its time, or at it once ended (ISSUE-DEC22.6-O262); the Sensor's titles with its ID.
@@ -578,6 +577,9 @@ enum class UserTextKey(val english: String) {
     NETWORK_MOBILE("Mobile"),
     NETWORK_ETHERNET("Ethernet"),
     NETWORK_OTHER("Other"),
+    NETWORK_SWITCHED("Network: %1\$s to %2\$s"),
+    NETWORK_LOST("Network lost: %1\$s"),
+    NETWORK_BACK("Network back: %1\$s"),
 
     // The Sensor's motion and microphone states on the Info screens.
     MOTION_ARMED("Armed (accelerometer)"),

@@ -52,6 +52,12 @@ interface SignalingClient {
 
     fun disconnect()
 
+    /**
+     * The phone's default network changed or was lost (ISSUE-DEC26.2-O327): a socket on the old network is dead though it
+     * may still look connected until its ping times out, so the session drops it now and reconnects on the new one.
+     */
+    fun renewTransport() {}
+
     /** The data payload bytes this client has sent since it was made (ISSUE-DEC24.20-O315). */
     fun dataBytesSent(): Long
 

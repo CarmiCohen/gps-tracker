@@ -398,6 +398,14 @@ class SocketioSignalingClient @Inject constructor(
         stopPinging()
     }
 
+    /** Drops the session's socket, which reports the disconnection, and opens it again (ISSUE-DEC26.2-O327). */
+    override fun renewTransport() {
+        val current = socket ?: return
+        SystemLogger.i("Signaling", "Default network changed: reconnecting to the relay")
+        current.disconnect()
+        current.connect()
+    }
+
     /** The rows held while offline; the half-second batch in transit is no backlog (ISSUE-NOV10.8-O84 part 2). */
     override fun queuedRowCount(): Int = queue.size()
 

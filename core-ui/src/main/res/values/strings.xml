@@ -38,7 +38,7 @@
     <string name="alerts_heading_tamper_suspicion">TAMPER SUSPICION</string>
     <string name="alerts_tamper_suspected">Tamper Suspected (combined evidence)</string>
     <string name="alerts_tamper_threshold">Tamper Score Threshold</string>
-    <string name="alerts_tamper_note">Within 3 min each sensor kind scores 1 point, repeated alerts 1, the Sensor going offline right after them 2. One siren per incident, again only when it grows.</string>
+    <string name="alerts_tamper_note">Within 3 min each sensor kind scores 1 point, its repeats nothing more, the Sensor going offline right after them 2. One siren per incident, again only when it grows.</string>
     <string name="alerts_heading_sensors">SENTINEL HARDWARE MOTION SENSORS</string>
     <string name="alerts_sensors_note">Sent to the Sensor: every sensor is always used; a switched-off one raises no alarm here (only an Events line) but counts for Tamper Suspected. The sliders set the limits.</string>
     <string name="alerts_sit">Sit / Seat Occupied Sensor</string>
@@ -414,7 +414,6 @@
     <string name="text_evidence_lift">lift</string>
     <string name="text_evidence_noise">noise</string>
     <string name="text_evidence_light">light</string>
-    <string name="text_evidence_repeats">repeated alerts</string>
     <string name="text_evidence_offline">offline right after</string>
     <string name="text_alarm_since">%1$s since %2$s</string>
     <string name="text_alarm_at_ended">%1$s at %2$s (event ended)</string>
@@ -763,6 +762,9 @@
     <string name="text_network_mobile">Mobile</string>
     <string name="text_network_ethernet">Ethernet</string>
     <string name="text_network_other">Other</string>
+    <string name="text_network_switched">Network: %1$s to %2$s</string>
+    <string name="text_network_lost">Network lost: %1$s</string>
+    <string name="text_network_back">Network back: %1$s</string>
 
     <!-- The Sensor's motion and microphone states on the Info screens. -->
     <string name="text_motion_armed">Armed (accelerometer)</string>

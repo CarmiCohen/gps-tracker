@@ -256,6 +256,34 @@ class MonitorAlarmsTest {
         assertEquals(setOf(AlarmType.TILT_ALERT), tilt.newlySoundingTypes(silentOff))
     }
 
+    /**
+     * ISSUE-DEC26.2-O329: a new incident of an event alarm still waiting for its acknowledgement is raised anew: its own
+     * raise time, an alarm line, a siren episode and the notification posted anew. Within one incident nothing new.
+     */
+    @Test
+    fun aNewIncidentOfAWaitingEventAlarmIsRaisedAnew() {
+        val tamper = setOf(AlarmType.TAMPER_SUSPECTED)
+        val first = AlarmBook().update(tamper, settings, start)
+        val held = first.update(tamper, settings, start + 1_000)
+        assertEquals("One incident: the same alarm", start, held.alarms.single().raisedAtMs)
+        assertEquals(emptySet<AlarmType>(), held.newlyPendingTypes(first))
+
+        val ended = held.update(emptySet(), settings, start + 2_000)
+        assertFalse("Ended, still waiting", ended.alarms.single().isActive)
+        assertEquals(tamper, ended.pending.mapTo(mutableSetOf()) { it.type })
+
+        val nowMs = start + 60_000
+        val again = ended.update(tamper, settings, nowMs)
+        val alarm = again.alarms.single()
+        assertEquals("Raised anew", nowMs, alarm.raisedAtMs)
+        assertTrue(alarm.isActive && !alarm.isAcknowledged)
+        assertEquals(tamper, again.newlyPendingTypes(ended))
+        assertEquals(SirenEpisodeChange.START, sirenEpisodeChange(ended, again))
+        assertTrue("Posted anew, so a locked phone shows its screen", notificationPostedAnew(ended, again))
+        val line = alarmEvents(ended, again, nowMs).single { it.kind == AlarmType.TAMPER_SUSPECTED.name }
+        assertEquals("An alarm line, red in the list", com.jd.core.shared.EventLevel.ALARM, line.level)
+    }
+
     @Test
     fun communicationAlarmsFollowTheirLimitsAndToggles() {
         // Relay disconnected

@@ -17,8 +17,6 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.GnssMeasurementsEvent
 import android.location.LocationManager
-import android.net.ConnectivityManager
-import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
@@ -317,12 +315,9 @@ class SensorService : Service(), SensorEventListener {
     // The SIM carrying the data, kept past the network's loss: a pulled SIM's data ends before its broadcast (ISSUE-DEC25.9-O322).
     private val dataPath = DataPathWatch()
 
-    private val defaultNetworkCallback = object : ConnectivityManager.NetworkCallback() {
-        private var defaultNetwork: Network? = null // The callback's thread only.
-
-        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-            if (network == defaultNetwork) return // A network's transport never changes; its signal does, often.
-            defaultNetwork = network
+    // A network switch reconnects at once and is an Events line (ISSUE-DEC26.2-O327); each new default feeds the data path.
+    private val networkWatch by lazy {
+        com.jd.core.network.DefaultNetworkWatch(this, signalingClient, eventLog) { capabilities ->
             val isCellular = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
             dataPath.onDefaultNetwork(isCellular, if (isCellular) dataSimSlot() else NO_SLOT)
         }
@@ -460,11 +455,7 @@ class SensorService : Service(), SensorEventListener {
     }
 
     private fun registerLastWordReceiver() {
-        try {
-            getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(defaultNetworkCallback)
-        } catch (e: Exception) {
-            SystemLogger.e("SensorService", "Failed to watch the default network: ${e.message}")
-        }
+        networkWatch.register()
         try {
             val filter = IntentFilter().apply { LAST_WORD_ACTIONS.forEach(::addAction) }
             // Protected system broadcasts: other apps cannot fake them; the SIM's comes from the phone process (ISSUE-DEC25.8-O320).
@@ -1655,7 +1646,7 @@ class SensorService : Service(), SensorEventListener {
             cellSignalWatch.stop()
             try { unregisterReceiver(batteryReceiver) } catch (e: Exception) {}
             try { unregisterReceiver(lastWordReceiver) } catch (e: Exception) {}
-            try { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(defaultNetworkCallback) } catch (e: Exception) {}
+            networkWatch.unregister()
             try { unregisterReceiver(demoReceiver) } catch (e: Exception) {}
             if (isUnlockReceiverRegistered) try { unregisterReceiver(unlockReceiver) } catch (e: Exception) {}
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

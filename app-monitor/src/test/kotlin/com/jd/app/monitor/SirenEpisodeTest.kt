@@ -34,8 +34,13 @@ class SirenEpisodeTest {
     fun theSamePendingAlarmsStartNoEpisode() {
         val tilt = book(pending(AlarmType.TILT_ALERT))
         assertEquals(SirenEpisodeChange.NONE, sirenEpisodeChange(tilt, tilt))
-        val grown = book(pending(AlarmType.TILT_ALERT).copy(raisedAtMs = 5_000L))
-        assertEquals(SirenEpisodeChange.NONE, sirenEpisodeChange(tilt, grown))
+        // A growing tamper score keeps its alarm; only its finding changes.
+        val tamper = book(pending(AlarmType.TAMPER_SUSPECTED))
+        val grown = tamper.copy(tamperFinding = com.jd.core.shared.TamperFinding(5_000L, listOf(com.jd.core.shared.TamperEvidence.NOISE)))
+        assertEquals(SirenEpisodeChange.NONE, sirenEpisodeChange(tamper, grown))
+        // ISSUE-DEC26.2-O329: a new incident is a new alarm, raised anew.
+        val newIncident = book(pending(AlarmType.TILT_ALERT).copy(raisedAtMs = 5_000L))
+        assertEquals(SirenEpisodeChange.START, sirenEpisodeChange(tilt, newIncident))
     }
 
     @Test

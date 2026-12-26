@@ -170,8 +170,6 @@ data class TrackerReading(
     val isSeated: Boolean = false,
     /** The sitting period's end this row reports, null on any other row (ISSUE-NOV29.4-O173). */
     val sitEnd: SitEnd? = null,
-    /** Alerts the Sensor's cool-down held back since its previous row (ISSUE-NOV25.9-O140). */
-    val heldBackAlerts: Int = 0,
     /** Out of the home area since leaving it (ISSUE-DEC2.11-O194); null when the row does not tell. */
     val isHomeBreached: Boolean? = null,
     /** The jamming check's signals (ISSUE-DEC1.2-O184), live rows only; see [LocationUpdate]. */
@@ -202,7 +200,6 @@ fun LocationUpdate.toTrackerReading(receivedAtMs: Long) =
         isPluggedIn = isPluggedIn,
         isSeated = isSeated,
         sitEnd = sitForMs?.let { SitEnd(lengthMs = it, atMs = receivedAtMs - (sitAgoMs ?: 0L)) },
-        heldBackAlerts = heldBackAlerts,
         isHomeBreached = isHomeBreached,
         gnssCn0DbHz = gnssCn0DbHz,
         cellDbm = cellDbm,
@@ -364,7 +361,8 @@ data class Alarm(
 
 /**
  * Every raised alarm. An alarm is raised when its condition starts to hold. An event alarm stays until it is
- * acknowledged, even if its condition clears first; a state alarm ends as soon as its condition clears, acknowledged
+ * acknowledged, even if its condition clears first; a new incident while it waits replaces it, raised anew
+ * (ISSUE-DEC26.2-O329); a state alarm ends as soon as its condition clears, acknowledged
  * or not (ISSUE-NOV17.10-O110). An acknowledged alarm is raised again only after its condition has cleared.
  * The settings never drop an alarm. The Siren box only makes it silent ([Alarm.isSilent], ISSUE-DEC4.0-O200); a
  * switched-off type is inhibited ([Alarm.isInhibited], ISSUE-DEC6.1-O205): recorded, yet counted as acknowledged without
@@ -406,9 +404,14 @@ data class AlarmBook(
     val sounding: List<Alarm> get() = pending.filter { !it.isSilent }
     val needsSiren: Boolean get() = sounding.isNotEmpty()
 
-    /** Alarm types pending here but not in [previous]: newly raised, or raised again after an acknowledgement. */
-    fun newlyPendingTypes(previous: AlarmBook): Set<AlarmType> =
-        pending.mapTo(mutableSetOf()) { it.type } - previous.pending.mapTo(mutableSetOf()) { it.type }
+    /**
+     * Alarm types with an alarm pending here but not in [previous]: newly raised, raised again after an acknowledgement,
+     * or a new incident of an event alarm still waiting (ISSUE-DEC26.2-O329).
+     */
+    fun newlyPendingTypes(previous: AlarmBook): Set<AlarmType> {
+        val before = previous.pending.mapTo(HashSet()) { it.type to it.raisedAtMs }
+        return pending.filter { (it.type to it.raisedAtMs) !in before }.mapTo(mutableSetOf()) { it.type }
+    }
 
     /**
      * The [newlyPendingTypes] the siren sounds for. A pending alarm that only stops being silent (Silent turned off)
@@ -422,6 +425,8 @@ data class AlarmBook(
             when {
                 alarm.type in holding && alarm.isDueAgain(nowMs) ->
                     alarm.copy(isActive = true, isAcknowledged = false, acknowledgedAtMs = null)
+                // A new incident of an event alarm still waiting is raised anew below, so it is announced (ISSUE-DEC26.2-O329).
+                alarm.type in holding && !alarm.isActive && !alarm.isAcknowledged -> null
                 alarm.type in holding -> alarm.copy(isActive = true)
                 alarm.isAcknowledged || !alarm.type.isEvent -> null
                 else -> alarm.copy(isActive = false)
@@ -514,7 +519,7 @@ fun alarmBooks(
                     reading = reading,
                     radio = if (isNew) state.radio.withRow(event.reading) else state.radio,
                     isOldBreachHeld = (state.isOldBreachHeld || isOldBreach) && reading.isHomeBreached == null,
-                    tamper = if (isNew) state.tamper.onRow(event.reading.status, event.reading.heldBackAlerts, event.reading.receivedAtMs)
+                    tamper = if (isNew) state.tamper.onRow(event.reading.status, event.reading.receivedAtMs)
                     else state.tamper,
                     noGpsSignalSinceMs = if (reading.hasGpsSignal()) null else state.noGpsSignalSinceMs ?: reading.receivedAtMs,
                     silence = state.silence?.takeIf { reading.sensorTimeMs <= it.lastSensorTimeMs },

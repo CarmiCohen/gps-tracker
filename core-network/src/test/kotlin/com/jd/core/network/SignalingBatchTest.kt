@@ -31,7 +31,12 @@ class SignalingBatchTest {
         val listeners = mutableMapOf<String, MutableList<Emitter.Listener>>()
         private var _connected = false
 
-        override fun connect(): Socket = this
+        var connectCalls = 0
+
+        override fun connect(): Socket {
+            connectCalls++
+            return this
+        }
         override fun disconnect(): Socket {
             _connected = false
             listeners[EVENT_DISCONNECT]?.forEach { it.call() }

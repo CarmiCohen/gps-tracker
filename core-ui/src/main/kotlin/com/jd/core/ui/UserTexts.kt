@@ -158,7 +158,6 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.EVIDENCE_LIFT -> R.string.text_evidence_lift
     UserTextKey.EVIDENCE_NOISE -> R.string.text_evidence_noise
     UserTextKey.EVIDENCE_LIGHT -> R.string.text_evidence_light
-    UserTextKey.EVIDENCE_REPEATS -> R.string.text_evidence_repeats
     UserTextKey.EVIDENCE_OFFLINE -> R.string.text_evidence_offline
     UserTextKey.ALARM_SINCE -> R.string.text_alarm_since
     UserTextKey.ALARM_AT_ENDED -> R.string.text_alarm_at_ended
@@ -482,6 +481,9 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.NETWORK_MOBILE -> R.string.text_network_mobile
     UserTextKey.NETWORK_ETHERNET -> R.string.text_network_ethernet
     UserTextKey.NETWORK_OTHER -> R.string.text_network_other
+    UserTextKey.NETWORK_SWITCHED -> R.string.text_network_switched
+    UserTextKey.NETWORK_LOST -> R.string.text_network_lost
+    UserTextKey.NETWORK_BACK -> R.string.text_network_back
     UserTextKey.MOTION_ARMED -> R.string.text_motion_armed
     UserTextKey.MOTION_ARMED_BAROMETER -> R.string.text_motion_armed_barometer
     UserTextKey.MOTION_TILT_ARMED -> R.string.text_motion_tilt_armed

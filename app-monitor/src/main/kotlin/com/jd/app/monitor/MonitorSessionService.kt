@@ -50,6 +50,7 @@ class MonitorSessionService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var signalingJob: Job? = null
+    private var networkWatch: com.jd.core.network.DefaultNetworkWatch? = null
     /** The service types this service runs with now, null before its first startForeground. */
     private var foregroundType: Int? = null
 
@@ -111,6 +112,8 @@ class MonitorSessionService : Service() {
      */
     private fun startSignaling() {
         if (signalingJob?.isActive == true) return
+        // A network switch reconnects at once, so a dead socket never reads as a silent Sensor (ISSUE-DEC26.2-O327).
+        if (networkWatch == null) networkWatch = com.jd.core.network.DefaultNetworkWatch(this, signalingClient, eventLog).also { it.register() }
         signalingJob = serviceScope.launch {
             followPairedSensor(identityManager.targetId, onLeft = ::leaveSensor) { targetId -> followSensor(targetId) }
         }
@@ -246,6 +249,8 @@ class MonitorSessionService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         alarmEngine.stop()
+        networkWatch?.unregister()
+        networkWatch = null
         signalingClient.disconnect()
         // Off the relay, the warning can no longer end here; the next session's join tells it again.
         duplicateSensor.state.forget()

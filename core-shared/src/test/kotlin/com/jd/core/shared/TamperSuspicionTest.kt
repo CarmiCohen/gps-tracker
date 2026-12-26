@@ -14,10 +14,10 @@ class TamperSuspicionTest {
     @Test
     fun `each kind counts once, Home Points and GPS jumps not at all`() {
         val watch = TamperWatch()
-            .onRow(VIBRATION_ALERT_STATUS, 0, 0L)
-            .onRow(VIBRATION_ALERT_STATUS, 0, 1_000L)
-            .onRow(GEOFENCE_BREACH_STATUS, 0, 2_000L)
-            .onRow("JUMP", 0, 3_000L)
+            .onRow(VIBRATION_ALERT_STATUS, 0L)
+            .onRow(VIBRATION_ALERT_STATUS, 1_000L)
+            .onRow(GEOFENCE_BREACH_STATUS, 2_000L)
+            .onRow("JUMP", 3_000L)
         assertEquals(listOf(TamperEvidence.VIBRATION), watch.evidence(3_000L))
         assertEquals(1, watch.score(3_000L))
     }
@@ -25,51 +25,55 @@ class TamperSuspicionTest {
     @Test
     fun `the default limit needs two kinds`() {
         assertEquals(1, limit)
-        val one = TamperWatch().onRow(SIT_ALERT_STATUS, 0, 0L)
+        val one = TamperWatch().onRow(SIT_ALERT_STATUS, 0L)
         assertNull(one.evaluate(0L, limit).second)
-        val finding = one.onRow(VIBRATION_ALERT_STATUS, 0, 1_000L).evaluate(1_000L, limit).second
+        val finding = one.onRow(VIBRATION_ALERT_STATUS, 1_000L).evaluate(1_000L, limit).second
         assertEquals(listOf(TamperEvidence.SIT, TamperEvidence.VIBRATION), finding?.evidence)
         assertEquals("Tamper evidence within 3 min: sit, vibration", finding?.text?.english())
         assertEquals(UserTextKey.TAMPER_EVIDENCE.name, finding?.text?.key)
     }
 
+    /** ISSUE-DEC26.2-O328: the Sensor's cool-down is per kind and shorter than the window, so repeats are no new kind. */
     @Test
-    fun `held-back alerts count once there are two in the window`() {
-        val once = TamperWatch().onRow("VALID", 1, 0L)
-        assertTrue(once.evidence(0L).isEmpty())
-        assertEquals(listOf(TamperEvidence.REPEATS), once.onRow("VALID", 1, 1_000L).evidence(1_000L))
-        assertTrue("Expired", once.onRow("VALID", 1, 1_000L).evidence(TAMPER_WINDOW_MS + 1L).isEmpty())
+    fun `repeats of one kind are one kind`() {
+        assertTrue(ALERT_COOL_DOWN_MS < TAMPER_WINDOW_MS)
+        val noise = TamperWatch()
+            .onRow(NOISE_KIND, 0L)
+            .onRow(NOISE_KIND, ALERT_COOL_DOWN_MS)
+            .onRow(NOISE_KIND, 2 * ALERT_COOL_DOWN_MS)
+        assertEquals(listOf(TamperEvidence.NOISE), noise.evidence(2 * ALERT_COOL_DOWN_MS))
+        assertNull("One noise source alone", noise.evaluate(2 * ALERT_COOL_DOWN_MS, limit).second)
     }
 
     @Test
     fun `going offline counts only right after other evidence`() {
         assertTrue(TamperWatch().onLink(true, 0L).evidence(0L).isEmpty())
-        val after = TamperWatch().onRow(LIFT_ALERT_STATUS, 0, 0L).onLink(true, 36_000L)
+        val after = TamperWatch().onRow(LIFT_ALERT_STATUS, 0L).onLink(true, 36_000L)
         assertEquals(listOf(TamperEvidence.LIFT, TamperEvidence.OFFLINE), after.evidence(36_000L))
         assertEquals(3, after.score(36_000L))
-        val before = TamperWatch().onLink(true, 0L).onLink(false, 10_000L).onRow(LIFT_ALERT_STATUS, 0, 20_000L)
+        val before = TamperWatch().onLink(true, 0L).onLink(false, 10_000L).onRow(LIFT_ALERT_STATUS, 20_000L)
         assertEquals("Offline before the evidence", listOf(TamperEvidence.LIFT), before.evidence(20_000L))
     }
 
     @Test
     fun `one finding per incident, again only when the score grows`() {
-        val two = TamperWatch().onRow(SIT_ALERT_STATUS, 0, 0L).onRow(VIBRATION_ALERT_STATUS, 0, 0L)
+        val two = TamperWatch().onRow(SIT_ALERT_STATUS, 0L).onRow(VIBRATION_ALERT_STATUS, 0L)
         val (started, first) = two.evaluate(0L, limit)
         assertNotNull(first)
-        val (held, none) = started.onRow(VIBRATION_ALERT_STATUS, 0, 5_000L).evaluate(5_000L, limit)
+        val (held, none) = started.onRow(VIBRATION_ALERT_STATUS, 5_000L).evaluate(5_000L, limit)
         assertNull("Same score", none)
-        val (_, grown) = held.onRow(TILT_ALERT_STATUS, 0, 6_000L).evaluate(6_000L, limit)
+        val (_, grown) = held.onRow(TILT_ALERT_STATUS, 6_000L).evaluate(6_000L, limit)
         assertEquals(3, grown?.evidence?.size)
     }
 
     @Test
     fun `an incident ends once its evidence expires, and the next one is found again`() {
-        val (started, _) = TamperWatch().onRow(SIT_ALERT_STATUS, 0, 0L).onRow(NOISE_KIND, 0, 0L).evaluate(0L, limit)
+        val (started, _) = TamperWatch().onRow(SIT_ALERT_STATUS, 0L).onRow(NOISE_KIND, 0L).evaluate(0L, limit)
         val (ended, none) = started.evaluate(TAMPER_WINDOW_MS, limit)
         assertNull(none)
         assertNull(ended.incidentScore)
         assertTrue("Expired evidence is dropped", ended.seenAtMs.isEmpty())
-        val again = ended.onRow(SIT_ALERT_STATUS, 0, TAMPER_WINDOW_MS).onRow(LIGHT_ALERT_STATUS, 0, TAMPER_WINDOW_MS)
+        val again = ended.onRow(SIT_ALERT_STATUS, TAMPER_WINDOW_MS).onRow(LIGHT_ALERT_STATUS, TAMPER_WINDOW_MS)
         assertNotNull(again.evaluate(TAMPER_WINDOW_MS, limit).second)
     }
 
@@ -80,7 +84,7 @@ class TamperSuspicionTest {
         assertEquals(0, tamperLimitForSensitivity(1.0f))
         assertEquals("1 point", tamperLimitLabel(0.5f))
         assertEquals("2 points", tamperLimitLabel(0.1f))
-        assertNotNull("Most sensitive: one kind", TamperWatch().onRow(TILT_ALERT_STATUS, 0, 0L).evaluate(0L, 0).second)
+        assertNotNull("Most sensitive: one kind", TamperWatch().onRow(TILT_ALERT_STATUS, 0L).evaluate(0L, 0).second)
     }
 
     private companion object {

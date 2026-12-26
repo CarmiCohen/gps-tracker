@@ -2,8 +2,9 @@ package com.jd.core.shared
 
 /**
  * One kind of tamper evidence and its points (ISSUE-NOV25.9-O140): each Sensor detection counts once per kind, also when
- * its alarm is silent; alerts the Sensor's cool-down held back count once when several are; the Sensor going offline
- * right after other evidence counts most. Home Points and GPS jumps do not count.
+ * its alarm is silent; the Sensor going offline right after other evidence counts most. Home Points and GPS jumps do not
+ * count. Alerts the Sensor's cool-down held back are no evidence of their own (ISSUE-DEC26.2-O328): the cool-down is per
+ * kind and shorter than the window, so they only repeat a kind already counted.
  */
 enum class TamperEvidence(val labelKey: UserTextKey, val points: Int) {
     SIT(UserTextKey.EVIDENCE_SIT, 1),
@@ -12,7 +13,6 @@ enum class TamperEvidence(val labelKey: UserTextKey, val points: Int) {
     LIFT(UserTextKey.EVIDENCE_LIFT, 1),
     NOISE(UserTextKey.EVIDENCE_NOISE, 1),
     LIGHT(UserTextKey.EVIDENCE_LIGHT, 1),
-    REPEATS(UserTextKey.EVIDENCE_REPEATS, 1),
     OFFLINE(UserTextKey.EVIDENCE_OFFLINE, 2);
 
     companion object {
@@ -31,9 +31,6 @@ enum class TamperEvidence(val labelKey: UserTextKey, val points: Int) {
 
 /** Evidence counts while it is younger than this. */
 const val TAMPER_WINDOW_MS = 3 * 60_000L
-
-/** Alerts held back by the Sensor's cool-down within the window that make [TamperEvidence.REPEATS]. */
-const val TAMPER_REPEATS_FOR_EVIDENCE = 2
 
 const val DEFAULT_TAMPER_SENSITIVITY = 0.5f
 
@@ -66,17 +63,13 @@ data class TamperFinding(val atMs: Long, val evidence: List<TamperEvidence>) {
  */
 data class TamperWatch(
     val seenAtMs: Map<TamperEvidence, Long> = emptyMap(),
-    val heldAtMs: List<Long> = emptyList(),
     val isOffline: Boolean = false,
     val incidentScore: Int? = null
 ) {
-    /** A new row of [status], with [heldBack] alerts the Sensor's cool-down kept since the previous row. */
-    fun onRow(status: String, heldBack: Int, atMs: Long): TamperWatch {
-        val kind = TamperEvidence.ofStatus(status)
-        return copy(
-            seenAtMs = if (kind != null) seenAtMs + (kind to atMs) else seenAtMs,
-            heldAtMs = if (heldBack > 0) heldAtMs + List(heldBack) { atMs } else heldAtMs
-        )
+    /** A new row of [status]. */
+    fun onRow(status: String, atMs: Long): TamperWatch {
+        val kind = TamperEvidence.ofStatus(status) ?: return this
+        return copy(seenAtMs = seenAtMs + (kind to atMs))
     }
 
     /** The Sensor's link: going offline is recorded when it starts. */
@@ -88,8 +81,6 @@ data class TamperWatch(
 
     fun evidence(nowMs: Long): List<TamperEvidence> {
         val fresh = seenAtMs.filter { (kind, atMs) -> kind != TamperEvidence.OFFLINE && nowMs - atMs < TAMPER_WINDOW_MS }.toMutableMap()
-        val held = heldAtMs.filter { nowMs - it < TAMPER_WINDOW_MS }
-        if (held.size >= TAMPER_REPEATS_FOR_EVIDENCE) fresh[TamperEvidence.REPEATS] = held[TAMPER_REPEATS_FOR_EVIDENCE - 1]
         val offlineAtMs = seenAtMs[TamperEvidence.OFFLINE]?.takeIf { nowMs - it < TAMPER_WINDOW_MS }
         if (offlineAtMs != null && fresh.values.any { it <= offlineAtMs }) fresh[TamperEvidence.OFFLINE] = offlineAtMs
         return fresh.keys.sortedBy { it.ordinal }
@@ -101,10 +92,7 @@ data class TamperWatch(
     fun evaluate(nowMs: Long, limit: Int): Pair<TamperWatch, TamperFinding?> {
         val evidence = evidence(nowMs)
         val score = evidence.sumOf { it.points }
-        val pruned = copy(
-            seenAtMs = seenAtMs.filterValues { nowMs - it < TAMPER_WINDOW_MS },
-            heldAtMs = heldAtMs.filter { nowMs - it < TAMPER_WINDOW_MS }
-        )
+        val pruned = copy(seenAtMs = seenAtMs.filterValues { nowMs - it < TAMPER_WINDOW_MS })
         return when {
             score <= limit -> pruned.copy(incidentScore = null) to null
             incidentScore == null || score > incidentScore -> pruned.copy(incidentScore = score) to TamperFinding(nowMs, evidence)
