@@ -1,8 +1,11 @@
 package com.jd.app.sensor
 
+import com.jd.core.shared.SentinelLogic.GeofenceState
 import com.jd.core.shared.SentinelLogic.SentinelStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Verifies Chapter 139.2: the Sensor checks movement once per new fix, timed by the fixes (ISSUE-NOV7.17-O42). */
@@ -138,5 +141,74 @@ class MovementCheckTest {
         val fake = fixForMovementCheck(32.656092, 35.301082, 5f, -1f, 20 * second)
 
         assertEquals(SentinelStatus.JUMP, check.check(fake)?.status)
+    }
+
+    // ISSUE-DEC26.4-O334: a still phone (GPS speed 0, 2 m accuracy) at home, fixes 1 s apart, [north] metres off.
+    private fun stillFix(north: Double, seconds: Long, accuracy: Float = 2f) =
+        fixForMovementCheck(32.653092 + north / 111_320.0, 35.301082, accuracy, 0f, seconds * second)
+
+    @Test
+    fun aJumpIsNotTheReferenceSoTheSnapBackIsNoSecondJump() {
+        // As on the A15 at home 2026-12-26 20:24:51: 9 m in 1 s at 2 m accuracy, then back.
+        val check = MovementCheck()
+        check.check(stillFix(0.0, 10))
+
+        assertEquals(SentinelStatus.JUMP, check.check(stillFix(9.0, 11))?.status)
+        assertTrue("The jumped fix is off the trusted path", check.isSuspect(11_000L))
+        assertEquals(SentinelStatus.VALID, check.check(stillFix(0.5, 12))?.status)
+        assertFalse(check.isSuspect(12_000L))
+    }
+
+    @Test
+    fun aNewPlaceHeldByThreeFixesIsTrusted() {
+        val check = MovementCheck()
+        check.check(stillFix(0.0, 10))
+
+        // 20 m in 1 s from a still phone, then held: beyond the reach of a still phone for 3 s.
+        val verdicts = (11L..13L).map { check.check(stillFix(20.0, it)) to check.isSuspect(it * 1000) }
+        assertEquals(listOf(SentinelStatus.JUMP, SentinelStatus.VALID, SentinelStatus.VALID), verdicts.map { it.first?.status })
+        assertEquals("Holds the jumped position (2 of 3)", verdicts[1].first?.reason)
+        assertEquals("New position confirmed", verdicts[2].first?.reason)
+        assertEquals("Suspect until the third fix", listOf(true, true, false), verdicts.map { it.second })
+        assertEquals(SentinelStatus.VALID, check.check(stillFix(20.5, 14))?.status)
+    }
+
+    @Test
+    fun aFixRepeatedOnTheNextTicksStaysSuspect() {
+        val check = MovementCheck()
+        check.check(stillFix(0.0, 10))
+        check.check(stillFix(20.0, 11))
+
+        assertNull(check.check(stillFix(20.0, 11)))
+        assertTrue(check.isSuspect(11_000L))
+    }
+
+    @Test
+    fun jumpsToDifferentPlacesEachStartAgain() {
+        val check = MovementCheck()
+        check.check(stillFix(0.0, 10))
+
+        assertEquals(SentinelStatus.JUMP, check.check(stillFix(20.0, 11))?.status)
+        assertEquals(SentinelStatus.JUMP, check.check(stillFix(-20.0, 12))?.status)
+        assertTrue(check.isSuspect(12_000L))
+    }
+
+    @Test
+    fun aCoarseFixIsNotSuspect() {
+        val check = MovementCheck()
+        check.check(stillFix(0.0, 10))
+        check.check(stillFix(20.0, 11))
+
+        assertNull(check.check(stillFix(500.0, 12, accuracy = 700f)))
+        assertFalse("The home area judges it with its own accuracy margin", check.isSuspect(12_000L))
+    }
+
+    @Test
+    fun aJumpAlarmsOnlyOutsideAnActiveHomeArea() {
+        assertTrue(isQuietJump(true, GeofenceState.INSIDE, isHomeBreached = false))
+        assertFalse("Breach held", isQuietJump(true, GeofenceState.INSIDE, isHomeBreached = true))
+        assertFalse(isQuietJump(true, GeofenceState.OUTSIDE, isHomeBreached = true))
+        assertFalse("Not yet known", isQuietJump(true, GeofenceState.UNKNOWN, isHomeBreached = false))
+        assertFalse("No home area", isQuietJump(false, GeofenceState.UNKNOWN, isHomeBreached = false))
     }
 }

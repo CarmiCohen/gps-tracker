@@ -314,6 +314,13 @@ class MonitorAlarmsTest {
             setOf(AlarmType.GPS_JUMP),
             alarmConditions(jumpReading, watchingSinceMs = start, nowMs = start, active = emptySet())
         )
+        // A jump inside the home area is a marker only (ISSUE-DEC26.4-O334).
+        listOf("JUMP", "OUTLIER").forEach { status ->
+            assertEquals(
+                emptySet<AlarmType>(),
+                alarmConditions(jumpReading.copy(status = com.jd.core.shared.quietJumpStatus(status)), watchingSinceMs = start, nowMs = start, active = emptySet())
+            )
+        }
     }
 
     // 139.1 ISSUE-NOV7.17-O42: no false alarm while the Monitor and the tracker start

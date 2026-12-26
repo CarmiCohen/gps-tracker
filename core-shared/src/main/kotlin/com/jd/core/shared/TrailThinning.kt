@@ -14,7 +14,15 @@ const val TRAIL_GAP_MS = 5 * 60_000L
 /** ... breaks the line when they are also farther apart than this, so no straight line crosses an outage. */
 const val TRAIL_GAP_DISTANCE_M = 200.0
 
-fun TrailPoint.isJump(): Boolean = status == "JUMP" || status == "OUTLIER"
+/**
+ * A row's status for a JUMP or OUTLIER fix while the Sensor is inside its home area: shown as a jump marker, no alarm
+ * (ISSUE-DEC26.4-O334).
+ */
+fun quietJumpStatus(status: String): String = "${status}_HOME"
+
+private val JUMP_STATUSES = listOf("JUMP", "OUTLIER").flatMap { listOf(it, quietJumpStatus(it)) }.toSet()
+
+fun TrailPoint.isJump(): Boolean = status in JUMP_STATUSES
 
 /** Drawn in the trail line: a known position, not a jump, not coarser than [TRAIL_MAX_ACCURACY_M]. */
 fun TrailPoint.isLinePoint(): Boolean = hasPosition() && !isJump() && accuracy <= TRAIL_MAX_ACCURACY_M

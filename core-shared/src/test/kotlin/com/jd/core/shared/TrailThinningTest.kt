@@ -1,6 +1,7 @@
 package com.jd.core.shared
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,6 +17,18 @@ class TrailThinningTest {
     /** About 1.1 m of latitude per 1e-5 degree. */
     private fun point(ts: Long, north: Double = 0.0, status: String = "VALID", accuracy: Float = 5f) =
         TrailPoint(ts, 32.0 + north * 1e-5 / 1.11, 35.0, accuracy, status)
+
+    @Test
+    fun aQuietJumpInsideTheHomeAreaIsAJumpMarkerOffTheLine() {
+        // ISSUE-DEC26.4-O334: the Sensor sends JUMP_HOME and OUTLIER_HOME for jumps that raise no alarm.
+        listOf("JUMP", "OUTLIER").forEach { status ->
+            val quiet = point(now, status = quietJumpStatus(status))
+            assertEquals("${status}_HOME", quiet.status)
+            assertTrue(quiet.isJump())
+            assertFalse(quiet.isLinePoint())
+        }
+        assertFalse(point(now).isJump())
+    }
 
     private fun thin(points: List<TrailPoint>, thinBeforeMs: Long = now - TRAIL_KEEP_ALL_MS) =
         thinTrail(points, now, thinBeforeMs) { it }

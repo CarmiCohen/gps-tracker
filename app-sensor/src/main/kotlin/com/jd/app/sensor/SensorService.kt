@@ -1297,6 +1297,12 @@ class SensorService : Service(), SensorEventListener {
                     update.bearing = loc.bearing
                     update.altitude = loc.altitude
 
+                    // A fix off the trusted path is judged before the home area, which must not see it (ISSUE-DEC26.4-O334).
+                    val verdict = movementCheck.check(
+                        fixForMovementCheck(loc.latitude, loc.longitude, loc.accuracy, update.speed, loc.elapsedRealtimeNanos)
+                    )
+                    if (movementCheck.isSuspect(loc.elapsedRealtimeNanos / 1_000_000L)) return@let verdict
+
                     if (geofenceChanged) {
                         geofenceChanged = false
                         geofenceState = SentinelLogic.GeofenceState.UNKNOWN
@@ -1326,17 +1332,21 @@ class SensorService : Service(), SensorEventListener {
                             userText(UserTextKey.GEOFENCE_BREACH, zone.distanceToCenter.toInt(), geofence.radiusMeters.toInt(), loc.accuracy.toInt())
                         )
                     }
-
-                    movementCheck.check(
-                        fixForMovementCheck(loc.latitude, loc.longitude, loc.accuracy, update.speed, loc.elapsedRealtimeNanos)
-                    )
+                    verdict
                 }
 
                 update.isHomeBreached = homeBreach.isBreached
                 if (applyChaseMode()) update.isCritical = true // The Monitor learns of the change at once.
                 update.isChaseMode = chaseMode.isOn
                 update.chaseCommand = chaseMode.command
-                val movement = validation?.takeIf { it.status != SentinelLogic.SentinelStatus.VALID }?.let {
+                // A jump is no alarm inside the home area: the row keeps it as a marker (ISSUE-DEC26.4-O334).
+                val jump = validation?.takeIf { it.status != SentinelLogic.SentinelStatus.VALID }
+                val isQuietJump = jump != null && isQuietJump(geofence.isActive, geofenceState, homeBreach.isBreached)
+                if (isQuietJump) {
+                    update.status = quietJumpStatus(jump.status.name)
+                    eventLog.record(EventLevel.INFO, userText(UserTextKey.QUIET_JUMP, jump.status, jump.reason))
+                }
+                val movement = jump?.takeUnless { isQuietJump }?.let {
                     PendingAlarms.Alarm(it.status.name, userText(UserTextKey.VIOLATION_DETECTED, it.status, it.reason))
                 }
 

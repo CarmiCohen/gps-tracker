@@ -609,6 +609,7 @@
     <!-- The Sensor's alarms; a detail is the detector's own measurement line. -->
     <string name="text_geofence_breach">Geofence breach: %1$s m from the nearest home point (radius %2$s m, accuracy %3$s m)</string>
     <string name="text_violation_detected">Violation: %1$s - %2$s</string>
+    <string name="text_quiet_jump">GPS %1$s inside the home area, no alarm - %2$s</string>
     <string name="text_jamming_suspected">Jamming suspected: %1$s</string>
     <string name="text_tilt_alert">Tilt alert: %1$s</string>
     <string name="text_lift_alert">Lift alert: %1$s</string>

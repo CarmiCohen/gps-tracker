@@ -425,6 +425,7 @@ enum class UserTextKey(val english: String) {
     // The Sensor's alarms; a %1$s detail is the detector's own measurement line.
     GEOFENCE_BREACH("Geofence breach: %1\$s m from the nearest home point (radius %2\$s m, accuracy %3\$s m)"),
     VIOLATION_DETECTED("Violation: %1\$s - %2\$s"),
+    QUIET_JUMP("GPS %1\$s inside the home area, no alarm - %2\$s"),
     JAMMING_SUSPECTED("Jamming suspected: %1\$s"),
     TILT_ALERT("Tilt alert: %1\$s"),
     LIFT_ALERT("Lift alert: %1\$s"),
