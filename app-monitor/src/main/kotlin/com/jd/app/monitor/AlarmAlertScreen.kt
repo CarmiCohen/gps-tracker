@@ -46,7 +46,7 @@ import java.util.Locale
 /**
  * "Sensor T1 tilted since 14:03:12", or "... at 14:03:12 (event ended)" once an event alarm's condition no longer
  * holds (ISSUE-DEC22.6-O262); by key (ISSUE-NOV25.22-O152), a tracker's title naming its ID in its own pattern. The
- * sit alarm names the kind of [seat] the Sensor is placed on.
+ * sit alarm names the kind of [seat] the Sensor is placed on; what the Sensor measured follows after a colon.
  */
 fun Alarm.descriptionText(trackerId: String?, seat: SeatType = DEFAULT_SEAT_PLACEMENT.type): UserText {
     val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(raisedAtMs))
@@ -54,7 +54,9 @@ fun Alarm.descriptionText(trackerId: String?, seat: SeatType = DEFAULT_SEAT_PLAC
         type.namedTitleKey()?.let { key -> if (type == AlarmType.SIT_ALERT) userText(key, id, seat.kindKey) else userText(key, id) }
     }
     val title = named?.let { UserTextArg.of(it) } ?: UserTextArg.of(type.titleKey)
-    return userText(if (isActive) UserTextKey.ALARM_SINCE else UserTextKey.ALARM_AT_ENDED, title, time)
+    val description = userText(if (isActive) UserTextKey.ALARM_SINCE else UserTextKey.ALARM_AT_ENDED, title, time)
+    // What the Sensor measured, such as a lift's height (ISSUE-DEC26.3-O332).
+    return detail?.let { userText(UserTextKey.ALARM_WITH_DETAIL, description, it) } ?: description
 }
 
 fun Alarm.description(trackerId: String?, texts: Texts, seat: SeatType = DEFAULT_SEAT_PLACEMENT.type): String =

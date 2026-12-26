@@ -107,7 +107,8 @@ private fun raisedText(alarm: Alarm): UserText = userText(
         alarm.isSilent -> UserTextKey.ALARM_RAISED_SILENT
         else -> UserTextKey.ALARM_RAISED
     },
-    alarm.type.titleKey
+    // What the Sensor measured, such as a lift's height (ISSUE-DEC26.3-O332).
+    alarm.detail?.let { userText(UserTextKey.ALARM_WITH_DETAIL, alarm.type.titleKey, it) } ?: alarm.type.titleKey
 )
 
 /**

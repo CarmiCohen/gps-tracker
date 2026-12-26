@@ -11,7 +11,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * tick and the Monitor never alarmed for the breach; now the second waits for the next tick, which the loop runs at once.
  */
 class PendingAlarms {
-    data class Alarm(val status: String, val logLine: UserText)
+    /** [detail]: what was measured, such as a lift's height, sent on the alarm row (ISSUE-DEC26.3-O332). */
+    data class Alarm(val status: String, val logLine: UserText, val detail: UserText? = null)
 
     private val queue = ConcurrentLinkedQueue<Alarm>()
 

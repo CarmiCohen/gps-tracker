@@ -41,6 +41,18 @@ class LocationRowWireTest {
         assertEquals(0.25f, decoded.vibrationG, 0.001f)
     }
 
+    /** ISSUE-DEC26.3-O332: an alarm row's measured detail travels by key on live rows only; a broken one is left out. */
+    @Test
+    fun theAlarmsDetailTravelsOnLiveRowsOnly() {
+        val detail = com.jd.core.shared.userText(com.jd.core.shared.UserTextKey.LIFT_DETAIL_ACCELEROMETER, 34, 1.0)
+        val alarm = row().apply { status = com.jd.core.shared.LIFT_ALERT_STATUS; alertDetail = detail }
+        assertEquals(detail, LocationRowWire.decode(LocationRowWire.encode(alarm, "S1", live = true)).alertDetail)
+        assertFalse(LocationRowWire.encode(alarm, "S1", live = false).has("det"))
+        assertFalse(LocationRowWire.encode(row(), "S1", live = true).has("det"))
+        val broken = LocationRowWire.encode(alarm, "S1", live = true).put("det", org.json.JSONObject().put("args", 5))
+        assertNull(LocationRowWire.decode(broken).alertDetail)
+    }
+
     /** ISSUE-DEC23.20-O285: only the relay marks its join replay; a Sensor's own row never carries the mark. */
     @Test
     fun theRelaysReplayMarkIsReadAndNeverSent() {

@@ -335,6 +335,7 @@
     <string name="text_repeat_still_outside_home">still outside the home area</string>
     <string name="text_alarm_raised">%1$s</string>
     <string name="text_alarm_raised_silent">%1$s (silent)</string>
+    <string name="text_alarm_with_detail">%1$s: %2$s</string>
     <string name="text_detected_alarm_off">%1$s (alarm off)</string>
     <string name="text_alarm_repeated">%1$s, again: %2$s</string>
     <string name="text_alarm_ended">Ended: %1$s</string>

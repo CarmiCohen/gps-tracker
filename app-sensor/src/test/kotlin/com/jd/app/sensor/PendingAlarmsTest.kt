@@ -40,6 +40,17 @@ class PendingAlarmsTest {
         assertFalse(alarms.isNotEmpty())
     }
 
+    /** ISSUE-DEC26.3-O332: a lift's measured height waits with its alarm and goes out on its tick. */
+    @Test
+    fun aMotionAlertKeepsItsDetailUntilSent() {
+        val detail = userText(UserTextKey.LIFT_DETAIL_ACCELEROMETER, 34, 1.0)
+        val lift = PendingAlarms.Alarm("LIFT_ALERT", userText(UserTextKey.LIFT_ALERT, detail), detail)
+        val alarms = PendingAlarms()
+        alarms.add(lift)
+        assertEquals(detail, alarms.takeForTick(breach, null)?.detail)
+        assertNull("A breach tells no detail", alarms.takeForTick(null, null)?.detail)
+    }
+
     @Test
     fun aMovementVerdictAloneIsSentOnItsOwnTick() {
         val alarms = PendingAlarms()

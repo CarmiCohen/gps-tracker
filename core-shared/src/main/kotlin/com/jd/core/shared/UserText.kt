@@ -133,6 +133,8 @@ enum class UserTextKey(val english: String) {
     // An alarm line is its title alone: its colour marks it (ISSUE-DEC24.10-O301).
     ALARM_RAISED("%1\$s"),
     ALARM_RAISED_SILENT("%1\$s (silent)"),
+    // An alarm with what the Sensor measured for it, such as a lift's height (ISSUE-DEC26.3-O332).
+    ALARM_WITH_DETAIL("%1\$s: %2\$s"),
     DETECTED_ALARM_OFF("%1\$s (alarm off)"),
     ALARM_REPEATED("%1\$s, again: %2\$s"),
     ALARM_ENDED("Ended: %1\$s"),

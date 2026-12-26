@@ -11,6 +11,7 @@ import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.SilenceCause
 import com.jd.core.shared.TamperFinding
 import com.jd.core.shared.TamperWatch
+import com.jd.core.shared.UserText
 import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.tamperLimitForSensitivity
 import com.jd.core.shared.isKnownPosition
@@ -179,7 +180,9 @@ data class TrackerReading(
     /** The Sensor runs only its location to save its battery during a breach (ISSUE-DEC22.7-O264). */
     val isChaseMode: Boolean = false,
     /** The relay's join replay of the last row (ISSUE-DEC23.20-O285): last known state, not the Sensor's report now. */
-    val isRelayReplay: Boolean = false
+    val isRelayReplay: Boolean = false,
+    /** What the Sensor measured for the alarm this row carries, such as a lift's height (ISSUE-DEC26.3-O332). */
+    val alertDetail: UserText? = null
 ) {
     /** A charger is connected; without the plugged-in flag, charging is the best guess. */
     val hasPower: Boolean get() = isPluggedIn ?: isCharging
@@ -205,7 +208,8 @@ fun LocationUpdate.toTrackerReading(receivedAtMs: Long) =
         cellDbm = cellDbm,
         isCellNoService = isCellNoService,
         isChaseMode = isChaseMode,
-        isRelayReplay = isRelayReplay
+        isRelayReplay = isRelayReplay,
+        alertDetail = alertDetail
     )
 
 /** A sitting period's end as the Sensor measured it (ISSUE-NOV29.4-O173): how long the person sat, and when, Monitor time. */
@@ -335,6 +339,13 @@ private val SENSOR_VIOLATION_ALARMS = mapOf(
     com.jd.core.shared.JAMMING_ALERT_STATUS to AlarmType.JAMMING_SUSPECTED
 )
 
+/** The detail [reading] tells for the Sensor alarm it carries, by the alarm's type (ISSUE-DEC26.3-O332). */
+internal fun sensorAlarmDetails(reading: TrackerReading?): Map<AlarmType, UserText> {
+    val detail = reading?.alertDetail ?: return emptyMap()
+    val type = SENSOR_VIOLATION_ALARMS[reading.status] ?: return emptyMap()
+    return mapOf(type to detail)
+}
+
 /** The alarm a Sensor violation of [type] raises (ISSUE-NOV23.4-O139: the Events list matches the two). */
 fun violationAlarm(type: String): AlarmType = SENSOR_VIOLATION_ALARMS[type] ?: AlarmType.GPS_JUMP
 
@@ -351,7 +362,9 @@ data class Alarm(
     val isAcknowledged: Boolean,
     val acknowledgedAtMs: Long? = null,
     val isSilent: Boolean = false,
-    val isInhibited: Boolean = false
+    val isInhibited: Boolean = false,
+    /** What the Sensor measured for it, such as a lift's height; null when it told nothing (ISSUE-DEC26.3-O332). */
+    val detail: UserText? = null
 ) {
     fun isDueAgain(nowMs: Long): Boolean {
         val repeatMs = type.repeatAfterMs ?: return false
@@ -420,7 +433,8 @@ data class AlarmBook(
     fun newlySoundingTypes(previous: AlarmBook): Set<AlarmType> =
         newlyPendingTypes(previous).filterTo(mutableSetOf()) { type -> sounding.any { it.type == type } }
 
-    fun update(holding: Set<AlarmType>, settings: AlertSettings, nowMs: Long): AlarmBook {
+    /** [details]: what the Sensor measured for an alarm raised now, by type (ISSUE-DEC26.3-O332). */
+    fun update(holding: Set<AlarmType>, settings: AlertSettings, nowMs: Long, details: Map<AlarmType, UserText> = emptyMap()): AlarmBook {
         val kept = alarms.mapNotNull { alarm ->
             when {
                 alarm.type in holding && alarm.isDueAgain(nowMs) ->
@@ -434,7 +448,7 @@ data class AlarmBook(
         }.map { it.following(settings) }
         val raised = (holding - kept.mapTo(mutableSetOf()) { it.type })
             .sortedBy { it.ordinal }
-            .map { Alarm(it, nowMs, isActive = true, isAcknowledged = false).following(settings) }
+            .map { Alarm(it, nowMs, isActive = true, isAcknowledged = false, detail = details[it]).following(settings) }
         return copy(alarms = kept + raised, isAlertScreenOn = settings.alertScreen)
     }
 
@@ -591,7 +605,7 @@ fun alarmBooks(
         ).maxOrNull()?.coerceAtMost(nowMs)
         next.copy(
             tamper = tamper,
-            book = next.book.update(withTamper, alertSettings, nowMs)
+            book = next.book.update(withTamper, alertSettings, nowMs, sensorAlarmDetails(next.reading))
                 .copy(
                     isTrackerOnline = isOnline, trackerHeardAtMs = heardAtMs,
                     sitEnd = next.reading?.sitEnd, tamperFinding = finding ?: next.book.tamperFinding,

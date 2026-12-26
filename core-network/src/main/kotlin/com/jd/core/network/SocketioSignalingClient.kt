@@ -22,6 +22,7 @@ import com.jd.core.shared.SensorBehaviour
 import com.jd.core.shared.SensorSetupReport
 import com.jd.core.shared.SystemLogger
 import com.jd.core.shared.TrafficPlan
+import com.jd.core.shared.UserText
 import com.jd.core.shared.RelayTrafficReport
 import io.socket.client.IO
 import io.socket.client.Socket
@@ -649,6 +650,8 @@ object LocationRowWire {
             update.gnssCn0DbHz?.let { put("gnssCn0", it.toDouble()) }
             update.cellDbm?.let { put("cellDbm", it) }
             if (update.isCellNoService) put("cellNone", true)
+            // The alarm's measured detail, by key (ISSUE-DEC26.3-O332).
+            update.alertDetail?.let { put("det", JSONObject(rowTextJson.encodeToString(UserText.serializer(), it))) }
         }
     }
 
@@ -691,9 +694,15 @@ object LocationRowWire {
             isCellNoService = data.optBoolean("cellNone", false),
             isChaseMode = data.optBoolean("chase", false), // ISSUE-DEC22.7-O264
             isRelayReplay = data.optBoolean("replay", false), // The relay's join replay (ISSUE-DEC23.20-O285).
-            chaseCommand = ChaseCommandWire.parse(data.optString("chaseCmd")) ?: com.jd.core.shared.ChaseCommand.AUTO
+            chaseCommand = ChaseCommandWire.parse(data.optString("chaseCmd")) ?: com.jd.core.shared.ChaseCommand.AUTO,
+            // One that does not parse is left out (ISSUE-DEC26.3-O332).
+            alertDetail = data.optJSONObject("det")?.let { json ->
+                runCatching { rowTextJson.decodeFromString(UserText.serializer(), json.toString()) }.getOrNull()
+            }
         )
     }
+
+    private val rowTextJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
     /** Reads a row that the relay pushed as JSON text; null when the text is not a JSON object. */
     fun decodeText(text: String): LocationUpdate? = try {
