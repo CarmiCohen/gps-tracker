@@ -1,0 +1,462 @@
+--------- beginning of main
+12-27 16:47:20.920 I/REV_SensorService(27457): Telemetry sent. Seq: 303150574 | Interval: 1000ms
+12-27 16:47:30.950 I/REV_SensorService(27457): Telemetry sent. Seq: 303150584 | Interval: 1000ms
+12-27 16:47:40.959 I/REV_SensorService(27457): Telemetry sent. Seq: 303150594 | Interval: 1000ms
+12-27 16:47:50.979 I/REV_SensorService(27457): Telemetry sent. Seq: 303150604 | Interval: 1000ms
+12-27 16:48:00.000 I/REV_SensorService(27457): Telemetry sent. Seq: 303150613 | Interval: 1000ms
+12-27 16:48:10.021 I/REV_SensorService(27457): Telemetry sent. Seq: 303150623 | Interval: 1000ms
+12-27 16:48:20.038 I/REV_SensorService(27457): Telemetry sent. Seq: 303150633 | Interval: 1000ms
+12-27 16:48:29.055 I/REV_Event(27457): GPS JUMP, no alarm - Kinematic Violation: 9.1 m/s, 9 m in 1.0 s, accuracy 3 to 3 m; GPS speed 0.2 m/s, reachable 7 m
+12-27 16:48:30.057 I/REV_SensorService(27457): Telemetry sent. Seq: 303150643 | Interval: 1000ms
+12-27 16:48:40.078 I/REV_SensorService(27457): Telemetry sent. Seq: 303150653 | Interval: 1000ms
+12-27 16:48:50.112 I/REV_SensorService(27457): Telemetry sent. Seq: 303150663 | Interval: 1000ms
+12-27 16:49:00.134 I/REV_SensorService(27457): Telemetry sent. Seq: 303150673 | Interval: 1000ms
+12-27 16:49:10.158 I/REV_SensorService(27457): Telemetry sent. Seq: 303150683 | Interval: 1000ms
+12-27 16:49:20.179 I/REV_SensorService(27457): Telemetry sent. Seq: 303150693 | Interval: 1000ms
+12-27 16:49:30.198 I/REV_SensorService(27457): Telemetry sent. Seq: 303150703 | Interval: 1000ms
+12-27 16:49:40.221 I/REV_SensorService(27457): Telemetry sent. Seq: 303150713 | Interval: 1000ms
+12-27 16:49:50.238 I/REV_SensorService(27457): Telemetry sent. Seq: 303150723 | Interval: 1000ms
+12-27 16:50:00.262 I/REV_SensorService(27457): Telemetry sent. Seq: 303150733 | Interval: 1000ms
+12-27 16:50:10.284 I/REV_SensorService(27457): Telemetry sent. Seq: 303150743 | Interval: 1000ms
+12-27 16:50:11.287 I/REV_SensorService(27457): Rows: one per 10 s, no Monitor on screen (Monitor in room: true)
+12-27 16:50:20.305 I/REV_SensorService(27457): Telemetry sent. Seq: 303150753 | Interval: 1000ms
+12-27 16:50:30.324 I/REV_SensorService(27457): Telemetry sent. Seq: 303150763 | Interval: 1000ms
+12-27 16:50:40.343 I/REV_SensorService(27457): Telemetry sent. Seq: 303150773 | Interval: 1000ms
+12-27 16:50:50.364 I/REV_SensorService(27457): Telemetry sent. Seq: 303150783 | Interval: 1000ms
+12-27 16:51:00.386 I/REV_SensorService(27457): Telemetry sent. Seq: 303150793 | Interval: 1000ms
+12-27 16:51:10.405 I/REV_SensorService(27457): Telemetry sent. Seq: 303150803 | Interval: 1000ms
+12-27 16:51:20.422 I/REV_SensorService(27457): Telemetry sent. Seq: 303150813 | Interval: 1000ms
+12-27 16:51:27.120 I/REV_SensorService(27457): Sampling Updated: 10000ms (Speed: 8.4924986E-17m/s, moving: false, Bat: 45%, Temp: 24.0C, Alarm window: false)
+12-27 16:51:27.127 I/REV_SensorService(27457): Telemetry sent. Seq: 303150820 | Interval: 10000ms
+12-27 16:51:37.134 I/REV_SensorService(27457): Telemetry sent. Seq: 303150821 | Interval: 10000ms
+12-27 16:51:47.136 I/REV_SensorService(27457): Telemetry sent. Seq: 303150822 | Interval: 10000ms
+12-27 16:51:57.136 I/REV_SensorService(27457): Telemetry sent. Seq: 303150823 | Interval: 10000ms
+12-27 16:52:07.139 I/REV_SensorService(27457): Rows: every row, a Monitor is on screen (Monitor in room: true)
+12-27 16:52:07.140 I/REV_SensorService(27457): Telemetry sent. Seq: 303150824 | Interval: 10000ms
+12-27 16:52:17.139 I/REV_SensorService(27457): Rows: one per 10 s, no Monitor on screen (Monitor in room: true)
+12-27 16:52:17.139 I/REV_SensorService(27457): Telemetry sent. Seq: 303150825 | Interval: 10000ms
+12-27 16:52:27.139 I/REV_SensorService(27457): Telemetry sent. Seq: 303150826 | Interval: 10000ms
+12-27 16:52:37.144 I/REV_SensorService(27457): Telemetry sent. Seq: 303150827 | Interval: 10000ms
+12-27 16:52:47.142 I/REV_SensorService(27457): Telemetry sent. Seq: 303150828 | Interval: 10000ms
+12-27 16:52:57.142 I/REV_SensorService(27457): Telemetry sent. Seq: 303150829 | Interval: 10000ms
+12-27 16:53:07.141 I/REV_SensorService(27457): Telemetry sent. Seq: 303150830 | Interval: 10000ms
+12-27 16:53:17.148 I/REV_SensorService(27457): Telemetry sent. Seq: 303150831 | Interval: 10000ms
+12-27 16:53:27.145 I/REV_SensorService(27457): Telemetry sent. Seq: 303150832 | Interval: 10000ms
+12-27 16:53:37.152 I/REV_SensorService(27457): Telemetry sent. Seq: 303150833 | Interval: 10000ms
+12-27 16:53:47.154 I/REV_SensorService(27457): Telemetry sent. Seq: 303150834 | Interval: 10000ms
+12-27 16:53:57.156 I/REV_SensorService(27457): Telemetry sent. Seq: 303150835 | Interval: 10000ms
+12-27 16:54:07.156 I/REV_SensorService(27457): Telemetry sent. Seq: 303150836 | Interval: 10000ms
+12-27 16:54:17.159 I/REV_SensorService(27457): Telemetry sent. Seq: 303150837 | Interval: 10000ms
+12-27 16:54:27.158 I/REV_SensorService(27457): Telemetry sent. Seq: 303150838 | Interval: 10000ms
+12-27 16:54:37.164 I/REV_SensorService(27457): Telemetry sent. Seq: 303150839 | Interval: 10000ms
+12-27 16:54:47.163 I/REV_SensorService(27457): Telemetry sent. Seq: 303150840 | Interval: 10000ms
+12-27 16:54:57.166 I/REV_SensorService(27457): Telemetry sent. Seq: 303150841 | Interval: 10000ms
+12-27 16:55:07.168 I/REV_SensorService(27457): Telemetry sent. Seq: 303150842 | Interval: 10000ms
+12-27 16:55:17.172 I/REV_SensorService(27457): Telemetry sent. Seq: 303150843 | Interval: 10000ms
+12-27 16:55:27.170 I/REV_SensorService(27457): Telemetry sent. Seq: 303150844 | Interval: 10000ms
+12-27 16:55:37.176 I/REV_SensorService(27457): Telemetry sent. Seq: 303150845 | Interval: 10000ms
+12-27 16:55:47.177 I/REV_SensorService(27457): Telemetry sent. Seq: 303150846 | Interval: 10000ms
+12-27 16:55:57.176 I/REV_SensorService(27457): Telemetry sent. Seq: 303150847 | Interval: 10000ms
+12-27 16:56:07.178 I/REV_SensorService(27457): Telemetry sent. Seq: 303150848 | Interval: 10000ms
+12-27 16:56:17.181 I/REV_SensorService(27457): Telemetry sent. Seq: 303150849 | Interval: 10000ms
+12-27 16:56:27.184 I/REV_SensorService(27457): Telemetry sent. Seq: 303150850 | Interval: 10000ms
+12-27 16:56:37.189 I/REV_SensorService(27457): Telemetry sent. Seq: 303150851 | Interval: 10000ms
+12-27 16:56:47.187 I/REV_SensorService(27457): Telemetry sent. Seq: 303150852 | Interval: 10000ms
+12-27 16:56:57.191 I/REV_SensorService(27457): Telemetry sent. Seq: 303150853 | Interval: 10000ms
+12-27 16:57:07.192 I/REV_SensorService(27457): Telemetry sent. Seq: 303150854 | Interval: 10000ms
+12-27 16:57:17.195 I/REV_SensorService(27457): Telemetry sent. Seq: 303150855 | Interval: 10000ms
+12-27 16:57:27.194 I/REV_SensorService(27457): Telemetry sent. Seq: 303150856 | Interval: 10000ms
+12-27 16:57:37.198 I/REV_SensorService(27457): Telemetry sent. Seq: 303150857 | Interval: 10000ms
+12-27 16:57:47.203 I/REV_SensorService(27457): Telemetry sent. Seq: 303150858 | Interval: 10000ms
+12-27 16:57:57.200 I/REV_SensorService(27457): Telemetry sent. Seq: 303150859 | Interval: 10000ms
+12-27 16:58:07.202 I/REV_SensorService(27457): Telemetry sent. Seq: 303150860 | Interval: 10000ms
+12-27 16:58:17.209 I/REV_SensorService(27457): Telemetry sent. Seq: 303150861 | Interval: 10000ms
+12-27 16:58:27.209 I/REV_SensorService(27457): Telemetry sent. Seq: 303150862 | Interval: 10000ms
+12-27 16:58:37.212 I/REV_SensorService(27457): Telemetry sent. Seq: 303150863 | Interval: 10000ms
+12-27 16:58:47.213 I/REV_SensorService(27457): Telemetry sent. Seq: 303150864 | Interval: 10000ms
+12-27 16:58:57.216 I/REV_SensorService(27457): Telemetry sent. Seq: 303150865 | Interval: 10000ms
+12-27 16:59:07.218 I/REV_SensorService(27457): Telemetry sent. Seq: 303150866 | Interval: 10000ms
+12-27 16:59:17.222 I/REV_SensorService(27457): Telemetry sent. Seq: 303150867 | Interval: 10000ms
+12-27 16:59:27.220 I/REV_SensorService(27457): Telemetry sent. Seq: 303150868 | Interval: 10000ms
+12-27 16:59:37.225 I/REV_SensorService(27457): Telemetry sent. Seq: 303150869 | Interval: 10000ms
+12-27 16:59:47.227 I/REV_SensorService(27457): Telemetry sent. Seq: 303150870 | Interval: 10000ms
+12-27 16:59:57.228 I/REV_SensorService(27457): Telemetry sent. Seq: 303150871 | Interval: 10000ms
+12-27 17:00:07.229 I/REV_SensorService(27457): Telemetry sent. Seq: 303150872 | Interval: 10000ms
+12-27 17:00:17.233 I/REV_SensorService(27457): Telemetry sent. Seq: 303150873 | Interval: 10000ms
+12-27 17:00:27.232 I/REV_SensorService(27457): Telemetry sent. Seq: 303150874 | Interval: 10000ms
+12-27 17:00:37.235 I/REV_SensorService(27457): Telemetry sent. Seq: 303150875 | Interval: 10000ms
+12-27 17:00:47.239 I/REV_SensorService(27457): Telemetry sent. Seq: 303150876 | Interval: 10000ms
+12-27 17:00:57.242 I/REV_SensorService(27457): Telemetry sent. Seq: 303150877 | Interval: 10000ms
+12-27 17:01:07.244 I/REV_SensorService(27457): Telemetry sent. Seq: 303150878 | Interval: 10000ms
+12-27 17:01:17.243 I/REV_SensorService(27457): Telemetry sent. Seq: 303150879 | Interval: 10000ms
+12-27 17:01:27.247 I/REV_SensorService(27457): Telemetry sent. Seq: 303150880 | Interval: 10000ms
+12-27 17:01:37.250 I/REV_SensorService(27457): Telemetry sent. Seq: 303150881 | Interval: 10000ms
+12-27 17:01:47.252 I/REV_SensorService(27457): Telemetry sent. Seq: 303150882 | Interval: 10000ms
+12-27 17:01:57.253 I/REV_SensorService(27457): Telemetry sent. Seq: 303150883 | Interval: 10000ms
+12-27 17:02:07.256 I/REV_SensorService(27457): Telemetry sent. Seq: 303150884 | Interval: 10000ms
+12-27 17:02:17.261 I/REV_SensorService(27457): Telemetry sent. Seq: 303150885 | Interval: 10000ms
+12-27 17:02:27.258 I/REV_SensorService(27457): Telemetry sent. Seq: 303150886 | Interval: 10000ms
+12-27 17:02:37.262 I/REV_SensorService(27457): Telemetry sent. Seq: 303150887 | Interval: 10000ms
+12-27 17:02:47.265 I/REV_SensorService(27457): Telemetry sent. Seq: 303150888 | Interval: 10000ms
+12-27 17:02:57.269 I/REV_SensorService(27457): Telemetry sent. Seq: 303150889 | Interval: 10000ms
+12-27 17:03:07.270 I/REV_SensorService(27457): Telemetry sent. Seq: 303150890 | Interval: 10000ms
+12-27 17:03:17.269 I/REV_SensorService(27457): Telemetry sent. Seq: 303150891 | Interval: 10000ms
+12-27 17:03:27.274 I/REV_SensorService(27457): Telemetry sent. Seq: 303150892 | Interval: 10000ms
+12-27 17:03:37.275 I/REV_SensorService(27457): Telemetry sent. Seq: 303150893 | Interval: 10000ms
+12-27 17:03:47.279 I/REV_SensorService(27457): Telemetry sent. Seq: 303150894 | Interval: 10000ms
+12-27 17:03:57.279 I/REV_SensorService(27457): Telemetry sent. Seq: 303150895 | Interval: 10000ms
+12-27 17:04:07.282 I/REV_SensorService(27457): Telemetry sent. Seq: 303150896 | Interval: 10000ms
+12-27 17:04:17.286 I/REV_SensorService(27457): Telemetry sent. Seq: 303150897 | Interval: 10000ms
+12-27 17:04:27.287 I/REV_SensorService(27457): Telemetry sent. Seq: 303150898 | Interval: 10000ms
+12-27 17:04:37.286 I/REV_SensorService(27457): Telemetry sent. Seq: 303150899 | Interval: 10000ms
+12-27 17:04:47.292 I/REV_SensorService(27457): Telemetry sent. Seq: 303150900 | Interval: 10000ms
+12-27 17:04:57.293 I/REV_SensorService(27457): Telemetry sent. Seq: 303150901 | Interval: 10000ms
+12-27 17:05:07.294 I/REV_SensorService(27457): Telemetry sent. Seq: 303150902 | Interval: 10000ms
+12-27 17:05:17.297 I/REV_SensorService(27457): Telemetry sent. Seq: 303150903 | Interval: 10000ms
+12-27 17:05:27.294 I/REV_SensorService(27457): Telemetry sent. Seq: 303150904 | Interval: 10000ms
+12-27 17:05:37.301 I/REV_SensorService(27457): Telemetry sent. Seq: 303150905 | Interval: 10000ms
+12-27 17:05:47.301 I/REV_SensorService(27457): Telemetry sent. Seq: 303150906 | Interval: 10000ms
+12-27 17:05:57.306 I/REV_SensorService(27457): Telemetry sent. Seq: 303150907 | Interval: 10000ms
+12-27 17:06:07.307 I/REV_SensorService(27457): Telemetry sent. Seq: 303150908 | Interval: 10000ms
+12-27 17:06:17.309 I/REV_SensorService(27457): Telemetry sent. Seq: 303150909 | Interval: 10000ms
+12-27 17:06:27.306 I/REV_SensorService(27457): Telemetry sent. Seq: 303150910 | Interval: 10000ms
+12-27 17:06:37.312 I/REV_SensorService(27457): Telemetry sent. Seq: 303150911 | Interval: 10000ms
+12-27 17:06:47.314 I/REV_SensorService(27457): Telemetry sent. Seq: 303150912 | Interval: 10000ms
+12-27 17:06:57.317 I/REV_SensorService(27457): Telemetry sent. Seq: 303150913 | Interval: 10000ms
+12-27 17:07:07.315 I/REV_SensorService(27457): Telemetry sent. Seq: 303150914 | Interval: 10000ms
+12-27 17:07:17.320 I/REV_SensorService(27457): Rows: every row, a Monitor is on screen (Monitor in room: true)
+12-27 17:07:17.320 I/REV_SensorService(27457): Telemetry sent. Seq: 303150915 | Interval: 10000ms
+12-27 17:07:27.322 I/REV_SensorService(27457): Telemetry sent. Seq: 303150916 | Interval: 10000ms
+12-27 17:07:37.325 I/REV_SensorService(27457): Telemetry sent. Seq: 303150917 | Interval: 10000ms
+12-27 17:07:47.322 I/REV_SensorService(27457): Telemetry sent. Seq: 303150918 | Interval: 10000ms
+12-27 17:07:57.328 I/REV_SensorService(27457): Telemetry sent. Seq: 303150919 | Interval: 10000ms
+12-27 17:08:07.327 I/REV_SensorService(27457): Telemetry sent. Seq: 303150920 | Interval: 10000ms
+12-27 17:08:17.359 I/REV_SensorService(27457): Telemetry sent. Seq: 303150921 | Interval: 10000ms
+12-27 17:08:27.347 I/REV_SensorService(27457): Telemetry sent. Seq: 303150922 | Interval: 10000ms
+12-27 17:08:37.343 I/REV_SensorService(27457): Telemetry sent. Seq: 303150923 | Interval: 10000ms
+12-27 17:08:47.346 I/REV_SensorService(27457): Telemetry sent. Seq: 303150924 | Interval: 10000ms
+12-27 17:08:57.348 I/REV_SensorService(27457): Telemetry sent. Seq: 303150925 | Interval: 10000ms
+12-27 17:09:07.355 I/REV_SensorService(27457): Telemetry sent. Seq: 303150926 | Interval: 10000ms
+12-27 17:09:17.353 I/REV_SensorService(27457): Telemetry sent. Seq: 303150927 | Interval: 10000ms
+12-27 17:09:27.356 I/REV_SensorService(27457): Telemetry sent. Seq: 303150928 | Interval: 10000ms
+12-27 17:09:37.358 I/REV_SensorService(27457): Telemetry sent. Seq: 303150929 | Interval: 10000ms
+12-27 17:09:47.359 I/REV_SensorService(27457): Telemetry sent. Seq: 303150930 | Interval: 10000ms
+12-27 17:09:57.363 I/REV_SensorService(27457): Telemetry sent. Seq: 303150931 | Interval: 10000ms
+12-27 17:10:07.365 I/REV_SensorService(27457): Telemetry sent. Seq: 303150932 | Interval: 10000ms
+12-27 17:10:17.367 I/REV_SensorService(27457): Telemetry sent. Seq: 303150933 | Interval: 10000ms
+12-27 17:10:27.365 I/REV_SensorService(27457): Rows: one per 10 s, no Monitor on screen (Monitor in room: true)
+12-27 17:10:27.366 I/REV_SensorService(27457): Telemetry sent. Seq: 303150934 | Interval: 10000ms
+12-27 17:10:37.368 I/REV_SensorService(27457): Telemetry sent. Seq: 303150935 | Interval: 10000ms
+12-27 17:10:47.372 I/REV_SensorService(27457): Telemetry sent. Seq: 303150936 | Interval: 10000ms
+12-27 17:10:57.375 I/REV_SensorService(27457): Telemetry sent. Seq: 303150937 | Interval: 10000ms
+12-27 17:11:07.374 I/REV_SensorService(27457): Telemetry sent. Seq: 303150938 | Interval: 10000ms
+12-27 17:11:17.375 I/REV_SensorService(27457): Telemetry sent. Seq: 303150939 | Interval: 10000ms
+12-27 17:11:27.378 I/REV_SensorService(27457): Telemetry sent. Seq: 303150940 | Interval: 10000ms
+12-27 17:11:37.381 I/REV_SensorService(27457): Telemetry sent. Seq: 303150941 | Interval: 10000ms
+12-27 17:11:47.384 I/REV_SensorService(27457): Telemetry sent. Seq: 303150942 | Interval: 10000ms
+12-27 17:11:57.383 I/REV_SensorService(27457): Telemetry sent. Seq: 303150943 | Interval: 10000ms
+12-27 17:12:07.385 I/REV_SensorService(27457): Telemetry sent. Seq: 303150944 | Interval: 10000ms
+12-27 17:12:17.389 I/REV_SensorService(27457): Telemetry sent. Seq: 303150945 | Interval: 10000ms
+12-27 17:12:27.391 I/REV_SensorService(27457): Telemetry sent. Seq: 303150946 | Interval: 10000ms
+12-27 17:12:37.390 I/REV_SensorService(27457): Telemetry sent. Seq: 303150947 | Interval: 10000ms
+12-27 17:12:47.396 I/REV_SensorService(27457): Telemetry sent. Seq: 303150948 | Interval: 10000ms
+12-27 17:12:57.396 I/REV_SensorService(27457): Rows: every row, a Monitor is on screen (Monitor in room: true)
+12-27 17:12:57.396 I/REV_SensorService(27457): Telemetry sent. Seq: 303150949 | Interval: 10000ms
+12-27 17:13:07.401 I/REV_SensorService(27457): Telemetry sent. Seq: 303150950 | Interval: 10000ms
+12-27 17:13:17.403 I/REV_SensorService(27457): Rows: one per 10 s, no Monitor on screen (Monitor in room: true)
+12-27 17:13:17.403 I/REV_SensorService(27457): Telemetry sent. Seq: 303150951 | Interval: 10000ms
+12-27 17:13:27.403 I/REV_SensorService(27457): Telemetry sent. Seq: 303150952 | Interval: 10000ms
+12-27 17:13:37.406 I/REV_SensorService(27457): Telemetry sent. Seq: 303150953 | Interval: 10000ms
+12-27 17:13:47.406 I/REV_SensorService(27457): Telemetry sent. Seq: 303150954 | Interval: 10000ms
+12-27 17:13:57.410 I/REV_SensorService(27457): Telemetry sent. Seq: 303150955 | Interval: 10000ms
+12-27 17:14:07.412 I/REV_SensorService(27457): Telemetry sent. Seq: 303150956 | Interval: 10000ms
+12-27 17:14:17.415 I/REV_SensorService(27457): Telemetry sent. Seq: 303150957 | Interval: 10000ms
+12-27 17:14:27.414 I/REV_SensorService(27457): Telemetry sent. Seq: 303150958 | Interval: 10000ms
+12-27 17:14:37.417 I/REV_SensorService(27457): Telemetry sent. Seq: 303150959 | Interval: 10000ms
+12-27 17:14:47.414 I/REV_SensorService(27457): Telemetry sent. Seq: 303150960 | Interval: 10000ms
+12-27 17:14:57.422 I/REV_SensorService(27457): Telemetry sent. Seq: 303150961 | Interval: 10000ms
+12-27 17:15:07.420 I/REV_SensorService(27457): Telemetry sent. Seq: 303150962 | Interval: 10000ms
+12-27 17:15:17.425 I/REV_SensorService(27457): Telemetry sent. Seq: 303150963 | Interval: 10000ms
+12-27 17:15:26.144 I/REV_Event(27457): Tilt, lift and sit waiting for the phone to rest
+12-27 17:15:26.145 W/REV_Event(27457): Tilt alert: tilted 56 deg (limit 15 deg)
+12-27 17:15:26.152 I/REV_SensorService(27457): Sampling Updated: 1000ms (Speed: 8.4924986E-17m/s, moving: false, Bat: 44%, Temp: 24.1C, Alarm window: true)
+12-27 17:15:28.464 I/REV_Event(27457): Vibration waiting for the phone to rest
+12-27 17:15:28.464 W/REV_Event(27457): Vibration alert: 4 hits in 1.6 s, strongest 0.13 g (limit 0.13 g)
+12-27 17:15:30.467 I/REV_SensorService(27457): Telemetry sent. Seq: 303150969 | Interval: 1000ms
+12-27 17:15:40.487 I/REV_SensorService(27457): Telemetry sent. Seq: 303150979 | Interval: 1000ms
+12-27 17:15:50.507 I/REV_SensorService(27457): Telemetry sent. Seq: 303150989 | Interval: 1000ms
+12-27 17:16:00.526 I/REV_SensorService(27457): Telemetry sent. Seq: 303150999 | Interval: 1000ms
+12-27 17:16:01.528 I/REV_SensorService(27457): Rows: every row, a Monitor is on screen (Monitor in room: true)
+12-27 17:16:04.351 I/REV_Event(27457): Tilt, lift and sit armed
+12-27 17:16:04.352 I/REV_Event(27457): Vibration armed
+12-27 17:16:09.991 I/REV_Event(27457): Vibration alert: 4 hits in 3.3 s, strongest 0.15 g (limit 0.13 g): not sent, the same kind alerted less than 60 s ago
+12-27 17:16:09.993 I/REV_Event(27457): Vibration waiting for the phone to rest
+12-27 17:16:10.543 I/REV_SensorService(27457): Telemetry sent. Seq: 303151009 | Interval: 1000ms
+12-27 17:16:15.588 I/REV_Event(27457): Tilt alert: tilted 65 deg (limit 15 deg): not sent, the same kind alerted less than 60 s ago
+12-27 17:16:15.589 I/REV_Event(27457): Tilt, lift and sit waiting for the phone to rest
+12-27 17:16:20.560 I/REV_SensorService(27457): Telemetry sent. Seq: 303151019 | Interval: 1000ms
+12-27 17:16:30.578 I/REV_SensorService(27457): Telemetry sent. Seq: 303151029 | Interval: 1000ms
+12-27 17:16:40.597 I/REV_SensorService(27457): Telemetry sent. Seq: 303151039 | Interval: 1000ms
+12-27 17:16:47.884 I/REV_Event(27457): Tilt, lift and sit armed
+12-27 17:16:47.884 I/REV_Event(27457): Vibration armed
+12-27 17:16:50.614 I/REV_SensorService(27457): Telemetry sent. Seq: 303151049 | Interval: 1000ms
+12-27 17:17:00.632 I/REV_SensorService(27457): Telemetry sent. Seq: 303151059 | Interval: 1000ms
+12-27 17:17:10.651 I/REV_SensorService(27457): Telemetry sent. Seq: 303151069 | Interval: 1000ms
+12-27 17:17:20.668 I/REV_SensorService(27457): Telemetry sent. Seq: 303151079 | Interval: 1000ms
+12-27 17:17:30.687 I/REV_SensorService(27457): Telemetry sent. Seq: 303151089 | Interval: 1000ms
+12-27 17:17:40.707 I/REV_SensorService(27457): Telemetry sent. Seq: 303151099 | Interval: 1000ms
+12-27 17:17:50.734 I/REV_SensorService(27457): Telemetry sent. Seq: 303151109 | Interval: 1000ms
+12-27 17:18:00.752 I/REV_SensorService(27457): Telemetry sent. Seq: 303151119 | Interval: 1000ms
+12-27 17:18:10.773 I/REV_SensorService(27457): Telemetry sent. Seq: 303151129 | Interval: 1000ms
+12-27 17:18:20.792 I/REV_SensorService(27457): Telemetry sent. Seq: 303151139 | Interval: 1000ms
+12-27 17:18:30.813 I/REV_SensorService(27457): Telemetry sent. Seq: 303151149 | Interval: 1000ms
+12-27 17:18:40.834 I/REV_SensorService(27457): Telemetry sent. Seq: 303151159 | Interval: 1000ms
+12-27 17:18:50.853 I/REV_SensorService(27457): Telemetry sent. Seq: 303151169 | Interval: 1000ms
+12-27 17:19:00.874 I/REV_SensorService(27457): Telemetry sent. Seq: 303151179 | Interval: 1000ms
+12-27 17:19:10.895 I/REV_SensorService(27457): Telemetry sent. Seq: 303151189 | Interval: 1000ms
+12-27 17:19:20.918 I/REV_SensorService(27457): Telemetry sent. Seq: 303151199 | Interval: 1000ms
+12-27 17:19:30.937 I/REV_SensorService(27457): Telemetry sent. Seq: 303151209 | Interval: 1000ms
+12-27 17:19:40.956 I/REV_SensorService(27457): Telemetry sent. Seq: 303151219 | Interval: 1000ms
+12-27 17:19:50.977 I/REV_SensorService(27457): Telemetry sent. Seq: 303151229 | Interval: 1000ms
+12-27 17:20:10.017 I/REV_SensorService(27457): Telemetry sent. Seq: 303151248 | Interval: 1000ms
+12-27 17:20:20.034 I/REV_SensorService(27457): Telemetry sent. Seq: 303151258 | Interval: 1000ms
+12-27 17:20:29.051 I/REV_SensorService(27457): Sampling Updated: 10000ms (Speed: 1.9659416E-17m/s, moving: false, Bat: 43%, Temp: 25.2C, Alarm window: false)
+12-27 17:20:29.051 I/REV_SensorService(27457): Telemetry sent. Seq: 303151267 | Interval: 10000ms
+12-27 17:20:39.060 I/REV_SensorService(27457): Telemetry sent. Seq: 303151268 | Interval: 10000ms
+12-27 17:20:49.062 I/REV_SensorService(27457): Telemetry sent. Seq: 303151269 | Interval: 10000ms
+12-27 17:20:59.055 I/REV_SensorService(27457): Telemetry sent. Seq: 303151270 | Interval: 10000ms
+12-27 17:21:09.064 I/REV_SensorService(27457): Rows: one per 10 s, no Monitor on screen (Monitor in room: true)
+12-27 17:21:09.065 I/REV_SensorService(27457): Telemetry sent. Seq: 303151271 | Interval: 10000ms
+12-27 17:21:19.060 I/REV_SensorService(27457): Telemetry sent. Seq: 303151272 | Interval: 10000ms
+12-27 17:21:29.063 I/REV_SensorService(27457): Telemetry sent. Seq: 303151273 | Interval: 10000ms
+12-27 17:21:39.066 I/REV_SensorService(27457): Telemetry sent. Seq: 303151274 | Interval: 10000ms
+12-27 17:21:49.066 I/REV_SensorService(27457): Telemetry sent. Seq: 303151275 | Interval: 10000ms
+12-27 17:21:59.071 I/REV_SensorService(27457): Telemetry sent. Seq: 303151276 | Interval: 10000ms
+12-27 17:22:09.071 I/REV_SensorService(27457): Telemetry sent. Seq: 303151277 | Interval: 10000ms
+12-27 17:22:19.079 I/REV_SensorService(27457): Telemetry sent. Seq: 303151278 | Interval: 10000ms
+12-27 17:22:29.071 I/REV_SensorService(27457): Telemetry sent. Seq: 303151279 | Interval: 10000ms
+12-27 17:22:39.074 I/REV_SensorService(27457): Telemetry sent. Seq: 303151280 | Interval: 10000ms
+12-27 17:22:49.077 I/REV_SensorService(27457): Telemetry sent. Seq: 303151281 | Interval: 10000ms
+12-27 17:22:59.081 I/REV_SensorService(27457): Telemetry sent. Seq: 303151282 | Interval: 10000ms
+12-27 17:23:09.086 I/REV_SensorService(27457): Telemetry sent. Seq: 303151283 | Interval: 10000ms
+12-27 17:23:19.086 I/REV_SensorService(27457): Telemetry sent. Seq: 303151284 | Interval: 10000ms
+12-27 17:23:29.090 I/REV_SensorService(27457): Rows: every row, a Monitor is on screen (Monitor in room: true)
+12-27 17:23:29.091 I/REV_SensorService(27457): Telemetry sent. Seq: 303151285 | Interval: 10000ms
+12-27 17:23:39.094 I/REV_SensorService(27457): Telemetry sent. Seq: 303151286 | Interval: 10000ms
+12-27 17:23:49.099 I/REV_SensorService(27457): Telemetry sent. Seq: 303151287 | Interval: 10000ms
+12-27 17:23:59.101 I/REV_SensorService(27457): Telemetry sent. Seq: 303151288 | Interval: 10000ms
+12-27 17:24:09.104 I/REV_SensorService(27457): Telemetry sent. Seq: 303151289 | Interval: 10000ms
+12-27 17:24:19.113 I/REV_SensorService(27457): Telemetry sent. Seq: 303151290 | Interval: 10000ms
+12-27 17:24:29.113 I/REV_SensorService(27457): Telemetry sent. Seq: 303151291 | Interval: 10000ms
+12-27 17:24:39.112 I/REV_SensorService(27457): Telemetry sent. Seq: 303151292 | Interval: 10000ms
+12-27 17:24:49.116 I/REV_SensorService(27457): Telemetry sent. Seq: 303151293 | Interval: 10000ms
+12-27 17:24:59.120 I/REV_SensorService(27457): Telemetry sent. Seq: 303151294 | Interval: 10000ms
+12-27 17:25:09.120 I/REV_SensorService(27457): Telemetry sent. Seq: 303151295 | Interval: 10000ms
+12-27 17:25:19.124 I/REV_SensorService(27457): Telemetry sent. Seq: 303151296 | Interval: 10000ms
+12-27 17:25:29.129 I/REV_SensorService(27457): Telemetry sent. Seq: 303151297 | Interval: 10000ms
+12-27 17:25:39.128 I/REV_SensorService(27457): Telemetry sent. Seq: 303151298 | Interval: 10000ms
+12-27 17:25:49.133 I/REV_SensorService(27457): Telemetry sent. Seq: 303151299 | Interval: 10000ms
+12-27 17:25:59.136 I/REV_SensorService(27457): Telemetry sent. Seq: 303151300 | Interval: 10000ms
+12-27 17:26:09.137 I/REV_SensorService(27457): Telemetry sent. Seq: 303151301 | Interval: 10000ms
+12-27 17:26:19.136 I/REV_SensorService(27457): Telemetry sent. Seq: 303151302 | Interval: 10000ms
+12-27 17:26:29.142 I/REV_SensorService(27457): Telemetry sent. Seq: 303151303 | Interval: 10000ms
+12-27 17:26:39.137 I/REV_SensorService(27457): Telemetry sent. Seq: 303151304 | Interval: 10000ms
+12-27 17:26:49.145 I/REV_SensorService(27457): Telemetry sent. Seq: 303151305 | Interval: 10000ms
+12-27 17:26:59.142 I/REV_SensorService(27457): Telemetry sent. Seq: 303151306 | Interval: 10000ms
+12-27 17:27:09.144 I/REV_SensorService(27457): Telemetry sent. Seq: 303151307 | Interval: 10000ms
+12-27 17:27:19.145 I/REV_SensorService(27457): Telemetry sent. Seq: 303151308 | Interval: 10000ms
+12-27 17:27:29.148 I/REV_SensorService(27457): Telemetry sent. Seq: 303151309 | Interval: 10000ms
+12-27 17:27:39.147 I/REV_SensorService(27457): Telemetry sent. Seq: 303151310 | Interval: 10000ms
+12-27 17:27:49.155 I/REV_SensorService(27457): Telemetry sent. Seq: 303151311 | Interval: 10000ms
+12-27 17:27:59.150 I/REV_SensorService(27457): Telemetry sent. Seq: 303151312 | Interval: 10000ms
+12-27 17:28:09.153 I/REV_SensorService(27457): Telemetry sent. Seq: 303151313 | Interval: 10000ms
+12-27 17:28:19.158 I/REV_SensorService(27457): Telemetry sent. Seq: 303151314 | Interval: 10000ms
+12-27 17:28:29.159 I/REV_SensorService(27457): Telemetry sent. Seq: 303151315 | Interval: 10000ms
+12-27 17:28:39.160 I/REV_SensorService(27457): Telemetry sent. Seq: 303151316 | Interval: 10000ms
+12-27 17:28:49.164 I/REV_SensorService(27457): Rows: one per 10 s, no Monitor on screen (Monitor in room: true)
+12-27 17:28:49.164 I/REV_SensorService(27457): Telemetry sent. Seq: 303151317 | Interval: 10000ms
+12-27 17:28:59.165 I/REV_SensorService(27457): Telemetry sent. Seq: 303151318 | Interval: 10000ms
+12-27 17:29:09.166 I/REV_SensorService(27457): Telemetry sent. Seq: 303151319 | Interval: 10000ms
+12-27 17:29:19.170 I/REV_SensorService(27457): Telemetry sent. Seq: 303151320 | Interval: 10000ms
+12-27 17:29:29.171 I/REV_SensorService(27457): Telemetry sent. Seq: 303151321 | Interval: 10000ms
+12-27 17:29:39.174 I/REV_SensorService(27457): Telemetry sent. Seq: 303151322 | Interval: 10000ms
+12-27 17:29:49.174 I/REV_SensorService(27457): Telemetry sent. Seq: 303151323 | Interval: 10000ms
+12-27 17:29:59.175 I/REV_SensorService(27457): Telemetry sent. Seq: 303151324 | Interval: 10000ms
+12-27 17:30:09.179 I/REV_SensorService(27457): Telemetry sent. Seq: 303151325 | Interval: 10000ms
+12-27 17:30:19.180 I/REV_SensorService(27457): Telemetry sent. Seq: 303151326 | Interval: 10000ms
+12-27 17:30:29.180 I/REV_SensorService(27457): Telemetry sent. Seq: 303151327 | Interval: 10000ms
+12-27 17:30:39.186 I/REV_SensorService(27457): Telemetry sent. Seq: 303151328 | Interval: 10000ms
+12-27 17:30:49.187 I/REV_SensorService(27457): Telemetry sent. Seq: 303151329 | Interval: 10000ms
+12-27 17:30:59.191 I/REV_SensorService(27457): Telemetry sent. Seq: 303151330 | Interval: 10000ms
+12-27 17:31:09.191 I/REV_SensorService(27457): Telemetry sent. Seq: 303151331 | Interval: 10000ms
+12-27 17:31:19.193 I/REV_SensorService(27457): Telemetry sent. Seq: 303151332 | Interval: 10000ms
+12-27 17:31:29.194 I/REV_SensorService(27457): Telemetry sent. Seq: 303151333 | Interval: 10000ms
+12-27 17:31:39.196 I/REV_SensorService(27457): Telemetry sent. Seq: 303151334 | Interval: 10000ms
+12-27 17:31:49.199 I/REV_SensorService(27457): Telemetry sent. Seq: 303151335 | Interval: 10000ms
+12-27 17:31:59.203 I/REV_SensorService(27457): Telemetry sent. Seq: 303151336 | Interval: 10000ms
+12-27 17:32:09.204 I/REV_SensorService(27457): Telemetry sent. Seq: 303151337 | Interval: 10000ms
+12-27 17:32:19.206 I/REV_SensorService(27457): Telemetry sent. Seq: 303151338 | Interval: 10000ms
+12-27 17:32:29.206 I/REV_SensorService(27457): Telemetry sent. Seq: 303151339 | Interval: 10000ms
+12-27 17:32:39.209 I/REV_SensorService(27457): Telemetry sent. Seq: 303151340 | Interval: 10000ms
+12-27 17:32:49.212 I/REV_SensorService(27457): Telemetry sent. Seq: 303151341 | Interval: 10000ms
+12-27 17:32:56.587 W/REV_Event(27457): Sit alert (checking): first move down 0.22 m/s², jolt 0.39 g, tilt 4.9 deg
+12-27 17:32:56.594 I/REV_SensorService(27457): Sampling Updated: 1000ms (Speed: 2.528516E-16m/s, moving: false, Bat: 43%, Temp: 27.7C, Alarm window: true)
+12-27 17:33:00.595 I/REV_SensorService(27457): Telemetry sent. Seq: 303151346 | Interval: 1000ms
+12-27 17:33:09.412 I/REV_Event(27457): Sit confirmed: the sitter moved 12 s after sitting down
+12-27 17:33:10.615 I/REV_SensorService(27457): Telemetry sent. Seq: 303151356 | Interval: 1000ms
+12-27 17:33:20.634 I/REV_SensorService(27457): Telemetry sent. Seq: 303151366 | Interval: 1000ms
+12-27 17:33:30.655 I/REV_SensorService(27457): Telemetry sent. Seq: 303151376 | Interval: 1000ms
+12-27 17:33:39.455 I/REV_Event(27457): Tilt, lift and sit waiting for the phone to rest
+12-27 17:33:39.456 W/REV_Event(27457): Lift alert: accelerometer, about 43 cm up for 1.0 s
+12-27 17:33:40.458 I/REV_SensorService(27457): Telemetry sent. Seq: 303151386 | Interval: 1000ms
+12-27 17:33:50.474 I/REV_SensorService(27457): Telemetry sent. Seq: 303151396 | Interval: 1000ms
+12-27 17:34:00.493 I/REV_SensorService(27457): Telemetry sent. Seq: 303151406 | Interval: 1000ms
+12-27 17:34:05.768 I/REV_Event(27457): Vibration waiting for the phone to rest
+12-27 17:34:05.769 W/REV_Event(27457): Vibration alert: 4 hits in 5.3 s, strongest 1.22 g (limit 1.00 g while seated)
+12-27 17:34:10.786 I/REV_SensorService(27457): Telemetry sent. Seq: 303151417 | Interval: 1000ms
+12-27 17:34:20.801 I/REV_SensorService(27457): Telemetry sent. Seq: 303151427 | Interval: 1000ms
+12-27 17:34:26.807 I/REV_Event(27457): GPS JUMP, no alarm - Kinematic Violation: 9.6 m/s, 10 m in 1.0 s, accuracy 1 to 1 m; GPS speed 0.5 m/s, reachable 5 m
+12-27 17:34:30.821 I/REV_SensorService(27457): Telemetry sent. Seq: 303151437 | Interval: 1000ms
+12-27 17:34:40.835 I/REV_SensorService(27457): Telemetry sent. Seq: 303151447 | Interval: 1000ms
+12-27 17:34:50.852 I/REV_SensorService(27457): Telemetry sent. Seq: 303151457 | Interval: 1000ms
+12-27 17:35:00.871 I/REV_SensorService(27457): Telemetry sent. Seq: 303151467 | Interval: 1000ms
+12-27 17:35:10.887 I/REV_SensorService(27457): Telemetry sent. Seq: 303151477 | Interval: 1000ms
+12-27 17:35:14.895 I/REV_Event(27457): GPS JUMP, no alarm - Kinematic Violation: 7.9 m/s, 8 m in 1.0 s, accuracy 2 to 2 m; GPS speed 0.8 m/s, reachable 5 m
+12-27 17:35:17.194 I/REV_SensorService(27457): Sampling Updated: 15000ms (Speed: 1.545793m/s, moving: true, Bat: 43%, Temp: 27.7C, Alarm window: true)
+12-27 17:35:17.197 I/REV_Event(27457): Chase mode on: battery 43 %, only the location runs, a fix every 15 s
+12-27 17:35:17.197 I/REV_SensorService(27457): Chase mode: STARTED, battery 43%, fix every 15 s
+12-27 17:35:17.198 W/REV_Event(27457): Geofence breach: 68 m from the nearest home point (radius 50 m, accuracy 1 m)
+12-27 17:35:17.203 I/REV_SensorService(27457): Telemetry sent. Seq: 303151483 | Interval: 15000ms
+12-27 17:35:17.204 I/REV_SensorService(27457): Telemetry sent. Seq: 303151484 | Interval: 15000ms
+12-27 17:35:19.564 I/REV_Event(27457): Network lost: Wi-Fi
+12-27 17:35:19.582 W/REV_Event(27457): Relay connection lost
+12-27 17:35:19.583 I/REV_Event(27457): No Monitor connected
+12-27 17:35:19.665 I/REV_Event(15037): Network lost: Wi-Fi
+12-27 17:35:19.711 W/REV_Event(15037): Relay connection lost
+12-27 17:35:20.460 W/REV_Event(15037): Monitor internet lost (silent)
+12-27 17:35:20.727 I/REV_Event(27457): Network back: Mobile
+12-27 17:35:20.776 I/REV_Event(15037): Network back: Mobile
+12-27 17:35:21.468 I/REV_Event(15037): Ended: Monitor internet lost, for 1 s
+12-27 17:35:22.122 I/REV_Event(15037): Relay connected
+12-27 17:35:22.136 I/REV_Event(27457): Relay connected
+12-27 17:35:22.416 I/REV_Event(27457): A Monitor is connected
+12-27 17:35:32.213 I/REV_SensorService(27457): Rows: every row, a Monitor is on screen (Monitor in room: true)
+12-27 17:35:32.214 I/REV_SensorService(27457): Telemetry sent. Seq: 303151485 | Interval: 15000ms
+12-27 17:35:47.215 I/REV_SensorService(27457): Telemetry sent. Seq: 303151486 | Interval: 15000ms
+12-27 17:36:02.215 I/REV_SensorService(27457): Rows: one per 10 s, no Monitor on screen (Monitor in room: true)
+12-27 17:36:02.216 I/REV_SensorService(27457): Telemetry sent. Seq: 303151487 | Interval: 15000ms
+12-27 17:36:17.217 I/REV_SensorService(27457): Telemetry sent. Seq: 303151488 | Interval: 15000ms
+12-27 17:36:32.219 I/REV_SensorService(27457): Rows: every row, a Monitor is on screen (Monitor in room: true)
+12-27 17:36:32.220 I/REV_SensorService(27457): Telemetry sent. Seq: 303151489 | Interval: 15000ms
+12-27 17:36:47.221 I/REV_SensorService(27457): Telemetry sent. Seq: 303151490 | Interval: 15000ms
+12-27 17:37:02.225 I/REV_SensorService(27457): Telemetry sent. Seq: 303151491 | Interval: 15000ms
+12-27 17:37:17.227 I/REV_SensorService(27457): Telemetry sent. Seq: 303151492 | Interval: 15000ms
+12-27 17:37:32.231 I/REV_SensorService(27457): Telemetry sent. Seq: 303151493 | Interval: 15000ms
+12-27 17:37:47.226 I/REV_Event(27457): The Monitor's chase command: on until home again
+12-27 17:37:47.226 I/REV_SensorService(27457): Chase command: ON, TAKEN
+12-27 17:37:47.249 I/REV_SensorService(27457): Telemetry sent. Seq: 303151494 | Interval: 15000ms
+12-27 17:38:02.235 I/REV_SensorService(27457): Telemetry sent. Seq: 303151495 | Interval: 15000ms
+12-27 17:38:17.236 I/REV_SensorService(27457): Telemetry sent. Seq: 303151496 | Interval: 15000ms
+12-27 17:38:32.231 I/REV_Event(27457): The Monitor's chase command: off until home again
+12-27 17:38:32.231 I/REV_SensorService(27457): Chase command: OFF, TAKEN
+12-27 17:38:32.305 I/REV_Event(27457): Chase mode off: the Monitor's command, all detection runs
+12-27 17:38:32.305 I/REV_SensorService(27457): Chase mode: ENDED_BY_MONITOR, battery 42%, fix every 5 s (normal)
+12-27 17:38:32.305 I/REV_SensorService(27457): Sampling Updated: 1000ms (Speed: 0.75401294m/s, moving: true, Bat: 42%, Temp: 28.5C, Alarm window: true)
+12-27 17:38:35.238 I/REV_Event(27457): The Monitor's chase command: automatic
+12-27 17:38:35.239 I/REV_SensorService(27457): Chase command: AUTO, TAKEN
+12-27 17:38:35.410 I/REV_Event(27457): Chase mode on: battery 42 %, only the location runs, a fix every 15 s
+12-27 17:38:35.411 I/REV_SensorService(27457): Chase mode: STARTED, battery 42%, fix every 15 s
+12-27 17:38:35.411 I/REV_SensorService(27457): Sampling Updated: 15000ms (Speed: 1.2088476m/s, moving: true, Bat: 42%, Temp: 28.5C, Alarm window: true)
+12-27 17:38:35.417 I/REV_SensorService(27457): Telemetry sent. Seq: 303151500 | Interval: 15000ms
+12-27 17:38:50.247 I/REV_SensorService(27457): Telemetry sent. Seq: 303151501 | Interval: 15000ms
+12-27 17:39:05.247 I/REV_SensorService(27457): Telemetry sent. Seq: 303151502 | Interval: 15000ms
+12-27 17:39:20.251 I/REV_SensorService(27457): Telemetry sent. Seq: 303151503 | Interval: 15000ms
+12-27 17:39:35.252 I/REV_SensorService(27457): Telemetry sent. Seq: 303151504 | Interval: 15000ms
+12-27 17:39:50.255 I/REV_SensorService(27457): Telemetry sent. Seq: 303151505 | Interval: 15000ms
+12-27 17:40:05.252 I/REV_Event(27457): Home again: 39 m from the nearest home point
+12-27 17:40:05.295 I/REV_Event(27457): Chase mode off: home again, all detection runs
+12-27 17:40:05.295 I/REV_SensorService(27457): Chase mode: ENDED_HOME, battery 42%, fix every 5 s (normal)
+12-27 17:40:05.297 I/REV_SensorService(27457): Sampling Updated: 1000ms (Speed: 1.0239513m/s, moving: true, Bat: 42%, Temp: 28.5C, Alarm window: true)
+12-27 17:40:10.261 I/REV_SensorService(27457): Telemetry sent. Seq: 303151511 | Interval: 1000ms
+12-27 17:40:12.265 I/REV_Event(27457): GPS JUMP, no alarm - Kinematic Violation: 7.4 m/s, 8 m in 1.0 s, accuracy 2 to 2 m; GPS speed 0.6 m/s, reachable 5 m
+12-27 17:40:15.426 I/REV_Event(27457): No Monitor connected
+12-27 17:40:16.278 I/REV_SensorService(27457): Rows: one per 10 s, no Monitor on screen (Monitor in room: false)
+12-27 17:40:17.667 I/REV_Event(27457): A Monitor is connected
+12-27 17:40:18.277 I/REV_SensorService(27457): Rows: every row, a Monitor is on screen (Monitor in room: true)
+12-27 17:40:20.281 I/REV_SensorService(27457): Telemetry sent. Seq: 303151521 | Interval: 1000ms
+12-27 17:40:30.299 I/REV_SensorService(27457): Telemetry sent. Seq: 303151531 | Interval: 1000ms
+12-27 17:40:40.319 I/REV_SensorService(27457): Telemetry sent. Seq: 303151541 | Interval: 1000ms
+12-27 17:40:45.103 I/REV_SensorService(27457): Sampling Updated: 10000ms (Speed: 0.0024873698m/s, moving: false, Bat: 42%, Temp: 28.5C, Alarm window: false)
+12-27 17:40:45.106 I/REV_SensorService(27457): Telemetry sent. Seq: 303151546 | Interval: 10000ms
+12-27 17:40:55.120 I/REV_SensorService(27457): Telemetry sent. Seq: 303151547 | Interval: 10000ms
+12-27 17:41:05.115 I/REV_SensorService(27457): Telemetry sent. Seq: 303151548 | Interval: 10000ms
+12-27 17:41:12.069 I/REV_Event(15037): Network: Mobile to Wi-Fi
+12-27 17:41:12.083 W/REV_Event(15037): Relay connection lost
+12-27 17:41:12.129 I/REV_Event(27457): Network: Mobile to Wi-Fi
+12-27 17:41:12.136 W/REV_Event(27457): Relay connection lost
+12-27 17:41:12.136 I/REV_Event(27457): No Monitor connected
+12-27 17:41:14.816 I/REV_Event(27457): Relay connected
+12-27 17:41:14.820 I/REV_Event(15037): Relay connected
+12-27 17:41:15.070 I/REV_Event(27457): A Monitor is connected
+12-27 17:41:15.117 I/REV_SensorService(27457): Telemetry sent. Seq: 303151549 | Interval: 10000ms
+12-27 17:41:25.120 I/REV_SensorService(27457): Telemetry sent. Seq: 303151550 | Interval: 10000ms
+12-27 17:41:35.122 I/REV_SensorService(27457): Telemetry sent. Seq: 303151551 | Interval: 10000ms
+12-27 17:41:45.130 I/REV_SensorService(27457): Telemetry sent. Seq: 303151552 | Interval: 10000ms
+12-27 17:41:55.126 I/REV_SensorService(27457): Telemetry sent. Seq: 303151553 | Interval: 10000ms
+12-27 17:42:05.128 I/REV_SensorService(27457): Telemetry sent. Seq: 303151554 | Interval: 10000ms
+12-27 17:42:15.131 I/REV_SensorService(27457): Telemetry sent. Seq: 303151555 | Interval: 10000ms
+12-27 17:42:25.131 I/REV_SensorService(27457): Telemetry sent. Seq: 303151556 | Interval: 10000ms
+12-27 17:42:35.134 I/REV_SensorService(27457): Telemetry sent. Seq: 303151557 | Interval: 10000ms
+12-27 17:42:45.134 I/REV_SensorService(27457): Telemetry sent. Seq: 303151558 | Interval: 10000ms
+12-27 17:42:55.138 I/REV_SensorService(27457): Telemetry sent. Seq: 303151559 | Interval: 10000ms
+12-27 17:43:05.139 I/REV_SensorService(27457): Telemetry sent. Seq: 303151560 | Interval: 10000ms
+12-27 17:43:15.144 I/REV_SensorService(27457): Telemetry sent. Seq: 303151561 | Interval: 10000ms
+12-27 17:43:25.147 I/REV_SensorService(27457): Telemetry sent. Seq: 303151562 | Interval: 10000ms
+12-27 17:43:35.144 I/REV_SensorService(27457): Telemetry sent. Seq: 303151563 | Interval: 10000ms
+12-27 17:43:45.145 I/REV_SensorService(27457): Telemetry sent. Seq: 303151564 | Interval: 10000ms
+12-27 17:43:55.150 I/REV_SensorService(27457): Telemetry sent. Seq: 303151565 | Interval: 10000ms
+12-27 17:44:05.150 I/REV_SensorService(27457): Telemetry sent. Seq: 303151566 | Interval: 10000ms
+12-27 17:44:15.156 I/REV_SensorService(27457): Telemetry sent. Seq: 303151567 | Interval: 10000ms
+12-27 17:44:25.152 I/REV_SensorService(27457): Telemetry sent. Seq: 303151568 | Interval: 10000ms
+12-27 17:44:35.155 I/REV_SensorService(27457): Telemetry sent. Seq: 303151569 | Interval: 10000ms
+12-27 17:44:45.159 I/REV_SensorService(27457): Telemetry sent. Seq: 303151570 | Interval: 10000ms
+12-27 17:44:55.163 I/REV_SensorService(27457): Telemetry sent. Seq: 303151571 | Interval: 10000ms
+12-27 17:45:05.161 I/REV_SensorService(27457): Telemetry sent. Seq: 303151572 | Interval: 10000ms
+12-27 17:45:15.163 I/REV_SensorService(27457): Telemetry sent. Seq: 303151573 | Interval: 10000ms
+12-27 17:45:25.167 I/REV_SensorService(27457): Telemetry sent. Seq: 303151574 | Interval: 10000ms
+12-27 17:45:35.168 I/REV_SensorService(27457): Telemetry sent. Seq: 303151575 | Interval: 10000ms
+12-27 17:45:45.168 I/REV_SensorService(27457): Rows: one per 10 s, no Monitor on screen (Monitor in room: true)
+12-27 17:45:45.169 I/REV_SensorService(27457): Telemetry sent. Seq: 303151576 | Interval: 10000ms
+12-27 17:45:55.174 I/REV_SensorService(27457): Telemetry sent. Seq: 303151577 | Interval: 10000ms
+12-27 17:46:05.172 I/REV_SensorService(27457): Rows: every row, a Monitor is on screen (Monitor in room: true)
+12-27 17:46:05.173 I/REV_SensorService(27457): Telemetry sent. Seq: 303151578 | Interval: 10000ms
+12-27 17:46:15.178 I/REV_SensorService(27457): Rows: one per 10 s, no Monitor on screen (Monitor in room: true)
+12-27 17:46:15.178 I/REV_SensorService(27457): Telemetry sent. Seq: 303151579 | Interval: 10000ms
+12-27 17:46:25.180 I/REV_SensorService(27457): Telemetry sent. Seq: 303151580 | Interval: 10000ms
+12-27 17:46:35.181 I/REV_SensorService(27457): Telemetry sent. Seq: 303151581 | Interval: 10000ms
+12-27 17:46:45.184 I/REV_SensorService(27457): Telemetry sent. Seq: 303151582 | Interval: 10000ms
+12-27 17:46:55.184 I/REV_SensorService(27457): Telemetry sent. Seq: 303151583 | Interval: 10000ms
+12-27 17:47:05.188 I/REV_SensorService(27457): Telemetry sent. Seq: 303151584 | Interval: 10000ms
+12-27 17:47:15.191 I/REV_SensorService(27457): Telemetry sent. Seq: 303151585 | Interval: 10000ms
+12-27 17:47:25.192 I/REV_SensorService(27457): Telemetry sent. Seq: 303151586 | Interval: 10000ms
+12-27 17:47:35.194 I/REV_SensorService(27457): Telemetry sent. Seq: 303151587 | Interval: 10000ms
+12-27 17:47:45.197 I/REV_SensorService(27457): Telemetry sent. Seq: 303151588 | Interval: 10000ms
+12-27 17:47:55.198 I/REV_SensorService(27457): Telemetry sent. Seq: 303151589 | Interval: 10000ms
+12-27 17:48:05.201 I/REV_SensorService(27457): Telemetry sent. Seq: 303151590 | Interval: 10000ms
+12-27 17:48:15.201 I/REV_SensorService(27457): Telemetry sent. Seq: 303151591 | Interval: 10000ms
+12-27 17:48:25.205 I/REV_SensorService(27457): Telemetry sent. Seq: 303151592 | Interval: 10000ms
+12-27 17:48:35.205 I/REV_SensorService(27457): Telemetry sent. Seq: 303151593 | Interval: 10000ms
+12-27 17:48:45.210 I/REV_SensorService(27457): Telemetry sent. Seq: 303151594 | Interval: 10000ms
+12-27 17:48:55.214 I/REV_SensorService(27457): Telemetry sent. Seq: 303151595 | Interval: 10000ms
+12-27 17:48:56.384 I/REV_Event(27457): Tilt, lift and sit armed
+12-27 17:48:56.385 I/REV_Event(27457): Vibration armed
+12-27 17:49:05.214 I/REV_SensorService(27457): Telemetry sent. Seq: 303151596 | Interval: 10000ms
+12-27 17:49:15.180 I/REV_Event(27457): Tilt, lift and sit waiting for the phone to rest
+12-27 17:49:15.181 W/REV_Event(27457): Tilt alert: tilted 63 deg (limit 15 deg)
+12-27 17:49:15.191 I/REV_SensorService(27457): Sampling Updated: 1000ms (Speed: 0.0m/s, moving: false, Bat: 42%, Temp: 28.5C, Alarm window: true)
+12-27 17:49:20.196 I/REV_SensorService(27457): Telemetry sent. Seq: 303151602 | Interval: 1000ms
+12-27 17:49:28.494 I/REV_Event(27457): Light alert: 33 lx, background 1 lx, 40× (inhibited on the Monitor)
+12-27 17:49:30.497 I/REV_SensorService(27457): Telemetry sent. Seq: 303151613 | Interval: 1000ms
+12-27 17:49:31.067 I/REV_Event(27457): Light alert: 78 lx, background 9 lx, 8.6×: not sent, the same kind alerted less than 60 s ago
+12-27 17:49:40.517 I/REV_SensorService(27457): Telemetry sent. Seq: 303151623 | Interval: 1000ms
+12-27 17:49:50.536 I/REV_SensorService(27457): Telemetry sen
