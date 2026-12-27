@@ -222,11 +222,46 @@ class MovementCheckTest {
         assertFalse(check.isSuspect(13_000L))
     }
 
+    /** ISSUE-DEC25.6-O317: on a phone felt at rest, the step after a hold is the chip catching up, no jump. */
     @Test
-    fun theStepAfterAHeldPositionOnAPhoneAtRestStaysAJump() {
+    fun theStepAfterAHeldPositionOnAPhoneAtRestIsValid() {
         val check = heldFor12s(atRest = true)
-        assertEquals(SentinelStatus.JUMP, check.check(walkFix(stepLat, 13, speed = 1f), isPhoneAtRest = true)?.status)
-        assertTrue(check.isSuspect(13_000L))
+        val verdict = check.check(walkFix(stepLat, 13, speed = 1f), isPhoneAtRest = true)
+        assertEquals(SentinelStatus.VALID, verdict?.status)
+        assertEquals("Held position released at rest", verdict?.reason)
+        assertFalse(check.isSuspect(13_000L))
+    }
+
+    @Test
+    fun aMotionAtTheStepJudgesItAgainstTheHoldsFirstFix() {
+        val check = heldFor12s(atRest = true)
+        // Moved since the last held fix: judged as on a carried phone, 9.6 m over 13 s.
+        val verdict = check.check(walkFix(stepLat, 13, speed = 1f), isPhoneAtRest = false)
+        assertEquals(SentinelStatus.VALID, verdict?.status)
+        assertFalse(verdict?.reason == "Held position released at rest")
+    }
+
+    @Test
+    fun aStepWithoutAHoldOnAPhoneAtRestStaysAJump() {
+        val check = MovementCheck()
+        check.check(walkFix(heldLat, 0, speed = 0f))
+        assertEquals(SentinelStatus.JUMP, check.check(walkFix(stepLat, 1, speed = 0f))?.status)
+    }
+
+    /** The A15 lying still at home, 2026-12-27 16:48:25 to 16:48:34 (its history rows): held, a 9.1 m step, settling. */
+    @Test
+    fun theA15sHoldReleaseAtRestHasNoJump() {
+        val check = MovementCheck()
+        val held = (25L..28L).map { fixForMovementCheck(32.6531424, 35.3010513, 2.98f, 0f, it * second) }
+        val after = listOf(
+            fixForMovementCheck(32.6530619, 35.3010708, 2.96f, 0.41f, 29 * second),
+            fixForMovementCheck(32.6530502, 35.3010719, 2.95f, 0.37f, 30 * second),
+            fixForMovementCheck(32.6530442, 35.3010696, 2.95f, 0.41f, 31 * second),
+            fixForMovementCheck(32.6530402, 35.3010696, 2.92f, 0.41f, 32 * second),
+            fixForMovementCheck(32.6530398, 35.3010694, 2.916f, 0.22f, 33 * second)
+        )
+        val verdicts = (held + after).map { check.check(it, isPhoneAtRest = true)?.status }
+        assertEquals(List(held.size + after.size) { SentinelStatus.VALID }, verdicts)
     }
 
     @Test

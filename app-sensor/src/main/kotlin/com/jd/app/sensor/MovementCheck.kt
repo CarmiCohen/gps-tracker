@@ -21,7 +21,11 @@ import com.jd.core.shared.SentinelLogic
  * A held position (ISSUE-DEC27.6-O343): a GNSS chip pins its fix while its speed reads near zero, so the following
  * fixes repeat the exact coordinates and measure nothing new; when the pin lets go, the way walked meanwhile comes as one
  * step. If the phone was not at rest during the hold, the step is judged against the hold's first fix, the last
- * measured place, and its time. A phone at rest throughout is judged as before: a step after its hold stays a jump.
+ * measured place, and its time.
+ *
+ * A phone felt at rest through the hold and its step (ISSUE-DEC25.6-O317): the step is the chip's estimate, drifted
+ * while pinned, caught up; the phone did not move, so it is no jump and the new place is trusted. The home area is kept
+ * from such a place by [HomeExitAtRest], not here.
  */
 class MovementCheck {
     private var lastTimestamp: Long? = null
@@ -35,7 +39,7 @@ class MovementCheck {
     /**
      * The verdict for [fix], whose [LocationUpdate.timestamp] is the fix time. Returns null when [fix] is not newer than
      * the last checked fix, because a fix sent again is not a movement, and when [fix] is too coarse to tell a movement.
-     * The first usable fix has nothing to compare with.
+     * The first usable fix has nothing to compare with. [isPhoneAtRest]: no motion felt since the previous fix.
      */
     fun check(fix: LocationUpdate, isPhoneAtRest: Boolean = true): SentinelLogic.ValidationResult? {
         lastTimestamp?.let { if (fix.timestamp <= it) return null }
@@ -47,10 +51,14 @@ class MovementCheck {
             isDisturbedInHold = isDisturbedInHold || !isPhoneAtRest
             return trust(fix, SentinelLogic.ValidationResult(SentinelLogic.SentinelStatus.VALID, "Held position"))
         }
-        val lastMeasured = holdStart?.takeIf { isDisturbedInHold || !isPhoneAtRest } ?: reference
+        val hold = holdStart
+        val isDisturbed = isDisturbedInHold || !isPhoneAtRest
         holdStart = null
         isDisturbedInHold = false
-        val verdict = SentinelLogic.validateMovement(lastMeasured, fix)
+        if (hold != null && !isDisturbed) {
+            return trust(fix, SentinelLogic.ValidationResult(SentinelLogic.SentinelStatus.VALID, "Held position released at rest"))
+        }
+        val verdict = SentinelLogic.validateMovement(hold ?: reference, fix)
         if (verdict.status == SentinelLogic.SentinelStatus.VALID) return trust(fix, verdict)
 
         val holdsNewPlace = newPlace.lastOrNull()

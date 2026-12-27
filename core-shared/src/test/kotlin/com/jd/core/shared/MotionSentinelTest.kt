@@ -57,6 +57,32 @@ class MotionSentinelTest {
 
     private val Phone.tiltOrLift get() = alerts.filter { it.kind != MotionSentinel.Kind.VIBRATION }
 
+    /** ISSUE-DEC25.6-O317: the rest mark tells a span with samples and no motion from one with motion or no samples. */
+    @Test
+    fun theRestMarkSeesRestOnlyWhenStillSamplesCame() {
+        val phone = Phone().apply { rest(1_000) }
+        val mark = phone.sentinel.restMark()
+        assertFalse("No samples since: no evidence", phone.sentinel.restMark().isRestSince(mark))
+        phone.rest(1_000)
+        assertTrue("Still samples only", phone.sentinel.restMark().isRestSince(mark))
+
+        val beforeKnock = phone.sentinel.restMark()
+        phone.knock()
+        phone.rest(1_000)
+        assertFalse("A knock is motion", phone.sentinel.restMark().isRestSince(beforeKnock))
+
+        val beforeGap = phone.sentinel.restMark()
+        phone.nowMs += 5_000L // The samples stopped: what happened then is unknown.
+        phone.rest(1_000)
+        assertFalse("A gap in the samples counts as motion", phone.sentinel.restMark().isRestSince(beforeGap))
+    }
+
+    @Test
+    fun theFirstSampleIsNoRestEvidence() {
+        val phone = Phone().apply { rest(1_000) }
+        assertFalse(phone.sentinel.restMark().isRestSince(RestMark(samples = 0, motions = 0)))
+    }
+
     /** A knock: 0.1 s of 6 m/s² and back, about 0.6 g. */
     private fun Phone.knock() = feed(200) { t -> doubleArrayOf(0.0, 0.0, g + if (t < 100) 6.0 else -6.0) }
 

@@ -343,6 +343,7 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.CHASE_COMMAND_AT_HOME -> R.string.text_chase_command_at_home
     UserTextKey.GEOFENCE_BREACH -> R.string.text_geofence_breach
     UserTextKey.QUIET_JUMP -> R.string.text_quiet_jump
+    UserTextKey.OUTSIDE_AT_REST -> R.string.text_outside_at_rest
     UserTextKey.JAMMING_SUSPECTED -> R.string.text_jamming_suspected
     UserTextKey.TILT_ALERT -> R.string.text_tilt_alert
     UserTextKey.LIFT_ALERT -> R.string.text_lift_alert

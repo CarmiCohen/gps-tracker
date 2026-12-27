@@ -90,6 +90,8 @@ class SensorService : Service(), SensorEventListener {
     private var isMuzzled = false
     private var isInitialized = false
     private val movementCheck = MovementCheck()
+    private var checkedFixRestMark = RestMark(samples = 0, motions = 0) // Taken at the last fix the movement check judged.
+    private val homeExitAtRest = HomeExitAtRest()
     private var isReportingNoFix = false // Sensing loop only; logs each change between a current fix and NO_FIX.
 
     // Raw IMU caches, written on the motion sensor thread.
@@ -1367,17 +1369,26 @@ class SensorService : Service(), SensorEventListener {
                     update.altitude = loc.altitude
 
                     // A fix off the trusted path is judged before the home area, which must not see it (ISSUE-DEC26.4-O334).
+                    // A held position's step is judged by the motion felt since the previous fix (ISSUE-DEC27.6-O343, ISSUE-DEC25.6-O317).
+                    val restMark = motionSentinel.restMark()
                     val verdict = movementCheck.check(
                         fixForMovementCheck(loc.latitude, loc.longitude, loc.accuracy, update.speed, loc.elapsedRealtimeNanos),
-                        isPhoneAtRest = motionSentinel.isArmed // A held position's step is judged by it (ISSUE-DEC27.6-O343).
+                        isPhoneAtRest = restMark.isRestSince(checkedFixRestMark)
                     )
+                    if (verdict != null) checkedFixRestMark = restMark
                     if (movementCheck.isSuspect(loc.elapsedRealtimeNanos / 1_000_000L)) return@let verdict
 
                     if (geofenceChanged) {
                         geofenceChanged = false
                         geofenceState = SentinelLogic.GeofenceState.UNKNOWN
                     }
-                    val zone = SentinelLogic.evaluateHomeZone(loc.latitude, loc.longitude, loc.accuracy, geofence, geofenceState)
+                    val measuredZone = SentinelLogic.evaluateHomeZone(loc.latitude, loc.longitude, loc.accuracy, geofence, geofenceState)
+                    // No exit while the phone has been felt at rest since its last fix inside (ISSUE-DEC25.6-O317).
+                    val judged = homeExitAtRest.judge(measuredZone, restMark)
+                    if (judged.isHoldStart) {
+                        eventLog.record(EventLevel.INFO, userText(UserTextKey.OUTSIDE_AT_REST, measuredZone.distanceToCenter.toInt(), loc.accuracy.toInt()))
+                    }
+                    val zone = judged.zone
                     geofenceState = zone.currentState
                     if (geofence.isActive) {
                         homeDistances.offer(HomeDistance(zone.distanceToCenter, SentinelLogic.homeBoundaryMeters(geofence.radiusMeters, loc.accuracy)))

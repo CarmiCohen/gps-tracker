@@ -246,16 +246,31 @@ class MotionSentinel(
     /** The estimated gravity vector in m/s², or null before the first sample. */
     fun gravity(): DoubleArray? = gravitySnapshot
 
+    @Volatile private var sampleCount = 0L
+    @Volatile private var motionCount = 0L
+
+    /**
+     * A mark of the accelerometer samples so far, from any thread; [RestMark.isRestSince] tells whether the phone was felt
+     * at rest between two marks (ISSUE-DEC25.6-O317). A motion is never lost: read near a sample, it may count in the next span.
+     */
+    fun restMark() = RestMark(samples = sampleCount, motions = motionCount)
+
+    private fun noteMotion(nowMs: Long) {
+        lastMotionMs = nowMs
+        motionCount++
+    }
+
     /**
      * Feeds one accelerometer sample in m/s²; returns the alerts it caused, almost always none. A vibration and a tilt
      * or lift can end on the same sample, so both are returned.
      */
     fun onAccelerometer(x: Double, y: Double, z: Double, nowMs: Long): List<Alert> {
         applyPeriodRequests(nowMs)
+        sampleCount++
         if (lastSampleMs < 0) {
             gx = x; gy = y; gz = z
             lastSampleMs = nowMs
-            lastMotionMs = nowMs
+            noteMotion(nowMs)
             publishGravity()
             return emptyList()
         }
@@ -270,7 +285,7 @@ class MotionSentinel(
             recentUpward.fill(0.0)
             sitStartMs = null
             stillness.reset()
-            lastMotionMs = nowMs
+            noteMotion(nowMs) // What happened in the gap is unknown.
             return emptyList()
         }
         val dt = gapMs / 1000.0
@@ -299,7 +314,7 @@ class MotionSentinel(
         val deviation = norm(x - gx, y - gy, z - gz)
         val isMoving = deviation > STILL_MAX_DEVIATION
         val vibrationAlert = checkVibration(vibration, nowMs)
-        if (isMoving || vibrationAlert != null) lastMotionMs = nowMs
+        if (isMoving || vibrationAlert != null) noteMotion(nowMs)
         val hasRested = nowMs - lastMotionMs >= armAfterStillMs
         if (hasRested) isVibrationArmed = true
         if (sitStartMs == null && isArmed && isMoving && !isOwnVibrationRecent(nowMs)) openSit(nowMs, previousGx, previousGy, previousGz)
@@ -715,6 +730,12 @@ const val MOTION_ARM_AFTER_STILL_MS = 30_000L
 
 /** Above this distance from the estimated gravity (m/s²), a sample is motion. */
 const val STILL_MAX_DEVIATION = 0.35
+
+/** The accelerometer [samples] fed so far and the [motions] among them, a gap in the samples included (ISSUE-DEC25.6-O317). */
+data class RestMark(val samples: Long, val motions: Long) {
+    /** True when samples came after [earlier] and none was motion: the phone was felt at rest all along. */
+    fun isRestSince(earlier: RestMark): Boolean = samples > earlier.samples && motions == earlier.motions
+}
 
 /**
  * A tilt must last this long, so a knock that shakes the gravity estimate, or a phone tipped and set back, does not
