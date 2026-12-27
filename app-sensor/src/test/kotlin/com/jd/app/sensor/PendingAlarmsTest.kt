@@ -12,7 +12,8 @@ import org.junit.Test
 class PendingAlarmsTest {
 
     private val breach = PendingAlarms.Alarm("GEOFENCE_BREACH", userText(UserTextKey.GEOFENCE_BREACH, 300, 150, 10))
-    private val movement = PendingAlarms.Alarm("JUMP", userText(UserTextKey.VIOLATION_DETECTED, "JUMP", "far"))
+    // A second alarm found on the same tick; a GPS jump is no alarm (ISSUE-DEC26.5-O338).
+    private val light = PendingAlarms.Alarm("LIGHT_ALERT", userText(UserTextKey.LIGHT_ALERT, 900, 10))
     private val noise = PendingAlarms.Alarm("ACOUSTIC_ALERT", userText(UserTextKey.ACOUSTIC_ALERT, -40, -70, 30))
 
     @Test
@@ -23,11 +24,11 @@ class PendingAlarmsTest {
     }
 
     @Test
-    fun aBreachAndAMovementVerdictOnOneTickAreBothSent() {
+    fun twoAlarmsFoundOnOneTickAreBothSent() {
         val alarms = PendingAlarms()
-        assertEquals(breach, alarms.takeForTick(breach, movement))
-        assertTrue("The movement verdict waits for the next tick", alarms.isNotEmpty())
-        assertEquals(movement, alarms.takeForTick(null, null))
+        assertEquals(breach, alarms.takeForTick(breach, light))
+        assertTrue("The second alarm waits for the next tick", alarms.isNotEmpty())
+        assertEquals(light, alarms.takeForTick(null, null))
         assertNull(alarms.takeForTick(null, null))
     }
 
@@ -52,9 +53,9 @@ class PendingAlarmsTest {
     }
 
     @Test
-    fun aMovementVerdictAloneIsSentOnItsOwnTick() {
+    fun anAlarmFoundAloneIsSentOnItsOwnTick() {
         val alarms = PendingAlarms()
-        assertEquals(movement, alarms.takeForTick(null, movement))
+        assertEquals(light, alarms.takeForTick(null, light))
         assertFalse(alarms.isNotEmpty())
     }
 }

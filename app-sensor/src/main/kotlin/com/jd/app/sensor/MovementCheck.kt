@@ -67,11 +67,11 @@ class MovementCheck {
 const val NEW_PLACE_CONFIRM_FIXES = 3
 
 /**
- * Whether a jump verdict raises no alarm (ISSUE-DEC26.4-O334): the last trusted fix is inside an active home area and
- * no breach holds, so the jump led nowhere the alarms guard. Without a home area a jump still alarms.
+ * The JUMP or OUTLIER verdict a row carries as a map marker and an INFO event, never as an alarm (ISSUE-DEC26.5-O338):
+ * a jump only keeps its fix from the home area; a place it holds is judged there once trusted.
  */
-fun isQuietJump(isHomeActive: Boolean, homeState: SentinelLogic.GeofenceState, isHomeBreached: Boolean): Boolean =
-    isHomeActive && homeState == SentinelLogic.GeofenceState.INSIDE && !isHomeBreached
+fun jumpMark(verdict: SentinelLogic.ValidationResult?): SentinelLogic.ValidationResult? =
+    verdict?.takeIf { it.status != SentinelLogic.SentinelStatus.VALID }
 
 /**
  * The coarsest fix that can tell a movement. Wi-Fi and GPS fixes on the A15 stay well inside it (14 m to 83 m seen);

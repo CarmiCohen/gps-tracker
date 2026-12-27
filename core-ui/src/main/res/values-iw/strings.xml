@@ -421,6 +421,8 @@
     <string name="text_seated_minutes">%1$s דק׳</string>
     <string name="text_no_gps_fix">אין קיבוע GPS עדכני (אין, או ישן מ-%1$s שנ׳)</string>
     <string name="text_gps_fix_again">קיבוע ה-GPS שוב עדכני</string>
+    <string name="text_gnss_status_lost">רשימת הלווינים אבדה בזמן שהשבב מודד %1$s לווינים: אין ספירת לווינים ואין בדיקת שיבוש לפי הלווינים</string>
+    <string name="text_gnss_status_back">רשימת הלווינים חזרה: %1$s לווינים</string>
     <string name="text_home_again">שוב בבית: %1$s מ׳ מנקודת הבית הקרובה</string>
     <string name="text_breach_ended_no_home">פריצת הגדר הסתיימה: לא הוגדר אזור בית</string>
     <string name="text_chase_mode_on">מצב מרדף פעיל: סוללה %1$s %%, רק המיקום פועל, מיקום כל %2$s שנ׳</string>
@@ -435,8 +437,7 @@
 
     <!-- The Sensor's alarms; a detail is the detector's own measurement line. -->
     <string name="text_geofence_breach">פריצת גדר: %1$s מ׳ מנקודת הבית הקרובה (רדיוס %2$s מ׳, דיוק %3$s מ׳)</string>
-    <string name="text_violation_detected">הפרה: %1$s - %2$s</string>
-    <string name="text_quiet_jump">קפיצת GPS ‏(%1$s) בתוך אזור הבית, ללא התראה - %2$s</string>
+    <string name="text_quiet_jump">קפיצת GPS ‏(%1$s), ללא התראה - %2$s</string>
     <string name="text_jamming_suspected">חשד לשיבוש: %1$s</string>
     <string name="text_tilt_alert">התראת הטיה: %1$s</string>
     <string name="text_lift_alert">התראת הרמה: %1$s</string>

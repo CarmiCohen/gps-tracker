@@ -409,6 +409,9 @@ enum class UserTextKey(val english: String) {
     SEATED_MINUTES("%1\$s min"),
     NO_GPS_FIX("No current GPS fix (none, or older than %1\$s s)"),
     GPS_FIX_AGAIN("GPS fix current again"),
+    // The satellite status withheld by the phone (ISSUE-DEC26.5-O335).
+    GNSS_STATUS_LOST("Satellite status lost while the chip measures %1\$s satellites: no satellite count and no satellite jamming check"),
+    GNSS_STATUS_BACK("Satellite status back: %1\$s satellites"),
     HOME_AGAIN("Home again: %1\$s m from the nearest home point"),
     BREACH_ENDED_NO_HOME("Geofence breach ended: no home area set"),
     // Chase mode (ISSUE-DEC22.7-O264).
@@ -424,8 +427,7 @@ enum class UserTextKey(val english: String) {
 
     // The Sensor's alarms; a %1$s detail is the detector's own measurement line.
     GEOFENCE_BREACH("Geofence breach: %1\$s m from the nearest home point (radius %2\$s m, accuracy %3\$s m)"),
-    VIOLATION_DETECTED("Violation: %1\$s - %2\$s"),
-    QUIET_JUMP("GPS %1\$s inside the home area, no alarm - %2\$s"),
+    QUIET_JUMP("GPS %1\$s, no alarm - %2\$s"),
     JAMMING_SUSPECTED("Jamming suspected: %1\$s"),
     TILT_ALERT("Tilt alert: %1\$s"),
     LIFT_ALERT("Lift alert: %1\$s"),

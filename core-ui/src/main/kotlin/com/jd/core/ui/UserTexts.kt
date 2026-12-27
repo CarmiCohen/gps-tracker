@@ -327,6 +327,8 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.SEATED_MINUTES -> R.string.text_seated_minutes
     UserTextKey.NO_GPS_FIX -> R.string.text_no_gps_fix
     UserTextKey.GPS_FIX_AGAIN -> R.string.text_gps_fix_again
+    UserTextKey.GNSS_STATUS_LOST -> R.string.text_gnss_status_lost
+    UserTextKey.GNSS_STATUS_BACK -> R.string.text_gnss_status_back
     UserTextKey.HOME_AGAIN -> R.string.text_home_again
     UserTextKey.BREACH_ENDED_NO_HOME -> R.string.text_breach_ended_no_home
     UserTextKey.CHASE_MODE_ON -> R.string.text_chase_mode_on
@@ -339,7 +341,6 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.CHASE_COMMAND_OFF -> R.string.text_chase_command_off
     UserTextKey.CHASE_COMMAND_AT_HOME -> R.string.text_chase_command_at_home
     UserTextKey.GEOFENCE_BREACH -> R.string.text_geofence_breach
-    UserTextKey.VIOLATION_DETECTED -> R.string.text_violation_detected
     UserTextKey.QUIET_JUMP -> R.string.text_quiet_jump
     UserTextKey.JAMMING_SUSPECTED -> R.string.text_jamming_suspected
     UserTextKey.TILT_ALERT -> R.string.text_tilt_alert

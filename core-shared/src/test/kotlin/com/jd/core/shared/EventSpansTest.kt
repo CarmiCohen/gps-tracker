@@ -87,6 +87,19 @@ class EventSpansTest {
     }
 
     @Test
+    fun `a lost satellite status merges with its return, listed under Main however short`() { // ISSUE-DEC26.5-O335
+        val spans = spans(
+            event("lost", 0L, userText(UserTextKey.GNSS_STATUS_LOST, 29)),
+            event("back", 10_000L, userText(UserTextKey.GNSS_STATUS_BACK, 45))
+        )
+        assertEquals(
+            "Satellite status lost while the chip measures 29 satellites: no satellite count and no satellite jamming check, for 10 s",
+            spans.english()["lost"]
+        )
+        assertEquals(setOf("back"), spans.detailIds)
+    }
+
+    @Test
     fun `chase mode ends with its reason, its steps only under All`() {
         val spans = spans(
             event("on", 0L, userText(UserTextKey.CHASE_MODE_ON, 80, 5)),

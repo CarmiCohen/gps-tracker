@@ -39,6 +39,7 @@ enum class SpanKind(
     },
     NO_MONITOR(setOf(UserTextKey.NO_MONITOR_CONNECTED), setOf(UserTextKey.MONITOR_CONNECTED), SHORT_SPAN_MS),
     NO_GPS_FIX(setOf(UserTextKey.NO_GPS_FIX), setOf(UserTextKey.GPS_FIX_AGAIN), SHORT_SPAN_MS),
+    GNSS_STATUS(setOf(UserTextKey.GNSS_STATUS_LOST), setOf(UserTextKey.GNSS_STATUS_BACK)), // ISSUE-DEC26.5-O335
     CHASE_MODE(
         setOf(UserTextKey.CHASE_MODE_ON),
         setOf(UserTextKey.CHASE_MODE_OFF_HOME, UserTextKey.CHASE_MODE_OFF_POWER, UserTextKey.CHASE_MODE_OFF_MONITOR),

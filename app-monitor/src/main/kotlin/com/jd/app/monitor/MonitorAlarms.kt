@@ -299,7 +299,6 @@ private fun rowAlarms(
     if (reading.isSeated) add(AlarmType.SIT_ALERT) // The sit holds while the person sits (ISSUE-NOV29.4-O173).
     // Held until home again; from a Sensor that does not tell it, until acknowledged (ISSUE-DEC2.11-O194).
     if (reading.isHomeBreached == true || isOldBreachHeld) add(AlarmType.GEOFENCE_BREACH)
-    if (reading.status == "JUMP" || reading.status == "OUTLIER") add(AlarmType.GPS_JUMP)
     // Plugged in, not charging: a held battery is not a cut cable (ISSUE-NOV17.15-O114).
     if (!reading.hasPower) add(AlarmType.POWER_DISCONNECTED)
     if (reading.isNoiseDetectionOff) add(AlarmType.NOISE_DETECTION_OFF)

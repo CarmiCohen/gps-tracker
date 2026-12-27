@@ -1,6 +1,6 @@
 package com.jd.app.sensor
 
-import com.jd.core.shared.SentinelLogic.GeofenceState
+import com.jd.core.shared.SentinelLogic
 import com.jd.core.shared.SentinelLogic.SentinelStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -203,12 +203,13 @@ class MovementCheckTest {
         assertFalse("The home area judges it with its own accuracy margin", check.isSuspect(12_000L))
     }
 
+    /** ISSUE-DEC26.5-O338: a JUMP or OUTLIER verdict is a map marker and an event, never an alarm. */
     @Test
-    fun aJumpAlarmsOnlyOutsideAnActiveHomeArea() {
-        assertTrue(isQuietJump(true, GeofenceState.INSIDE, isHomeBreached = false))
-        assertFalse("Breach held", isQuietJump(true, GeofenceState.INSIDE, isHomeBreached = true))
-        assertFalse(isQuietJump(true, GeofenceState.OUTSIDE, isHomeBreached = true))
-        assertFalse("Not yet known", isQuietJump(true, GeofenceState.UNKNOWN, isHomeBreached = false))
-        assertFalse("No home area", isQuietJump(false, GeofenceState.UNKNOWN, isHomeBreached = false))
+    fun aJumpIsAMarkerOnly() {
+        listOf(SentinelStatus.JUMP, SentinelStatus.OUTLIER).forEach { status ->
+            assertEquals(status, jumpMark(SentinelLogic.ValidationResult(status, "far"))?.status)
+        }
+        assertNull(jumpMark(SentinelLogic.ValidationResult(SentinelStatus.VALID)))
+        assertNull("A fix sent again carries no verdict", jumpMark(null))
     }
 }

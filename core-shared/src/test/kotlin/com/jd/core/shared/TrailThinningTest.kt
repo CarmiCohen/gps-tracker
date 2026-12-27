@@ -19,13 +19,12 @@ class TrailThinningTest {
         TrailPoint(ts, 32.0 + north * 1e-5 / 1.11, 35.0, accuracy, status)
 
     @Test
-    fun aQuietJumpInsideTheHomeAreaIsAJumpMarkerOffTheLine() {
-        // ISSUE-DEC26.4-O334: the Sensor sends JUMP_HOME and OUTLIER_HOME for jumps that raise no alarm.
+    fun aJumpIsAJumpMarkerOffTheLine() {
+        // ISSUE-DEC26.5-O338: a JUMP or OUTLIER row is a marker only, wherever the Sensor is.
         listOf("JUMP", "OUTLIER").forEach { status ->
-            val quiet = point(now, status = quietJumpStatus(status))
-            assertEquals("${status}_HOME", quiet.status)
-            assertTrue(quiet.isJump())
-            assertFalse(quiet.isLinePoint())
+            val jump = point(now, status = status)
+            assertTrue(jump.isJump())
+            assertFalse(jump.isLinePoint())
         }
         assertFalse(point(now).isJump())
     }

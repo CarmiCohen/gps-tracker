@@ -5,21 +5,20 @@
 # Usage:   powershell -File TESTS/install_release.ps1                          (builds and installs both apps on the A15)
 #          powershell -File TESTS/install_release.ps1 -Apps monitor
 #          powershell -File TESTS/install_release.ps1 -Apps monitorB           (the second Monitor copy, ISSUE-DEC17.8-O253)
-#          powershell -File TESTS/install_release.ps1 -NoBuild                 (installs the APKs already in build/outputs)
-# The script runs assembleRelease for the named apps first, so it never installs a previous version (SIMP-NOV18.11-S1).
+#          powershell -File TESTS/install_release.ps1 -Serial <serial> -Apps sensor
+# The script always runs assembleRelease for the named apps first, so it never installs a previous build
+# (SIMP-NOV18.11-S1, ISSUE-DEC26.5-O339); with nothing changed the build is up to date in seconds.
 # Restore the debug builds after the audit: gradlew :app-sensor:installDebug :app-monitor:installDebug
-# Exit code: 0 all installed, 1 an APK, the signer, or the install failed.
-param([string]$Serial = "R58X40GV2AR", [string[]]$Apps = @("sensor", "monitor"), [switch]$NoBuild)
+# Exit code: 0 all installed, 1 the build, an APK, the signer, or the install failed.
+param([string]$Serial = "R58X40GV2AR", [string[]]$Apps = @("sensor", "monitor"))
 $root = Split-Path -Parent $PSScriptRoot
 # An app name is its module, with a trailing B for the Monitor's second copy, built as the releaseB build type.
 function Module([string]$app) { $app -replace 'B$', '' }
 function BuildType([string]$app) { if ($app -cmatch 'B$') { "releaseB" } else { "release" } }
-if (-not $NoBuild) {
-    # Always an array: with one app a bare string is splatted wrongly and Gradle gets task ':' (Nov19.5, -Apps sensor).
-    $tasks = @($Apps | ForEach-Object { if ((BuildType $_) -eq "releaseB") { ":app-$(Module $_):assembleReleaseB" } else { ":app-$(Module $_):assembleRelease" } })
-    & (Join-Path $root "gradlew.bat") -p $root @tasks -q
-    if ($LASTEXITCODE -ne 0) { "RELEASE BUILD FAILED ($($tasks -join ' '))"; exit 1 }
-}
+# Always an array: with one app a bare string is splatted wrongly and Gradle gets task ':' (Nov19.5, -Apps sensor).
+$tasks = @($Apps | ForEach-Object { if ((BuildType $_) -eq "releaseB") { ":app-$(Module $_):assembleReleaseB" } else { ":app-$(Module $_):assembleRelease" } })
+& (Join-Path $root "gradlew.bat") -p $root @tasks -q
+if ($LASTEXITCODE -ne 0) { "RELEASE BUILD FAILED ($($tasks -join ' '))"; exit 1 }
 $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA "Android\Sdk" }
 $signer = Get-ChildItem (Join-Path $sdk "build-tools") -Directory | Sort-Object { [version]($_.Name -replace '[^\d.].*$', '') } |
     Select-Object -Last 1 | ForEach-Object { Join-Path $_.FullName "apksigner.bat" }

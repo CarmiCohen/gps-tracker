@@ -168,6 +168,19 @@ class SensorPhoneSetupTest {
         assertEquals(2, allGranted.copy(microphone = false, batteryUnrestricted = false).missingCount(items))
     }
 
+    /** ISSUE-DEC26.5-O335: MIUI's battery saver withholds the satellite status although Android reports the exemption. */
+    @Test
+    fun batteryItemNeedsTheSatelliteStatusGivenInTheBackground() {
+        assertTrue(batteryUnrestricted(isIgnoringBatteryOptimizations = true, isStatusWithheld = false))
+        assertFalse(batteryUnrestricted(isIgnoringBatteryOptimizations = true, isStatusWithheld = true))
+        assertFalse(batteryUnrestricted(isIgnoringBatteryOptimizations = false, isStatusWithheld = false))
+        assertEquals(
+            listOf(SensorSetupItem.BATTERY_UNRESTRICTED),
+            allGranted.copy(batteryUnrestricted = batteryUnrestricted(true, isStatusWithheld = true))
+                .missingItems(sensorSetupItems(Build.VERSION_CODES.S, "Xiaomi"))
+        )
+    }
+
     @Test
     fun missingCountSkipsItemsThisPhoneDoesNotShow() {
         val items = sensorSetupItems(Build.VERSION_CODES.O, "Google")

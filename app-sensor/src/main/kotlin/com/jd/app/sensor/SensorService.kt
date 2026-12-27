@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -163,7 +164,8 @@ class SensorService : Service(), SensorEventListener {
     private var isGnssMeasurementsRegistered = false // Main thread only.
     private var gainEventsWithout = 0 // Main thread only; -1 once the chip's gain support is logged.
     private var loggedGains = emptyMap<Int, Float>() // Main thread only.
-    private val gnssStatusWatch = GnssStatusWatch() // Main thread only (ISSUE-DEC25.15-O325).
+    private val gnssStatusWatch = GnssStatusWatch() // Main thread only (ISSUE-DEC25.15-O325, ISSUE-DEC26.5-O335).
+    private var savedWithheld: Boolean? = null // Main thread only: GnssBackgroundVerdict as last stored.
     // The light detection (ISSUE-NOV22.4-O130), created with the sensor manager; it runs while light detection is on.
     private lateinit var lightMonitor: LightMonitor
     @Volatile private var selfId = ""
@@ -184,7 +186,9 @@ class SensorService : Service(), SensorEventListener {
         override fun onSatelliteStatusChanged(status: GnssStatusCompat) {
             if (gnssStatusWatch.onStatus(status.satelliteCount) == GnssStatusWatch.Action.STATUS_BACK) {
                 SystemLogger.i("Location", "GNSS status back with ${status.satelliteCount} satellites after ${gnssStatusWatch.restarts} restart(s) of its callbacks")
+                eventLog.record(EventLevel.INFO, userText(UserTextKey.GNSS_STATUS_BACK, status.satelliteCount))
             }
+            saveBackgroundVerdict()
             satellites = (0 until status.satelliteCount).map { i ->
                 SatelliteReading(status.getSvid(i), status.getConstellationType(i), status.getCn0DbHz(i), status.usedInFix(i))
             }
@@ -206,10 +210,21 @@ class SensorService : Service(), SensorEventListener {
     // The chip's gain control per band (ISSUE-DEC24.6-O296); the support is logged once, as chips differ.
     private val gnssMeasurementsCallback = object : GnssMeasurementsEvent.Callback() {
         override fun onGnssMeasurementsReceived(event: GnssMeasurementsEvent) {
-            if (gnssStatusWatch.onMeasurements(event.measurements.size, SystemClock.elapsedRealtime()) == GnssStatusWatch.Action.RESTART_GNSS) {
-                SystemLogger.w("Location", "GNSS status silent while the measurements see ${event.measurements.size} satellites: its callbacks registered anew (restart ${gnssStatusWatch.restarts})")
-                restartGnssCallbacks()
-                return
+            val measured = event.measurements.size
+            when (val action = gnssStatusWatch.onMeasurements(measured, SystemClock.elapsedRealtime())) {
+                GnssStatusWatch.Action.STATUS_LOST, GnssStatusWatch.Action.RESTART_GNSS -> {
+                    SystemLogger.w("Location", "GNSS status silent while the measurements see $measured satellites: its callbacks registered anew (restart ${gnssStatusWatch.restarts})")
+                    if (action == GnssStatusWatch.Action.STATUS_LOST) eventLog.record(EventLevel.WARNING, userText(UserTextKey.GNSS_STATUS_LOST, measured))
+                    saveBackgroundVerdict()
+                    restartGnssCallbacks()
+                    return
+                }
+                GnssStatusWatch.Action.CHECK_BACKGROUND -> {
+                    SystemLogger.i("Location", "GNSS status callbacks registered anew in the background: does the phone still withhold the status?")
+                    restartGnssCallbacks()
+                    return
+                }
+                GnssStatusWatch.Action.NONE, GnssStatusWatch.Action.STATUS_BACK -> Unit
             }
             val gains = gainByBand(gainReadings(event))
             if (gains.isNotEmpty()) gainReport = GnssReport(SystemClock.elapsedRealtime(), gains)
@@ -399,6 +414,7 @@ class SensorService : Service(), SensorEventListener {
         setupGeofenceListener()
         setupSensorBehaviourListener()
         setupSequenceFloor()
+        setupGnssStatusWatch()
         setupSetupReporting()
         setupEventReporting()
         setupInfoAnswering()
@@ -1074,7 +1090,8 @@ class SensorService : Service(), SensorEventListener {
             } catch (e: SecurityException) {
                 SystemLogger.e("Location", "GNSS status refused: ${e.message}")
             }
-            if (!isGnssRegistered) SystemLogger.w("Location", "No GNSS status: the Info shows no satellites")
+            if (isGnssRegistered) gnssStatusWatch.onRegistered(SystemClock.elapsedRealtime(), serviceStatus.isScreenInFront.value)
+            else SystemLogger.w("Location", "No GNSS status: the Info shows no satellites")
         }
         if (isGnssMeasurementsRegistered) return
         try {
@@ -1088,6 +1105,39 @@ class SensorService : Service(), SensorEventListener {
             SystemLogger.e("Location", "GNSS measurements refused: ${e.message}")
         }
         if (!isGnssMeasurementsRegistered) SystemLogger.w("Location", "No GNSS measurements: no gain control for the jamming check")
+    }
+
+    /**
+     * The satellite status a phone withholds in the background (ISSUE-DEC26.5-O335): a Sensor screen coming to the front
+     * registers a lost status anew, a moment later as the phone lifts its rule then; the user's visit to the battery
+     * setting asks for a new check in the background while the phone is known to withhold it.
+     */
+    private fun setupGnssStatusWatch() {
+        savedWithheld = GnssBackgroundVerdict.isWithheld(this)
+        serviceScope.launch {
+            serviceStatus.isScreenInFront.collectLatest { inFront ->
+                if (inFront) delay(SCREEN_FRONT_SETTLE_MS)
+                withContext(Dispatchers.Main) {
+                    if (gnssStatusWatch.onScreen(inFront, SystemClock.elapsedRealtime()) == GnssStatusWatch.Action.RESTART_GNSS) {
+                        SystemLogger.i("Location", "GNSS status lost: its callbacks registered anew with a Sensor screen in front (restart ${gnssStatusWatch.restarts})")
+                        restartGnssCallbacks()
+                    }
+                }
+            }
+        }
+        serviceStatus.backgroundCheckRequests.drop(1)
+            .onEach { withContext(Dispatchers.Main) { if (savedWithheld == true) gnssStatusWatch.requestBackgroundCheck() } }
+            .launchIn(serviceScope)
+    }
+
+    /** Stores the watch's verdict on the background when it changes, for the Phone Setup's battery item. Main thread. */
+    private fun saveBackgroundVerdict() {
+        val withheld = gnssStatusWatch.withheldInBackground ?: return
+        if (withheld == savedWithheld) return
+        savedWithheld = withheld
+        GnssBackgroundVerdict.setWithheld(this, withheld)
+        if (withheld) SystemLogger.w("Location", "The phone withholds the satellite status from the Sensor in the background: Phone Setup's battery item is missing")
+        else SystemLogger.i("Location", "The phone gives the Sensor the satellite status in the background")
     }
 
     /** Registers the status and measurements callbacks anew, for a status gone silent (ISSUE-DEC25.15-O325). Main thread. */
@@ -1339,15 +1389,10 @@ class SensorService : Service(), SensorEventListener {
                 if (applyChaseMode()) update.isCritical = true // The Monitor learns of the change at once.
                 update.isChaseMode = chaseMode.isOn
                 update.chaseCommand = chaseMode.command
-                // A jump is no alarm inside the home area: the row keeps it as a marker (ISSUE-DEC26.4-O334).
-                val jump = validation?.takeIf { it.status != SentinelLogic.SentinelStatus.VALID }
-                val isQuietJump = jump != null && isQuietJump(geofence.isActive, geofenceState, homeBreach.isBreached)
-                if (isQuietJump) {
-                    update.status = quietJumpStatus(jump.status.name)
+                // A jump only filters the home area and marks the map, never an alarm (ISSUE-DEC26.5-O338).
+                jumpMark(validation)?.let { jump ->
+                    update.status = jump.status.name
                     eventLog.record(EventLevel.INFO, userText(UserTextKey.QUIET_JUMP, jump.status, jump.reason))
-                }
-                val movement = jump?.takeUnless { isQuietJump }?.let {
-                    PendingAlarms.Alarm(it.status.name, userText(UserTextKey.VIOLATION_DETECTED, it.status, it.reason))
                 }
 
                 // Still: rested by the motion sentinel and not moving by GPS (ISSUE-DEC1.2-O184); the sky (ISSUE-DEC24.6-O296).
@@ -1359,7 +1404,7 @@ class SensorService : Service(), SensorEventListener {
                 jammingAlerts.onSample(radio, sky)?.let { queueAlert(JAMMING_ALERT_STATUS, userText(UserTextKey.JAMMING_SUSPECTED, it)) }
 
                 // One alarm per row, the oldest waiting; the others follow on the next ticks, run at once (SIMP-NOV8.103-S1).
-                pendingAlarms.takeForTick(breach, movement)?.let { reportViolation(update, it) }
+                pendingAlarms.takeForTick(breach)?.let { reportViolation(update, it) }
                 if (pendingAlarms.isNotEmpty()) orchestrator.preemptLoop("sensing_loop")
                 
                 forensicBuffer.writeTrace(update)
@@ -1600,6 +1645,8 @@ class SensorService : Service(), SensorEventListener {
         private const val RESTART_NOTIFICATION_ID = 2 // The foreground service notification is 1.
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
         private const val SETUP_STATUS_CHECK_MS = 30_000L
+        /** MIUI lifts its background location rule about 0.3 s after a Sensor screen comes to the front (O335). */
+        private const val SCREEN_FRONT_SETTLE_MS = 2_000L
 
         /**
          * The foreground service types to try on API 29+, most first: the full set, then without the microphone, then

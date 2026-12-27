@@ -594,6 +594,8 @@
     <string name="text_seated_minutes">%1$s min</string>
     <string name="text_no_gps_fix">No current GPS fix (none, or older than %1$s s)</string>
     <string name="text_gps_fix_again">GPS fix current again</string>
+    <string name="text_gnss_status_lost">Satellite status lost while the chip measures %1$s satellites: no satellite count and no satellite jamming check</string>
+    <string name="text_gnss_status_back">Satellite status back: %1$s satellites</string>
     <string name="text_home_again">Home again: %1$s m from the nearest home point</string>
     <string name="text_breach_ended_no_home">Geofence breach ended: no home area set</string>
     <string name="text_chase_mode_on">Chase mode on: battery %1$s %%, only the location runs, a fix every %2$s s</string>
@@ -608,8 +610,7 @@
 
     <!-- The Sensor's alarms; a detail is the detector's own measurement line. -->
     <string name="text_geofence_breach">Geofence breach: %1$s m from the nearest home point (radius %2$s m, accuracy %3$s m)</string>
-    <string name="text_violation_detected">Violation: %1$s - %2$s</string>
-    <string name="text_quiet_jump">GPS %1$s inside the home area, no alarm - %2$s</string>
+    <string name="text_quiet_jump">GPS %1$s, no alarm - %2$s</string>
     <string name="text_jamming_suspected">Jamming suspected: %1$s</string>
     <string name="text_tilt_alert">Tilt alert: %1$s</string>
     <string name="text_lift_alert">Lift alert: %1$s</string>

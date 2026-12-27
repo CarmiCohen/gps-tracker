@@ -70,6 +70,9 @@ class AdminActivity : ComponentActivity() {
     @Inject
     lateinit var identityManager: ForensicIdentityManager
 
+    @Inject
+    lateinit var serviceStatus: SensorServiceStatus
+
     private val viewModel: SensorViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,6 +89,14 @@ class AdminActivity : ComponentActivity() {
                 }
             )
         )
+        // A Sensor screen in front lifts a phone's background rule on the satellite status (ISSUE-DEC26.5-O335).
+        lifecycle.addObserver(LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> serviceStatus.setScreenInFront(true)
+                Lifecycle.Event.ON_STOP -> serviceStatus.setScreenInFront(false)
+                else -> Unit
+            }
+        })
         enableAppEdgeToEdge()
         setContent {
             RevolutionTheme(appColor = com.jd.core.ui.SensorGreen) {
@@ -249,7 +260,8 @@ class AdminActivity : ComponentActivity() {
                                 // The Sensor's own page: only what the Sensor needs, with live status (ISSUE-NOV10.8-O81).
                                 SensorPhoneSetupOverlay(
                                     isServiceRunning = isServiceRunning,
-                                    onClose = closePage
+                                    onClose = closePage,
+                                    onBatteryOpened = serviceStatus::requestBackgroundCheck
                                 )
                             } else if (top == SensorPage.CLEAN) {
                                 com.jd.core.ui.CleanSetupOverlay(

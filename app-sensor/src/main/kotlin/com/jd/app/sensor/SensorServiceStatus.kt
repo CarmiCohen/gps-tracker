@@ -52,6 +52,22 @@ class SensorServiceStatus @Inject constructor() {
         refused.value = access
     }
 
+    private val screenInFront = MutableStateFlow(false)
+    /** A Sensor screen is in front: a phone's background rule spares the app then (ISSUE-DEC26.5-O335). */
+    val isScreenInFront: StateFlow<Boolean> = screenInFront.asStateFlow()
+
+    fun setScreenInFront(inFront: Boolean) {
+        screenInFront.value = inFront
+    }
+
+    private val backgroundChecks = MutableStateFlow(0)
+    /** Counts the user's visits to the battery setting, each asking the service for a new background check (O335). */
+    val backgroundCheckRequests: StateFlow<Int> = backgroundChecks.asStateFlow()
+
+    fun requestBackgroundCheck() {
+        backgroundChecks.value++
+    }
+
     private val nextSequenceValue = MutableStateFlow(0L)
 
     /**

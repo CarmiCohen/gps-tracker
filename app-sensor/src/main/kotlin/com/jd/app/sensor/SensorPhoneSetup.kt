@@ -171,7 +171,9 @@ internal fun readSensorSetupStatus(context: Context): SensorSetupStatus {
         backgroundLocation = hasBackgroundLocation(context),
         microphone = granted(OPTIONAL_MICROPHONE_PERMISSION),
         notifications = readNotificationsFullyOn(context),
-        batteryUnrestricted = powerManager.isIgnoringBatteryOptimizations(context.packageName),
+        batteryUnrestricted = batteryUnrestricted(
+            powerManager.isIgnoringBatteryOptimizations(context.packageName), GnssBackgroundVerdict.isWithheld(context)
+        ),
         keptWhenUnused = keptWhenUnused(
             Build.VERSION.SDK_INT,
             autoRevokeWhitelisted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && context.packageManager.isAutoRevokeWhitelisted,
@@ -233,7 +235,9 @@ internal fun sensorSetupSteps(item: SensorSetupItem, sdkInt: Int, manufacturer: 
 @Composable
 internal fun SensorPhoneSetupOverlay(
     isServiceRunning: Boolean,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    /** The battery button tapped: the user may lift the phone's background restriction (ISSUE-DEC26.5-O335). */
+    onBatteryOpened: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val status by rememberSensorSetupStatus()
@@ -301,6 +305,7 @@ internal fun SensorPhoneSetupOverlay(
                         open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                     }
                     SensorSetupItem.BATTERY_UNRESTRICTED -> SetupStatusItem(title, granted, steps, button(com.jd.core.ui.R.string.setup_battery_button)) {
+                        onBatteryOpened()
                         @android.annotation.SuppressLint("BatteryLife") // The Sensor must run all the time.
                         val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
                         open(intent)

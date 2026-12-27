@@ -308,17 +308,12 @@ class MonitorAlarmsTest {
             emptySet<AlarmType>(),
             alarmConditions(validFixReading, watchingSinceMs = start, nowMs = start, active = emptySet(), isRelayConnected = true, isLocalInternet = true)
         )
-        // GPS jump / outlier violation triggers GPS jump alarm
+        // A GPS jump or outlier row is a map marker only, wherever the Sensor is (ISSUE-DEC26.5-O338).
         val jumpReading = TrackerReading(receivedAtMs = start, sensorTimeMs = start, batteryLevel = 80, isCharging = true, tempCelsius = 30f, lat = 37.7749, lng = -122.4194, accuracy = 10f, status = "JUMP")
-        assertEquals(
-            setOf(AlarmType.GPS_JUMP),
-            alarmConditions(jumpReading, watchingSinceMs = start, nowMs = start, active = emptySet())
-        )
-        // A jump inside the home area is a marker only (ISSUE-DEC26.4-O334).
         listOf("JUMP", "OUTLIER").forEach { status ->
             assertEquals(
                 emptySet<AlarmType>(),
-                alarmConditions(jumpReading.copy(status = com.jd.core.shared.quietJumpStatus(status)), watchingSinceMs = start, nowMs = start, active = emptySet())
+                alarmConditions(jumpReading.copy(status = status), watchingSinceMs = start, nowMs = start, active = emptySet())
             )
         }
     }
@@ -618,20 +613,16 @@ class MonitorAlarmsTest {
         watch.job.cancel()
     }
 
-    /** SIMP-NOV8.13-S2: a GPS jump reaches the Monitor only as the status of its row. */
+    /** SIMP-NOV8.13-S2, ISSUE-DEC26.5-O338: a GPS jump reaches the Monitor as the status of its row, a marker, no alarm. */
     @Test
-    fun outlierRowEmitsGpsJumpAlarm() = runBlocking {
+    fun outlierRowRaisesNoAlarm() = runBlocking {
         val watch = Watch(this)
         watch.settings.emit(AlertSettings(jammerDetection = true))
         watch.ready()
 
-        watch.telemetry.emit(
-            LocationUpdate(
-                deviceId = "T", lat = 38.0, lng = -122.0, accuracy = 5f, batteryLevel = 80, isCharging = true,
-                tempCelsius = 30f, status = "OUTLIER"
-            )
-        )
-        assertEquals(listOf(AlarmType.GPS_JUMP), watch.awaitBook { it.needsSiren }.pending.map { it.type })
+        // Unplugged, so the row raises the power alarm: the book is read only after the row was judged.
+        watch.telemetry.emit(unplugged("T", time = 2).apply { status = "OUTLIER" })
+        assertEquals(listOf(AlarmType.POWER_DISCONNECTED), watch.awaitBook { it.needsSiren }.pending.map { it.type })
         watch.job.cancel()
     }
 }
