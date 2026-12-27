@@ -149,9 +149,6 @@ fun GraphsOverlay(
         }
         SimpleDateFormat(pattern, Locale.getDefault())
     }
-    val detailsChip: @Composable (Modifier) -> Unit = { modifier ->
-        if (isCompact) EventChip(stringResource(R.string.graphs_details), isOn = false, modifier = modifier, onClick = { isCompact = false })
-    }
     val cursorText = @Composable {
         cursorMs?.takeIf { cursorFraction != null }?.let {
             Text(
@@ -163,8 +160,7 @@ fun GraphsOverlay(
         }
     }
     val notes = @Composable {
-        // In the compact view the cursor's time takes the event time's line.
-        state.focusMs?.takeIf { !isCompact }?.let {
+        state.focusMs?.let {
             Text(
                 textResource(R.string.graphs_around_event, SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault()).format(Date(it))),
                 color = Color.White,
@@ -209,7 +205,17 @@ fun GraphsOverlay(
                 }
             )
             BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
-                if (maxWidth > maxHeight) {
+                // The compact view keeps only the Details chip and the cursor's time above the graphs, in either
+                // orientation, so the graphs get the whole page (ISSUE-DEC27.14-O350).
+                if (isCompact) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            EventChip(stringResource(R.string.graphs_details), isOn = false, onClick = { isCompact = false })
+                            cursorText()
+                        }
+                        GraphList(state, tickLabels, texts, isSummaryOpen, frame, Modifier.weight(1f).fillMaxWidth())
+                    }
+                } else if (maxWidth > maxHeight) {
                     Row(modifier = Modifier.fillMaxSize()) {
                         Column(
                             modifier = Modifier.width(SIDE_COLUMN_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()),
@@ -229,7 +235,6 @@ fun GraphsOverlay(
                             if (isAway) {
                                 EventChip(stringResource(R.string.graphs_now), isOn = false, modifier = Modifier.fillMaxWidth(), onClick = onNow)
                             }
-                            detailsChip(Modifier.fillMaxWidth())
                             cursorText()
                             notes()
                         }
@@ -256,15 +261,8 @@ fun GraphsOverlay(
                                 }
                             }
                         }
-                        if (isCompact || cursorFraction != null) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(top = 4.dp)
-                            ) {
-                                detailsChip(Modifier)
-                                cursorText()
-                            }
+                        if (cursorFraction != null) {
+                            Box(modifier = Modifier.padding(top = 4.dp)) { cursorText() }
                         }
                         notes()
                         GraphList(state, tickLabels, texts, isSummaryOpen, frame, Modifier.weight(1f).fillMaxWidth())

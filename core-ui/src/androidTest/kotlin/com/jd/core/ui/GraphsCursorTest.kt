@@ -183,6 +183,25 @@ class GraphsCursorTest {
         assertEquals("the second Back closes the page", 1, closes)
     }
 
+    /** ISSUE-DEC27.14-O350: the compact view keeps only the Details chip and the cursor's time above the graphs. */
+    @Test
+    fun theCompactViewHidesTheHeaderAndPeriodsKeepingDetailsAndTheCursorTime() {
+        show()
+        val summaryChip = composeRule.activity.getString(R.string.graphs_summary)
+        fun isShown(text: String) = composeRule.onAllNodesWithText(text, substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty()
+        val headerTexts = listOf("Graphs", summaryChip, ViewPeriod.HOUR.label)
+        headerTexts.forEach { assertTrue("the detailed view shows $it", isShown(it)) }
+
+        tapFirstPlot(0.5f)
+        headerTexts.forEach { assertFalse("the compact view hides $it", isShown(it)) }
+        composeRule.onNodeWithText(details).assertIsDisplayed()
+        composeRule.onNodeWithTag(GRAPH_CURSOR_TAG).assertIsDisplayed()
+
+        composeRule.onNodeWithText(details).performClick()
+        composeRule.waitForIdle()
+        headerTexts.forEach { assertTrue("Details brings back $it", isShown(it)) }
+    }
+
     private fun SemanticsNodeInteraction.text(): String =
         fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text }
 
