@@ -32,7 +32,7 @@ class TrackingDocumentIntegrityTest {
     @Test
     fun issuesIsALeanWorkingFileOfOpenWork() {
         val headings = sectionHeadings(issues)
-        listOf("Resumption State", "Status: PASSED", "Next Resumption Focus", "Work Queue", "Open Gaps", "Strategic Simplification Ideas")
+        listOf("Resumption State", "Status: PASSED", "Next Resumption Focus", "Open Items", "Strategic Simplification Ideas")
             .forEach { required -> assertTrue(headings.any { required in it }, "issues.md lost its '$required' section") }
         assertTrue(headings.none { "Dashboard" in it }, "issues.md holds no dashboard since Nov23.6-docs (D2)")
         assertTrue(headings.none { "Resolved Gaps" in it }, "issues.md must not hold Resolved Gaps (D2)")
@@ -44,9 +44,10 @@ class TrackingDocumentIntegrityTest {
     fun theIndexHoldsTheHandoverAndPointsToItsDetails() {
         assertTrue(!File("../Handover.md").exists(), "Handover.md was merged into issues.md (D3, O171)")
         assertTrue("```" !in issues, "issues.md holds no copy of the commit message (D3)")
-        val queueIds = Regex("""^\| \d+ \| (ISSUE-[A-Z0-9.]+-O\d+) \|""", RegexOption.MULTILINE).findAll(issues).map { it.groupValues[1] }.toList()
-        assertTrue(queueIds.isNotEmpty(), "issues.md lost its Work Queue rows")
-        assertEquals(emptyList(), queueIds.filterNot { "### $it " in details }, "queue items without a section in issue_details.md (D2)")
+        // Every Open Items line has its section in issue_details.md.
+        val itemIds = Regex("""^- \*\*(ISSUE-[A-Z0-9.]+-O\d+) \(""", RegexOption.MULTILINE).findAll(issues).map { it.groupValues[1] }.toList()
+        assertTrue(itemIds.isNotEmpty(), "issues.md lost its Open Items lines")
+        assertEquals(emptyList(), itemIds.filterNot { "### $it " in details }, "open items without a section in issue_details.md (D2)")
         assertTrue("Two-phone test" in notes, "operational_notes.md lost its Two-phone test note")
     }
 

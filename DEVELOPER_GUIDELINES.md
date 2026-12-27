@@ -12,7 +12,7 @@ The following rules **MUST** be followed strictly for every task:
     *   Unfinished integration points.
     *   Inconsistencies with requirements.
     *   Unintended side effects and remaining risks.
-4.  **Record Concerns**: Document newly identified risks, defects, or inconsistencies as one Open Gaps line in `issues.md` plus a section in `DOCS/issue_details.md`.
+4.  **Record Concerns**: Document newly identified risks, defects, or inconsistencies as one Open Items line in `issues.md` plus a section in `DOCS/issue_details.md`.
 5.  **Mark Resolved**: Remove a resolved item from `issues.md` and its section from `DOCS/issue_details.md`; its record is the version's commit message (D1).
 6.  **Continuous Progress Log**: `chat_session.md` is the milestone log (D6); changed files are logged by the hook.
 7.  **Transparency**: Provide a brief explanation for every action performed.
@@ -37,7 +37,7 @@ The following rules **MUST** be followed strictly for every task:
 Every document line is paid for by each later session that reads it. Write each fact once, in the cheapest place, and read only what is needed. `TrackingDocumentIntegrityTest` enforces the limits marked *(tested)*.
 
 *   **D1. The commit message is the record**: what changed, why, the main files, the tests and their results, at most 15 lines: title with version and issue IDs, one to three lines per issue, one line of tests and device results, the version. Git keeps it with the diff (`git log`, `git show <tag>`). No archive entry, SOT rule, dashboard row, audit line or index row is written any more; those files are frozen at Nov23.4 (Rule 9). *(tested: no archive version after Nov23.4)*
-*   **D2. `DOCS/issues.md` is a short index of open work** (Nov27.5-docs, O171): the Resumption State (at most 8 bullets), the Status of the last version (at most 3 bullets), the Next Resumption Focus (at most 5 short lines), and one line per Work Queue item, Open Gap and Strategic Simplification Idea. The full text of each item is a section of `DOCS/issue_details.md` headed by its ID; device procedures are in `DOCS/operational_notes.md`. A resolved item is removed from both files. No history paragraphs, no dashboard. *(tested: the sections, no dashboard or Resolved Gaps, at most 12,000 characters; the two other files exist)*
+*   **D2. `DOCS/issues.md` is a short index of open work** (Nov27.5-docs, O171): the Resumption State (at most 8 bullets), the Status of the last version (at most 3 bullets), the Next Resumption Focus (at most 5 short lines), one Open Items list (work, risks and requests, one line each, Dec27.5) and one line per Strategic Simplification Idea. The full text of each item is a section of `DOCS/issue_details.md` headed by its ID; device procedures are in `DOCS/operational_notes.md`. A resolved item is removed from both files. No history paragraphs, no dashboard. *(tested: the sections, no dashboard or Resolved Gaps, at most 12,000 characters; the two other files exist)*
 *   **D3. No separate Handover**: `Handover.md` was merged into the index's Resumption State and Status in Nov27.5-docs (O171); no copy of the commit message there. *(tested)*
 *   **D4. Git tags are the baselines**: `git tag` lists the versions; Claude tags each version at Completion step 5.
 *   **D5. Docs-only versions** (no change under `app-*/src/main`, `core-*/src/main`, or build scripts) run only `:core-shared:test` plus the tests of any changed test module; no builds, no device audit. Small housekeeping (instruction files, queue edits) is committed with the next real version.
@@ -64,7 +64,7 @@ One Completion Sequence per session; it may close several small items together (
 
 1.  **Session log**: add the findings, the planned remediation steps, and the blockers to `chat_session.md` (D6).
 2.  **Partial Handover**: add one line to the Resumption State of `DOCS/issues.md` pointing to `chat_session.md`.
-3.  **State Snapshot**: ensure `issues.md` lists any newly identified concerns as Open Gaps.
+3.  **State Snapshot**: ensure `issues.md` lists any newly identified concerns as Open Items.
 4.  **Final Stop**: Terminate the session with the message: **"Exported per user request. All processing stopped."**
 
 ---
