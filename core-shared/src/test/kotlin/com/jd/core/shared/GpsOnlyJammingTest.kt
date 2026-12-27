@@ -8,7 +8,8 @@ import org.junit.Test
 /**
  * ISSUE-DEC24.6-O296: a GPS-only jammer fades nearly all of a band's satellites at once, evenly and from every side,
  * and lowers the band's gain, while the phone lies still; one side blocked, an uneven fall without a gain fall, too
- * few satellites, motion, a pressure change, a slow fade or a stopped engine is none.
+ * few satellites, motion, a pressure change, a slow fade or a stopped engine is none. ISSUE-DEC26.4-O336: a band that
+ * only vanished, all at once, is the engine pausing unless a measured fall began the episode.
  */
 class GpsOnlyJammingTest {
 
@@ -50,10 +51,23 @@ class GpsOnlyJammingTest {
     }
 
     @Test
-    fun aBandLostWholeAlertsAndAnotherBandUntouchedDoesNotHide() {
-        val alerts = run(jammed = { sky(it, glonass) })
+    fun aBandLostWholeAfterAnEvenFallAlertsAndAnotherBandUntouchedDoesNotHide() {
+        // A jammer coming closer: the band fades evenly for two seconds, then is lost.
+        val alerts = run(jammed = { sky(it, if (it < 62) lose(15f) else glonass) })
         assertEquals(listOf(65), alerts.keys.toList())
         assertEquals(0f, alerts.getValue(65).nowDbHz, 0f)
+    }
+
+    @Test
+    fun aBandOrSkyVanishingAtOnceIsTheEnginePausingNotAJammer() {
+        // The A15 at home: a band's satellites to 0 together, one left tracked, the gain fixed.
+        val one = listOf(l1.last().copy(cn0DbHz = 40f))
+        assertTrue(run(clear = { sky(it, l1 + glonass, gain = 6f) }, jammed = { sky(it, l1.map { s -> s.copy(cn0DbHz = 0f) }.dropLast(1) + one + glonass, gain = 6f) }).isEmpty())
+        assertTrue(run(jammed = { sky(it, glonass) }).isEmpty())
+        // The satellite count to 0.
+        assertTrue(run(jammed = { sky(it, emptyList()) }).isEmpty())
+        val judged = GpsOnlyJammingJudge.judge((0..60).map { sky(it, if (it < 60) l1 + glonass else glonass) })!!
+        assertTrue(!judged.isNoiseFloorSeen)
     }
 
     @Test
@@ -176,7 +190,7 @@ class GpsOnlyJammingTest {
         val alerts = JammingAlerts()
         fun radio(s: Int, cn0: Float, cell: Int?) = RadioSample(s * 1_000L, cn0, cell, isCellNoService = cell == null)
         fun tick(s: Int, jammedSky: Boolean, cell: Int?) =
-            alerts.onSample(radio(s, if (jammedSky) 3f else 32f, cell), sky(s, if (jammedSky) glonass else l1 + glonass))
+            alerts.onSample(radio(s, if (jammedSky) 3f else 32f, cell), sky(s, if (jammedSky) lose(15f) else l1 + glonass))
         val texts = buildMap {
             for (s in 0 until 60) tick(s, false, -85)?.let { put(s, it) }
             // The satellites go first, the cellular network five seconds after the alert: still one jammer.
