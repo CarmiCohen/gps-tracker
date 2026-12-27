@@ -161,6 +161,7 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.EVIDENCE_LIGHT -> R.string.text_evidence_light
     UserTextKey.EVIDENCE_OFFLINE -> R.string.text_evidence_offline
     UserTextKey.ALARM_SINCE -> R.string.text_alarm_since
+    UserTextKey.ALARM_SINCE_SENSOR_START -> R.string.text_alarm_since_sensor_start
     UserTextKey.ALARM_AT_ENDED -> R.string.text_alarm_at_ended
     UserTextKey.NAMED_TRACKER_FORCED_OFFLINE -> R.string.text_named_tracker_forced_offline
     UserTextKey.NAMED_TRACKER_OFFLINE -> R.string.text_named_tracker_offline

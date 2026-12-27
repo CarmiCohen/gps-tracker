@@ -1,6 +1,8 @@
 package com.jd.app.monitor
 
 import com.jd.core.shared.AlertSettings
+import com.jd.core.shared.HIGH_TEMPERATURE_ABOVE
+import com.jd.core.shared.LOW_BATTERY_BELOW
 import com.jd.core.shared.LocationUpdate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay

@@ -14,6 +14,8 @@ import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.BackupStoreFile
 import com.jd.core.shared.ChaseCommand
 import com.jd.core.shared.GeofenceConfig
+import com.jd.core.shared.LevelCondition
+import com.jd.core.shared.LevelSince
 import com.jd.core.shared.RelayTrafficMonth
 import com.jd.core.shared.RelayTrafficReport
 import com.jd.core.shared.TrafficPlan
@@ -101,6 +103,15 @@ class SensorDataStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[CHASE_COMMAND_KEY] = command.name }
     }
 
+    /** The open level spells, kept so a restart still tells when a condition began (ISSUE-DEC27.12-O349). */
+    val levelSpells: Flow<Map<LevelCondition, LevelSince>> = dataStore.data.map { prefs ->
+        prefs[LEVEL_SPELLS_KEY]?.let { runCatching { Json.decodeFromString<Map<LevelCondition, LevelSince>>(it) }.getOrNull() }.orEmpty()
+    }
+
+    suspend fun saveLevelSpells(spells: Map<LevelCondition, LevelSince>) {
+        dataStore.edit { it[LEVEL_SPELLS_KEY] = Json.encodeToString(spells) }
+    }
+
     /** The relay traffic this month (ISSUE-NOV27.1-O166), kept across restarts as the relay keeps nothing. */
     val relayTraffic: Flow<RelayTrafficMonth> = dataStore.data.map { prefs ->
         prefs[RELAY_TRAFFIC_KEY]?.let { runCatching { Json.decodeFromString<RelayTrafficMonth>(it) }.getOrNull() } ?: RelayTrafficMonth()
@@ -164,6 +175,9 @@ internal val RELAY_TRAFFIC_KEY = stringPreferencesKey("relay_traffic_json")
 
 /** Where [SensorDataStore.homeBreached] is stored. */
 internal val HOME_BREACHED_KEY = booleanPreferencesKey("home_breached")
+
+/** Where [SensorDataStore.levelSpells] is stored. */
+internal val LEVEL_SPELLS_KEY = stringPreferencesKey("level_spells_json")
 
 /** Where [SensorDataStore.chaseCommand] is stored. */
 internal val CHASE_COMMAND_KEY = stringPreferencesKey("chase_command")

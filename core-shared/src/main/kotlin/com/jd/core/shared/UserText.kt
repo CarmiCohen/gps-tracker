@@ -226,6 +226,8 @@ enum class UserTextKey(val english: String) {
 
     // The Monitor's alarm screen: an alarm since its time, or at it once ended (ISSUE-DEC22.6-O262); the Sensor's titles with its ID.
     ALARM_SINCE("%1\$s since %2\$s"),
+    // Its condition held when the Sensor started, its start unknown (ISSUE-DEC27.12-O349).
+    ALARM_SINCE_SENSOR_START("%1\$s since the Sensor's restart at %2\$s"),
     ALARM_AT_ENDED("%1\$s at %2\$s (event ended)"),
     NAMED_TRACKER_FORCED_OFFLINE("Sensor %1\$s disconnected by force"),
     NAMED_TRACKER_OFFLINE("Sensor %1\$s no connection"),

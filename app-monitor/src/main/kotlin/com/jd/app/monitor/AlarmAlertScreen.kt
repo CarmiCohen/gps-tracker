@@ -49,12 +49,14 @@ import java.util.Locale
  * sit alarm names the kind of [seat] the Sensor is placed on; what the Sensor measured follows after a colon.
  */
 fun Alarm.descriptionText(trackerId: String?, seat: SeatType = DEFAULT_SEAT_PLACEMENT.type): UserText {
-    val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(raisedAtMs))
+    // A level alarm since its condition began on the Sensor, not since this Monitor raised it (ISSUE-DEC27.12-O349).
+    val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(sinceMs))
     val named = trackerId?.let { id ->
         type.namedTitleKey()?.let { key -> if (type == AlarmType.SIT_ALERT) userText(key, id, seat.kindKey) else userText(key, id) }
     }
     val title = named?.let { UserTextArg.of(it) } ?: UserTextArg.of(type.titleKey)
-    val description = userText(if (isActive) UserTextKey.ALARM_SINCE else UserTextKey.ALARM_AT_ENDED, title, time)
+    val sinceKey = if (since?.isFromSensorStart == true) UserTextKey.ALARM_SINCE_SENSOR_START else UserTextKey.ALARM_SINCE
+    val description = userText(if (isActive) sinceKey else UserTextKey.ALARM_AT_ENDED, title, time)
     // What the Sensor measured, such as a lift's height (ISSUE-DEC26.3-O332).
     return detail?.let { userText(UserTextKey.ALARM_WITH_DETAIL, description, it) } ?: description
 }

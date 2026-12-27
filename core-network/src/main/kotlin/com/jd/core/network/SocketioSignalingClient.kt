@@ -662,6 +662,12 @@ object LocationRowWire {
             if (update.isCellNoService) put("cellNone", true)
             // The alarm's measured detail, by key (ISSUE-DEC26.3-O332).
             update.alertDetail?.let { put("det", JSONObject(rowTextJson.encodeToString(UserText.serializer(), it))) }
+            // When each level condition began, and those counted from the Sensor's start (ISSUE-DEC27.12-O349).
+            if (update.levelSince.isNotEmpty()) {
+                put("since", JSONObject().apply { update.levelSince.forEach { (condition, since) -> put(condition.wire, since.atMs) } })
+                val fromStart = update.levelSince.filterValues { it.isFromStart }.keys
+                if (fromStart.isNotEmpty()) put("sinceStart", org.json.JSONArray(fromStart.map { it.wire }))
+            }
         }
     }
 
@@ -709,8 +715,18 @@ object LocationRowWire {
             // One that does not parse is left out (ISSUE-DEC26.3-O332).
             alertDetail = data.optJSONObject("det")?.let { json ->
                 runCatching { rowTextJson.decodeFromString(UserText.serializer(), json.toString()) }.getOrNull()
-            }
+            },
+            levelSince = decodeLevelSince(data) // ISSUE-DEC27.12-O349
         )
+    }
+
+    private fun decodeLevelSince(data: JSONObject): Map<com.jd.core.shared.LevelCondition, com.jd.core.shared.LevelSince> {
+        val since = data.optJSONObject("since") ?: return emptyMap()
+        val fromStart = data.optJSONArray("sinceStart")?.let { array -> (0 until array.length()).map { array.optString(it) }.toSet() }.orEmpty()
+        return since.keys().asSequence().mapNotNull { wire ->
+            val condition = com.jd.core.shared.LevelCondition.ofWire(wire) ?: return@mapNotNull null
+            condition to com.jd.core.shared.LevelSince(since.optLong(wire), isFromStart = wire in fromStart)
+        }.toMap()
     }
 
     private val rowTextJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }

@@ -121,6 +121,10 @@ class SensorService : Service(), SensorEventListener {
     private var lastIsCharging = false
     private var lastIsPluggedIn = false // A charger is connected, even if the battery is held (ISSUE-NOV17.15-O114).
     private var lastTempCelsius: Float? = null
+    // When the level conditions began, sent so the Monitor's alarm tells it (ISSUE-DEC27.12-O349); judged by the sensing loop.
+    private val levelSpells = LevelSpells()
+    @Volatile private var isPowerKnown = false // The first battery broadcast has been read.
+    @Volatile private var powerLostAtMs: Long? = null // The newest unplug seen while running, wall time.
     // The Monitor user's Home Points, enforced here so the Monitor does no per-fix work (ISSUE-NOV8.13-O51).
     @Volatile private var geofence = GeofenceConfig() // Written by the geofence collector, read by the sensing loop.
     private var geofenceState = SentinelLogic.GeofenceState.UNKNOWN // Sensing loop only.
@@ -361,7 +365,9 @@ class SensorService : Service(), SensorEventListener {
             plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
         )
         lastIsCharging = power.isCharging
+        if (isPowerKnown && lastIsPluggedIn && !power.isPluggedIn) powerLostAtMs = System.currentTimeMillis()
         lastIsPluggedIn = power.isPluggedIn
+        isPowerKnown = true
                          
         val tempTenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
         lastTempCelsius = if (tempTenths != Int.MIN_VALUE) tempTenths / 10.0f else null
@@ -397,6 +403,7 @@ class SensorService : Service(), SensorEventListener {
                 serviceStatus.historyReader = forensicBuffer::readTraces // ISSUE-DEC27.6-O343
                 homeBreach.restore(sensorDataStore.homeBreached.first()) // Before the first fix (ISSUE-DEC2.11-O194).
                 chaseMode.restore(sensorDataStore.chaseCommand.first()) // ISSUE-DEC25.16-O264
+                levelSpells.restore(sensorDataStore.levelSpells.first(), System.currentTimeMillis()) // ISSUE-DEC27.12-O349
                 SystemLogger.i("SensorService", "ForensicBuffer initialized asynchronously. Next seq: ${sequenceIdCounter.get()}")
             } catch (e: Exception) {
                 SystemLogger.e("SensorService", "Async ForensicBuffer initialization failed: ${e.message}")
@@ -1417,6 +1424,7 @@ class SensorService : Service(), SensorEventListener {
                 }
 
                 update.isHomeBreached = homeBreach.isBreached
+                stampLevelSpells(update, hasFix = currentFix != null)
                 if (applyChaseMode()) update.isCritical = true // The Monitor learns of the change at once.
                 update.isChaseMode = chaseMode.isOn
                 update.chaseCommand = chaseMode.command
@@ -1464,6 +1472,29 @@ class SensorService : Service(), SensorEventListener {
                 PoolRegistry.locationUpdatePool.release(update)
             }
         }
+    }
+
+    /**
+     * Judges the level conditions on [update]'s values and stamps their starts on it (ISSUE-DEC27.12-O349); a value not
+     * yet known is not judged, so a spell kept from before a restart is not lost to the first tick. Sensing loop only.
+     */
+    private fun stampLevelSpells(update: LocationUpdate, hasFix: Boolean) {
+        val nowMs = update.timestamp
+        var isChanged = levelSpells.judge(LevelCondition.NO_GPS_FIX, !hasFix, nowMs)
+        if (isPowerKnown) {
+            isChanged = levelSpells.judge(LevelCondition.POWER_OFF, !lastIsPluggedIn, nowMs, powerLostAtMs) || isChanged
+        }
+        lastBatteryLevel?.let { level ->
+            val isLow = isLowBattery(level, levelSpells.isOpen(LevelCondition.LOW_BATTERY))
+            isChanged = levelSpells.judge(LevelCondition.LOW_BATTERY, isLow, nowMs) || isChanged
+        }
+        lastTempCelsius?.let { celsius ->
+            val isHigh = isHighTemperature(celsius, levelSpells.isOpen(LevelCondition.HIGH_TEMPERATURE))
+            isChanged = levelSpells.judge(LevelCondition.HIGH_TEMPERATURE, isHigh, nowMs) || isChanged
+        }
+        val spells = levelSpells.current()
+        update.levelSince = spells
+        if (isChanged) serviceScope.launch(Dispatchers.IO) { sensorDataStore.saveLevelSpells(spells) }
     }
 
     /**

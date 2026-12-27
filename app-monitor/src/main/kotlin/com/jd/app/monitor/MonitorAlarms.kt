@@ -6,6 +6,9 @@ import com.jd.core.shared.AlertKind
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.JAMMING_BEFORE_FROM_MS
 import com.jd.core.shared.JammingJudge
+import com.jd.core.shared.LevelCondition
+import com.jd.core.shared.isHighTemperature
+import com.jd.core.shared.isLowBattery
 import com.jd.core.shared.RadioSample
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.SilenceCause
@@ -57,13 +60,6 @@ const val BREACH_REPEAT_MS = 5 * 60_000L
 
 /** An acknowledged disconnection is raised again like a breach, while the tracker stays unheard (ISSUE-DEC13.0-O232). */
 const val OFFLINE_REPEAT_MS = BREACH_REPEAT_MS
-
-const val LOW_BATTERY_BELOW = 20
-const val HIGH_TEMPERATURE_ABOVE = 46f
-
-// A raised alarm needs a clear margin to end, so a value at the limit does not raise it again and again.
-private const val LOW_BATTERY_CLEARS_AT = 22
-private const val HIGH_TEMPERATURE_CLEARS_AT = 44f
 
 /**
  * The Monitor-side alarms; the Alert Settings entry named in [AlertSettings.sounds] chooses whether one sounds the siren.
@@ -182,7 +178,9 @@ data class TrackerReading(
     /** The relay's join replay of the last row (ISSUE-DEC23.20-O285): last known state, not the Sensor's report now. */
     val isRelayReplay: Boolean = false,
     /** What the Sensor measured for the alarm this row carries, such as a lift's height (ISSUE-DEC26.3-O332). */
-    val alertDetail: UserText? = null
+    val alertDetail: UserText? = null,
+    /** When the level alarms' conditions began on the Sensor, Monitor time (ISSUE-DEC27.12-O349). */
+    val levelSince: Map<AlarmType, AlarmSince> = emptyMap()
 ) {
     /** A charger is connected; without the plugged-in flag, charging is the best guess. */
     val hasPower: Boolean get() = isPluggedIn ?: isCharging
@@ -209,8 +207,32 @@ fun LocationUpdate.toTrackerReading(receivedAtMs: Long) =
         isCellNoService = isCellNoService,
         isChaseMode = isChaseMode,
         isRelayReplay = isRelayReplay,
-        alertDetail = alertDetail
+        alertDetail = alertDetail,
+        levelSince = levelSinceOnMonitor(receivedAtMs)
     )
+
+/**
+ * When a level alarm's condition began on the Sensor (ISSUE-DEC27.12-O349), Monitor time. [isFromSensorStart]: it
+ * already held when the Sensor's service started, its true start unknown.
+ */
+data class AlarmSince(val atMs: Long, val isFromSensorStart: Boolean = false)
+
+private val LEVEL_ALARMS = mapOf(
+    LevelCondition.POWER_OFF to AlarmType.POWER_DISCONNECTED,
+    LevelCondition.NO_GPS_FIX to AlarmType.GPS_SIGNAL_LOSS,
+    LevelCondition.LOW_BATTERY to AlarmType.LOW_BATTERY,
+    LevelCondition.HIGH_TEMPERATURE to AlarmType.HIGH_TEMPERATURE
+)
+
+/**
+ * The row's level starts on the Monitor's clock: as long before its receipt as before the row's own time, so the two
+ * phones' clocks never meet; the relay's replay, received long after its row, keeps the Sensor's time.
+ */
+private fun LocationUpdate.levelSinceOnMonitor(receivedAtMs: Long): Map<AlarmType, AlarmSince> =
+    levelSince.entries.associate { (condition, since) ->
+        val atMs = if (isRelayReplay) since.atMs else receivedAtMs - (timestamp - since.atMs).coerceAtLeast(0L)
+        LEVEL_ALARMS.getValue(condition) to AlarmSince(atMs, since.isFromStart)
+    }
 
 /** A sitting period's end as the Sensor measured it (ISSUE-NOV29.4-O173): how long the person sat, and when, Monitor time. */
 data class SitEnd(val lengthMs: Long, val atMs: Long)
@@ -302,10 +324,8 @@ private fun rowAlarms(
     // Plugged in, not charging: a held battery is not a cut cable (ISSUE-NOV17.15-O114).
     if (!reading.hasPower) add(AlarmType.POWER_DISCONNECTED)
     if (reading.isNoiseDetectionOff) add(AlarmType.NOISE_DETECTION_OFF)
-    val batteryLimit = if (AlarmType.LOW_BATTERY in active) LOW_BATTERY_CLEARS_AT else LOW_BATTERY_BELOW
-    if (reading.batteryLevel != null && reading.batteryLevel < batteryLimit) add(AlarmType.LOW_BATTERY)
-    val temperatureLimit = if (AlarmType.HIGH_TEMPERATURE in active) HIGH_TEMPERATURE_CLEARS_AT else HIGH_TEMPERATURE_ABOVE
-    if (reading.tempCelsius != null && reading.tempCelsius > temperatureLimit) add(AlarmType.HIGH_TEMPERATURE)
+    if (isLowBattery(reading.batteryLevel, AlarmType.LOW_BATTERY in active)) add(AlarmType.LOW_BATTERY)
+    if (isHighTemperature(reading.tempCelsius, AlarmType.HIGH_TEMPERATURE in active)) add(AlarmType.HIGH_TEMPERATURE)
 }
 
 /**
@@ -363,8 +383,13 @@ data class Alarm(
     val isSilent: Boolean = false,
     val isInhibited: Boolean = false,
     /** What the Sensor measured for it, such as a lift's height; null when it told nothing (ISSUE-DEC26.3-O332). */
-    val detail: UserText? = null
+    val detail: UserText? = null,
+    /** When its condition began on the Sensor, for a level alarm whose Sensor tells it (ISSUE-DEC27.12-O349). */
+    val since: AlarmSince? = null
 ) {
+    /** When its condition began: the Sensor's start of it, never after the raise, else the raise. */
+    val sinceMs: Long get() = since?.atMs?.coerceAtMost(raisedAtMs) ?: raisedAtMs
+
     fun isDueAgain(nowMs: Long): Boolean {
         val repeatMs = type.repeatAfterMs ?: return false
         return isAcknowledged && acknowledgedAtMs != null && nowMs - acknowledgedAtMs >= repeatMs
@@ -407,9 +432,9 @@ data class AlarmBook(
      * after [trackerHeardAtMs], when that is earlier: a restarted Monitor raises it anew (ISSUE-DEC24.0-O289).
      */
     fun heldSinceMs(alarm: Alarm): Long {
-        val heardAtMs = trackerHeardAtMs ?: return alarm.raisedAtMs
+        val heardAtMs = trackerHeardAtMs ?: return alarm.sinceMs
         return if (alarm.type in TRACKER_UNHEARD_ALARMS) minOf(alarm.raisedAtMs, heardAtMs + TRACKER_PRESENT_MS)
-        else alarm.raisedAtMs
+        else alarm.sinceMs
     }
 
     /** The pending alarms the siren sounds for (ISSUE-DEC4.0-O200). */
@@ -432,22 +457,31 @@ data class AlarmBook(
     fun newlySoundingTypes(previous: AlarmBook): Set<AlarmType> =
         newlyPendingTypes(previous).filterTo(mutableSetOf()) { type -> sounding.any { it.type == type } }
 
-    /** [details]: what the Sensor measured for an alarm raised now, by type (ISSUE-DEC26.3-O332). */
-    fun update(holding: Set<AlarmType>, settings: AlertSettings, nowMs: Long, details: Map<AlarmType, UserText> = emptyMap()): AlarmBook {
+    /**
+     * [details]: what the Sensor measured for an alarm raised now, by type (ISSUE-DEC26.3-O332). [since]: when the
+     * level conditions began on the Sensor (ISSUE-DEC27.12-O349), the newest told kept on a held alarm.
+     */
+    fun update(
+        holding: Set<AlarmType>,
+        settings: AlertSettings,
+        nowMs: Long,
+        details: Map<AlarmType, UserText> = emptyMap(),
+        since: Map<AlarmType, AlarmSince> = emptyMap()
+    ): AlarmBook {
         val kept = alarms.mapNotNull { alarm ->
             when {
                 alarm.type in holding && alarm.isDueAgain(nowMs) ->
                     alarm.copy(isActive = true, isAcknowledged = false, acknowledgedAtMs = null)
                 // A new incident of an event alarm still waiting is raised anew below, so it is announced (ISSUE-DEC26.2-O329).
                 alarm.type in holding && !alarm.isActive && !alarm.isAcknowledged -> null
-                alarm.type in holding -> alarm.copy(isActive = true)
+                alarm.type in holding -> alarm.copy(isActive = true, since = since[alarm.type] ?: alarm.since)
                 alarm.isAcknowledged || !alarm.type.isEvent -> null
                 else -> alarm.copy(isActive = false)
             }
         }.map { it.following(settings) }
         val raised = (holding - kept.mapTo(mutableSetOf()) { it.type })
             .sortedBy { it.ordinal }
-            .map { Alarm(it, nowMs, isActive = true, isAcknowledged = false, detail = details[it]).following(settings) }
+            .map { Alarm(it, nowMs, isActive = true, isAcknowledged = false, detail = details[it], since = since[it]).following(settings) }
         return copy(alarms = kept + raised, isAlertScreenOn = settings.alertScreen)
     }
 
@@ -617,7 +651,10 @@ fun alarmBooks(
         next.copy(
             tamper = tamper,
             lateAlarm = null,
-            book = next.book.update(withTamper, alertSettings, nowMs, sensorAlarmDetails(next.lateAlarm) + sensorAlarmDetails(next.reading))
+            book = next.book.update(
+                withTamper, alertSettings, nowMs,
+                sensorAlarmDetails(next.lateAlarm) + sensorAlarmDetails(next.reading), next.reading?.levelSince.orEmpty()
+            )
                 .copy(
                     isTrackerOnline = isOnline, trackerHeardAtMs = heardAtMs,
                     sitEnd = next.reading?.sitEnd, tamperFinding = finding ?: next.book.tamperFinding,
