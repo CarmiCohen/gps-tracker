@@ -708,6 +708,7 @@
     <string name="graphs_monitor_off">מוניטור כבוי</string>
     <string name="graphs_summary">תקציר</string>
     <string name="graphs_details">פרטים</string>
+    <string name="graphs_compact">מכווץ</string>
     <string name="graphs_cursor">סמן %1$s</string>
     <string name="graphs_key_no_data">ריק: אין דגימות בזמן הזה</string>
     <string name="graphs_sit_begins">תחילת ישיבה</string>

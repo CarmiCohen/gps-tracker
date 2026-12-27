@@ -40,9 +40,9 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * ISSUE-DEC23.7-O276: a touch on a graph sets a gold dashed cursor at one time across all graphs, lined up although
- * their scales differ in width, and shows them compact without their texts; a drag after a long press moves it (a
- * plain drag moves the window, ISSUE-DEC24.2-O292); the Details chip, a double tap and Back return to the detailed view.
+ * ISSUE-DEC23.7-O276: a tap on a graph sets a gold dashed cursor at one time across all graphs, lined up although
+ * their scales differ in width. ISSUE-DEC27.15-O351: only the Compact chip shows them compact without their texts, and
+ * the Details chip in its place or Back return to the detailed view; no double tap or long press.
  */
 @RunWith(AndroidJUnit4::class)
 class GraphsCursorTest {
@@ -90,16 +90,19 @@ class GraphsCursorTest {
         return (0 until height).count { row -> columns.any { isCursor(this[it, row]) } }.toFloat() / height
     }
 
-    /** A tap, then the test's clock past a double tap's timeout, so the next tap is not its second. */
     private fun tapFirstPlot(fraction: Float) {
         plot(0).performTouchInput { click(Offset(width * fraction, height / 2f)) }
         composeRule.waitForIdle()
-        composeRule.mainClock.advanceTimeBy(DOUBLE_TAP_WAIT_MS)
-        composeRule.waitForIdle()
     }
 
-    /** The chip's text in the phone's language: an English literal fails on a Hebrew phone (O275). */
+    /** The chips' texts in the phone's language: an English literal fails on a Hebrew phone (O275). */
     private val details: String get() = composeRule.activity.getString(R.string.graphs_details)
+    private val compact: String get() = composeRule.activity.getString(R.string.graphs_compact)
+
+    private fun openCompact() {
+        composeRule.onNodeWithText(compact).performClick()
+        composeRule.waitForIdle()
+    }
 
     /** Shown texts are wrapped in direction marks, so they are matched as a part. */
     private fun isSummaryShown(): Boolean = composeRule.onAllNodesWithText(SUMMARY, substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -107,20 +110,20 @@ class GraphsCursorTest {
     private fun isDetailsChipShown(): Boolean = composeRule.onAllNodesWithText(details).fetchSemanticsNodes().isNotEmpty()
 
     @Test
-    fun aTapSetsTheCursorAcrossAllGraphsLinedUpAndSqueezesThem() {
+    fun aTapSetsTheCursorAcrossAllGraphsLinedUpAndTheCompactChipSqueezesThem() {
         show()
         assertTrue("the detailed view shows the summaries", isSummaryShown())
+        assertFalse("no Details chip in the detailed view", isDetailsChipShown())
         val detailedGap = plot(1).getBoundsInRoot().top - plot(0).getBoundsInRoot().top
         assertTrue("no strip title inside the strip in the detailed view", composeRule.onAllNodesWithTag(GRAPH_STRIP_TITLE_TAG).fetchSemanticsNodes().isEmpty())
 
-        // Taken at once: the test's clock does not move on past a double tap's wait.
-        plot(0).performTouchInput { click(Offset(width * 0.25f, height / 2f)) }
-        composeRule.waitForIdle()
+        tapFirstPlot(0.25f)
         composeRule.onNodeWithTag(GRAPH_CURSOR_TAG).assertIsDisplayed()
-        composeRule.mainClock.advanceTimeBy(DOUBLE_TAP_WAIT_MS)
-        composeRule.waitForIdle()
+        assertTrue("a tap keeps the detailed view", isSummaryShown())
 
+        openCompact()
         assertFalse("the compact view hides the summaries", isSummaryShown())
+        assertTrue("Details takes the Compact chip's place", composeRule.onAllNodesWithText(compact).fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag(GRAPH_STRIP_TITLE_TAG).assertIsDisplayed()
         val values = composeRule.onAllNodesWithTag(GRAPH_VALUE_TAG, useUnmergedTree = true).fetchSemanticsNodes()
             .map { node -> node.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text } }
@@ -141,38 +144,41 @@ class GraphsCursorTest {
     }
 
     @Test
-    fun aDragAfterALongPressMovesTheCursorAndDetailsDoubleTapAndBackRestoreTheDetails() {
+    fun aHeldTapSetsTheCursorADoubleTapKeepsTheViewAndDetailsAndBackRestoreTheDetails() {
         show()
         tapFirstPlot(0.2f)
         val tapTime = composeRule.onNodeWithTag(GRAPH_CURSOR_TAG).text()
 
+        // Held past a long press's timeout: a tap like any other, no cursor drag after it.
         plot(1).performTouchInput {
-            down(Offset(width * 0.2f, height / 2f))
+            down(Offset(width * 0.8f, height / 2f))
             advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100L)
-            (1..10).forEach { step -> moveTo(Offset(width * (0.2f + 0.06f * step), height / 2f)) }
             up()
         }
         composeRule.waitForIdle()
-        assertNotEquals("the cursor's time follows the drag", tapTime, composeRule.onNodeWithTag(GRAPH_CURSOR_TAG).text())
+        assertNotEquals("the held tap moved the cursor", tapTime, composeRule.onNodeWithTag(GRAPH_CURSOR_TAG).text())
         listOf(0, 1).forEach { index ->
             val image = plot(index).captureToImage().toPixelMap()
-            assertTrue("graph $index: the cursor moved to the drag's end", image.cursorShare(0.8f) > 0.3f && image.cursorShare(0.2f) < 0.05f)
+            assertTrue("graph $index: the cursor at the held tap", image.cursorShare(0.8f) > 0.3f && image.cursorShare(0.2f) < 0.05f)
         }
+
+        openCompact()
+        plot(0).performTouchInput { doubleClick() }
+        composeRule.waitForIdle()
+        assertFalse("a double tap keeps the compact view", isSummaryShown())
 
         composeRule.onNodeWithText(details).performClick()
         composeRule.waitForIdle()
         assertTrue("the Details chip shows the summaries", isSummaryShown())
         assertFalse("the chip goes with the compact view", isDetailsChipShown())
+        composeRule.onNodeWithText(compact).assertIsDisplayed()
         composeRule.onNodeWithTag(GRAPH_CURSOR_TAG).assertIsDisplayed()
 
-        tapFirstPlot(0.5f)
-        assertFalse(isSummaryShown())
         plot(0).performTouchInput { doubleClick() }
-        composeRule.mainClock.advanceTimeBy(DOUBLE_TAP_WAIT_MS)
         composeRule.waitForIdle()
-        assertTrue("a double tap shows the summaries", isSummaryShown())
+        assertTrue("a double tap keeps the detailed view", isSummaryShown())
 
-        tapFirstPlot(0.5f)
+        openCompact()
         assertFalse(isSummaryShown())
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.waitForIdle()
@@ -193,6 +199,7 @@ class GraphsCursorTest {
         headerTexts.forEach { assertTrue("the detailed view shows $it", isShown(it)) }
 
         tapFirstPlot(0.5f)
+        openCompact()
         headerTexts.forEach { assertFalse("the compact view hides $it", isShown(it)) }
         composeRule.onNodeWithText(details).assertIsDisplayed()
         composeRule.onNodeWithTag(GRAPH_CURSOR_TAG).assertIsDisplayed()
@@ -207,8 +214,5 @@ class GraphsCursorTest {
 
     private companion object {
         const val SUMMARY = "Newest 300"
-
-        /** Longer than a double tap's timeout. */
-        const val DOUBLE_TAP_WAIT_MS = 500L
     }
 }

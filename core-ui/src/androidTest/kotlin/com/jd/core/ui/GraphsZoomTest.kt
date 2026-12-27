@@ -140,8 +140,6 @@ class GraphsZoomTest {
         show()
         val plot = composeRule.onAllNodesWithTag(GRAPH_PLOT_TAG)[1]
         plot.performTouchInput { click(Offset(left + width * 0.3f, centerY)) }
-        // A tap is taken once no second tap of a double tap follows.
-        composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.waitForIdle()
         val before = composeRule.onNodeWithTag(GRAPH_CURSOR_TAG).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
         plot.performTouchInput {

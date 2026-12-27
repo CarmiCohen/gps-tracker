@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -137,7 +136,7 @@ fun GraphsOverlay(
         EventChip(stringResource(R.string.graphs_summary), isOn = isSummaryOpen, onClick = { isSummaryOpen = !isSummaryOpen })
     }
     // The cursor (ISSUE-DEC23.7-O276), kept as a time so it stays on its moment while a live period moves on. The
-    // first touch on a graph also opens the compact view; the Details chip, a double tap or Back close it.
+    // Compact chip opens the compact view, the Details chip in its place or Back close it (ISSUE-DEC27.15-O351).
     var isCompact by rememberSaveable { mutableStateOf(false) }
     var cursorMs by rememberSaveable { mutableStateOf<Long?>(null) }
     val cursorFraction = cursorMs?.let { state.fractionOf(it) }
@@ -191,10 +190,7 @@ fun GraphsOverlay(
                 axisWidth = rememberAxisWidth(state),
                 isCompact = isCompact,
                 cursorFraction = cursorFraction,
-                onCursor = {
-                    cursorMs = state.timeAt(it)
-                    isCompact = true
-                },
+                onCursor = { cursorMs = state.timeAt(it) },
                 onDetails = { isCompact = false },
                 onPan = { fraction -> onWindow { it.panned(fraction, System.currentTimeMillis()) } },
                 onZoom = { factor, atFraction, panFraction ->
@@ -235,6 +231,7 @@ fun GraphsOverlay(
                             if (isAway) {
                                 EventChip(stringResource(R.string.graphs_now), isOn = false, modifier = Modifier.fillMaxWidth(), onClick = onNow)
                             }
+                            EventChip(stringResource(R.string.graphs_compact), isOn = false, modifier = Modifier.fillMaxWidth(), onClick = { isCompact = true })
                             cursorText()
                             notes()
                         }
@@ -261,8 +258,14 @@ fun GraphsOverlay(
                                 }
                             }
                         }
-                        if (cursorFraction != null) {
-                            Box(modifier = Modifier.padding(top = 4.dp)) { cursorText() }
+                        // The Compact chip where the compact view shows Details, beside the cursor's time.
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 4.dp)
+                        ) {
+                            EventChip(stringResource(R.string.graphs_compact), isOn = false, onClick = { isCompact = true })
+                            cursorText()
                         }
                         notes()
                         GraphList(state, tickLabels, texts, isSummaryOpen, frame, Modifier.weight(1f).fillMaxWidth())
@@ -701,7 +704,7 @@ private class GraphFrame(
     val axisWidth: Dp,
     val isCompact: Boolean,
     val cursorFraction: Float?,
-    /** The cursor set at a share of the period's width; also opens the compact view. */
+    /** The cursor set at a share of the period's width. */
     val onCursor: (Float) -> Unit,
     val onDetails: () -> Unit,
     /** The window moved by a share of its width, a drag to the right going back in time (ISSUE-DEC24.2-O292). */
@@ -711,48 +714,19 @@ private class GraphFrame(
 )
 
 /**
- * A tap on a graph sets the cursor where it lands at once; a second tap soon after at the same place shows the details
- * instead ([TapPairing]): a double tap held every single tap back for its wait (ISSUE-DEC23.7-O276). A long press sets
- * the cursor too and a drag after it moves it; a plain drag moves the window ([timeWindowInput], ISSUE-DEC24.2-O292).
+ * A tap on a graph, short or held, sets the cursor where it lands (ISSUE-DEC23.7-O276); a drag moves the window, or
+ * the cursor when it starts on its line ([timeWindowInput]). No double tap or long press (ISSUE-DEC27.15-O351).
  */
 @Composable
 private fun Modifier.cursorInput(frame: GraphFrame): Modifier {
     val current by rememberUpdatedState(frame)
-    val pairing = remember { TapPairing() }
-    return this
-        .pointerInput(Unit) {
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                val up = waitForUpOrCancellation() ?: return@awaitEachGesture
-                // A long press is the cursor's drag, below.
-                if (up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
-                up.consume()
-                val isSecond = pairing.isSecondTap(
-                    down.uptimeMillis, up.uptimeMillis, up.position, viewConfiguration.doubleTapTimeoutMillis, DOUBLE_TAP_SLOP.toPx()
-                )
-                if (isSecond) current.onDetails() else current.onCursor(up.position.x / size.width)
-            }
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown()
+            val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+            up.consume()
+            current.onCursor(up.position.x / size.width)
         }
-        .pointerInput(Unit) {
-            detectDragGesturesAfterLongPress(onDragStart = { current.onCursor(it.x / size.width) }) { change, _ ->
-                change.consume()
-                current.onCursor(change.position.x / size.width)
-            }
-        }
-}
-
-/** Pairs a graph's taps into double taps (ISSUE-DEC23.7-O276); a third tap starts a new pair. */
-internal class TapPairing {
-    private var lastUpMs: Long? = null
-    private var lastPosition = Offset.Zero
-
-    /** Whether this tap starts within [timeoutMs] of the last one's end and within [slopPx] of it. */
-    fun isSecondTap(downMs: Long, upMs: Long, position: Offset, timeoutMs: Long, slopPx: Float): Boolean {
-        val previousUpMs = lastUpMs
-        val isSecond = previousUpMs != null && downMs - previousUpMs <= timeoutMs && (position - lastPosition).getDistance() <= slopPx
-        lastUpMs = if (isSecond) null else upMs
-        lastPosition = position
-        return isSecond
     }
 }
 
@@ -762,8 +736,8 @@ private enum class WindowGesture { UNDECIDED, DRAG, CURSOR, PINCH }
  * A pinch zooms the time axis and a drag sideways moves it (ISSUE-DEC24.2-O292), over the whole list, so the two
  * fingers may rest on different graphs; a drag sideways that starts on the cursor's line moves the cursor instead, as
  * a line is dragged by grabbing it (ISSUE-DEC24.14-O308). The list's events are seen here first ([PointerEventPass.Initial]) and taken
- * only once they are a pinch or a sideways drag: a drag up or down still scrolls the list, and a tap or a long press
- * still reaches the graph under the finger for the cursor.
+ * only once they are a pinch or a sideways drag: a drag up or down still scrolls the list, and a tap still reaches the
+ * graph under the finger for the cursor.
  */
 @Composable
 private fun Modifier.timeWindowInput(frame: GraphFrame): Modifier {
@@ -772,11 +746,9 @@ private fun Modifier.timeWindowInput(frame: GraphFrame): Modifier {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val slop = viewConfiguration.touchSlop
-            val longPressMs = viewConfiguration.longPressTimeoutMillis
             val minGap = MIN_PINCH_GAP.toPx()
             val grab = CURSOR_GRAB.toPx()
             var mode = WindowGesture.UNDECIDED
-            var lastTimeMs = down.uptimeMillis
             var lastX = down.position.x
             var lastGap = 0f
             var lastCentre = 0f
@@ -785,18 +757,11 @@ private fun Modifier.timeWindowInput(frame: GraphFrame): Modifier {
                 val inset = (if (current.isCompact) COMPACT_PADDING else PANEL_PADDING).toPx()
                 val plotStart = inset + (current.axisWidth + AXIS_GAP).toPx()
                 val plotWidth = (size.width - inset - plotStart).coerceAtLeast(1f)
-                val event = if (mode == WindowGesture.UNDECIDED) {
-                    // A finger held still is a long press, the graph's cursor: left to it.
-                    val remainingMs = longPressMs - (lastTimeMs - down.uptimeMillis)
-                    if (remainingMs <= 0L) return@awaitEachGesture
-                    withTimeoutOrNull(remainingMs) { awaitPointerEvent(PointerEventPass.Initial) } ?: return@awaitEachGesture
-                } else {
-                    awaitPointerEvent(PointerEventPass.Initial)
-                }
+                // A finger held still before it moves still drags: there is no long press (ISSUE-DEC27.15-O351).
+                val event = awaitPointerEvent(PointerEventPass.Initial)
                 val pressed = event.changes.filter { it.pressed }
                 if (pressed.isEmpty()) return@awaitEachGesture
                 if (mode == WindowGesture.UNDECIDED && event.changes.any { it.isConsumed }) return@awaitEachGesture
-                lastTimeMs = event.changes.maxOf { it.uptimeMillis }
                 if (pressed.size >= 2) {
                     val gap = kotlin.math.abs(pressed[0].position.x - pressed[1].position.x)
                     val centre = (pressed[0].position.x + pressed[1].position.x) / 2f
@@ -1139,9 +1104,6 @@ private val AXIS_GAP = 4.dp
 private val COMPACT_GAP = 1.dp
 private val COMPACT_PADDING = 3.dp
 private val STRIP_HEIGHT = 10.dp
-
-/** How far a second tap may land from the first to make a double tap. */
-private val DOUBLE_TAP_SLOP = 48.dp
 
 /** The cursor's values' distance from its line. */
 private val READOUT_GAP = 3.dp
