@@ -4,6 +4,7 @@
 <resources>
     <!-- Idle screen, two-Sensors banner -->
     <string name="sensor_idle">System Idle</string>
+    <string name="sensor_idle_hint">Tap to continue</string>
     <string name="sensor_duplicate_detail">Their rows mix. Give this phone its own ID, or stop the other phone\'s Sensor.</string>
     <string name="sensor_change_id">Change ID</string>
 

@@ -107,7 +107,7 @@
     <string name="setup_change">שנה</string>
     <string name="setup_app_version">גרסת האפליקציה: %1$s</string>
     <string name="setup_alerts">התראות</string>
-    <string name="setup_siren">סירנה</string>
+    <string name="setup_siren">אזעקה</string>
     <string name="setup_phone">טלפון</string>
     <string name="setup_maintenance">תחזוקה</string>
 

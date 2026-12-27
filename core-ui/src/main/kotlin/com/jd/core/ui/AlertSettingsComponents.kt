@@ -45,7 +45,9 @@ fun AlertManagementOverlay(
     teachEvents: List<com.jd.core.shared.EventEntry> = emptyList(),
     onSeatTeach: ((com.jd.core.shared.SeatTeachRequest, (Boolean) -> Unit) -> Unit)? = null,
     /** The teach page's Remove beside each answer (ISSUE-DEC1.6-O188); null hides it. */
-    onSeatVerdict: ((com.jd.core.shared.SeatVerdictRequest, (Boolean) -> Unit) -> Unit)? = null
+    onSeatVerdict: ((com.jd.core.shared.SeatVerdictRequest, (Boolean) -> Unit) -> Unit)? = null,
+    /** Opens the ALARM page, where the Siren and Red alert screen boxes are (ISSUE-DEC27.12-O348); null: no link. */
+    onOpenAlarmPage: (() -> Unit)? = null
 ) {
     // The SEAT PLACEMENT screen opens over this page; its Back returns here (ISSUE-NOV26.0-O163).
     var showPlacements by rememberSaveable { mutableStateOf(startOnPlacements) }
@@ -116,16 +118,20 @@ fun AlertManagementOverlay(
                     }
                 }
             }
-            // Siren and pop-up apart: either may be off while every alarm is still raised (ISSUE-DEC6.1-O204).
-            Text(stringResource(R.string.alerts_master_controls), color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            AlarmToggle(stringResource(R.string.alerts_siren), !draftAlertSettings.globalMute) {
-                onUpdateAlertSettings(draftAlertSettings.copy(globalMute = !it))
-            }
-            AlarmToggle(stringResource(R.string.alerts_red_alert_screen), draftAlertSettings.alertScreen) {
-                onUpdateAlertSettings(draftAlertSettings.copy(alertScreen = it))
+            // The Siren and Red alert screen boxes live on the ALARM page; here only a line when one is off (ISSUE-DEC27.12-O348).
+            val outputsOff = alarmOutputsOff(draftAlertSettings)
+            if (outputsOff.isNotEmpty()) {
+                val names = outputsOff.map { stringResource(it) }.joinToString(", ")
+                Text(
+                    textResource(R.string.alerts_outputs_off, names),
+                    color = StatusOrange, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth()
+                        .let { if (onOpenAlarmPage != null) it.clickable(onClick = onOpenAlarmPage) else it }
+                        .padding(vertical = 6.dp)
+                )
             }
             Text(
-                stringResource(R.string.alerts_master_note),
+                stringResource(R.string.alerts_rows_note),
                 color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp)
             )
             val settings = draftAlertSettings
@@ -252,6 +258,12 @@ fun AlertManagementOverlay(
     }
 }
 
+/** The ALARM page's outputs that are off, as their labels, for the Alerts page's line (ISSUE-DEC27.12-O348). */
+fun alarmOutputsOff(settings: AlertSettings): List<Int> = buildList {
+    if (settings.globalMute) add(R.string.alerts_siren)
+    if (!settings.alertScreen) add(R.string.alerts_red_alert_screen)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmSoundOverlay(
@@ -275,6 +287,19 @@ fun AlarmSoundOverlay(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             OverlayHeader(title = stringResource(R.string.sound_title), color = StatusOrange, onClose = onClose)
+            // How an alarm reaches the user: siren and pop-up apart, either may be off while every alarm is still raised
+            // (ISSUE-DEC6.1-O204); here beside the siren's other settings (ISSUE-DEC27.12-O348).
+            Text(stringResource(R.string.alerts_master_controls), color = BrandGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            AlarmToggle(stringResource(R.string.alerts_siren), !draftAlertSettings.globalMute) {
+                onUpdateAlertSettings(draftAlertSettings.copy(globalMute = !it))
+            }
+            AlarmToggle(stringResource(R.string.alerts_red_alert_screen), draftAlertSettings.alertScreen) {
+                onUpdateAlertSettings(draftAlertSettings.copy(alertScreen = it))
+            }
+            Text(
+                stringResource(R.string.alerts_master_note),
+                color = Slate500, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp)
+            )
             // Test Siren Audio Section
             Row(
                 modifier = Modifier.fillMaxWidth(),

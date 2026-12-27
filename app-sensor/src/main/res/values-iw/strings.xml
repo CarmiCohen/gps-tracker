@@ -3,6 +3,7 @@
 <resources>
     <!-- Idle screen, two-Sensors banner -->
     <string name="sensor_idle">המערכת במנוחה</string>
+    <string name="sensor_idle_hint">הקש להמשך</string>
     <string name="sensor_duplicate_detail">השורות שלהם מתערבבות. תן לטלפון הזה מזהה משלו, או עצור את החיישן בטלפון השני.</string>
     <string name="sensor_change_id">שנה מזהה</string>
 

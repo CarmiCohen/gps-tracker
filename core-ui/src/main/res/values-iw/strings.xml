@@ -9,7 +9,9 @@
     <string name="alerts_master_controls">בקרות ראשיות</string>
     <string name="alerts_siren">סירנה</string>
     <string name="alerts_red_alert_screen">מסך התראה אדום</string>
-    <string name="alerts_master_note">סירנה: הסירנה נשמעת באזעקות. מסך התראה אדום: אזעקות קופצות על כל המסך; אחרת רק ההתראה מציגה אותן. תיבה של אזעקה למטה שאינה מסומנת משביתה אותה: בלי סירנה, בלי התראה אדומה, רק שורה באירועים. תיבות הסירנה והרטט שלה קובעות איך היא נשמעת; שתיהן לא מסומנות: אזעקה שקטה, שעדיין מוצגת ונרשמת.</string>
+    <string name="alerts_master_note">סירנה: הסירנה נשמעת באזעקות. מסך התראה אדום: אזעקות קופצות על כל המסך; אחרת רק ההתראה מציגה אותן. גם כשאחת מהן כבויה, כל אזעקה עדיין מופעלת ונרשמת.</string>
+    <string name="alerts_rows_note">תיבה של אזעקה שאינה מסומנת משביתה אותה: בלי סירנה, בלי התראה אדומה, רק שורה באירועים. תיבות הסירנה והרטט שלה קובעות איך היא נשמעת; שתיהן לא מסומנות: אזעקה שקטה, שעדיין מוצגת ונרשמת.</string>
+    <string name="alerts_outputs_off">כבוי: %1$s. הקש לשינוי בדף האזעקה.</string>
     <string name="alerts_column_siren">סירנה</string>
     <string name="alerts_column_vibrate">רטט</string>
     <string name="alerts_heading_link">אזעקות תקשורת וקישור</string>
@@ -57,7 +59,7 @@
     <string name="slider_more_sensitive">יותר רגיש</string>
 
     <!-- Siren & audio setup -->
-    <string name="sound_title">הגדרות סירנה ושמע</string>
+    <string name="sound_title">הגדרות אזעקה ושמע</string>
     <string name="sound_test_output">בדיקת השמע</string>
     <string name="sound_test">בדוק את הסירנה</string>
     <string name="sound_stop_test">עצור את בדיקת הסירנה</string>

@@ -9,7 +9,9 @@
     <string name="alerts_master_controls">MASTER CONTROLS</string>
     <string name="alerts_siren">Siren</string>
     <string name="alerts_red_alert_screen">Red alert screen</string>
-    <string name="alerts_master_note">Siren: the siren sounds for alarms. Red alert screen: alarms pop up full-screen; otherwise only the notification shows them. An alarm\'s box below cleared inhibits it: no siren, no red alert, only an Events line. Its Siren and Vibrate boxes choose how it sounds; both cleared: a silent alarm, still shown and logged.</string>
+    <string name="alerts_master_note">Siren: the siren sounds for alarms. Red alert screen: alarms pop up full-screen; otherwise only the notification shows them. Either off, every alarm is still raised and logged.</string>
+    <string name="alerts_rows_note">An alarm\'s box cleared inhibits it: no siren, no red alert, only an Events line. Its Siren and Vibrate boxes choose how it sounds; both cleared: a silent alarm, still shown and logged.</string>
+    <string name="alerts_outputs_off">Off: %1$s. Tap to change on the ALARM page.</string>
     <string name="alerts_column_siren">Siren</string>
     <string name="alerts_column_vibrate">Vibrate</string>
     <string name="alerts_heading_link">COMMUNICATION &amp; LINK ALARMS</string>
@@ -57,7 +59,7 @@
     <string name="slider_more_sensitive">More sensitive</string>
 
     <!-- Siren & audio setup -->
-    <string name="sound_title">SIREN &amp; AUDIO SETUP</string>
+    <string name="sound_title">ALARM &amp; AUDIO SETUP</string>
     <string name="sound_test_output">Test Audio Output</string>
     <string name="sound_test">TEST SIREN AUDIO</string>
     <string name="sound_stop_test">STOP SIREN TEST</string>

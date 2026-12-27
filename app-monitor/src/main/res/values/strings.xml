@@ -107,7 +107,7 @@
     <string name="setup_change">CHANGE</string>
     <string name="setup_app_version">App Version: %1$s</string>
     <string name="setup_alerts">ALERTS</string>
-    <string name="setup_siren">SIREN</string>
+    <string name="setup_siren">ALARM</string>
     <string name="setup_phone">PHONE</string>
     <string name="setup_maintenance">MAINTENANCE</string>
 

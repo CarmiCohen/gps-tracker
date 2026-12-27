@@ -200,7 +200,7 @@ class SetupNavigationTest {
     fun alertsHeaderAndBackClose() = assertNoXAndBackCloses("ALERTS", "ALERTS & SENSORS SETUP")
 
     @Test
-    fun sirenHeaderAndBackClose() = assertNoXAndBackCloses("SIREN", "SIREN & AUDIO SETUP")
+    fun alarmHeaderAndBackClose() = assertNoXAndBackCloses("ALARM", "ALARM & AUDIO SETUP")
 
     @Test
     fun cleanSetupHeaderAndBackClose() = assertNoXAndBackCloses("MAINTENANCE", "MAINTENANCE & CLEAN SETUP")

@@ -181,7 +181,12 @@ class AdminActivity : ComponentActivity() {
                                 .clickable { isLocked = false },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(stringResource(R.string.sensor_idle), color = idleTextColor(MaterialTheme.colorScheme.onBackground))
+                            // A neutral hint under it, naming no Sensor: the hidden phone tells a stranger nothing (ISSUE-DEC27.12-O347).
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                val idleColor = idleTextColor(MaterialTheme.colorScheme.onBackground)
+                                Text(stringResource(R.string.sensor_idle), color = idleColor)
+                                Text(stringResource(R.string.sensor_idle_hint), color = idleColor, style = MaterialTheme.typography.bodySmall)
+                            }
                             Box(Modifier.align(Alignment.TopCenter)) { duplicateBanner() }
                         }
                     } else if (trackerId == ForensicIdentity.PENDING_ID) {

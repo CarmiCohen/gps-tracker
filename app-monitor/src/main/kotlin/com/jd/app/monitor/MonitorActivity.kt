@@ -768,7 +768,8 @@ fun MonitorScreen(
             onClose = closePage,
             teachEvents = events,
             onSeatTeach = onSeatTeach,
-            onSeatVerdict = onSeatVerdict
+            onSeatVerdict = onSeatVerdict,
+            onOpenAlarmPage = { pages.open(MonitorPage.SOUND) }
         )
         return
     }
