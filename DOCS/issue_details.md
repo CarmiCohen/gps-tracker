@@ -37,6 +37,9 @@ Sit for many seats (discussed 2026-11-26). **Done** (details in the commits): No
 ### ISSUE-DEC26.4-O337 (Low) - "Since the Sensor phone restarted" after an app update (2026-12-26)
 After the Dec26.4 install the A15's Sensor started in the background (`MY_PACKAGE_REPLACED`), Android refused its microphone and camera types, and the warnings said `The microphone is off since the Sensor phone restarted` (and the camera's): the phone had not restarted, the app was updated. The `FAULT_*_NEEDS_TAP` texts (location, microphone, camera; English and Hebrew) should name the cause the service knows: a restart, an update, or a start in the background. Opening the app brought the microphone back (20:36:44). `/effort low`.
 
+### ISSUE-DEC15.6-O244 limits (Low) - The two-Sensors push and a force-stopped Monitor (Dec27.2)
+Passed live in Dec27.2. Android gives no FCM message to a force-stopped app (`result=CANCELLED`): a Monitor stopped by Force stop (or by Settings) hears neither the two-Sensors warning nor any alarm push until it is opened again. Seen when the first try force-stopped `V`; the realistic case (the session running in the background, the screen closed) passed. Possible later: the Sensor app could tell its user that its Monitor has not been heard for long.
+
 ### ISSUE-NOV27.1-O166 limits (Low) - What the relay traffic meter gives up (Dec3.0)
 An estimate: no TLS or connection overhead (Dec7.1: same scale as Render's dashboard, not below it; an exact ratio not measured); a relay restart loses the counts since the last report (up to 5 min, reported at each Sensor join and every 5 min); days with the Sensor off are lost; a new month counts from the relay run's totals at the first report after the reset day. Possible later: read Render's own bandwidth through its API (an API key on Render). Discussed but not chosen 2026-12-03: hourly reports.
 
