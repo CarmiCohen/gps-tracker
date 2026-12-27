@@ -1,6 +1,7 @@
 package com.jd.core.shared
 
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * What the menu's Graphs screen shows (ISSUE-NOV10.8-O84 part 3, user decisions 2026-11-15): Sensor motion (vibration
@@ -390,6 +391,7 @@ fun graphPoints(
     val sums = DoubleArray(count)
     val counts = IntArray(count)
     val peaks = DoubleArray(count) { Double.NEGATIVE_INFINITY }
+    val extremes = DoubleArray(count)
     for (sample in samples) {
         val timeMs = sample.timeMs - delayMs
         if (timeMs <= startMs || timeMs > endMs + intervalMs) continue
@@ -398,11 +400,13 @@ fun graphPoints(
         sums[index] += value
         counts[index]++
         if (value > peaks[index]) peaks[index] = value
+        if (abs(value) > abs(extremes[index])) extremes[index] = value
     }
     return List(count) { i ->
         when {
             counts[i] == 0 -> null
             field.aggregate == GraphAggregate.MAX -> peaks[i].toFloat()
+            field.aggregate == GraphAggregate.EXTREME -> extremes[i].toFloat()
             else -> (sums[i] / counts[i]).toFloat()
         }
     }
@@ -509,6 +513,15 @@ fun monitorGraphSections(): List<GraphSectionSpec> = listOf(
 private val motionPanels = listOf(
     GraphPanelSpec(UserTextKey.GRAPHS_VIBRATION, "g", peakAndLimit(GraphField.VIBRATION_G, GraphField.VIBRATION_LIMIT_G), floor = 0f),
     GraphPanelSpec(UserTextKey.GRAPHS_TILT, "°", peakAndLimit(GraphField.TILT_DEG, GraphField.TILT_LIMIT_DEG), floor = 0f),
+    // ISSUE-DEC26.0-O326: the accelerometer's lift, for Sensors without a barometer; down is below 0.
+    GraphPanelSpec(
+        UserTextKey.GRAPHS_LIFT,
+        "cm",
+        peakAndLimit(GraphField.LIFT_HEIGHT_CM, GraphField.LIFT_LIMIT_CM),
+        bands = listOf(GraphBandSpec(GraphField.LIFT_ALERTS, UserTextKey.GRAPHS_LIFT_ALERT)),
+        floor = 0f,
+        hasSeconds = true
+    ),
     GraphPanelSpec(UserTextKey.GRAPHS_NOISE, "dBFS", peakAndLimit(GraphField.NOISE_DBFS, GraphField.NOISE_LIMIT_DBFS), hasSeconds = true),
     GraphPanelSpec(UserTextKey.GRAPHS_LIGHT, "lx", peakAndLimit(GraphField.LIGHT_LUX, GraphField.LIGHT_LIMIT_LUX), floor = 0f, hasSeconds = true)
 )

@@ -77,13 +77,34 @@ class GraphsTest {
     @Test
     fun `vibration, tilt, noise and light are drawn with their limits`() {
         val motion = sensorGraphSections().single { it.title == "MOTION" }
-        assertEquals(listOf("Vibration", "Tilt", "Noise", "Light"), motion.panels.map { it.title }) // Light: ISSUE-NOV22.4-O130
-        assertEquals(GraphField.LIGHT_LUX, motion.panels[3].lines.first().field)
+        // Light: ISSUE-NOV22.4-O130; Lift: ISSUE-DEC26.0-O326.
+        assertEquals(listOf("Vibration", "Tilt", "Lift", "Noise", "Light"), motion.panels.map { it.title })
+        assertEquals(GraphField.LIGHT_LUX, motion.panels[4].lines.first().field)
         assertEquals(GraphField.VIBRATION_LIMIT_G, motion.panels[0].lines.single { it.tone == GraphTone.LIMIT }.field)
         assertEquals(GraphField.TILT_LIMIT_DEG, motion.panels[1].lines.single { it.tone == GraphTone.LIMIT }.field)
+        assertEquals(GraphField.LIFT_LIMIT_CM, motion.panels[2].lines.single { it.tone == GraphTone.LIMIT }.field)
         // ISSUE-NOV25.22-O144
-        assertEquals(GraphField.NOISE_LIMIT_DBFS, motion.panels[2].lines.single { it.tone == GraphTone.LIMIT }.field)
-        assertEquals(GraphField.LIGHT_LIMIT_LUX, motion.panels[3].lines.single { it.tone == GraphTone.LIMIT }.field)
+        assertEquals(GraphField.NOISE_LIMIT_DBFS, motion.panels[3].lines.single { it.tone == GraphTone.LIMIT }.field)
+        assertEquals(GraphField.LIGHT_LIMIT_LUX, motion.panels[4].lines.single { it.tone == GraphTone.LIMIT }.field)
+    }
+
+    /** ISSUE-DEC26.0-O326: the lift panel, on the Monitor too, by the minute and by the second. */
+    @Test
+    fun `the lift panel keeps a point's height farthest from rest, marks the lift alerts and has seconds`() {
+        val lift = monitorGraphSections().first().panels.single { it.title == "Lift" }
+        assertEquals("cm", lift.unit)
+        assertTrue(lift.hasSeconds)
+        val samples = listOf(
+            sample(3, GraphField.LIFT_HEIGHT_CM to 12, GraphField.LIFT_LIMIT_CM to 20, GraphField.LIFT_ALERTS to 0),
+            sample(2, GraphField.LIFT_HEIGHT_CM to -31, GraphField.LIFT_LIMIT_CM to 20, GraphField.LIFT_ALERTS to 0),
+            sample(1, GraphField.LIFT_HEIGHT_CM to 37, GraphField.LIFT_LIMIT_CM to 20, GraphField.LIFT_ALERTS to 1)
+        )
+        val startMs = nowMs - 4 * GRAPH_SAMPLE_INTERVAL_MS
+        // Two points of 2 minutes: 12 and -31 share the first.
+        val panel = graphPanel(lift, samples, startMs, nowMs, 2)
+        assertEquals(listOf(-31f, 37f), panel.lines.first().points)
+        assertEquals(listOf(false, true), panel.bands.single().points)
+        assertTrue("Down stays in view: ${panel.minY}", panel.minY <= -31f)
     }
 
     @Test

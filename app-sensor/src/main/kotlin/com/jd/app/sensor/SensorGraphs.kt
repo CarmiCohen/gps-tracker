@@ -4,6 +4,7 @@ import com.jd.core.shared.GnssSummary
 import com.jd.core.shared.GraphField
 import com.jd.core.shared.GraphSample
 import com.jd.core.shared.HomeDistance
+import com.jd.core.shared.LIFT_MIN_HEIGHT_M
 import com.jd.core.shared.SIT_MOVEMENT_BREATH_ACROSS_MG
 import com.jd.core.shared.SeatMinute
 import com.jd.core.shared.SitMinute
@@ -39,7 +40,10 @@ fun sensorGraphSample(
     /** The minute's farthest fix from home; null without home points or a fix (ISSUE-NOV30.1-O180). */
     homeDistance: HomeDistance? = null,
     /** The seat decoder's minute; null while no model runs (ISSUE-DEC1.6-O188). */
-    seat: SeatMinute? = null
+    seat: SeatMinute? = null,
+    /** The lift integration's height farthest from rest, in m; null while not armed (ISSUE-DEC26.0-O326). */
+    liftExtremeM: Double? = null,
+    liftAlerts: Int = 0
 ): GraphSample = GraphSample.of(
     timeMs,
     mapOf(
@@ -70,12 +74,20 @@ fun sensorGraphSample(
         GraphField.HOME_LIMIT_M to homeDistance?.limitM,
         GraphField.SEAT_DECODER_STATE to seat?.state?.code,
         GraphField.SEAT_DECODER_SITS to seat?.sits,
-        GraphField.SEAT_DECODER_STAND_UPS to seat?.standUps
+        GraphField.SEAT_DECODER_STAND_UPS to seat?.standUps,
+        *liftFields(liftExtremeM, liftAlerts)
     )
 )
 
+/** The lift panel's fields (ISSUE-DEC26.0-O326); the limit is kept while not armed, as tilt's. */
+private fun liftFields(liftExtremeM: Double?, liftAlerts: Int): Array<Pair<GraphField, Number?>> = arrayOf(
+    GraphField.LIFT_HEIGHT_CM to liftExtremeM?.let { it * 100 },
+    GraphField.LIFT_LIMIT_CM to LIFT_MIN_HEIGHT_M * 100,
+    GraphField.LIFT_ALERTS to liftAlerts
+)
+
 /**
- * The Sensor's noise and light of one second, for the Graphs' short periods (ISSUE-NOV30.1-O180); the limits as in
+ * The Sensor's noise, light and lift (ISSUE-DEC26.0-O326) of one second, for the Graphs' short periods (ISSUE-NOV30.1-O180); the limits as in
  * [sensorGraphSample].
  */
 fun sensorSecondSample(
@@ -83,13 +95,16 @@ fun sensorSecondSample(
     noisePeakDbfs: Double?,
     lightPeakLux: Double?,
     noiseLimitDbfs: Double?,
-    lightLimitLux: Double?
+    lightLimitLux: Double?,
+    liftExtremeM: Double? = null,
+    liftAlerts: Int = 0
 ): GraphSample = GraphSample.of(
     timeMs,
     mapOf(
         GraphField.NOISE_DBFS to noisePeakDbfs,
         GraphField.NOISE_LIMIT_DBFS to noiseLimitDbfs,
         GraphField.LIGHT_LUX to lightPeakLux,
-        GraphField.LIGHT_LIMIT_LUX to lightLimitLux
+        GraphField.LIGHT_LIMIT_LUX to lightLimitLux,
+        *liftFields(liftExtremeM, liftAlerts)
     )
 )

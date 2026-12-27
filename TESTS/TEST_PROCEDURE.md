@@ -1496,8 +1496,13 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 *   **297.2 Redmi (release Sensor Dec16.7, `Xi`):** `SensorPhoneSetupStepsTest` by `am instrument`; each item's status against Android (`dumpsys package`, `deviceidle whitelist`, `cmd appops get`) and each button's page; Autostart off by App info, reboot: the Sensor stays off (with notification access on it starts).
 *   **297.3 Overnight:** the Redmi with the screen off overnight, the S21FE Monitor on `Xi`: the same Sensor process in the morning, rows continuing, no silence notice.
 
+## Chapter 298 - The Graphs' Lift Panel, The Hebrew Power Chip (Dec27.0)
+**Status: A / L** - 298.1 passed (1701 unit tests); 298.2 partly: the A15's Monitor on `X` showed `Lift (cm) · Newest 0`, the 20 cm limit and the key; the release cold starts clean (ISSUE-DEC26.0-O326)
+*   **298.1 Unit:** `MotionSentinelTest` (`liftHeightFollowsTheIntegration`), `GraphsTest`, `GraphHistoryTest` (`ExtremeTracker`), `SensorGraphsTest`, `GraphsSittingTest`, `GraphWindowTest`, `HebrewPowerChipWordingTest`.
+*   **298.2 Two phones:** lift the resting Sensor 30 cm and hold it: the Monitor's Lift panel shows about +30 at that minute (and second in 1 min / 6 min) with the Lift alert band; set down lower: below 0. On the S21FE (Dec27.0, Hebrew): the panel titled הרמה and, with the Sensor's charger pulled, the chip חשמל מנותק.
+
 ---
-**Active Testing Chapters: 280 of 297**
+**Active Testing Chapters: 281 of 298**
 *Since Nov23.6-docs a new chapter is written only for a check that needs a person, a device or two phones and is still pending (Rule 15); unit tests are named in the commit message.*
 *Chapters 10, 47, 71, 78, 80, 84, 89, 92, 94, 117, 150, 158, 160, 260, 261, 262 and items 2.1, 2.2, 8.3, 26.2, 26.3 are retired; see [RETIRED_CHAPTERS.md](RETIRED_CHAPTERS.md). Chapter numbers are not reused.*
 

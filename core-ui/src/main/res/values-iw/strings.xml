@@ -709,6 +709,7 @@
     <string name="text_graphs_phone_summaries">חיישן: %1$s\nמוניטור: %2$s</string>
     <string name="text_graphs_vibration">רטט</string>
     <string name="text_graphs_tilt">הטיה</string>
+    <string name="text_graphs_lift">הרמה</string>
     <string name="text_graphs_noise">רעש</string>
     <string name="text_graphs_light">אור</string>
     <string name="text_graphs_accuracy">דיוק</string>
@@ -734,6 +735,7 @@
     <string name="text_graphs_held">ממתינות</string>
     <string name="text_graphs_level">רמה</string>
     <string name="text_graphs_charging">בטעינה</string>
+    <string name="text_graphs_lift_alert">התראת הרמה</string>
     <string name="text_graphs_live_a_minute">חיות בדקה</string>
     <string name="text_graphs_backfilled_a_minute">הושלמו בדקה</string>
     <string name="text_graphs_missing">חסרות</string>

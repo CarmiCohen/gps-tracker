@@ -136,15 +136,37 @@ class SensorGraphsTest {
     }
 
     @Test
-    fun `a second's sample holds only noise and light and their limits`() {
-        val second = sensorSecondSample(1_800_000_001_000L, -33.0, 12.0, -42.0, 30.0)
+    fun `a second's sample holds only noise, light and lift and their limits`() {
+        val second = sensorSecondSample(1_800_000_001_000L, -33.0, 12.0, -42.0, 30.0, liftExtremeM = -0.074, liftAlerts = 1)
         assertEquals(-33f, second[GraphField.NOISE_DBFS])
         assertEquals(12f, second[GraphField.LIGHT_LUX])
+        assertEquals("ISSUE-DEC26.0-O326: in cm, down below 0", -7f, second[GraphField.LIFT_HEIGHT_CM])
+        assertEquals(1f, second[GraphField.LIFT_ALERTS])
+        val liftFields = setOf(GraphField.LIFT_LIMIT_CM, GraphField.LIFT_ALERTS)
         assertEquals(
-            setOf(GraphField.NOISE_DBFS, GraphField.LIGHT_LUX, GraphField.NOISE_LIMIT_DBFS, GraphField.LIGHT_LIMIT_LUX),
+            setOf(GraphField.NOISE_DBFS, GraphField.LIGHT_LUX, GraphField.NOISE_LIMIT_DBFS, GraphField.LIGHT_LIMIT_LUX, GraphField.LIFT_HEIGHT_CM) + liftFields,
             GraphField.entries.filter { second[it] != null }.toSet()
         )
         val silent = sensorSecondSample(1_800_000_001_000L, null, null, null, null)
-        assertTrue("Not measuring", GraphField.entries.all { silent[it] == null })
+        assertTrue("Not measuring; the lift's limit and alert count stay", GraphField.entries.filter { it !in liftFields }.all { silent[it] == null })
+        assertEquals(0f, silent[GraphField.LIFT_ALERTS])
+    }
+
+    /** ISSUE-DEC26.0-O326: the lift panel's minute. */
+    @Test
+    fun `the lift's height is stored in cm with its limit and alerts, unknown while not armed`() {
+        val lifted = sensorGraphSample(
+            timeMs = 1_800_000_000_000L, vibrationPeakMps2 = null, tiltPeakDeg = null, noisePeakDbfs = null, lightPeakLux = null,
+            vibrationLimitMps2 = 1.0, tiltLimitDeg = 15.0, noiseLimitDbfs = null, lightLimitLux = null,
+            fixAccuracyM = null, gnss = null, linkUpPercent = 100f, latencyMs = null, queuedRows = 0, batteryPercent = null,
+            isCharging = false, temperatureC = null, liftExtremeM = 0.374, liftAlerts = 1
+        )
+        assertEquals(37f, lifted[GraphField.LIFT_HEIGHT_CM])
+        assertEquals(20f, lifted[GraphField.LIFT_LIMIT_CM])
+        assertEquals(1f, lifted[GraphField.LIFT_ALERTS])
+        val notArmed = sample()
+        assertNull(notArmed[GraphField.LIFT_HEIGHT_CM])
+        assertEquals("The limit stays, as tilt's", 20f, notArmed[GraphField.LIFT_LIMIT_CM])
+        assertEquals(0f, notArmed[GraphField.LIFT_ALERTS])
     }
 }

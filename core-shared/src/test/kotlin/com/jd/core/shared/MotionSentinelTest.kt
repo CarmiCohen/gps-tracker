@@ -1005,6 +1005,34 @@ class MotionSentinelTest {
         assertTrue("${seat.phone.alerts}", seat.phone.alerts.any { it.kind == MotionSentinel.Kind.TILT })
     }
 
+    /** ISSUE-DEC26.0-O326: the lift panel's height: unknown until armed, 0 at rest, the integration's height while it runs. */
+    @Test
+    fun liftHeightFollowsTheIntegration() {
+        val phone = Phone()
+        phone.rest(5_000)
+        assertNull("No height before arming", phone.sentinel.liftHeightM)
+        phone.rest(MOTION_ARM_AFTER_STILL_MS)
+        assertEquals("Armed and still", 0.0, phone.sentinel.liftHeightM!!, 1e-9)
+
+        // The 10 cm rise of aRiseOf10CmIsNoLift, seen at its top; then it settles back to 0.
+        phone.feed(800) { t -> doubleArrayOf(0.0, 0.0, g + if (t < 400) 0.6 else -0.6) }
+        val top = phone.sentinel.liftHeightM!!
+        assertEquals("About a·T²", 0.096, top, 0.03)
+        phone.rest(5_000)
+        assertEquals("The integration ended", 0.0, phone.sentinel.liftHeightM!!, 1e-9)
+
+        // A drop of about 10 cm reads below 0.
+        phone.feed(800) { t -> doubleArrayOf(0.0, 0.0, g + if (t < 400) -0.6 else 0.6) }
+        assertTrue("${phone.sentinel.liftHeightM}", phone.sentinel.liftHeightM!! < -0.06)
+
+        // A lift alert disarms: unknown again.
+        phone.rest(5_000)
+        phone.feed(800) { t -> doubleArrayOf(0.0, 0.0, g + if (t < 400) 2.0 else -2.0) }
+        phone.rest(LIFT_HOLD_MS)
+        assertEquals(listOf(MotionSentinel.Kind.LIFT), phone.tiltOrLift.map { it.kind })
+        assertNull(phone.sentinel.liftHeightM)
+    }
+
     /** Chapter 191 (ISSUE-NOV10.8-O84 part 2): the values the Info screens show. */
     @Test
     fun infoValuesFollowTheMotion() {

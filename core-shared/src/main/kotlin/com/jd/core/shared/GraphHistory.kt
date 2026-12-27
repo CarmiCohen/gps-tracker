@@ -36,8 +36,11 @@ import kotlin.math.roundToLong
  * which it asks for while its Graphs screen is open, and samples its own relay link and the rows it receives.
  */
 
-/** How the samples within one point of a graph are combined: peaks stay peaks, the rest is averaged. */
-enum class GraphAggregate { MAX, MEAN }
+/**
+ * How the samples within one point of a graph are combined: peaks stay peaks, the rest is averaged; [EXTREME] keeps the
+ * value farthest from 0, for a peak that may be up or down (ISSUE-DEC26.0-O326).
+ */
+enum class GraphAggregate { MAX, MEAN, EXTREME }
 
 /**
  * What a sample can hold. The order is the stored and sent order, so a new field is only ever added at the end; a
@@ -100,7 +103,16 @@ enum class GraphField(val decimals: Int, val aggregate: GraphAggregate) {
     /** The seat decoder's sits in the minute. */
     SEAT_DECODER_SITS(0, GraphAggregate.MAX),
     /** The seat decoder's stand-ups in the minute. */
-    SEAT_DECODER_STAND_UPS(0, GraphAggregate.MAX)
+    SEAT_DECODER_STAND_UPS(0, GraphAggregate.MAX),
+    /**
+     * The accelerometer lift integration's height farthest from rest in the minute, up or down, in cm; 0 while armed and
+     * still; unknown while tilt and lift are not armed (ISSUE-DEC26.0-O326).
+     */
+    LIFT_HEIGHT_CM(0, GraphAggregate.EXTREME),
+    /** [LIFT_MIN_HEIGHT_M] in cm. */
+    LIFT_LIMIT_CM(0, GraphAggregate.MAX),
+    /** Lift alerts in the minute, accelerometer or barometer. */
+    LIFT_ALERTS(0, GraphAggregate.MAX)
 }
 
 /** One minute of a phone's history; [timeMs] is the minute's end on that phone's clock. Unknown values are absent. */
@@ -251,6 +263,24 @@ class PeakTracker {
     fun take(): Double? {
         val taken = peak.takeUnless { it.isNaN() }
         peak = Double.NaN
+        return taken
+    }
+}
+
+/** Like [PeakTracker], but keeps the value farthest from 0, for a peak that may be up or down (ISSUE-DEC26.0-O326). */
+class ExtremeTracker {
+    private var extreme = Double.NaN
+
+    @Synchronized
+    fun offer(value: Double) {
+        if (extreme.isNaN() || kotlin.math.abs(value) > kotlin.math.abs(extreme)) extreme = value
+    }
+
+    /** The extreme since the last take, or null when nothing was offered; starts the next period. */
+    @Synchronized
+    fun take(): Double? {
+        val taken = extreme.takeUnless { it.isNaN() }
+        extreme = Double.NaN
         return taken
     }
 }

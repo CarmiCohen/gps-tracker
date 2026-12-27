@@ -510,6 +510,7 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.GRAPHS_PHONE_SUMMARIES -> R.string.text_graphs_phone_summaries
     UserTextKey.GRAPHS_VIBRATION -> R.string.text_graphs_vibration
     UserTextKey.GRAPHS_TILT -> R.string.text_graphs_tilt
+    UserTextKey.GRAPHS_LIFT -> R.string.text_graphs_lift
     UserTextKey.GRAPHS_NOISE -> R.string.text_graphs_noise
     UserTextKey.GRAPHS_LIGHT -> R.string.text_graphs_light
     UserTextKey.GRAPHS_ACCURACY -> R.string.text_graphs_accuracy
@@ -535,6 +536,7 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.GRAPHS_HELD -> R.string.text_graphs_held
     UserTextKey.GRAPHS_LEVEL -> R.string.text_graphs_level
     UserTextKey.GRAPHS_CHARGING -> R.string.text_graphs_charging
+    UserTextKey.GRAPHS_LIFT_ALERT -> R.string.text_graphs_lift_alert
     UserTextKey.GRAPHS_LIVE_A_MINUTE -> R.string.text_graphs_live_a_minute
     UserTextKey.GRAPHS_BACKFILLED_A_MINUTE -> R.string.text_graphs_backfilled_a_minute
     UserTextKey.GRAPHS_MISSING -> R.string.text_graphs_missing

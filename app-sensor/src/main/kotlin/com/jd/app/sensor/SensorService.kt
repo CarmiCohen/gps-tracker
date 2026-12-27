@@ -179,6 +179,11 @@ class SensorService : Service(), SensorEventListener {
     // The minute's peaks for the Graphs (ISSUE-NOV10.8-O84 part 3): offered on the motion sensor thread, taken each minute.
     private val vibrationPeaks = PeakTracker()
     private val tiltPeaks = PeakTracker()
+    // ISSUE-DEC26.0-O326: the lift panel's height and alerts, by the minute and by the second.
+    private val liftExtremes = ExtremeTracker()
+    private val liftSecondExtremes = ExtremeTracker()
+    private val liftAlertsInMinute = java.util.concurrent.atomic.AtomicInteger()
+    private val liftAlertsInSecond = java.util.concurrent.atomic.AtomicInteger()
     private val sitGraph = SitGraphTracker() // ISSUE-NOV30.1-O180: the Graphs' Sitting panel.
     private val homeDistances = HomeDistanceTracker() // ISSUE-NOV30.1-O180: the Graphs' Distance from home points.
 
@@ -962,7 +967,9 @@ class SensorService : Service(), SensorEventListener {
                         // The light sensor reports changes only: a steady light keeps its last reading.
                         lightPeakLux = lightMonitor.luxSecondPeaks.take() ?: lightMonitor.lux,
                         noiseLimitDbfs = acousticMonitor.limitDbfs,
-                        lightLimitLux = lightMonitor.limitLux
+                        lightLimitLux = lightMonitor.limitLux,
+                        liftExtremeM = liftSecondExtremes.take(),
+                        liftAlerts = liftAlertsInSecond.getAndSet(0)
                     )
                 )
             }
@@ -991,7 +998,9 @@ class SensorService : Service(), SensorEventListener {
                         temperatureC = lastTempCelsius,
                         sit = sitGraph.take().takeIf { motionSentinel.isSitEnabled },
                         homeDistance = homeDistances.take(),
-                        seat = sensorSeat?.graphMinute(timeMs)
+                        seat = sensorSeat?.graphMinute(timeMs),
+                        liftExtremeM = liftExtremes.take(),
+                        liftAlerts = liftAlertsInMinute.getAndSet(0)
                     )
                 )
                 previousLink = link
@@ -1196,6 +1205,10 @@ class SensorService : Service(), SensorEventListener {
                 sitGraph.onSeated(motionSentinel.isSeated)
                 vibrationPeaks.offer(motionSentinel.vibration)
                 motionSentinel.tiltDegrees?.let(tiltPeaks::offer)
+                motionSentinel.liftHeightM?.let {
+                    liftExtremes.offer(it)
+                    liftSecondExtremes.offer(it)
+                }
                 if (motionSentinel.isArmed != publishedMotionArmed) {
                     publishedMotionArmed = motionSentinel.isArmed
                     publishMotion()
@@ -1245,7 +1258,11 @@ class SensorService : Service(), SensorEventListener {
         }
         when (alert.kind) {
             MotionSentinel.Kind.TILT -> queueAlert(TILT_ALERT_STATUS, userText(UserTextKey.TILT_ALERT, alert.detail), alert.detail.text)
-            MotionSentinel.Kind.LIFT -> queueAlert(LIFT_ALERT_STATUS, userText(UserTextKey.LIFT_ALERT, alert.detail), alert.detail.text)
+            MotionSentinel.Kind.LIFT -> {
+                liftAlertsInMinute.incrementAndGet()
+                liftAlertsInSecond.incrementAndGet()
+                queueAlert(LIFT_ALERT_STATUS, userText(UserTextKey.LIFT_ALERT, alert.detail), alert.detail.text)
+            }
             MotionSentinel.Kind.VIBRATION -> queueAlert(VIBRATION_ALERT_STATUS, userText(UserTextKey.VIBRATION_ALERT, alert.detail), alert.detail.text)
             MotionSentinel.Kind.SIT -> queueAlert(SIT_ALERT_STATUS, userText(UserTextKey.SIT_ALERT_CHECKING, alert.detail), alert.detail.text)
         }

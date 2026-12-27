@@ -183,6 +183,18 @@ class GraphHistoryTest {
         assertEquals(-70.0, peaks.take()!!, 0.0)
     }
 
+    /** ISSUE-DEC26.0-O326: the lift's height may peak down. */
+    @Test
+    fun `the extreme tracker keeps the value farthest from 0, up or down`() {
+        val extremes = ExtremeTracker()
+        assertNull(extremes.take())
+        listOf(0.0, 0.12, -0.31, 0.2).forEach(extremes::offer)
+        assertEquals(-0.31, extremes.take()!!, 0.0)
+        assertNull("Taking starts the next minute", extremes.take())
+        extremes.offer(0.0)
+        assertEquals(0.0, extremes.take()!!, 0.0)
+    }
+
     @Test
     fun `the link's share of a minute up counts its drops`() {
         val t0 = 1_800_000_000_000L

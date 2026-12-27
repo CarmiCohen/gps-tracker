@@ -235,7 +235,7 @@ class GraphsSittingTest {
                 monitorGraphScreen(minutes, minutes, period, nowMs)
             )) {
                 val panels = screen.sections.flatMap { it.panels }.map { it.title }
-                assertEquals("$period", listOf("Noise", "Light"), panels)
+                assertEquals("$period", listOf("Lift", "Noise", "Light"), panels) // Lift: ISSUE-DEC26.0-O326
                 assertNull(screen.sitting)
                 assertNull(screen.homeDistance)
                 assertNull(screen.connectionStrip)

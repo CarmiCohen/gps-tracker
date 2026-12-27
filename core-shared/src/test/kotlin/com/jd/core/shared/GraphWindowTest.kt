@@ -114,8 +114,8 @@ class GraphWindowTest {
             sensorGraphScreen(minutes, short, nowMs, secondSamples = seconds),
             monitorGraphScreen(minutes, minutes, short, nowMs, sensorSecondSamples = seconds)
         )) {
-            assertEquals(listOf("Noise", "Light"), screen.sections.flatMap { it.panels }.map { it.title })
-            val noise = screen.sections.first().panels.first().lines.first().points
+            assertEquals(listOf("Lift", "Noise", "Light"), screen.sections.flatMap { it.panels }.map { it.title }) // Lift: ISSUE-DEC26.0-O326
+            val noise = screen.sections.first().panels.first { it.title == "Noise" }.lines.first().points
             assertEquals(240, noise.size)
             assertTrue(noise.all { it == -30f })
             assertNull(screen.sitting)

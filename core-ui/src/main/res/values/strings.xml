@@ -795,6 +795,7 @@
     <string name="text_graphs_phone_summaries">Sensor: %1$s\nMonitor: %2$s</string>
     <string name="text_graphs_vibration">Vibration</string>
     <string name="text_graphs_tilt">Tilt</string>
+    <string name="text_graphs_lift">Lift</string>
     <string name="text_graphs_noise">Noise</string>
     <string name="text_graphs_light">Light</string>
     <string name="text_graphs_accuracy">Accuracy</string>
@@ -820,6 +821,7 @@
     <string name="text_graphs_held">Held</string>
     <string name="text_graphs_level">Level</string>
     <string name="text_graphs_charging">Charging</string>
+    <string name="text_graphs_lift_alert">Lift alert</string>
     <string name="text_graphs_live_a_minute">Live a minute</string>
     <string name="text_graphs_backfilled_a_minute">Backfilled a minute</string>
     <string name="text_graphs_missing">Missing</string>

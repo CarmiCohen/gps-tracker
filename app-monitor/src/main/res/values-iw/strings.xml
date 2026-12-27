@@ -48,7 +48,7 @@
     <string name="chip_forced_off">כובה בכוח</string>
     <string name="chip_tamper">נגיעה</string>
     <string name="chip_offline">לא מחובר</string>
-    <string name="chip_power_off">כבוי</string>
+    <string name="chip_power_off">חשמל מנותק</string>
     <string name="chip_batt_low">סוללה חלשה</string>
     <string name="chip_hot">חם</string>
     <string name="chip_relay_off">ממסר מנותק</string>

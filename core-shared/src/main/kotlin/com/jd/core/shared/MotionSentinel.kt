@@ -183,6 +183,17 @@ class MotionSentinel(
     @Volatile var tiltDegrees: Double? = null
         private set
 
+    /**
+     * The accelerometer lift integration's height in m, up or down: 0 while armed with none running, null while tilt and
+     * lift are not armed (ISSUE-DEC26.0-O326). Read on the motion thread.
+     */
+    val liftHeightM: Double?
+        get() = when {
+            !isArmed -> null
+            liftStartMs != null && !isLiftAfterKnock -> liftHeight
+            else -> 0.0
+        }
+
     /** The smoothed air pressure in hPa, null without a barometer (ISSUE-NOV10.8-O84 part 2). */
     val pressureHpa: Double? get() = pressureSmoothed
 
