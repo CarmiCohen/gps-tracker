@@ -526,13 +526,22 @@ fun alarmBooks(
                 // A copy of a row already read (relay and push) is no new evidence, nor is the relay's replay (O285).
                 val isNew = (state.reading == null || event.reading.sensorTimeMs > state.reading.sensorTimeMs) &&
                     !told.isRelayReplay
+                // ISSUE-DEC26.3-O333: an alarm row read after a later row (its pushed copy after a lost socket copy, a
+                // queued row after a live one) still raises its alarm, once; a copy of an alarm row already read does not.
+                val isAlarmRow = told.status in SENSOR_VIOLATION_ALARMS && !told.isRelayReplay
+                val isUnheardAlarm = isAlarmRow && told.sensorTimeMs !in state.heardAlarmTimes
+                val isLateAlarm = isUnheardAlarm && !isNew && reading !== told
+                val isEvidence = isNew || isLateAlarm
                 // A breach from a Sensor that does not tell its end (before Dec2.12) holds until acknowledged.
                 val isOldBreach = isNew && told.isHomeBreached == null && told.status == com.jd.core.shared.GEOFENCE_BREACH_STATUS
                 state.copy(
                     reading = reading,
+                    lateAlarm = if (isLateAlarm) told else null,
+                    heardAlarmTimes = if (isUnheardAlarm) (state.heardAlarmTimes + told.sensorTimeMs).takeLast(HEARD_ALARMS_KEPT)
+                    else state.heardAlarmTimes,
                     radio = if (isNew) state.radio.withRow(event.reading) else state.radio,
                     isOldBreachHeld = (state.isOldBreachHeld || isOldBreach) && reading.isHomeBreached == null,
-                    tamper = if (isNew) state.tamper.onRow(event.reading.status, event.reading.receivedAtMs)
+                    tamper = if (isEvidence) state.tamper.onRow(event.reading.status, event.reading.receivedAtMs)
                     else state.tamper,
                     noGpsSignalSinceMs = if (reading.hasGpsSignal()) null else state.noGpsSignalSinceMs ?: reading.receivedAtMs,
                     silence = state.silence?.takeIf { reading.sensorTimeMs <= it.lastSensorTimeMs },
@@ -596,7 +605,10 @@ fun alarmBooks(
         val isOffline = AlarmType.TRACKER_OFFLINE in holding || AlarmType.TRACKER_FORCED_OFFLINE in holding
         val (tamper, finding) = next.tamper.onLink(isOffline, nowMs)
             .evaluate(nowMs, tamperLimitForSensitivity(alertSettings.tamperSensitivity))
-        val withTamper = if (finding != null) holding + AlarmType.TAMPER_SUSPECTED else holding
+        // A late alarm row's event alarm holds for this evaluation only, like an alarm row's own (ISSUE-DEC26.3-O333).
+        val lateAlarm = next.lateAlarm?.let { SENSOR_VIOLATION_ALARMS[it.status] }?.takeIf { it.isEvent }
+        val withLate = if (lateAlarm != null) holding + lateAlarm else holding
+        val withTamper = if (finding != null) withLate + AlarmType.TAMPER_SUSPECTED else withLate
         val reading = next.reading
         val heardAtMs = listOfNotNull(
             reading?.let { if (it.isRelayReplay) it.sensorTimeMs else it.receivedAtMs },
@@ -604,7 +616,8 @@ fun alarmBooks(
         ).maxOrNull()?.coerceAtMost(nowMs)
         next.copy(
             tamper = tamper,
-            book = next.book.update(withTamper, alertSettings, nowMs, sensorAlarmDetails(next.reading))
+            lateAlarm = null,
+            book = next.book.update(withTamper, alertSettings, nowMs, sensorAlarmDetails(next.lateAlarm) + sensorAlarmDetails(next.reading))
                 .copy(
                     isTrackerOnline = isOnline, trackerHeardAtMs = heardAtMs,
                     sitEnd = next.reading?.sitEnd, tamperFinding = finding ?: next.book.tamperFinding,
@@ -614,8 +627,15 @@ fun alarmBooks(
     }.map { it.book }
 }.distinctUntilChanged()
 
+/** Alarm rows remembered by their Sensor time, so a late copy of one already read raises nothing (ISSUE-DEC26.3-O333). */
+private const val HEARD_ALARMS_KEPT = 64
+
 private data class WatchState(
     val reading: TrackerReading? = null,
+    /** An alarm row read after a later row, held for the evaluation of its own event (ISSUE-DEC26.3-O333). */
+    val lateAlarm: TrackerReading? = null,
+    /** The Sensor times of the newest alarm rows read (ISSUE-DEC26.3-O333). */
+    val heardAlarmTimes: List<Long> = emptyList(),
     val settings: AlertSettings? = null,
     val book: AlarmBook = AlarmBook(),
     val isRelayConnected: Boolean = true,

@@ -3,8 +3,12 @@ package com.jd.app.monitor
 import com.jd.core.network.SensorSilence
 import com.jd.core.shared.ACOUSTIC_ALERT_STATUS
 import com.jd.core.shared.AlertSettings
+import com.jd.core.shared.EventLevel
 import com.jd.core.shared.GEOFENCE_BREACH_STATUS
+import com.jd.core.shared.LIFT_ALERT_STATUS
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.userText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -20,6 +24,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -121,6 +126,75 @@ class PushedAlarmTest {
         val book = watch.awaitBook { it.needsSiren }
         assertEquals("The newer row cleared the acknowledged noise alarm", listOf(AlarmType.GEOFENCE_BREACH), book.alarms.map { it.type })
         assertEquals("The noise alarm was raised once, by the push", 1, watch.noiseAlarmBooks())
+        watch.job.cancel()
+    }
+
+    /**
+     * ISSUE-DEC26.3-O333: the relay connection lost the alarm row and delivered the next one; the alarm's pushed copy,
+     * older than the row already read, still raises it, with its Events line and its detail.
+     */
+    @Test
+    fun `an alarm row read after a newer row still raises its alarm`() = runBlocking {
+        val watch = Watch(this)
+        watch.settings.emit(AlertSettings())
+        watch.ready()
+        watch.relay.emit(earlier)
+        watch.relay.emit(later)
+        val before = watch.awaitBook { it.trackerHeardAtMs != null }
+
+        val detail = userText(UserTextKey.LIFT_DETAIL_ACCELEROMETER, 39, 1.0)
+        watch.push(row(LIFT_ALERT_STATUS, sentAtMs = 2_000L).apply { alertDetail = detail })
+
+        val book = watch.awaitBook { it.needsSiren }
+        val lift = book.pending.single()
+        assertEquals(AlarmType.LIFT_ALERT, lift.type)
+        assertEquals(detail, lift.detail)
+        val line = alarmEvents(before, book, watch.now).single { it.kind == AlarmType.LIFT_ALERT.name }
+        assertEquals(EventLevel.ALARM, line.level)
+
+        // The next row ends the row's condition; the event alarm waits for its acknowledgement as usual.
+        watch.relay.emit(breach)
+        val after = watch.awaitBook { book -> book.pending.any { it.type == AlarmType.GEOFENCE_BREACH } }
+        assertTrue(after.pending.any { it.type == AlarmType.LIFT_ALERT && !it.isActive })
+        watch.job.cancel()
+    }
+
+    /** ISSUE-DEC26.3-O333: a late copy of an alarm row the Monitor already read raises nothing again. */
+    @Test
+    fun `a late copy of an alarm row already read raises nothing`() = runBlocking {
+        val watch = Watch(this)
+        watch.settings.emit(AlertSettings())
+        watch.ready()
+        val lift = row(LIFT_ALERT_STATUS, sentAtMs = 2_000L)
+        watch.relay.emit(lift)
+        watch.awaitBook { it.needsSiren }
+        watch.acks.emit(Unit)
+        watch.relay.emit(later)
+        watch.awaitBook { book -> book.alarms.isEmpty() }
+        val seen = watch.books.size
+
+        watch.push(lift.copy())
+        watch.relay.emit(breach)
+        watch.awaitBook { book -> book.pending.any { it.type == AlarmType.GEOFENCE_BREACH } }
+
+        assertFalse(watch.books.drop(seen).any { book -> book.alarms.any { it.type == AlarmType.LIFT_ALERT } })
+        watch.job.cancel()
+    }
+
+    /** ISSUE-DEC26.3-O333: a late row of a state alarm raises nothing; the newer row tells that state. */
+    @Test
+    fun `a late breach row raises nothing once a newer row is home`() = runBlocking {
+        val watch = Watch(this)
+        watch.settings.emit(AlertSettings())
+        watch.ready()
+        watch.relay.emit(later.copy(isHomeBreached = false))
+        watch.awaitBook { it.trackerHeardAtMs != null }
+
+        watch.push(row(GEOFENCE_BREACH_STATUS, sentAtMs = 2_000L).apply { isHomeBreached = true })
+        watch.relay.emit(row("VALID", sentAtMs = 5_000L).apply { isCharging = false })
+        watch.awaitBook { book -> book.pending.any { it.type == AlarmType.POWER_DISCONNECTED } }
+
+        assertFalse(watch.books.any { book -> book.alarms.any { it.type == AlarmType.GEOFENCE_BREACH } })
         watch.job.cancel()
     }
 

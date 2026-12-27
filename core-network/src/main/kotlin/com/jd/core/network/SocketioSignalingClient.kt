@@ -195,17 +195,9 @@ class SocketioSignalingClient @Inject constructor(
                 val data = args[0] ?: return@on
                 try {
                     when (data) {
-                        is JSONObject -> {
-                            val update = LocationRowWire.decode(data)
-                            measureArrival(update)
-                            _telemetryFlow.tryEmit(update)
-                        }
+                        is JSONObject -> receiveRow(LocationRowWire.decode(data))
                         is JSONArray -> {
-                            for (i in 0 until data.length()) {
-                                val update = LocationRowWire.decode(data.getJSONObject(i))
-                                measureArrival(update)
-                                _telemetryFlow.tryEmit(update)
-                            }
+                            for (i in 0 until data.length()) receiveRow(LocationRowWire.decode(data.getJSONObject(i)))
                         }
                     }
                 } catch (e: Exception) {
@@ -289,6 +281,14 @@ class SocketioSignalingClient @Inject constructor(
 
             connect()
         }
+    }
+
+    /** Hands a relayed row on; an alarm row is logged by its sequence on arrival and if it is lost (ISSUE-DEC26.3-O333). */
+    private fun receiveRow(update: LocationUpdate) {
+        measureArrival(update)
+        val isHandedOn = _telemetryFlow.tryEmit(update)
+        if (update.isCritical) SystemLogger.i("Signaling", alarmRowLine(update, if (isHandedOn) "arrived by relay" else "arrived by relay, DROPPED: buffer full"))
+        else if (!isHandedOn) SystemLogger.w("Signaling", "Row seq ${update.sequenceId} dropped: buffer full")
     }
 
     private fun measureArrival(update: LocationUpdate) {
@@ -413,7 +413,10 @@ class SocketioSignalingClient @Inject constructor(
     override fun dataBytesSent(): Long = bytesSent.get()
 
     override suspend fun sendTelemetry(update: LocationUpdate): Boolean {
-        currentDeviceId ?: return false
+        if (currentDeviceId == null) {
+            if (update.isCritical) SystemLogger.w("Signaling", alarmRowLine(update, "NOT SENT: no relay session"))
+            return false
+        }
 
         // Callers recycle pooled updates on return, so anything held past this call must be a copy.
         val owned = update.snapshot()
@@ -424,6 +427,7 @@ class SocketioSignalingClient @Inject constructor(
                 movePendingToQueueLocked()
                 queue.offer(owned)
             }
+            if (owned.isCritical) SystemLogger.i("Signaling", alarmRowLine(owned, "queued: relay offline"))
             return false
         }
 
@@ -431,7 +435,9 @@ class SocketioSignalingClient @Inject constructor(
         // This row is a violation's only path to the Monitor (SIMP-NOV8.13-S2).
         if (owned.isCritical) {
             flushPendingBatch() // Flush pending first to maintain order
-            return sendTelemetryBatch(listOf(owned))
+            val isSent = sendTelemetryBatch(listOf(owned))
+            SystemLogger.i("Signaling", alarmRowLine(owned, if (isSent) "sent" else "NOT SENT: relay offline"))
+            return isSent
         }
 
         batchMutex.withLock {
@@ -602,6 +608,10 @@ class SocketioSignalingClient @Inject constructor(
 }
 
 /** The wire form of a telemetry row as the receiver reads it, from the relay socket or from an alarm push (ISSUE-NOV10.8-O86). */
+/** The trace line of an alarm row at one hop, by its sequence, so a lost alarm shows where it was lost (ISSUE-DEC26.3-O333). */
+internal fun alarmRowLine(row: LocationUpdate, what: String): String =
+    "Alarm row ${row.status} seq ${row.sequenceId} $what"
+
 object LocationRowWire {
 
     /**
@@ -694,6 +704,7 @@ object LocationRowWire {
             isCellNoService = data.optBoolean("cellNone", false),
             isChaseMode = data.optBoolean("chase", false), // ISSUE-DEC22.7-O264
             isRelayReplay = data.optBoolean("replay", false), // The relay's join replay (ISSUE-DEC23.20-O285).
+            isCritical = data.optBoolean("crit", false), // An alarm row, for its trace (ISSUE-DEC26.3-O333).
             chaseCommand = ChaseCommandWire.parse(data.optString("chaseCmd")) ?: com.jd.core.shared.ChaseCommand.AUTO,
             // One that does not parse is left out (ISSUE-DEC26.3-O332).
             alertDetail = data.optJSONObject("det")?.let { json ->

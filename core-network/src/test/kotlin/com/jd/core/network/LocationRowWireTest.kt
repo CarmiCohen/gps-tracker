@@ -53,6 +53,16 @@ class LocationRowWireTest {
         assertNull(LocationRowWire.decode(broken).alertDetail)
     }
 
+    /** ISSUE-DEC26.3-O333: a live alarm row is read back as one, for its trace line by sequence; a backfilled row never. */
+    @Test
+    fun anAlarmRowIsKnownOnArrivalAndTracedBySequence() {
+        val alarm = row().apply { status = com.jd.core.shared.LIFT_ALERT_STATUS; sequenceId = 4711L; isCritical = true }
+        assertTrue(LocationRowWire.decode(LocationRowWire.encode(alarm, "S1", live = true)).isCritical)
+        assertFalse(LocationRowWire.decode(LocationRowWire.encode(alarm, "S1", live = false)).isCritical)
+        assertFalse(LocationRowWire.decode(LocationRowWire.encode(row().apply { isCritical = false }, "S1", live = true)).isCritical)
+        assertEquals("Alarm row LIFT_ALERT seq 4711 sent", alarmRowLine(alarm, "sent"))
+    }
+
     /** ISSUE-DEC23.20-O285: only the relay marks its join replay; a Sensor's own row never carries the mark. */
     @Test
     fun theRelaysReplayMarkIsReadAndNeverSent() {
