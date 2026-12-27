@@ -2,6 +2,8 @@ package com.jd.app.monitor
 
 import com.jd.core.shared.AlertKind
 import com.jd.core.shared.AlertSettings
+import com.jd.core.shared.ChaseCommand
+import com.jd.core.shared.USER_ACTION_LEVEL
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventLog
@@ -321,6 +323,38 @@ fun sharedHomePointsEvent(config: GeofenceConfig): LoggedEvent =
 
 /** A settings activity, so a detail (ISSUE-DEC23.17-O282): the one shared detection set taken (ISSUE-DEC23.20-O287). */
 fun sharedSensorBehaviourEvent(): LoggedEvent = loggedEvent(EventLevel.DETAIL, userText(UserTextKey.SENSOR_BEHAVIOUR_SHARED))
+
+/** A tap on the map's state strip and where it led (ISSUE-DEC27.10-O345), the chips named as shown. */
+fun stripTapEvent(chips: List<StateChip>, target: StripTap): LoggedEvent = loggedEvent(
+    USER_ACTION_LEVEL,
+    userText(
+        if (target == StripTap.ALARM_SCREEN) UserTextKey.CHIPS_TAPPED_ALARM_SCREEN else UserTextKey.CHIPS_TAPPED_EVENTS,
+        UserTextArg.list(chips.map { UserTextArg.of(it.label) })
+    )
+)
+
+/** A tap on the chase chip [label], which opens the chase command (ISSUE-DEC27.10-O345). */
+fun chaseChipTapEvent(label: String): LoggedEvent = loggedEvent(USER_ACTION_LEVEL, userText(UserTextKey.CHASE_CHIP_TAPPED, label))
+
+/** The chase [command] the user picked, and whether it went out (ISSUE-DEC27.10-O345). */
+fun chaseCommandEvent(command: ChaseCommand, sent: Boolean): LoggedEvent {
+    val choice = when (command) {
+        ChaseCommand.AUTO -> UserTextKey.CHASE_CHOICE_AUTO
+        ChaseCommand.ON -> UserTextKey.CHASE_CHOICE_ON
+        ChaseCommand.OFF -> UserTextKey.CHASE_CHOICE_OFF
+    }
+    return loggedEvent(USER_ACTION_LEVEL, userText(if (sent) UserTextKey.CHASE_COMMAND_SENT else UserTextKey.CHASE_COMMAND_NOT_SENT, choice))
+}
+
+/**
+ * The map span the SPAN dialog closed with, or null when it is the one it opened with (ISSUE-DEC27.10-O345): the dialog
+ * applies each typed digit, so only its outcome is an event.
+ */
+fun mapSpanEvent(opened: MapSpanChoice, closed: MapSpanChoice): LoggedEvent? {
+    if (closed == opened) return null
+    val span = closed.spanHours?.let { userText(UserTextKey.MAP_SPAN_HOURS, it) } ?: userText(UserTextKey.MAP_SPAN_ALL)
+    return loggedEvent(USER_ACTION_LEVEL, userText(UserTextKey.MAP_SPAN_SET, span, onOff(closed.showSensor), onOff(closed.showOwn)))
+}
 
 fun relayLinkEvent(isConnected: Boolean): LoggedEvent =
     if (isConnected) loggedEvent(EventLevel.INFO, userText(UserTextKey.RELAY_CONNECTED))

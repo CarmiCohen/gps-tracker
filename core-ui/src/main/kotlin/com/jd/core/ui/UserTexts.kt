@@ -195,6 +195,25 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.FULL_REINITIALIZATION -> R.string.text_full_reinitialization
     UserTextKey.PAIRED_WITH -> R.string.text_paired_with
     UserTextKey.UNPAIRED_FROM -> R.string.text_unpaired_from
+    UserTextKey.CHIPS_TAPPED_ALARM_SCREEN -> R.string.text_chips_tapped_alarm_screen
+    UserTextKey.CHIPS_TAPPED_EVENTS -> R.string.text_chips_tapped_events
+    UserTextKey.CHASE_CHIP_TAPPED -> R.string.text_chase_chip_tapped
+    UserTextKey.CHASE_COMMAND_SENT -> R.string.text_chase_command_sent
+    UserTextKey.CHASE_COMMAND_NOT_SENT -> R.string.text_chase_command_not_sent
+    UserTextKey.CHASE_CHOICE_AUTO -> R.string.text_chase_choice_auto
+    UserTextKey.CHASE_CHOICE_ON -> R.string.text_chase_choice_on
+    UserTextKey.CHASE_CHOICE_OFF -> R.string.text_chase_choice_off
+    UserTextKey.MAP_SPAN_SET -> R.string.text_map_span_set
+    UserTextKey.MAP_SPAN_HOURS -> R.string.text_map_span_hours
+    UserTextKey.MAP_SPAN_ALL -> R.string.text_map_span_all
+    UserTextKey.RELAY_URL_SET -> R.string.text_relay_url_set
+    UserTextKey.EVENTS_CLEARED -> R.string.text_events_cleared
+    UserTextKey.DAY_FILES_SHOWN -> R.string.text_day_files_shown
+    UserTextKey.DAY_VIEW_CLOSED -> R.string.text_day_view_closed
+    UserTextKey.SIREN_TEST_STARTED -> R.string.text_siren_test_started
+    UserTextKey.SIREN_TEST_STOPPED -> R.string.text_siren_test_stopped
+    UserTextKey.STATISTICS_RESET -> R.string.text_statistics_reset
+    UserTextKey.SENSOR_REINITIALIZATION -> R.string.text_sensor_reinitialization
     UserTextKey.LABEL_SIT -> R.string.text_label_sit
     UserTextKey.LABEL_STAND_UP -> R.string.text_label_stand_up
     UserTextKey.LABEL_SHIFT -> R.string.text_label_shift

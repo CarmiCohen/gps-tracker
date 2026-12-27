@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -208,9 +209,8 @@ class MonitorAlarmEngine @Inject constructor(
         acknowledgements.tryEmit(Unit)
     }
 
-    fun toggleSirenTest() {
-        sirenTest.value = !sirenTest.value
-    }
+    /** Starts or stops the siren test; true when it started. */
+    fun toggleSirenTest(): Boolean = sirenTest.updateAndGet { !it }
 
     /**
      * ISSUE-DEC2.3-O191: on a phone in use, Android shows the full-screen notification only as a heads-up, so a new alarm

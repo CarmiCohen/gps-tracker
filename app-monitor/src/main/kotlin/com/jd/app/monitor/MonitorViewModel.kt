@@ -11,6 +11,8 @@ import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.FILE_SAVED_LEVEL
 import com.jd.core.shared.SETTINGS_EVENT_LEVEL
+import com.jd.core.shared.USER_ACTION_LEVEL
+import com.jd.core.shared.relayUrlSetText
 import com.jd.core.shared.EventLog
 import com.jd.core.shared.ForensicIdentity
 import com.jd.core.shared.ViewPeriod
@@ -163,7 +165,7 @@ class MonitorViewModel @Inject constructor(
             val message = try {
                 val file = trailTransfer.load(uri)
                 val other = file.trackerId?.takeIf { it != pairing.value?.trackerId }
-                trailsLoaded(file.trails.size, other).also { eventLog.record(EventLevel.INFO, it) }
+                trailsLoaded(file.trails.size, other).also { eventLog.record(USER_ACTION_LEVEL, it) }
             } catch (e: Exception) {
                 failure(UserTextKey.TRAIL_LOAD_FAILED, e)
             }
@@ -193,12 +195,13 @@ class MonitorViewModel @Inject constructor(
                 }
             }
             openedDays.update { withViewedDays(it, added) }
+            if (added.isNotEmpty()) eventLog.record(USER_ACTION_LEVEL, userText(UserTextKey.DAY_FILES_SHOWN, added.size))
             if (problems.isNotEmpty()) _dayFileProblems.emit(problems)
         }
     }
 
     fun closeDayView() {
-        openedDays.value = emptyList()
+        if (openedDays.getAndUpdate { emptyList() }.isNotEmpty()) eventLog.record(USER_ACTION_LEVEL, userText(UserTextKey.DAY_VIEW_CLOSED))
     }
 
     /** The daily trail archive's folder (ISSUE-NOV25.22-O145), null until the user picks one. */
@@ -232,7 +235,7 @@ class MonitorViewModel @Inject constructor(
     fun clearTrails(choice: TrailClearChoice) {
         viewModelScope.launch {
             val deleted = repository.clearTrail(pairing.value?.trackerId, choice)
-            eventLog.record(EventLevel.INFO, choice.eventText(deleted))
+            eventLog.record(USER_ACTION_LEVEL, choice.eventText(deleted))
         }
     }
 
@@ -243,7 +246,11 @@ class MonitorViewModel @Inject constructor(
     /** This phone's events and the paired Sensor's, oldest first (ISSUE-NOV10.8-O84). */
     val events: StateFlow<List<EventEntry>> = eventLog.events
 
-    fun clearEvents() = eventLog.clear()
+    /** Empties the log, which then holds only that it was cleared (ISSUE-DEC27.10-O345). */
+    fun clearEvents() {
+        eventLog.clear()
+        eventLog.record(USER_ACTION_LEVEL, userText(UserTextKey.EVENTS_CLEARED))
+    }
 
     /**
      * The stored pairing; null only until it has been read. The ViewModel outlives Activity recreation,
@@ -300,9 +307,26 @@ class MonitorViewModel @Inject constructor(
         }
     }
 
-    /** The chase [command] to the followed Sensor, sent again until confirmed (ISSUE-DEC25.16-O264); [onResult] as above. */
+    /**
+     * The chase [command] to the followed Sensor, sent again until confirmed (ISSUE-DEC25.16-O264); [onResult] as above.
+     * The pick is an event (ISSUE-DEC27.10-O345).
+     */
     fun sendChaseCommand(command: com.jd.core.shared.ChaseCommand, onResult: (Boolean) -> Unit) {
-        viewModelScope.launch { onResult(chaseCommandSender.send(command)) }
+        viewModelScope.launch {
+            val sent = chaseCommandSender.send(command)
+            eventLog.record(chaseCommandEvent(command, sent))
+            onResult(sent)
+        }
+    }
+
+    /** A tap on the map's state strip and where it led (ISSUE-DEC27.10-O345). */
+    fun recordStripTap(chips: List<StateChip>, target: StripTap) {
+        eventLog.record(stripTapEvent(chips, target))
+    }
+
+    /** A tap on the chase chip [label] (ISSUE-DEC27.10-O345). */
+    fun recordChaseChipTap(label: String) {
+        eventLog.record(chaseChipTapEvent(label))
     }
 
     /** A verdict on a seat event or a removed example to the followed Sensor (ISSUE-DEC1.6-O188); [onResult] as above. */
@@ -333,7 +357,8 @@ class MonitorViewModel @Inject constructor(
     }
 
     fun testSirenAudio() {
-        alarmEngine.toggleSirenTest()
+        val started = alarmEngine.toggleSirenTest()
+        eventLog.record(USER_ACTION_LEVEL, userText(if (started) UserTextKey.SIREN_TEST_STARTED else UserTextKey.SIREN_TEST_STOPPED))
     }
 
     fun silenceSiren() {
@@ -342,7 +367,9 @@ class MonitorViewModel @Inject constructor(
 
     fun updateRelayUrl(url: String) {
         viewModelScope.launch {
+            val before = dataStore.relayUrl.first()
             dataStore.saveRelayUrl(url.trim())
+            relayUrlSetText(before, url)?.let { eventLog.record(SETTINGS_EVENT_LEVEL, it) }
         }
     }
 
@@ -367,12 +394,12 @@ class MonitorViewModel @Inject constructor(
 
     fun addHomePoint(lat: Double, lng: Double) {
         viewModelScope.launch { dataStore.editGeofence { it.withPoint(HomePoint(lat, lng)) } }
-        eventLog.record(EventLevel.DETAIL, userText(UserTextKey.HOME_POINT_ADDED)) // Home Point changes are details (ISSUE-NOV23.4-O139).
+        eventLog.record(USER_ACTION_LEVEL, userText(UserTextKey.HOME_POINT_ADDED)) // ISSUE-NOV23.4-O139
     }
 
     fun removeHomePoint(index: Int) {
         viewModelScope.launch { dataStore.editGeofence { it.withoutPoint(index) } }
-        eventLog.record(EventLevel.DETAIL, userText(UserTextKey.HOME_POINT_REMOVED, index + 1))
+        eventLog.record(USER_ACTION_LEVEL, userText(UserTextKey.HOME_POINT_REMOVED, index + 1))
     }
 
     fun setGeofenceRadius(meters: Double) {
@@ -388,7 +415,7 @@ class MonitorViewModel @Inject constructor(
      */
     fun clearHomePoints() {
         viewModelScope.launch { dataStore.editGeofence { it.cleared() } }
-        eventLog.record(EventLevel.DETAIL, userText(UserTextKey.HOME_POINTS_ALL_REMOVED))
+        eventLog.record(USER_ACTION_LEVEL, userText(UserTextKey.HOME_POINTS_ALL_REMOVED))
     }
 
     /** Resets operational statistics and clears stored trail history (ISSUE-NOV7.1-O35). */
@@ -398,7 +425,7 @@ class MonitorViewModel @Inject constructor(
             _latestTelemetry.value = null
             alarmEngine.acknowledge()
         }
-        eventLog.record(EventLevel.INFO, userText(UserTextKey.TRAIL_HISTORY_CLEARED))
+        eventLog.record(USER_ACTION_LEVEL, userText(UserTextKey.TRAIL_HISTORY_CLEARED))
     }
 
     /** Triggers full system re-initialization: unpairs target, resets settings & URL to defaults, clears trail (ISSUE-NOV7.1-O35). */
@@ -422,8 +449,27 @@ class MonitorViewModel @Inject constructor(
     /** The map's SPAN choice (ISSUE-DEC3.1-O197). */
     val mapSpan: StateFlow<MapSpanChoice> = dataStore.mapSpan.stateIn(viewModelScope, SharingStarted.Eagerly, MapSpanChoice())
 
+    // The span the SPAN dialog opened with and its last choice, kept here across a rotation; the save may not be in yet.
+    private var openedMapSpan: MapSpanChoice? = null
+    private var pickedMapSpan: MapSpanChoice? = null
+
     fun setMapSpan(choice: MapSpanChoice) {
+        pickedMapSpan = choice
         viewModelScope.launch { dataStore.saveMapSpan(choice) }
+    }
+
+    fun mapSpanDialogOpened() {
+        openedMapSpan = mapSpan.value
+        pickedMapSpan = null
+    }
+
+    /** The SPAN dialog closed: its outcome is an event (ISSUE-DEC27.10-O345). */
+    fun mapSpanDialogClosed() {
+        val opened = openedMapSpan
+        val picked = pickedMapSpan
+        if (opened != null && picked != null) mapSpanEvent(opened, picked)?.let { eventLog.record(it) }
+        openedMapSpan = null
+        pickedMapSpan = null
     }
 
     private val spanTicks = flow {

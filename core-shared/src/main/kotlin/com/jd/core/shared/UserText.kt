@@ -263,6 +263,27 @@ enum class UserTextKey(val english: String) {
     PAIRED_WITH("Paired with Sensor %1\$s"),
     UNPAIRED_FROM("Unpaired from Sensor %1\$s"),
 
+    // The user's actions, details listed under All (ISSUE-DEC27.10-O345).
+    CHIPS_TAPPED_ALARM_SCREEN("Chips tapped (%1\$s): alarm screen opened"),
+    CHIPS_TAPPED_EVENTS("Chips tapped (%1\$s): Events opened"),
+    CHASE_CHIP_TAPPED("Chase chip tapped (%1\$s)"),
+    CHASE_COMMAND_SENT("Chase command sent: %1\$s"),
+    CHASE_COMMAND_NOT_SENT("Chase command not sent: %1\$s"),
+    CHASE_CHOICE_AUTO("automatic"),
+    CHASE_CHOICE_ON("on"),
+    CHASE_CHOICE_OFF("off"),
+    MAP_SPAN_SET("Map span: %1\$s, Sensor trail %2\$s, this phone's trail %3\$s"),
+    MAP_SPAN_HOURS("last %1\$s h"),
+    MAP_SPAN_ALL("all"),
+    RELAY_URL_SET("Relay address set: %1\$s"),
+    EVENTS_CLEARED("Events cleared"),
+    DAY_FILES_SHOWN("Saved days shown: %1\$s files"),
+    DAY_VIEW_CLOSED("Saved days closed"),
+    SIREN_TEST_STARTED("Siren test started"),
+    SIREN_TEST_STOPPED("Siren test stopped"),
+    STATISTICS_RESET("Statistics reset"),
+    SENSOR_REINITIALIZATION("Full re-initialization: relay address reset"),
+
     // The seat decoder's labels and seat states (MotionLabel, LiveSpan.seatText).
     LABEL_SIT("sit"),
     LABEL_STAND_UP("stand up"),

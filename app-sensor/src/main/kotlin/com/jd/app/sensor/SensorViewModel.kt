@@ -10,6 +10,8 @@ import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.FILE_SAVED_LEVEL
 import com.jd.core.shared.SETTINGS_EVENT_LEVEL
+import com.jd.core.shared.USER_ACTION_LEVEL
+import com.jd.core.shared.relayUrlSetText
 import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.userText
 import com.jd.core.shared.userTextArg
@@ -113,7 +115,11 @@ class SensorViewModel @Inject constructor(
     /** This phone's events, oldest first (ISSUE-NOV10.8-O84). */
     val events: StateFlow<List<EventEntry>> = eventLog.events
 
-    fun clearEvents() = eventLog.clear()
+    /** Empties the log, which then holds only that it was cleared (ISSUE-DEC27.10-O345). */
+    fun clearEvents() {
+        eventLog.clear()
+        eventLog.record(USER_ACTION_LEVEL, userText(UserTextKey.EVENTS_CLEARED))
+    }
 
     /**
      * The Info screen, built from the running service every second while the screen is open (ISSUE-NOV10.8-O84 part 2).
@@ -214,14 +220,17 @@ class SensorViewModel @Inject constructor(
 
     fun updateRelayUrl(url: String) {
         viewModelScope.launch {
+            val before = sensorDataStore.relayUrl.first()
             val formattedUrl = url.trim()
             sensorDataStore.saveRelayUrl(formattedUrl)
+            relayUrlSetText(before, formattedUrl)?.let { eventLog.record(SETTINGS_EVENT_LEVEL, it) }
         }
     }
 
     /** Resets operational statistics and service uptime timer on Sensor (ISSUE-NOV7.1-O35). */
     fun resetOperationalStatistics() {
         serviceStatus.resetUptime()
+        eventLog.record(USER_ACTION_LEVEL, userText(UserTextKey.STATISTICS_RESET))
     }
 
     /**
@@ -233,6 +242,7 @@ class SensorViewModel @Inject constructor(
             sensorDataStore.saveRelayUrl(RelayConfig.DEFAULT_URL)
             serviceStatus.resetUptime()
         }
+        eventLog.record(EventLevel.WARNING, userText(UserTextKey.SENSOR_REINITIALIZATION)) // As the Monitor's own.
     }
 
     private val uiFix = fixStore.fix.atUiRate()

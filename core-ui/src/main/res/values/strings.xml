@@ -451,6 +451,25 @@
     <string name="text_full_reinitialization">Full re-initialization: unpaired from %1$s, settings reset</string>
     <string name="text_paired_with">Paired with Sensor %1$s</string>
     <string name="text_unpaired_from">Unpaired from Sensor %1$s</string>
+    <string name="text_chips_tapped_alarm_screen">Chips tapped (%1$s): alarm screen opened</string>
+    <string name="text_chips_tapped_events">Chips tapped (%1$s): Events opened</string>
+    <string name="text_chase_chip_tapped">Chase chip tapped (%1$s)</string>
+    <string name="text_chase_command_sent">Chase command sent: %1$s</string>
+    <string name="text_chase_command_not_sent">Chase command not sent: %1$s</string>
+    <string name="text_chase_choice_auto">automatic</string>
+    <string name="text_chase_choice_on">on</string>
+    <string name="text_chase_choice_off">off</string>
+    <string name="text_map_span_set">Map span: %1$s, Sensor trail %2$s, this phone\'s trail %3$s</string>
+    <string name="text_map_span_hours">last %1$s h</string>
+    <string name="text_map_span_all">all</string>
+    <string name="text_relay_url_set">Relay address set: %1$s</string>
+    <string name="text_events_cleared">Events cleared</string>
+    <string name="text_day_files_shown">Saved days shown: %1$s files</string>
+    <string name="text_day_view_closed">Saved days closed</string>
+    <string name="text_siren_test_started">Siren test started</string>
+    <string name="text_siren_test_stopped">Siren test stopped</string>
+    <string name="text_statistics_reset">Statistics reset</string>
+    <string name="text_sensor_reinitialization">Full re-initialization: relay address reset</string>
 
     <!-- The seat decoder's labels, seat states, events and answers. -->
     <string name="text_label_sit">sit</string>

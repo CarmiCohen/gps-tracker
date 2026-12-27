@@ -240,6 +240,45 @@ class EventLogTest {
         assertEquals(emptyList<EventEntry>(), changed.forPeer())
     }
 
+    /** ISSUE-DEC27.10-O345: a user's action is listed only under All, and stays on its phone. */
+    @Test
+    fun `a user action is listed only under All`() {
+        val tapped = listOf(event("tap", ageMs = 1_000, level = USER_ACTION_LEVEL))
+        assertEquals(emptyList<String>(), tapped.shown(EventFilter.MAIN).map { it.id })
+        assertEquals(emptyList<String>(), tapped.shown(EventFilter.ALARMS).map { it.id })
+        assertEquals(listOf("tap"), tapped.shown(EventFilter.ALL).map { it.id })
+        assertEquals(emptyList<EventEntry>(), tapped.forPeer())
+        assertEquals(USER_ACTION_LEVEL, SETTINGS_EVENT_LEVEL)
+        assertEquals(USER_ACTION_LEVEL, FILE_SAVED_LEVEL)
+    }
+
+    /** ISSUE-DEC27.10-O345: the Events' CLEAR leaves only its own event, also after a restart. */
+    @Test
+    fun `an event recorded after a clear is the only one kept`() = runTest {
+        val log = log()
+        log.record(EventLevel.ALARM, "Alarm: Tracker tilted")
+        runCurrent()
+        log.clear()
+        log.record(USER_ACTION_LEVEL, userText(UserTextKey.EVENTS_CLEARED))
+        runCurrent()
+        assertEquals(listOf("Events cleared"), log.events.value.map { it.message })
+
+        val restarted = log()
+        runCurrent()
+        assertEquals(listOf("Events cleared"), restarted.events.value.map { it.message })
+    }
+
+    /** ISSUE-DEC27.10-O345: a relay address saved is an event only when the address in use changes. */
+    @Test
+    fun `a relay address set is an event only when it changes`() {
+        val other = "https://relay.example.org"
+        assertEquals("Relay address set: $other", relayUrlSetText(null, " $other ")?.message())
+        assertEquals(null, relayUrlSetText(other, other))
+        assertEquals(null, relayUrlSetText(null, RelayConfig.DEFAULT_URL)) // The default was already in use.
+        assertEquals(null, relayUrlSetText(RelayConfig.DEFAULT_URL, "not a url")) // Falls back to the default.
+        assertEquals("Relay address set: ${RelayConfig.DEFAULT_URL}", relayUrlSetText(other, "")?.message())
+    }
+
     @Test
     fun `the Sensor sends its newest events without details`() {
         val events = (1..EventLog.PEER_EVENTS_SENT + 5).map { event("e$it", ageMs = 1_000L * (100 - it)) } +

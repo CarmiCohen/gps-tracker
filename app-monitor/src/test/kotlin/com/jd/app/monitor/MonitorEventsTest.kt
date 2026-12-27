@@ -109,6 +109,39 @@ class MonitorEventsTest {
         assertNull(radiusChangeEvent(zero, zero))
     }
 
+    /** ISSUE-DEC27.10-O345: a tap on the state strip names its chips and where it led, as a detail. */
+    @Test
+    fun `a strip tap is recorded with its chips and target`() {
+        val chips = listOf(StateChip("FENCE", ChipStyle.NEW_EVENT), StateChip("MOVING", ChipStyle.MOVING))
+        val toAlarm = stripTapEvent(chips, StripTap.ALARM_SCREEN)
+        assertEquals("Chips tapped (FENCE, MOVING): alarm screen opened", toAlarm.message)
+        assertEquals(EventLevel.DETAIL, toAlarm.level)
+        assertEquals("Chips tapped (FENCE, MOVING): Events opened", stripTapEvent(chips, StripTap.EVENTS).message)
+        assertEquals("Chase chip tapped (AUTO CHASE)", chaseChipTapEvent("AUTO CHASE").message)
+        assertEquals(EventLevel.DETAIL, chaseChipTapEvent("CHASE").level)
+    }
+
+    /** ISSUE-DEC27.10-O345: the chase command picked is recorded with whether it went out. */
+    @Test
+    fun `a chase command picked is recorded`() {
+        assertEquals("Chase command sent: on", chaseCommandEvent(com.jd.core.shared.ChaseCommand.ON, sent = true).message)
+        assertEquals("Chase command sent: automatic", chaseCommandEvent(com.jd.core.shared.ChaseCommand.AUTO, sent = true).message)
+        val notSent = chaseCommandEvent(com.jd.core.shared.ChaseCommand.OFF, sent = false)
+        assertEquals("Chase command not sent: off", notSent.message)
+        assertEquals(EventLevel.DETAIL, notSent.level)
+    }
+
+    /** ISSUE-DEC27.10-O345: the SPAN dialog's outcome is one event, none when it closes unchanged. */
+    @Test
+    fun `a map span set is recorded once, by its outcome`() {
+        val all = MapSpanChoice()
+        assertNull(mapSpanEvent(all, all))
+        val sixHours = mapSpanEvent(all, MapSpanChoice(spanHours = 6, showOwn = false))!!
+        assertEquals("Map span: last 6 h, Sensor trail on, this phone's trail off", sixHours.message)
+        assertEquals(EventLevel.DETAIL, sixHours.level)
+        assertEquals("Map span: all, Sensor trail on, this phone's trail on", mapSpanEvent(MapSpanChoice(spanHours = 6), all)!!.message)
+    }
+
     @Test
     fun `an ended condition is recorded, and a new raise after acknowledgement too`() {
         val raised = AlarmBook().update(setOf(AlarmType.TILT_ALERT), settings, nowMs = 1_000L)

@@ -79,16 +79,30 @@ const val SERVICE_STOPPED_KIND = "SERVICE_STOPPED"
 const val HOME_POINTS_RECEIVED_KIND = "HOME_POINTS_RECEIVED"
 
 /**
- * The level of a saved file's event, both apps' `Settings exported` and the Monitor's `Trails saved`: a DETAIL, listed
- * under All (ISSUE-NOV25.12-O142); a failed save stays a WARNING.
+ * The level of a user's action on this phone (a chip tap, a chase command, the map span, home points, clearing, a siren
+ * test): a DETAIL, listed under All only, so the alarms and connection events stand out (ISSUE-DEC27.10-O345). Pairing,
+ * unpairing and a full re-initialization keep their own levels: they change what the phone guards.
  */
-val FILE_SAVED_LEVEL = EventLevel.DETAIL
+val USER_ACTION_LEVEL = EventLevel.DETAIL
+
+/**
+ * The level of a saved file's event, both apps' `Settings exported` and the Monitor's `Trails saved`: a user action
+ * (ISSUE-NOV25.12-O142); a failed save stays a WARNING.
+ */
+val FILE_SAVED_LEVEL = USER_ACTION_LEVEL
 
 /**
  * The level of a user's settings activity on this phone (a settings change, the home radius, the Monitor ID, the trail
- * folder, an import): a DETAIL, listed under All only, so the alarms and connection events stand out (ISSUE-DEC23.17-O282).
+ * folder, the relay address, an import): a user action (ISSUE-DEC23.17-O282).
  */
-val SETTINGS_EVENT_LEVEL = EventLevel.DETAIL
+val SETTINGS_EVENT_LEVEL = USER_ACTION_LEVEL
+
+/**
+ * The event of a relay address the user saved, as the phone will use it, or null when that is the address already in
+ * use (ISSUE-DEC27.10-O345).
+ */
+fun relayUrlSetText(before: String?, after: String?): UserText? =
+    RelayConfig.resolve(after).takeIf { it != RelayConfig.resolve(before) }?.let { userText(UserTextKey.RELAY_URL_SET, it) }
 
 fun EventEntry.isServiceStart(): Boolean = kind == SERVICE_STARTED_KIND
 fun EventEntry.isServiceStop(): Boolean = kind == SERVICE_STOPPED_KIND

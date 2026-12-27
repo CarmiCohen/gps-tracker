@@ -249,6 +249,9 @@ class MonitorActivity : ComponentActivity() {
                         sensorSetup = sensorSetup,
                         onSeatTeach = viewModel::sendSeatTeach,
                         onChaseCommand = viewModel::sendChaseCommand,
+                        onStripTap = viewModel::recordStripTap,
+                        onChaseChipTap = viewModel::recordChaseChipTap,
+                        onSpanDialog = { open -> if (open) viewModel.mapSpanDialogOpened() else viewModel.mapSpanDialogClosed() },
                         onSeatVerdict = viewModel::sendSeatVerdict,
                         driveQuestion = driveQuestion,
                         onDriveQuestionAnswered = viewModel::dismissDriveQuestion,
@@ -553,7 +556,11 @@ fun MonitorScreen(
     driveQuestion: DriveEnd? = null,
     onDriveQuestionAnswered: () -> Unit = {},
     /** The chase command to the followed Sensor (ISSUE-DEC22.7-O264 stage 2) and whether it went out. */
-    onChaseCommand: (com.jd.core.shared.ChaseCommand, (Boolean) -> Unit) -> Unit = { _, sent -> sent(false) }
+    onChaseCommand: (com.jd.core.shared.ChaseCommand, (Boolean) -> Unit) -> Unit = { _, sent -> sent(false) },
+    /** The user's taps recorded as events (ISSUE-DEC27.10-O345): the state strip, the chase chip, the SPAN dialog's open and close. */
+    onStripTap: (List<StateChip>, StripTap) -> Unit = { _, _ -> },
+    onChaseChipTap: (String) -> Unit = {},
+    onSpanDialog: (open: Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     // Phone Setup item 1 (ISSUE-NOV29.36-O176): the request opens this app's Location permission page.
@@ -602,7 +609,10 @@ fun MonitorScreen(
     var isSpanDialogOpen by rememberSaveable { mutableStateOf(false) }
 
     if (isSpanDialogOpen) {
-        MapSpanDialog(choice = mapSpan, onChoice = onSetMapSpan, onDismiss = { isSpanDialogOpen = false })
+        MapSpanDialog(choice = mapSpan, onChoice = onSetMapSpan, onDismiss = {
+            isSpanDialogOpen = false
+            onSpanDialog(false)
+        })
     }
 
     if (isClearTrailsPending) {
@@ -1098,7 +1108,9 @@ fun MonitorScreen(
             ) {
                 val stripContext = LocalContext.current
                 StateStrip(chips, onTap = {
-                    when (stripTapTarget(alarmBook)) {
+                    val target = stripTapTarget(alarmBook)
+                    onStripTap(chips, target)
+                    when (target) {
                         // The alarm screen closes itself once acknowledged (ISSUE-DEC17.7-O251).
                         StripTap.ALARM_SCREEN -> stripContext.startActivity(Intent(stripContext, AlarmOverlayActivity::class.java))
                         StripTap.EVENTS -> {
@@ -1107,7 +1119,10 @@ fun MonitorScreen(
                             pages.open(MonitorPage.EVENTS)
                         }
                     }
-                }, onChaseTap = { showChaseDialog = true })
+                }, onChaseTap = {
+                    chips.firstOrNull { it.style.isChase }?.let { onChaseChipTap(it.label) }
+                    showChaseDialog = true
+                })
             }
 
             if (isViewingDays) {
@@ -1186,7 +1201,10 @@ fun MonitorScreen(
                         MapButton.SPAN -> MapToolButton(
                             label = mapSpan.buttonLabel(com.jd.core.ui.rememberTexts()),
                             symbol = "◷",
-                            onClick = { isSpanDialogOpen = true },
+                            onClick = {
+                                isSpanDialogOpen = true
+                                onSpanDialog(true)
+                            },
                             color = com.jd.core.ui.SensorGreen,
                             selected = mapSpan.isActive
                         )

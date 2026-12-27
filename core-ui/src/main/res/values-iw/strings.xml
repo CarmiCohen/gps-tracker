@@ -278,6 +278,25 @@
     <string name="text_full_reinitialization">אתחול מלא: הצימוד לחיישן %1$s בוטל, ההגדרות אופסו</string>
     <string name="text_paired_with">צומד לחיישן %1$s</string>
     <string name="text_unpaired_from">הצימוד לחיישן %1$s בוטל</string>
+    <string name="text_chips_tapped_alarm_screen">נגיעה בתגיות (%1$s): מסך האזעקה נפתח</string>
+    <string name="text_chips_tapped_events">נגיעה בתגיות (%1$s): האירועים נפתחו</string>
+    <string name="text_chase_chip_tapped">נגיעה בתגית המרדף (%1$s)</string>
+    <string name="text_chase_command_sent">פקודת המרדף נשלחה: %1$s</string>
+    <string name="text_chase_command_not_sent">פקודת המרדף לא נשלחה: %1$s</string>
+    <string name="text_chase_choice_auto">אוטומטי</string>
+    <string name="text_chase_choice_on">פעיל</string>
+    <string name="text_chase_choice_off">כבוי</string>
+    <string name="text_map_span_set">טווח המסלול: %1$s, מסלול החיישן %2$s, המסלול של הטלפון הזה %3$s</string>
+    <string name="text_map_span_hours">%1$s השעות האחרונות</string>
+    <string name="text_map_span_all">הכול</string>
+    <string name="text_relay_url_set">כתובת הממסר נקבעה: %1$s</string>
+    <string name="text_events_cleared">האירועים נמחקו</string>
+    <string name="text_day_files_shown">ימים שמורים מוצגים: %1$s קבצים</string>
+    <string name="text_day_view_closed">תצוגת הימים השמורים נסגרה</string>
+    <string name="text_siren_test_started">בדיקת הסירנה התחילה</string>
+    <string name="text_siren_test_stopped">בדיקת הסירנה נעצרה</string>
+    <string name="text_statistics_reset">הסטטיסטיקה אופסה</string>
+    <string name="text_sensor_reinitialization">אתחול מלא: כתובת הממסר אופסה</string>
 
     <!-- The seat decoder's labels, seat states, events and answers. -->
     <string name="text_label_sit">ישיבה</string>
