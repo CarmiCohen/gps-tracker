@@ -3,6 +3,8 @@ package com.jd.core.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import com.jd.core.shared.EventEntry
+import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.GraphTone
 import org.junit.Assert.assertEquals
@@ -77,6 +79,18 @@ class DeviceColorsTest {
     fun theEventLogMarksEachDeviceInItsColor() {
         assertEquals(MonitorPurple, sourceColor(EventSource.MONITOR))
         assertEquals(SensorGreen, sourceColor(EventSource.SENSOR))
+    }
+
+    @Test
+    fun theMonitorWritesTheSensorEventsInGreenAndItsOwnByLevel() {
+        // ISSUE-DEC27.11-O346: the green replaces the source letter; an alarm of the Sensor is green too.
+        fun row(source: EventSource, level: EventLevel) = EventEntry("e", 0L, source, level, "text")
+        assertEquals(SensorGreen, rowColor(row(EventSource.SENSOR, EventLevel.ALARM), showSource = true))
+        assertEquals(SensorGreen, rowColor(row(EventSource.SENSOR, EventLevel.INFO), showSource = true))
+        assertEquals(SensorGreen.copy(alpha = 0.6f), rowColor(row(EventSource.SENSOR, EventLevel.DETAIL), showSource = true))
+        assertEquals(Rose500, rowColor(row(EventSource.MONITOR, EventLevel.ALARM), showSource = true))
+        // The Sensor app's own list keeps the level colours.
+        assertEquals(Rose500, rowColor(row(EventSource.SENSOR, EventLevel.ALARM), showSource = false))
     }
 
     @Test

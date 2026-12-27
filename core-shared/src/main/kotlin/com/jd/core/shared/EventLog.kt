@@ -153,10 +153,13 @@ enum class EventFilter(val label: String) {
 
 /**
  * The events of the whole log that pass [filter], newest first; see [EventFilter] for [detailIds]. No period: the log
- * keeps [EventLog.RETENTION_MS] and older events are reached by scrolling (ISSUE-DEC24.4-O294).
+ * keeps [EventLog.RETENTION_MS] and older events are reached by scrolling (ISSUE-DEC24.4-O294). [sensorShown] is the
+ * Monitor's Sensor checkbox (ISSUE-DEC27.11-O346): true lists every Sensor event under any filter, false none, null
+ * (no checkbox) leaves them to [filter].
  */
-fun List<EventEntry>.shown(filter: EventFilter, detailIds: Set<String> = emptySet()): List<EventEntry> =
+fun List<EventEntry>.shown(filter: EventFilter, detailIds: Set<String> = emptySet(), sensorShown: Boolean? = null): List<EventEntry> =
     filter {
+        if (sensorShown != null && it.source == EventSource.SENSOR) return@filter sensorShown
         when (filter) {
             EventFilter.ALL -> true
             EventFilter.MAIN -> it.level != EventLevel.DETAIL && it.id !in detailIds

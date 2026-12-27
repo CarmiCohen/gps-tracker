@@ -53,8 +53,8 @@ import java.util.Locale
 /**
  * The menu's Events list of both apps (ISSUE-NOV10.8-O84): the whole log of [events] (7 days), newest first, with no
  * period to choose (ISSUE-DEC24.4-O294), through one filter of three, Alarms (red), Main and All ([EventFilter], ISSUE-NOV25.25-O156), Export through the share sheet, and
- * Clear after a confirmation. [showSource] marks each event with
- * the phone it happened on, for the Monitor, whose list also holds the Sensor's events. A selected event's details
+ * Clear after a confirmation. [showSource] is the Monitor's, whose list also holds the Sensor's events: those are
+ * written in green, and a Sensor checkbox lists all of them or none, whatever the filter (ISSUE-DEC27.11-O346). A selected event's details
  * open the Graphs around its time with [onShowGraphs] (ISSUE-NOV15.6-O100 part 4). The events of [detailIds] are listed
  * only under All, like the DETAIL ones (ISSUE-NOV23.4-O139). Under Alarms and Main an event of [summaries] is shown, and
  * exported, with that text instead of its own (SIMP-NOV25.0-S1: one row per finished alarm). On a screen wider than
@@ -77,6 +77,7 @@ fun EventLogOverlay(
 ) {
     val context = LocalContext.current
     var filter by rememberSaveable { mutableStateOf(initialFilter) }
+    var sensorShown by rememberSaveable { mutableStateOf(true) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var isConfirmingClear by rememberSaveable { mutableStateOf(false) }
     val nowMs by produceState(System.currentTimeMillis()) {
@@ -87,8 +88,8 @@ fun EventLogOverlay(
     }
     val texts = rememberTexts()
     // Each event's text in the phone's language where it has one by key (ISSUE-NOV25.22-O152), as listed and exported.
-    val listed = remember(events, filter, detailIds, summaries, texts) {
-        events.shown(filter, detailIds).map { event ->
+    val listed = remember(events, filter, detailIds, summaries, texts, sensorShown, showSource) {
+        events.shown(filter, detailIds, sensorShown.takeIf { showSource }).map { event ->
             val summary = summaries[event.id]?.takeIf { filter != EventFilter.ALL }
             event.copy(message = summary?.let { it.shown(texts) ?: it.english() } ?: event.shownText(texts))
         }
@@ -112,8 +113,12 @@ fun EventLogOverlay(
             followsNewest = true
         }
     }
+    val toggleSensor = {
+        sensorShown = !sensorShown
+        followsNewest = true
+    }
     val newestId = listed.firstOrNull()?.id
-    LaunchedEffect(newestId, filter, followsNewest) {
+    LaunchedEffect(newestId, filter, sensorShown, followsNewest) {
         if (followsNewest && newestId != null && !listState.isScrollInProgress) listState.scrollToItem(0)
     }
 
@@ -197,6 +202,7 @@ fun EventLogOverlay(
                         pageLinks?.let { Row { PageLinkIcons(it, MenuPage.EVENTS) } }
                         Row(content = actions)
                         Spacer(Modifier.height(4.dp))
+                        if (showSource) SensorChoice(sensorShown, onToggle = toggleSensor)
                         EventFilter.entries.forEach { option ->
                             FilterChoice(option, filter, Modifier.fillMaxWidth(), onChoose = chooseFilter)
                         }
@@ -211,7 +217,12 @@ fun EventLogOverlay(
                 Column(modifier = Modifier.fillMaxSize()) {
                     header(actions)
                     // The filters at the line's end, the left in a right-to-left language.
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (showSource) SensorChoice(sensorShown, onToggle = toggleSensor)
                         EventFilter.entries.forEach { option -> FilterChoice(option, filter, onChoose = chooseFilter) }
                     }
                     Spacer(Modifier.height(6.dp))
@@ -234,6 +245,25 @@ internal fun FilterChoice(option: EventFilter, chosen: EventFilter, modifier: Mo
     )
 }
 
+/** The Monitor's Sensor checkbox, in the Sensor's green (ISSUE-DEC27.11-O346). */
+@Composable
+private fun SensorChoice(isOn: Boolean, onToggle: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.clickable(onClick = onToggle).testTag(SENSOR_CHECKBOX_TAG).padding(end = 4.dp)
+    ) {
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            Checkbox(
+                checked = isOn,
+                onCheckedChange = null,
+                colors = CheckboxDefaults.colors(checkedColor = SensorGreen, uncheckedColor = SensorGreen, checkmarkColor = Slate900),
+                modifier = Modifier.padding(4.dp)
+            )
+        }
+        Text(stringResource(sourceLabel(EventSource.SENSOR)), color = SensorGreen, fontSize = 12.sp, maxLines = 1, softWrap = false)
+    }
+}
+
 @Composable
 private fun EventRow(event: EventEntry, time: String, showSource: Boolean, isSelected: Boolean, onClick: () -> Unit) {
     Row(
@@ -247,19 +277,9 @@ private fun EventRow(event: EventEntry, time: String, showSource: Boolean, isSel
     ) {
         Text(time, color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         Spacer(Modifier.width(6.dp))
-        if (showSource) {
-            Text(
-                stringResource(sourceLabel(event.source)).first().toString(),
-                color = sourceColor(event.source),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace
-            )
-            Spacer(Modifier.width(6.dp))
-        }
         Text(
             event.message,
-            color = levelColor(event.level),
+            color = rowColor(event, showSource),
             fontSize = 12.sp,
             fontWeight = if (event.level == EventLevel.ALARM || event.level == EventLevel.WARNING) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier.weight(1f)
@@ -329,6 +349,13 @@ private fun levelColor(level: EventLevel): Color = when (level) {
     EventLevel.DETAIL -> Slate500
 }
 
+/** A row's text colour: on the Monitor a Sensor event is green, its details dimmer (ISSUE-DEC27.11-O346). */
+internal fun rowColor(event: EventEntry, showSource: Boolean): Color = when {
+    !showSource || event.source != EventSource.SENSOR -> levelColor(event.level)
+    event.level == EventLevel.DETAIL -> SensorGreen.copy(alpha = 0.6f)
+    else -> SensorGreen
+}
+
 internal fun sourceColor(source: EventSource): Color = when (source) {
     EventSource.MONITOR -> MonitorPurple
     EventSource.SENSOR -> SensorGreen
@@ -366,6 +393,9 @@ const val EVENTS_STATE_KEY = "events"
 
 /** The Events list itself, for the phone tests. */
 const val EVENTS_LIST_TAG = "events_list"
+
+/** The Monitor's Sensor checkbox, for the phone tests. */
+const val SENSOR_CHECKBOX_TAG = "events_sensor_checkbox"
 
 /** The shown names of the filters, phones and levels; the exported file keeps the English ones (ISSUE-NOV25.22-O152). */
 @StringRes

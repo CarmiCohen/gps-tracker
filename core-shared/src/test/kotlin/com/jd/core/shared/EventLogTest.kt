@@ -221,6 +221,28 @@ class EventLogTest {
         assertEquals(listOf("Alarms", "Main", "All"), EventFilter.entries.map { it.label })
     }
 
+    /** ISSUE-DEC27.11-O346: the Monitor's Sensor checkbox lists every Sensor event or none, whatever the filter. */
+    @Test
+    fun `the Sensor checkbox lists all Sensor events or none under every filter`() {
+        val events = listOf(
+            event("m-alarm", ageMs = 6_000, level = EventLevel.ALARM, source = EventSource.MONITOR),
+            event("m-info", ageMs = 5_000, source = EventSource.MONITOR),
+            event("m-detail", ageMs = 4_000, level = EventLevel.DETAIL, source = EventSource.MONITOR),
+            event("s-alarm", ageMs = 3_000, level = EventLevel.ALARM, source = EventSource.SENSOR),
+            event("s-info", ageMs = 2_000, source = EventSource.SENSOR),
+            event("s-detail", ageMs = 1_000, level = EventLevel.DETAIL, source = EventSource.SENSOR)
+        )
+        val sensor = listOf("s-detail", "s-info", "s-alarm")
+        assertEquals(sensor + "m-alarm", events.shown(EventFilter.ALARMS, sensorShown = true).map { it.id })
+        assertEquals(sensor + listOf("m-info", "m-alarm"), events.shown(EventFilter.MAIN, sensorShown = true).map { it.id })
+        assertEquals(sensor + listOf("m-detail", "m-info", "m-alarm"), events.shown(EventFilter.ALL, sensorShown = true).map { it.id })
+        assertEquals(listOf("m-alarm"), events.shown(EventFilter.ALARMS, sensorShown = false).map { it.id })
+        assertEquals(listOf("m-info", "m-alarm"), events.shown(EventFilter.MAIN, sensorShown = false).map { it.id })
+        assertEquals(listOf("m-detail", "m-info", "m-alarm"), events.shown(EventFilter.ALL, sensorShown = false).map { it.id })
+        // Without the checkbox (the Sensor app) the filter decides for every event.
+        assertEquals(listOf("s-alarm", "m-alarm"), events.shown(EventFilter.ALARMS).map { it.id })
+    }
+
     /** ISSUE-NOV25.12-O142: Settings exported and Trails saved are listed only under All (More before O156), and stay on the Sensor. */
     @Test
     fun `a saved file's event is listed only under All`() {
