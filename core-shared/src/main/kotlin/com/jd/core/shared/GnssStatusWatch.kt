@@ -7,12 +7,15 @@ package com.jd.core.shared
  * again does a new registration take. Measurements of satellites with no status bringing any for [silentForMs] declare
  * the status lost and ask for a new registration, again every [retryAfterMs], and at once when a Sensor screen comes to
  * the front. A registration made after [backgroundSettleMs] away from the front tells whether the phone withholds the
- * status in the background ([withheldInBackground]). Times are monotonic; one thread calls it.
+ * status in the background ([withheldInBackground]). Silence counts only across measurements no more than [maxGapMs]
+ * apart: a chip that runs in short spells (the Monitor's, ISSUE-DEC26.5-O341) starts each spell before its status.
+ * Times are monotonic; one thread calls it.
  */
 class GnssStatusWatch(
     private val silentForMs: Long = 60_000L,
     private val retryAfterMs: Long = 300_000L,
-    private val backgroundSettleMs: Long = 90_000L
+    private val backgroundSettleMs: Long = 90_000L,
+    private val maxGapMs: Long = 10_000L
 ) {
     enum class Action {
         NONE,
@@ -27,6 +30,7 @@ class GnssStatusWatch(
     }
 
     private var silentSinceMs = -1L
+    private var lastMeasuredMs = -1L
     private var restartedAtMs = -1L
     private var isInFront = false
     private var leftFrontAtMs = -1L
@@ -84,6 +88,9 @@ class GnssStatusWatch(
     /** A measurements event of [measurementCount] satellites. */
     fun onMeasurements(measurementCount: Int, nowMs: Long): Action {
         if (measurementCount < MIN_MEASURED_SATELLITES) return Action.NONE
+        val isSameSpell = lastMeasuredMs >= 0L && nowMs - lastMeasuredMs <= maxGapMs
+        lastMeasuredMs = nowMs
+        if (silentSinceMs >= 0L && !isSameSpell) silentSinceMs = nowMs
         if (silentSinceMs < 0L) {
             silentSinceMs = nowMs
             if (isCheckDue && !isLost && isInBackground(nowMs)) {

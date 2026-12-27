@@ -596,6 +596,7 @@
     <string name="text_gps_fix_again">GPS fix current again</string>
     <string name="text_gnss_status_lost">Satellite status lost while the chip measures %1$s satellites: no satellite count and no satellite jamming check</string>
     <string name="text_gnss_status_back">Satellite status back: %1$s satellites</string>
+    <string name="text_gnss_status_lost_monitor">Satellite status lost while the chip measures %1$s satellites: no satellite count in the GNSS graphs of this Monitor</string>
     <string name="text_home_again">Home again: %1$s m from the nearest home point</string>
     <string name="text_breach_ended_no_home">Geofence breach ended: no home area set</string>
     <string name="text_chase_mode_on">Chase mode on: battery %1$s %%, only the location runs, a fix every %2$s s</string>

@@ -423,6 +423,7 @@
     <string name="text_gps_fix_again">קיבוע ה-GPS שוב עדכני</string>
     <string name="text_gnss_status_lost">רשימת הלווינים אבדה בזמן שהשבב מודד %1$s לווינים: אין ספירת לווינים ואין בדיקת שיבוש לפי הלווינים</string>
     <string name="text_gnss_status_back">רשימת הלווינים חזרה: %1$s לווינים</string>
+    <string name="text_gnss_status_lost_monitor">רשימת הלווינים אבדה בזמן שהשבב מודד %1$s לווינים: אין ספירת לווינים בגרפי ה-GNSS של המוניטור הזה</string>
     <string name="text_home_again">שוב בבית: %1$s מ׳ מנקודת הבית הקרובה</string>
     <string name="text_breach_ended_no_home">פריצת הגדר הסתיימה: לא הוגדר אזור בית</string>
     <string name="text_chase_mode_on">מצב מרדף פעיל: סוללה %1$s %%, רק המיקום פועל, מיקום כל %2$s שנ׳</string>

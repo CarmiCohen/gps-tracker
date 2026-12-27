@@ -4,8 +4,11 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.GnssMeasurementsEvent
 import android.location.Location
 import android.location.LocationManager
+import android.os.Build
+import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import androidx.core.location.GnssStatusCompat
@@ -95,6 +98,32 @@ open class MonitorLocationSource @Inject constructor(
             false
         }
         awaitClose { if (isRegistered) LocationManagerCompat.unregisterGnssStatusCallback(locationManager, callback) }
+    }
+
+    /**
+     * How many satellites each of the chip's measurements events holds, for [GnssStatusKeeper] (ISSUE-DEC26.5-O341):
+     * measurements while the status stays silent tell that the phone withholds it. Emits nothing without fine location
+     * or where the chip gives no measurements.
+     */
+    fun gnssMeasurementCounts(): Flow<Int> = callbackFlow {
+        val locationManager = context.getSystemService(LocationManager::class.java)
+        val callback = object : GnssMeasurementsEvent.Callback() {
+            override fun onGnssMeasurementsReceived(event: GnssMeasurementsEvent) {
+                trySend(event.measurements.size)
+            }
+        }
+        val isRegistered = try {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    locationManager.registerGnssMeasurementsCallback(ContextCompat.getMainExecutor(context), callback)
+                } else {
+                    @Suppress("DEPRECATION")
+                    locationManager.registerGnssMeasurementsCallback(callback, Handler(Looper.getMainLooper()))
+                }
+        } catch (e: SecurityException) {
+            false
+        }
+        awaitClose { if (isRegistered) locationManager.unregisterGnssMeasurementsCallback(callback) }
     }
 
     /**

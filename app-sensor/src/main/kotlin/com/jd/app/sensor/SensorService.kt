@@ -38,6 +38,7 @@ import com.jd.core.network.peerDeliveries
 import com.jd.core.network.relayDeliveries
 import com.jd.core.shared.*
 import com.jd.core.ui.FIX_CURRENT_MS
+import com.jd.core.ui.GnssBackgroundVerdict
 import com.jd.core.ui.getAppVersionName
 import com.jd.core.ui.readPhoneState
 import com.jd.core.ui.registerSystemReceiver

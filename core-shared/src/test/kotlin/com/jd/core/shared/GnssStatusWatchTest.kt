@@ -52,6 +52,23 @@ class GnssStatusWatchTest {
     }
 
     @Test
+    fun `ISSUE-DEC26_5-O341 a chip running in short spells is never declared lost by silence summed across its gaps`() {
+        val watch = GnssStatusWatch()
+        // Spells of 20 s, 30 s apart, for 10 min: no spell is silent for a minute.
+        val actions = (0L until 600_000L step 50_000L).flatMap { start -> watch.measure(start, start + 19_000L) }
+        assertEquals(emptyList<Pair<Long, Action>>(), actions)
+        assertFalse(watch.isLost)
+    }
+
+    @Test
+    fun `ISSUE-DEC26_5-O341 silence counts from the first measurement of a spell`() {
+        val watch = GnssStatusWatch()
+        assertEquals(emptyList<Pair<Long, Action>>(), watch.measure(0L, 30_000L))
+        // 11 s without measurements: a new spell, silent for its own minute.
+        assertEquals(listOf(101_000L to Action.STATUS_LOST), watch.measure(41_000L, 110_000L))
+    }
+
+    @Test
     fun `fewer measured satellites than a fix needs say nothing`() {
         val watch = GnssStatusWatch()
         assertEquals(emptyList<Pair<Long, Action>>(), watch.measure(0L, 600_000L, count = GnssStatusWatch.MIN_MEASURED_SATELLITES - 1))

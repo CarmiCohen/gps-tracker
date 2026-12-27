@@ -88,6 +88,7 @@ class MonitorActivity : ComponentActivity() {
     private val viewModel: MonitorViewModel by viewModels()
     @Inject lateinit var identityManager: ForensicIdentityManager
     @Inject lateinit var screenTracker: MonitorScreenTracker
+    @Inject lateinit var ownGnss: OwnGnss
 
     // Tells an alarm shown over the map that going back returns here (ISSUE-DEC24.11-O305).
     override fun onStart() {
@@ -261,6 +262,7 @@ class MonitorActivity : ComponentActivity() {
                         onUpdateAlertSettings = { viewModel.updateAlertSettings(it) },
                         onUpdateAlarmVolume = { viewModel.updateAlarmVolume(it) },
                         onTestSiren = { viewModel.testSirenAudio() },
+                        onBatterySetupOpened = ownGnss::requestBackgroundCheck,
                         onReset = { 
                             viewModel.clearTargetId()
                             context.stopService(Intent(context, MonitorSessionService::class.java))
@@ -510,6 +512,8 @@ fun MonitorScreen(
     onSetGeofenceRadius: (meters: Double) -> Unit = {},
     onResetStats: () -> Unit = {},
     onFullInit: () -> Unit = {},
+    /** Phone Setup's battery button tapped: the user may lift the background restriction (ISSUE-DEC26.5-O341). */
+    onBatterySetupOpened: () -> Unit = {},
     /** The settings file's file pickers (ISSUE-NOV10.8-O80). */
     onExportSettings: () -> Unit = {},
     onImportSettings: () -> Unit = {},
@@ -787,7 +791,10 @@ fun MonitorScreen(
                     com.jd.core.ui.LocationSetupAction.APP_INFO -> context.openSetupScreen(MonitorSetupScreen.APP_INFO)
                 }
             },
-            onOpenBatterySettings = { context.openSetupScreen(MonitorSetupScreen.BATTERY_UNRESTRICTED) },
+            onOpenBatterySettings = {
+                onBatterySetupOpened()
+                context.openSetupScreen(MonitorSetupScreen.BATTERY_UNRESTRICTED)
+            },
             onOpenNotificationSettings = { context.openSetupScreen(MonitorSetupScreen.NOTIFICATIONS) },
             onOpenDndSettings = { context.openSetupScreen(MonitorSetupScreen.DND_ACCESS) },
             // The item is shown on Android 14+ only, where this page exists.

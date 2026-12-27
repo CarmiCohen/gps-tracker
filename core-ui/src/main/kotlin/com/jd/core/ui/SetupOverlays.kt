@@ -244,7 +244,8 @@ fun readMonitorSetupStatus(context: Context): MonitorSetupStatus {
             precise = granted(Manifest.permission.ACCESS_FINE_LOCATION),
             background = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         ),
-        batteryUnrestricted = power.isIgnoringBatteryOptimizations(context.packageName),
+        // ISSUE-DEC26.5-O341: judged by its effect too, as on the Sensor (O335).
+        batteryUnrestricted = batteryUnrestricted(power.isIgnoringBatteryOptimizations(context.packageName), GnssBackgroundVerdict.isWithheld(context)),
         keptWhenUnused = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || context.packageManager.isAutoRevokeWhitelisted,
         notifications = readNotificationsFullyOn(context),
         dndAccess = notifications.isNotificationPolicyAccessGranted,

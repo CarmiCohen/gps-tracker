@@ -31,7 +31,9 @@ import com.jd.core.shared.SettingsNames
 import com.jd.core.ui.BrandGold
 import com.jd.core.ui.appInfoPermissionsRow
 import com.jd.core.ui.autostartSteps
+import com.jd.core.ui.GnssBackgroundVerdict
 import com.jd.core.ui.batterySteps
+import com.jd.core.ui.batteryUnrestricted
 import com.jd.core.ui.rememberSettingsNames
 import com.jd.core.ui.Texts
 import com.jd.core.ui.display

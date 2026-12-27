@@ -329,6 +329,7 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.GPS_FIX_AGAIN -> R.string.text_gps_fix_again
     UserTextKey.GNSS_STATUS_LOST -> R.string.text_gnss_status_lost
     UserTextKey.GNSS_STATUS_BACK -> R.string.text_gnss_status_back
+    UserTextKey.GNSS_STATUS_LOST_MONITOR -> R.string.text_gnss_status_lost_monitor
     UserTextKey.HOME_AGAIN -> R.string.text_home_again
     UserTextKey.BREACH_ENDED_NO_HOME -> R.string.text_breach_ended_no_home
     UserTextKey.CHASE_MODE_ON -> R.string.text_chase_mode_on

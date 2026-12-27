@@ -412,6 +412,8 @@ enum class UserTextKey(val english: String) {
     // The satellite status withheld by the phone (ISSUE-DEC26.5-O335).
     GNSS_STATUS_LOST("Satellite status lost while the chip measures %1\$s satellites: no satellite count and no satellite jamming check"),
     GNSS_STATUS_BACK("Satellite status back: %1\$s satellites"),
+    // The Monitor's own (ISSUE-DEC26.5-O341): it has no jamming check, only its GNSS graphs.
+    GNSS_STATUS_LOST_MONITOR("Satellite status lost while the chip measures %1\$s satellites: no satellite count in the GNSS graphs of this Monitor"),
     HOME_AGAIN("Home again: %1\$s m from the nearest home point"),
     BREACH_ENDED_NO_HOME("Geofence breach ended: no home area set"),
     // Chase mode (ISSUE-DEC22.7-O264).

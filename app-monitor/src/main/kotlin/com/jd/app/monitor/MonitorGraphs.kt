@@ -1,6 +1,12 @@
 package com.jd.app.monitor
 
+import android.content.Context
+import android.os.SystemClock
+import com.jd.core.shared.EventLog
 import com.jd.core.shared.GRAPH_SAMPLE_INTERVAL_MS
+import com.jd.core.ui.GnssBackgroundVerdict
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import com.jd.core.shared.GnssSummary
 import com.jd.core.shared.GraphField
 import com.jd.core.shared.GraphHistory
@@ -75,10 +81,28 @@ fun ownFixAccuracy(fix: FixReading?, timeMs: Long): Float? =
  * [MonitorSessionService] beside the own trail, so it runs whenever that service takes location.
  */
 @Singleton
-class OwnGnss @Inject constructor(private val locationSource: MonitorLocationSource) {
+class OwnGnss @Inject constructor(
+    private val locationSource: MonitorLocationSource,
+    private val foreground: MonitorForeground,
+    eventLog: EventLog,
+    @ApplicationContext context: Context
+) {
     @Volatile private var status: GnssSummary? = null
     @Volatile private var fix: FixReading? = null
     private var watchJob: Job? = null
+
+    // ISSUE-DEC26.5-O341: a status the phone withholds in the background is registered anew, as on the Sensor.
+    private val keeper = GnssStatusKeeper(
+        statuses = locationSource::gnssStatus,
+        measurementCounts = locationSource::gnssMeasurementCounts,
+        events = eventLog,
+        loadWithheld = { GnssBackgroundVerdict.isWithheld(context) },
+        saveWithheld = { GnssBackgroundVerdict.setWithheld(context, it) },
+        nowMs = SystemClock::elapsedRealtime
+    )
+
+    /** The Phone Setup's battery button tapped: check again whether the phone withholds the status in the background. */
+    fun requestBackgroundCheck() = keeper.requestBackgroundCheck()
 
     /** Starts following in [scope]; a second call while following, or a call without location permission, does nothing. */
     @Synchronized
@@ -86,9 +110,13 @@ class OwnGnss @Inject constructor(private val locationSource: MonitorLocationSou
         if (watchJob?.isActive == true || !locationSource.hasPermission()) return
         watchJob = scope.launch {
             launch {
-                locationSource.gnssStatus()
-                    .catch { e -> SystemLogger.w("OwnGnss", "The Monitor's GNSS status stopped: ${e.message}") }
-                    .collect { status = it }
+                try {
+                    keeper.run(foreground.isForeground) { status = it }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    SystemLogger.w("OwnGnss", "The Monitor's GNSS status stopped: ${e.message}")
+                }
             }
             locationSource.gnssFixes()
                 .catch { e -> SystemLogger.w("OwnGnss", "The Monitor's GNSS fixes stopped: ${e.message}") }
