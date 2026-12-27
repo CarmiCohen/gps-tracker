@@ -38,6 +38,7 @@ Take one item at a time and display it before fixing it (Rule 1); read its secti
 | 115 | ISSUE-DEC23.1-O270 | A noise and light background learned for the place | After O269; `/effort high` |
 | 116 | ISSUE-DEC26.5-O340 | Review all Phone Setup items on every Sensor phone, judged by their effect; whether to require a complete setup (recommendation: warn, never block) | Medium; design discussion, `/effort high` |
 | 117 | ISSUE-DEC26.5-O341 | The Monitor's own GNSS status: the same silent-status check as the Sensor's (O335) | Low; `/effort medium` |
+| 118 | ISSUE-DEC27.0-O342 | Graphs past 7 days (user question 2026-12-27): a second level of 10-minute or hourly summaries kept 60 to 90 days | Design discussion; `/effort medium` |
 
 ## Open Gaps
 High and Medium only; the Low ones (mostly "limits": what a finished fix gives up) are in `DOCS/issue_details.md` under Open Gaps. Active warning: Compose `SnapshotStateList` lock verification (monitored).
