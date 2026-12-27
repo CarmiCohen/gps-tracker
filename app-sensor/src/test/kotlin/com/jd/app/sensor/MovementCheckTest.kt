@@ -204,6 +204,47 @@ class MovementCheckTest {
     }
 
     /** ISSUE-DEC26.5-O338: a JUMP or OUTLIER verdict is a map marker and an event, never an alarm. */
+    // The walk of 2026-12-27 17:34 on the A15: the chip held one place for 12 s, then let go with a 9.6 m step in 1 s.
+    private val heldLat = 32.6530
+    private val stepLat = heldLat + 9.6 / 111_195.0
+    private fun walkFix(lat: Double, atSecond: Long, speed: Float) = fixForMovementCheck(lat, 35.3010, 1.5f, speed, atSecond * second)
+
+    /** Holds [heldLat] from second 0 to 12, each fix with [atRest]; returns the check. */
+    private fun heldFor12s(atRest: Boolean) = MovementCheck().apply {
+        for (s in 0L..12L) check(walkFix(heldLat, s, speed = 0f), isPhoneAtRest = atRest)
+    }
+
+    /** ISSUE-DEC27.6-O343: the step after a hold on a carried phone covers the hold's time, so it is no jump. */
+    @Test
+    fun theStepAfterAHeldPositionOnACarriedPhoneIsValid() {
+        val check = heldFor12s(atRest = false)
+        assertEquals(SentinelStatus.VALID, check.check(walkFix(stepLat, 13, speed = 1f), isPhoneAtRest = false)?.status)
+        assertFalse(check.isSuspect(13_000L))
+    }
+
+    @Test
+    fun theStepAfterAHeldPositionOnAPhoneAtRestStaysAJump() {
+        val check = heldFor12s(atRest = true)
+        assertEquals(SentinelStatus.JUMP, check.check(walkFix(stepLat, 13, speed = 1f), isPhoneAtRest = true)?.status)
+        assertTrue(check.isSuspect(13_000L))
+    }
+
+    @Test
+    fun aStepWithoutAHoldIsJudgedAgainstThePreviousFix() {
+        val check = heldFor12s(atRest = false)
+        check.check(walkFix(stepLat, 13, speed = 1f), isPhoneAtRest = false)
+        // The hold ended with the step: the next 9.6 m in 1 s at 1 m/s is a jump again.
+        val farther = stepLat + 9.6 / 111_195.0
+        assertEquals(SentinelStatus.JUMP, check.check(walkFix(farther, 14, speed = 1f), isPhoneAtRest = false)?.status)
+    }
+
+    @Test
+    fun aHeldPositionIsValid() {
+        val check = MovementCheck()
+        check.check(walkFix(heldLat, 0, speed = 0f))
+        assertEquals("Held position", check.check(walkFix(heldLat, 1, speed = 0f))?.reason)
+    }
+
     @Test
     fun aJumpIsAMarkerOnly() {
         listOf(SentinelStatus.JUMP, SentinelStatus.OUTLIER).forEach { status ->

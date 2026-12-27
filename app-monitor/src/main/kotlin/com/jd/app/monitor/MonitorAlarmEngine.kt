@@ -157,6 +157,7 @@ class MonitorAlarmEngine @Inject constructor(
             delay(SIREN_EPISODE.inWholeMilliseconds)
             isEpisodeOver.value = true
             eventLog.record(EventLevel.DETAIL, userText(UserTextKey.SIREN_STOPPED_AFTER, SIREN_EPISODE.inWholeSeconds))
+            showNotification(_alarms.value, postAnew = false)
         }
     }
 
@@ -182,6 +183,7 @@ class MonitorAlarmEngine @Inject constructor(
         sirenTimeoutJob?.cancel()
         isEpisodeOver.value = true
         eventLog.record(EventLevel.DETAIL, userText(UserTextKey.SIREN_SILENCED))
+        showNotification(_alarms.value, postAnew = false)
     }
 
     /** Debug builds only, from adb: the quiet test siren for [minutes], off with 0 (ISSUE-DEC2.13-O195). */
@@ -254,10 +256,22 @@ class MonitorAlarmEngine @Inject constructor(
             .setOnlyAlertOnce(true)
             .setContentIntent(openAlarm)
             .apply { if (book.isAlertScreenOn) setFullScreenIntent(openAlarm, true) }
+            .apply {
+                // ISSUE-DEC27.6-O344: the siren can be silenced or the alarms acknowledged without the red screen.
+                alarmNotificationActions(book, isSirenEpisodeOn = !isEpisodeOver.value).forEach { action ->
+                    addAction(0, context.getString(action.labelRes), actionIntent(action))
+                }
+            }
             .build()
         if (postAnew) manager.cancel(ALARM_NOTIFICATION_ID)
         manager.notify(ALARM_NOTIFICATION_ID, notification)
     }
+
+    private fun actionIntent(action: AlarmNotificationAction): PendingIntent = PendingIntent.getBroadcast(
+        context, action.ordinal + 1,
+        Intent(context, AlarmActionReceiver::class.java).setAction(action.intentAction),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
 
     private companion object {
         const val ALARM_NOTIFICATION_ID = 2001
@@ -286,6 +300,26 @@ fun sirenEpisodeChange(previous: AlarmBook, book: AlarmBook): SirenEpisodeChange
  * second) update the notification in place.
  */
 fun notificationPostedAnew(previous: AlarmBook, book: AlarmBook): Boolean = book.newlyPendingTypes(previous).isNotEmpty()
+
+/** The buttons of the alarm notification (ISSUE-DEC27.6-O344). */
+enum class AlarmNotificationAction(val intentAction: String, val labelRes: Int) {
+    SILENCE("com.jd.app.monitor.action.ALARM_SILENCE", R.string.alarm_silence),
+    ACKNOWLEDGE("com.jd.app.monitor.action.ALARM_ACKNOWLEDGE", R.string.alarm_acknowledge);
+
+    companion object {
+        fun of(intentAction: String?): AlarmNotificationAction? = entries.firstOrNull { it.intentAction == intentAction }
+    }
+}
+
+/**
+ * The notification's buttons: Silence only while a siren episode sounds for a pending alarm, as [MonitorAlarmEngine.silence]
+ * acts then only; Acknowledge whenever an alarm is pending.
+ */
+fun alarmNotificationActions(book: AlarmBook, isSirenEpisodeOn: Boolean): List<AlarmNotificationAction> = when {
+    book.pending.isEmpty() -> emptyList()
+    book.needsSiren && isSirenEpisodeOn -> listOf(AlarmNotificationAction.SILENCE, AlarmNotificationAction.ACKNOWLEDGE)
+    else -> listOf(AlarmNotificationAction.ACKNOWLEDGE)
+}
 
 /** What the engine does with the alarm screen when the book changes (ISSUE-DEC2.3-O191). */
 enum class AlarmScreenStart { NONE, OPEN, NO_ACCESS }

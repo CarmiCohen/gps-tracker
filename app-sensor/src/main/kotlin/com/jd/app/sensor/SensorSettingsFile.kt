@@ -5,6 +5,7 @@ import android.net.Uri
 import com.jd.core.network.ForensicIdentityManager
 import com.jd.core.shared.ForensicIdentity
 import com.jd.core.shared.GeofenceConfig
+import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.SETTINGS_FILE_VERSION
 import com.jd.core.shared.SensorBehaviour
 import com.jd.core.shared.SettingsFileException
@@ -53,7 +54,12 @@ data class SensorSettingsFile(
     val behaviour: SensorBehaviour = SensorBehaviour(),
     val geofence: GeofenceConfig = GeofenceConfig(),
     /** The number the next row would have had at the export; null when unknown (no service ran since the app started). */
-    val nextSequenceId: Long? = null
+    val nextSequenceId: Long? = null,
+    /**
+     * The service's stored rows, oldest first, every fix with its satellites, so a GPS step can be studied from the file
+     * (ISSUE-DEC27.6-O343); empty when no service ran. An import ignores them.
+     */
+    val history: List<SensorHistoryRow> = emptyList()
 ) {
     /**
      * The lowest sequence number the imported Sensor may use: the exported one, plus every number the old Sensor could
@@ -63,6 +69,28 @@ data class SensorSettingsFile(
     fun sequenceFloor(nowMs: Long): Long? = nextSequenceId?.takeIf { it > 0 }?.let { next ->
         next + (nowMs - exportedAtMs).coerceAtLeast(0L) / FASTEST_ROW_INTERVAL_MS + SEQUENCE_FLOOR_MARGIN
     }
+}
+
+/** One stored row of the Sensor's history in its settings file (ISSUE-DEC27.6-O343). */
+@Serializable
+data class SensorHistoryRow(
+    val timestamp: Long,
+    val sequenceId: Long,
+    val lat: Double,
+    val lng: Double,
+    val accuracy: Float,
+    /** The fix's Doppler speed in m/s, -1 when the fix had none. */
+    val speed: Float,
+    val status: String,
+    val satsUsed: Int,
+    val satsInView: Int,
+    val meanCn0DbHz: Float? = null,
+    val vibrationG: Float = 0f
+)
+
+/** [rows] as the settings file's history, oldest first. */
+fun sensorHistory(rows: List<LocationUpdate>): List<SensorHistoryRow> = rows.sortedBy { it.sequenceId }.map {
+    SensorHistoryRow(it.timestamp, it.sequenceId, it.lat, it.lng, it.accuracy, it.speed, it.status, it.satsUsed, it.satsInView, it.meanCn0DbHz, it.vibrationG)
 }
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -96,7 +124,8 @@ class SensorSettingsTransfer @Inject constructor(
                 exportedAtMs = nowMs,
                 appVersion = getAppVersionName(context),
                 sensorId = identityManager.selfId.first(),
-                nextSequenceId = next.takeIf { it > 0 }
+                nextSequenceId = next.takeIf { it > 0 },
+                history = sensorHistory(serviceStatus.historyReader?.invoke().orEmpty())
             )
         )
         val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw SettingsFileException(SettingsFileProblem.NOT_OPENED)

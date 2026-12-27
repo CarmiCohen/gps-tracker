@@ -17,10 +17,18 @@ import com.jd.core.shared.SentinelLogic
  * last fix, so a jumped fix never becomes the reference and the snap back is no second jump. The jumped fix, and the
  * fixes that hold its place after it, are suspect ([isSuspect]) until [NEW_PLACE_CONFIRM_FIXES] fixes in a row hold
  * it; then the new place is trusted. Only the fix that leaves the trusted path carries the JUMP or OUTLIER verdict.
+ *
+ * A held position (ISSUE-DEC27.6-O343): a GNSS chip pins its fix while its speed reads near zero, so the following
+ * fixes repeat the exact coordinates and measure nothing new; when the pin lets go, the way walked meanwhile comes as one
+ * step. If the phone was not at rest during the hold, the step is judged against the hold's first fix, the last
+ * measured place, and its time. A phone at rest throughout is judged as before: a step after its hold stays a jump.
  */
 class MovementCheck {
     private var lastTimestamp: Long? = null
     private var trusted: LocationUpdate? = null
+    /** The first fix of the place the following fixes repeat exactly; null while the fixes move. */
+    private var holdStart: LocationUpdate? = null
+    private var isDisturbedInHold = false
     /** The suspect fixes in a row that hold one new place, oldest first. */
     private val newPlace = mutableListOf<LocationUpdate>()
 
@@ -29,12 +37,20 @@ class MovementCheck {
      * the last checked fix, because a fix sent again is not a movement, and when [fix] is too coarse to tell a movement.
      * The first usable fix has nothing to compare with.
      */
-    fun check(fix: LocationUpdate): SentinelLogic.ValidationResult? {
+    fun check(fix: LocationUpdate, isPhoneAtRest: Boolean = true): SentinelLogic.ValidationResult? {
         lastTimestamp?.let { if (fix.timestamp <= it) return null }
         if (fix.accuracy <= 0f || fix.accuracy > MOVEMENT_CHECK_MAX_ACCURACY_M) return null
         lastTimestamp = fix.timestamp
         val reference = trusted ?: return trust(fix, SentinelLogic.ValidationResult(SentinelLogic.SentinelStatus.VALID))
-        val verdict = SentinelLogic.validateMovement(reference, fix)
+        if (fix.lat == reference.lat && fix.lng == reference.lng) {
+            if (holdStart == null) holdStart = reference
+            isDisturbedInHold = isDisturbedInHold || !isPhoneAtRest
+            return trust(fix, SentinelLogic.ValidationResult(SentinelLogic.SentinelStatus.VALID, "Held position"))
+        }
+        val lastMeasured = holdStart?.takeIf { isDisturbedInHold || !isPhoneAtRest } ?: reference
+        holdStart = null
+        isDisturbedInHold = false
+        val verdict = SentinelLogic.validateMovement(lastMeasured, fix)
         if (verdict.status == SentinelLogic.SentinelStatus.VALID) return trust(fix, verdict)
 
         val holdsNewPlace = newPlace.lastOrNull()

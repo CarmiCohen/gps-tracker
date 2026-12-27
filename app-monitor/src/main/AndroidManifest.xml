@@ -79,6 +79,10 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".AlarmActionReceiver"
+            android:exported="false" />
+
         <!-- MonitorApp supplies the WorkManager configuration, so the default start-up is removed. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

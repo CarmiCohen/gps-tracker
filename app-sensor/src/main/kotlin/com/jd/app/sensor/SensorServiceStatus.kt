@@ -1,6 +1,7 @@
 package com.jd.app.sensor
 
 import com.jd.core.shared.DuplicateSensorState
+import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.SensorBehaviour
 import com.jd.core.shared.UserText
 import com.jd.core.shared.UserTextArg
@@ -79,6 +80,10 @@ class SensorServiceStatus @Inject constructor() {
     fun setNextSequence(next: Long) {
         nextSequenceValue.value = next
     }
+
+    /** Reads the running service's history rows for the settings file (ISSUE-DEC27.6-O343); null while no service runs. */
+    @Volatile
+    var historyReader: (() -> List<LocationUpdate>)? = null
 
     fun markRunning(startTimeMs: Long = currentElapsedRealtime()) {
         startTime.value = startTimeMs

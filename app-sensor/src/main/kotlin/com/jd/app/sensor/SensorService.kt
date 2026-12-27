@@ -391,6 +391,7 @@ class SensorService : Service(), SensorEventListener {
                     startSequence(forensicBuffer.nextSequenceId(), sensorDataStore.sequenceFloor.first(), System.currentTimeMillis())
                 )
                 serviceStatus.setNextSequence(sequenceIdCounter.get())
+                serviceStatus.historyReader = forensicBuffer::readTraces // ISSUE-DEC27.6-O343
                 homeBreach.restore(sensorDataStore.homeBreached.first()) // Before the first fix (ISSUE-DEC2.11-O194).
                 chaseMode.restore(sensorDataStore.chaseCommand.first()) // ISSUE-DEC25.16-O264
                 SystemLogger.i("SensorService", "ForensicBuffer initialized asynchronously. Next seq: ${sequenceIdCounter.get()}")
@@ -1366,7 +1367,8 @@ class SensorService : Service(), SensorEventListener {
 
                     // A fix off the trusted path is judged before the home area, which must not see it (ISSUE-DEC26.4-O334).
                     val verdict = movementCheck.check(
-                        fixForMovementCheck(loc.latitude, loc.longitude, loc.accuracy, update.speed, loc.elapsedRealtimeNanos)
+                        fixForMovementCheck(loc.latitude, loc.longitude, loc.accuracy, update.speed, loc.elapsedRealtimeNanos),
+                        isPhoneAtRest = motionSentinel.isArmed // A held position's step is judged by it (ISSUE-DEC27.6-O343).
                     )
                     if (movementCheck.isSuspect(loc.elapsedRealtimeNanos / 1_000_000L)) return@let verdict
 
@@ -1701,6 +1703,7 @@ class SensorService : Service(), SensorEventListener {
         } else {
             SystemLogger.i("SensorService", "onDestroy before initialization")
         }
+        serviceStatus.historyReader = null
         infoSource.unregister()
         acousticMonitor.stop()
         lightMonitor.stop()
