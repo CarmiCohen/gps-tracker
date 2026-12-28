@@ -3,7 +3,7 @@
 *The one file read at a session's start. One line per item; full texts in `DOCS/issue_details.md` (standing decisions at its top, then one section per ID: read only what is needed), device and build procedures in `DOCS/operational_notes.md`, what each version did in its commit message (`git log`).*
 
 ## ▶️ Resumption State
-- **Git**: every version up to Dec27.16 committed, tagged and pushed; relay v6.058 (`5d167db`) deployed 2026-12-25. The relay stores no rows; the Sensor holds 5000 offline rows in memory, 10 000 history rows in a file.
+- **Git**: every version up to Dec28.0 committed, tagged and pushed; relay v6.058 (`5d167db`) deployed 2026-12-25. The relay stores no rows; the Sensor holds 5000 offline rows in memory, 10 000 history rows in a file.
 - **Running device tests**: none. The A15's background log (O227 stage C's input) pulled in Dec17.6 (2642 min): `RECORDINGS/background.jsonl` and `background.txt`.
 - **Relay**: live since 2026-12-01, `push: on`; Render free plan 5 GB a month.
 - **PC**: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Hilt 2.60.1, Gradle 9.9.3 (local zip `C:/gradle-downloads`), compileSdk and targetSdk 35; unit tests debug only. Build troubles: `DOCS/operational_notes.md`.
@@ -11,19 +11,25 @@
 - **Phones (user decision 2026-12-17, Dec17.7: the Redmi `X` is in the field, the S21FE's Monitor follows the A15)**: Redmi Note 9 (`40e0e4b30406`, MIUI 13, Android 12, Hebrew; adb over Wi-Fi `192.168.1.105:5555` (still a random MAC: set Cohen_5's privacy to the device MAC when it is back), the cable flaky; installs need the screen unlocked (swipe only: `wm dismiss-keyguard`), no prompt in Dec25.15; its log keeps seconds (O323): capture live; MIUI device notes in `DOCS/operational_notes.md`) = release Sensor Dec27.0 only, as `X` (Phone Setup complete; its MIUI battery saver must stay `No restrictions`, O335); A15 (`R58X40GV2AR`; adb over Wi-Fi `192.168.1.172:5555` (phone MAC, steady IP, Dec27.12)) = release Sensor Dec27.0 `S-A15` (by `install_release.ps1`; Phone Setup complete, English; no screen lock; holds the S21FE Monitor's home area) and release Monitor Dec27.0 `V` (seen following `X` on 2026-12-27; Phone Setup by adb but Samsung's never-sleeping list); Monitor B uninstalled (Dec24.7); S21FE (`R5CRC14PG4F`, adb over Wi-Fi `192.168.1.112:5555` (phone MAC, steady IP); Wi-Fi drop: `adb connect`; reboot: USB, then `adb tcpip 5555`; personal use: check the app in front inside the same `adb shell` command as the taps; Hebrew; map 339 dp at font scale 1.3) = release Monitor Dec27.0 (ID `M-S21`, Hebrew) following `S-A15` (Siren and Red alert screen off by the user, seen 2026-12-27; light alarm off by the user; Sensor Connection Offline on, Relay Server Disconnected and Local Internet Offline off); no Sensor app there. Stopping a Sensor for a test: `cmd notification disallow_listener com.jd.app.sensor/com.jd.app.sensor.SilentNotificationListener` then `am force-stop`; restart: `allow_listener`, then open the app (the listener alone leaves the service stopped). With several phones connected install pinned (`adb -s <serial> install -r`).
 - **Tests on a phone**: `am instrument` with `HiltTestRunner`, never `connectedDebugAndroidTest`.
 
-## 🟢 Status: PASSED (Dec27.16)
-Dec27.16: a code review only (documentation, D5): 30 findings in O352 for discussion; `:core-shared:test` passed. Dec27.15 (O351, 1765 unit tests) not yet on a phone: the A15's Monitor runs the Dec27.11 code (shown as Dec27.10), its Sensor and the S21FE's Monitor Dec27.10; the Redmi runs Dec27.0 (out of range). Next on the phones: the Redmi's Sensor (`TESTS/install_release.ps1 -Serial 192.168.1.105:5555 -Apps sensor`) when back, then O274 step 1 there; a walk (O343); the A15 at rest overnight: no hold-release markers expected (O317).
+## 🟢 Status: PASSED (Dec28.0)
+Dec27.16 and Dec28.0: a code review only (documentation, D5): 30 findings in O352, the 6 most important given their own IDs O353 to O358; `:core-shared:test` passed. Dec27.15 (O351, 1765 unit tests) not yet on a phone: the A15's Monitor runs the Dec27.11 code (shown as Dec27.10), its Sensor and the S21FE's Monitor Dec27.10; the Redmi runs Dec27.0 (out of range). Next on the phones: the Redmi's Sensor (`TESTS/install_release.ps1 -Serial 192.168.1.105:5555 -Apps sensor`) when back, then O274 step 1 there; a walk (O343); the A15 at rest overnight: no hold-release markers expected (O317).
 
 ## 🎯 Next Resumption Focus
 **On hold** (user decision 2026-12-17): all sit work: O188 (with O150, O163 and its limits, O227 stage C, more takes, the live model check) and the sit chapters (O188 part 5, 263.2, 275.2, 284 to 287, 289.2, 290.2): the phone cannot be taped to the tractor's seat. Reopen only when the user says so.
 **Frozen for now** (user decision 2026-12-27, Dec27.0): chapter 283.2, O122, O266, O262, O269, O270, O252 and O4. Reopen only when the user says so.
 1. *(Frozen)* Chapter 283.2 (`/effort low`): the jamming detectors (O184 and the GPS-only O296) in a shielding box, a garage and a lift with the user; then the thresholds.
 2. O274 (`/effort medium`, user request 2026-12-23): an active sonar trial on the Redmi when it is connected; first its support flags only.
-3. O352 (`/effort medium` to discuss, `/effort high` to fix): the Dec27.16 code review's findings; the user picks, most severe first.
+3. The Dec27.16 code review: O353 to O358 first, most severe first; then O352's other findings (`/effort medium` to discuss, `/effort high` to fix).
 
 ## Open Items
 One list of open work, risks and requests, one line each. Take one item at a time and display it before fixing it (Rule 1); read its section in `DOCS/issue_details.md` first. Active warning: Compose `SnapshotStateList` lock verification (monitored).
-- **ISSUE-DEC27.16-O352 (Medium)**: the Dec27.16 code review, 30 findings for discussion (the offline backlog judged as live, ordering by the Sensor's clock, one channel without SMS, a Monitor dead after a reboot until unlocked, ...).
+- **ISSUE-DEC27.16-O353 (High)**: the Sensor's offline backlog is judged as live on the Monitor (old alarms ring now, states flicker, old rows pushed); `/effort high`.
+- **ISSUE-DEC27.16-O354 (Medium)**: the Monitor is dead after a reboot until the first unlock (not direct-boot aware); `/effort high`.
+- **ISSUE-DEC27.16-O355 (Medium)**: one channel: no alarm leaves the Sensor without the relay; an SMS fallback, the user's decision first.
+- **ISSUE-DEC27.16-O356 (Low-Medium)**: a critical row whose send fails is not queued; `/effort medium`.
+- **ISSUE-DEC27.16-O357 (Low-Medium)**: rows and settings ordered by wall clocks (a clock step back: a false offline alarm); `/effort high`.
+- **ISSUE-DEC27.16-O358 (Low-Medium)**: an unacknowledged event alarm rings only once; a reminder ring, for discussion.
+- **ISSUE-DEC27.16-O352 (Medium)**: the Dec27.16 code review's other findings, for discussion.
 - **ISSUE-DEC26.5-O340 (Medium)**: review all Phone Setup items on every Sensor phone, judged by their effect; whether to require a complete setup (recommendation: warn, never block); design discussion, `/effort high`.
 - **ISSUE-DEC25.10-O323 (Medium)**: Play services' location sensors keep the Redmi's sensor driver at about 15 % CPU; design discussion, `/effort high`.
 - **ISSUE-DEC17.8-O254 (Medium)**: the vehicle loaded onto a truck (user question 2026-12-17): a slow, smooth lift is missed without a barometer; the magnetometer as a new signal; the lift in a sitting period alarms since Dec17.9; design discussion, `/effort high`, a field test on the tractor.
