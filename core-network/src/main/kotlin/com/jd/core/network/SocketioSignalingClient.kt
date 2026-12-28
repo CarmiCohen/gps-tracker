@@ -303,11 +303,17 @@ class SocketioSignalingClient @Inject constructor(
             if (batch.isEmpty()) break
             if (!sendTelemetryBatch(batch)) {
                 // If send failed (disconnected), put them back at the front in original order
-                queue.pushFront(batch)
+                requeue(batch)
                 break
             }
             yield()
         }
+    }
+
+    /** Puts unsent rows back at the queue's front; a full queue's dropped rows are logged (ISSUE-DEC27.16-O352). */
+    private fun requeue(rows: List<LocationUpdate>) {
+        val dropped = queue.pushFront(rows)
+        if (dropped > 0) SystemLogger.w("Signaling", "Queue full: $dropped unsent rows dropped")
     }
 
     private fun startBatchTimer() {
@@ -359,7 +365,7 @@ class SocketioSignalingClient @Inject constructor(
             if (!sendTelemetryBatch(toSend)) {
                 // A failed send means offline: these rows are older than any moved or queued since they were taken.
                 batchMutex.withLock {
-                    queue.pushFront(toSend)
+                    requeue(toSend)
                 }
             }
         }

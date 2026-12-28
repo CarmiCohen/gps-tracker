@@ -341,8 +341,11 @@ class EventLog(
 
     private fun add(new: List<EventEntry>) {
         if (new.isEmpty()) return
-        val all = (_events.value + new).sortedBy { it.timestampMs }
-        val kept = retained(all, clock())
+        // Events come almost always in order: appended without sorting the whole log; pruned with slack (ISSUE-DEC27.16-O352).
+        val sortedNew = new.sortedBy { it.timestampMs }
+        val isInOrder = sortedNew.first().timestampMs >= (_events.value.lastOrNull()?.timestampMs ?: Long.MIN_VALUE)
+        val all = if (isInOrder) _events.value + sortedNew else (_events.value + new).sortedBy { it.timestampMs }
+        val kept = retained(all, clock(), pruneAll = false)
         _events.value = kept
         if (kept.size == all.size) lines.append(new.map(::encode)) else lines.rewrite(kept.map(::encode))
     }
@@ -375,13 +378,28 @@ class EventLog(
 
         const val FILE_NAME = "event_log.jsonl"
 
+        /** Expired events wait this long, and the caps this many events over, before the file is rewritten without them. */
+        const val PRUNE_SLACK_MS = 3_600_000L
+        const val PRUNE_SLACK_EVENTS = 500
+
         /** About 6 KB a message: sent when a Monitor comes online and at each new event while one is. */
         const val PEER_EVENTS_SENT = 50
 
         private fun isSeatSpan(entry: EventEntry) = entry.kind?.startsWith(SEAT_SPAN_KIND_PREFIX) == true
 
-        /** The events of the last 7 days, the newest [MAX_EVENTS] others and newest [MAX_SEAT_SPAN_EVENTS] spans, in order. */
-        fun retained(sortedEvents: List<EventEntry>, nowMs: Long): List<EventEntry> {
+        private fun isPruneDue(sortedEvents: List<EventEntry>, nowMs: Long): Boolean {
+            val oldest = sortedEvents.firstOrNull()?.timestampMs ?: return false
+            if (oldest < nowMs - RETENTION_MS - PRUNE_SLACK_MS) return true
+            val spans = sortedEvents.count(::isSeatSpan)
+            return spans > MAX_SEAT_SPAN_EVENTS + PRUNE_SLACK_EVENTS || sortedEvents.size - spans > MAX_EVENTS + PRUNE_SLACK_EVENTS
+        }
+
+        /**
+         * The events of the last 7 days, the newest [MAX_EVENTS] others and newest [MAX_SEAT_SPAN_EVENTS] spans, in order;
+         * without [pruneAll] all are kept until the oldest is [PRUNE_SLACK_MS] past that or a cap [PRUNE_SLACK_EVENTS] over.
+         */
+        fun retained(sortedEvents: List<EventEntry>, nowMs: Long, pruneAll: Boolean = true): List<EventEntry> {
+            if (!pruneAll && !isPruneDue(sortedEvents, nowMs)) return sortedEvents
             val recent = sortedEvents.filter { it.timestampMs >= nowMs - RETENTION_MS }
             val spans = recent.count(::isSeatSpan)
             var spansToDrop = spans - MAX_SEAT_SPAN_EVENTS

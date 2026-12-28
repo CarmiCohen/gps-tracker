@@ -542,17 +542,15 @@ class MonitorViewModel @Inject constructor(
     private val pairedTelemetry = combine(_latestTelemetry, identityManager.targetId) { latest, target -> latest.ifFrom(target) }
     private val uiTelemetry = pairedTelemetry.atUiRate()
 
-    /** The Sensor and time (its clock) of its newest row with a satellite fix, for the gray of its GPS LED (Nov19.5). */
-    private val lastSensorFix = MutableStateFlow<Pair<String, Long>?>(null)
+    /** When the paired Sensor's newest row and satellite fix were heard, the Monitor's clock (ISSUE-DEC28.7-O361). */
+    private val heardTimes = MutableStateFlow<HeardTimes?>(null)
 
     init {
         signalingClient.telemetryFlow
             .onEach { update ->
                 _latestTelemetry.value = update
-                // The newest time only: a late backfilled row must not move it back.
-                if (isSatelliteFix(update.satsUsed)) lastSensorFix.update { last ->
-                    if (last == null || last.first != update.deviceId || update.timestamp > last.second) update.deviceId to update.timestamp else last
-                }
+                val arrivedAtMs = System.currentTimeMillis()
+                heardTimes.update { it.onRow(update, arrivedAtMs, isFix = isSatelliteFix(update.satsUsed)) }
             }
             .launchIn(viewModelScope)
         // This phone's own fixes are stored by OwnTrailRecorder in the session service (ISSUE-NOV27.2-O170).
@@ -604,11 +602,11 @@ class MonitorViewModel @Inject constructor(
         identityManager.targetId.filterNotNull(),
         signalingClient.isConnected,
         uiTelemetry,
-        lastSensorFix,
+        heardTimes,
         _ticker
-    ) { target, isConnected, latest, lastFix, now ->
-        val lastTs = latest?.timestamp ?: 0L
-        val ageSec = if (lastTs > 0) (now - lastTs) / 1000 else -1L
+    ) { target, isConnected, latest, heard, now ->
+        val lastTs = lastHeardAtMs(heard, target, latest?.timestamp) ?: 0L
+        val ageSec = if (lastTs > 0) ((now - lastTs) / 1000).coerceAtLeast(0L) else -1L
         val isTrackerPresent = lastTs > 0 && (now - lastTs) < TRACKER_PRESENT_MS
         val isGpsActive = latest != null && latest.hasPosition()
         val speedMps = latest?.takeIf { isGpsActive && it.speed >= 0f }?.speed
@@ -621,7 +619,7 @@ class MonitorViewModel @Inject constructor(
         // a fix; the distance beyond the accuracy keeps a resting Sensor's repeated fast fix from making MOVING.
         val isMoving = latest?.takeIf { isGpsActive }
             ?.let { sensorMovement.onFix(it.timestamp, it.lat, it.lng, it.accuracy, speedMps) } ?: false
-        val lastFixAgeMs = lastFix?.takeIf { it.first == target }?.let { (now - it.second).coerceAtLeast(0L) }
+        val lastFixAgeMs = heard?.takeIf { it.deviceId == target }?.fixAtMs?.let { (now - it).coerceAtLeast(0L) }
 
         HudState(
             selfId = target, // this HUD describes the paired Sensor (ISSUE-NOV17.7-O105)
@@ -651,9 +649,11 @@ class MonitorViewModel @Inject constructor(
     val sensorMarkerLook: StateFlow<MarkerLook> = combine(
         storedTrail.map { rows -> rows.firstOrNull()?.timestamp },
         uiTelemetry,
+        heardTimes,
+        identityManager.targetId,
         _ticker
-    ) { storedTs, latest, now ->
-        sensorMarkerLook(listOfNotNull(storedTs, latest?.timestamp).maxOrNull(), now, context.texts())
+    ) { storedTs, latest, heard, target, now ->
+        sensorMarkerLook(lastHeardAtMs(heard, target, listOfNotNull(storedTs, latest?.timestamp).maxOrNull()), now, context.texts())
     }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MarkerLook())

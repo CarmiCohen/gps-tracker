@@ -46,23 +46,32 @@ class SignalingQueue(private val maxCapacity: Int = 5000) {
     }
 
     /**
-     * Pushes a batch of failed updates back to the front of the queue in their original order.
+     * Pushes a batch of failed updates back to the front of the queue in their original order. When full, the oldest
+     * ordinary rows go, the batch's own first: a critical one takes an ordinary row's place (ISSUE-DEC27.16-O352).
+     * Returns how many were dropped.
      */
-    fun pushFront(updates: List<LocationUpdate>) = lock.withLock {
+    fun pushFront(updates: List<LocationUpdate>): Int = lock.withLock {
+        var dropped = 0
         // Push in reverse order so updates[0] ends up at the very front of queue
         for (update in updates.asReversed()) {
             update.isBuffered = true
+            if (currentSize.get() >= maxCapacity) {
+                if (!update.isCritical || !dropOldestNonCriticalLocked(allowCritical = false)) {
+                    dropped++
+                    continue
+                }
+                currentSize.decrementAndGet()
+            }
             if (update.sequenceId > 0 && !update.isCritical) {
                 seenSequenceIds.add(update.sequenceId)
             }
-            if (currentSize.get() < maxCapacity) {
-                queue.offerFirst(update)
-                currentSize.incrementAndGet()
-            }
+            queue.offerFirst(update)
+            currentSize.incrementAndGet()
         }
+        dropped
     }
 
-    private fun dropOldestNonCriticalLocked(): Boolean {
+    private fun dropOldestNonCriticalLocked(allowCritical: Boolean = true): Boolean {
         val it = queue.iterator()
         while (it.hasNext()) {
             val next = it.next()
@@ -72,6 +81,7 @@ class SignalingQueue(private val maxCapacity: Int = 5000) {
                 return true
             }
         }
+        if (!allowCritical) return false
         val polled = queue.pollFirst()
         if (polled != null) {
             seenSequenceIds.remove(polled.sequenceId)

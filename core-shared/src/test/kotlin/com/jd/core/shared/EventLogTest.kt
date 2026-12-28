@@ -101,7 +101,8 @@ class EventLogTest {
     @Test
     fun `events older than 7 days are dropped, also from the file`() = runTest {
         val log = log()
-        log.merge(listOf(event("old", ageMs = EventLog.RETENTION_MS + 1), event("new", ageMs = EventLog.RETENTION_MS - 1)))
+        val pastSlackMs = EventLog.RETENTION_MS + EventLog.PRUNE_SLACK_MS + 1
+        log.merge(listOf(event("old", ageMs = pastSlackMs), event("new", ageMs = EventLog.RETENTION_MS - 1)))
         runCurrent()
         assertEquals(listOf("new"), log.events.value.map { it.id })
 
@@ -110,6 +111,27 @@ class EventLogTest {
         runCurrent()
         assertTrue(restarted.events.value.isEmpty())
         assertEquals("The expired lines are removed from the file", "", file.readText())
+    }
+
+    /** ISSUE-DEC27.16-O352 (15): an event added after the oldest expired is appended; the file is rewritten only past the slack. */
+    @Test
+    fun `expired events wait for the slack, so the file is not rewritten at every event`() = runTest {
+        val log = log()
+        log.merge(listOf(event("oldest", ageMs = EventLog.RETENTION_MS - 1)))
+        runCurrent()
+        nowMs += 2 // "oldest" has expired, within the slack.
+        log.record(EventLevel.INFO, "Relay connected")
+        log.record(EventLevel.INFO, "Relay connection lost")
+        runCurrent()
+        assertEquals("Appended, not rewritten", 3, file.readLines().size)
+        assertEquals(3, log.events.value.size)
+
+        nowMs += EventLog.PRUNE_SLACK_MS
+        log.record(EventLevel.INFO, "Relay connected")
+        runCurrent()
+        assertEquals("Past the slack the expired event is dropped", 3, log.events.value.size)
+        assertEquals(3, file.readLines().size)
+        assertFalse(log.events.value.any { it.id == "oldest" })
     }
 
     @Test
@@ -128,10 +150,11 @@ class EventLogTest {
     @Test
     fun `the log holds at most MAX_EVENTS, the newest`() = runTest {
         val log = log()
-        log.merge((0..EventLog.MAX_EVENTS).map { event("e$it", ageMs = (EventLog.MAX_EVENTS - it).toLong()) })
+        val count = EventLog.MAX_EVENTS + EventLog.PRUNE_SLACK_EVENTS + 1
+        log.merge((0 until count).map { event("e$it", ageMs = (count - it).toLong()) })
         runCurrent()
         assertEquals(EventLog.MAX_EVENTS, log.events.value.size)
-        assertEquals("e1", log.events.value.first().id)
+        assertEquals("e${count - EventLog.MAX_EVENTS}", log.events.value.first().id)
     }
 
     /** ISSUE-DEC9.6-O218: a busy seat's span events do not push the other events out. */
@@ -139,15 +162,16 @@ class EventLogTest {
     fun `seat span events have their own cap and leave the other events kept`() = runTest {
         val log = log()
         val others = (0 until 10).map { event("o$it", ageMs = 100_000L - it) }
-        val spans = (0..EventLog.MAX_SEAT_SPAN_EVENTS).map {
-            event("s$it", ageMs = (EventLog.MAX_SEAT_SPAN_EVENTS - it).toLong()).copy(kind = seatSpanKind(MotionLabel.KNOCK))
+        val spanCount = EventLog.MAX_SEAT_SPAN_EVENTS + EventLog.PRUNE_SLACK_EVENTS + 1
+        val spans = (0 until spanCount).map {
+            event("s$it", ageMs = (spanCount - it).toLong()).copy(kind = seatSpanKind(MotionLabel.KNOCK))
         }
         log.merge(others + spans)
         runCurrent()
         val kept = log.events.value
         assertEquals("Every other event kept, older than all the spans", others.map { it.id }, kept.take(10).map { it.id })
         assertEquals(EventLog.MAX_SEAT_SPAN_EVENTS, kept.size - 10)
-        assertEquals("The oldest span dropped", "s1", kept[10].id)
+        assertEquals("The oldest spans dropped", "s${spanCount - EventLog.MAX_SEAT_SPAN_EVENTS}", kept[10].id)
         assertEquals("Oldest first", kept.sortedBy { it.timestampMs }, kept)
     }
 

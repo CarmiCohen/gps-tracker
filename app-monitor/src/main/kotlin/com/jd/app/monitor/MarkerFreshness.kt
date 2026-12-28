@@ -1,5 +1,6 @@
 package com.jd.app.monitor
 
+import com.jd.core.shared.LocationUpdate
 import com.jd.core.ui.GPS_NO_INFO_AFTER_MS
 import com.jd.core.ui.Texts
 
@@ -10,8 +11,29 @@ import com.jd.core.ui.Texts
 data class MarkerLook(val isStale: Boolean = false, val label: String? = null)
 
 /**
- * The Sensor's dot, by when it was last heard ([lastHeardAtMs], its clock): gray once that is [TRACKER_PRESENT_MS]
- * old, the TRK chip's rule, so the dot and the chip agree.
+ * When the Monitor last heard a Sensor's row and its last satellite fix, on the Monitor's clock (ISSUE-DEC28.7-O361):
+ * a row's arrival less the time the Sensor held it, so a step of the Sensor's clock never makes a live Sensor look old.
+ */
+data class HeardTimes(val deviceId: String, val rowAtMs: Long? = null, val fixAtMs: Long? = null)
+
+/** [this] after [update] arrived at [arrivedAtMs]; the relay's join replay is old news of unknown age and is skipped. */
+fun HeardTimes?.onRow(update: LocationUpdate, arrivedAtMs: Long, isFix: Boolean): HeardTimes? {
+    if (update.isRelayReplay) return this
+    val heardAtMs = arrivedAtMs - update.ageMs
+    val base = this?.takeIf { it.deviceId == update.deviceId } ?: HeardTimes(update.deviceId)
+    return base.copy(
+        rowAtMs = maxOf(base.rowAtMs ?: heardAtMs, heardAtMs),
+        fixAtMs = if (isFix) maxOf(base.fixAtMs ?: heardAtMs, heardAtMs) else base.fixAtMs
+    )
+}
+
+/** When [target] was last heard: by the Monitor's clock once a live row came, before that by [sensorTimeMs], its newest row's own time. */
+fun lastHeardAtMs(heard: HeardTimes?, target: String?, sensorTimeMs: Long?): Long? =
+    heard?.takeIf { it.deviceId == target }?.rowAtMs ?: sensorTimeMs
+
+/**
+ * The Sensor's dot, by when it was last heard ([lastHeardAtMs], see [lastHeardAtMs]): gray once that is
+ * [TRACKER_PRESENT_MS] old, the TRK chip's rule, so the dot and the chip agree.
  */
 fun sensorMarkerLook(lastHeardAtMs: Long?, nowMs: Long, texts: Texts): MarkerLook = when {
     lastHeardAtMs == null -> MarkerLook(isStale = true, label = texts.get(R.string.marker_not_seen))

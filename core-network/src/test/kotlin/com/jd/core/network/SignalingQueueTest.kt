@@ -99,6 +99,40 @@ class SignalingQueueTest {
         assertTrue("The critical update must survive the overflow", batch[0].isCritical)
     }
 
+    /** ISSUE-DEC27.16-O352 (7): a failed batch pushed back into a full queue keeps its critical rows. */
+    @Test
+    fun testPushFrontIntoFullQueueKeepsCriticalRowsAndDropsOrdinaryOnes() {
+        val queue = SignalingQueue(maxCapacity = 3)
+        val failed = listOf(
+            LocationUpdate(sequenceId = 1L),
+            LocationUpdate(sequenceId = 2L, isCritical = true),
+            LocationUpdate(sequenceId = 3L)
+        )
+        for (i in 4L..6L) queue.offer(LocationUpdate(sequenceId = i))
+
+        assertEquals("The batch's ordinary rows dropped", 2, queue.pushFront(failed))
+        assertEquals(listOf(2L, 5L, 6L), queue.pollBatch(10).map { it.sequenceId })
+    }
+
+    @Test
+    fun testRowDroppedByPushFrontMayBeQueuedAgain() {
+        val queue = SignalingQueue(maxCapacity = 1)
+        queue.offer(LocationUpdate(sequenceId = 2L))
+        assertEquals(1, queue.pushFront(listOf(LocationUpdate(sequenceId = 1L))))
+        queue.pollBatch(10)
+        queue.offer(LocationUpdate(sequenceId = 1L))
+        assertEquals("A dropped row's sequence is not remembered", 1, queue.size())
+    }
+
+    @Test
+    fun testPushFrontIntoQueueFullOfCriticalRowsDropsTheOlderOnes() {
+        val queue = SignalingQueue(maxCapacity = 2)
+        queue.offer(LocationUpdate(sequenceId = 3L, isCritical = true))
+        queue.offer(LocationUpdate(sequenceId = 4L, isCritical = true))
+        assertEquals(1, queue.pushFront(listOf(LocationUpdate(sequenceId = 1L, isCritical = true))))
+        assertEquals(listOf(3L, 4L), queue.pollBatch(10).map { it.sequenceId })
+    }
+
     @Test
     fun testNoFixUpdatesAreDeduplicatedLikeOrdinaryOnes() {
         val queue = SignalingQueue(maxCapacity = 100)
