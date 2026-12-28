@@ -75,10 +75,4 @@ class SeatedRowsTest {
         fresh.onSitAlert(isHeld = false)
         assertTrue(LocationUpdate().also { fresh.stamp(it, isSeated = true, nowMs = 2_000L) }.isSeated)
     }
-
-    @Test
-    fun aPooledRowIsResetToNoPeriod() {
-        val row = LocationUpdate(isSeated = true, sitForMs = 1L, sitAgoMs = 2L).apply { reset() }
-        assertEquals(LocationUpdate(), row)
-    }
 }

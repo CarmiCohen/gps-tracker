@@ -2,7 +2,7 @@ package com.jd.app.sensor
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jd.core.shared.ForensicBuffer
-import com.jd.core.shared.PoolRegistry
+import com.jd.core.shared.LocationUpdate
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.runBlocking
@@ -46,7 +46,7 @@ class StorageIntegrityTest {
      */
     @Test
     fun verifyStorageExhaustionResilience() = runBlocking {
-        val update = PoolRegistry.locationUpdatePool.acquire()
+        val update = LocationUpdate()
         update.sequenceId = 999L
         
         // In a real scenario, the OS would throw an IOException.
@@ -69,7 +69,6 @@ class StorageIntegrityTest {
             testDir.setWritable(true)
         }
         
-        PoolRegistry.locationUpdatePool.release(update)
     }
 
     /**
@@ -78,7 +77,7 @@ class StorageIntegrityTest {
     @Test
     fun verifyPruningIntegrity() = runBlocking {
         val count = 100
-        val update = PoolRegistry.locationUpdatePool.acquire()
+        val update = LocationUpdate()
         repeat(count) { i ->
             update.sequenceId = i.toLong()
             buffer.writeTrace(update)
@@ -91,6 +90,5 @@ class StorageIntegrityTest {
         val result = buffer.readRange(0, 99)
         assertTrue("System must handle missing files gracefully", result.isEmpty())
         
-        PoolRegistry.locationUpdatePool.release(update)
     }
 }

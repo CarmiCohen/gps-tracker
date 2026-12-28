@@ -9,7 +9,6 @@ import com.jd.core.shared.GeofenceConfig
 import com.jd.core.shared.HomePoint
 import com.jd.core.shared.LIFT_ALERT_STATUS
 import com.jd.core.shared.SeatType
-import com.jd.core.shared.TILT_ALERT_STATUS
 import com.jd.core.shared.UserText
 import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.shown
@@ -216,26 +215,6 @@ class MonitorEventsTest {
         assertNull("Nothing waited", acknowledgementEvent(raised.acknowledge()))
     }
 
-    /** Chapter 251 (ISSUE-NOV23.4-O139). */
-    @Test
-    fun `a Sensor alarm the Monitor answered with the same alarm is a detail, any other stays listed`() {
-        val t = 1_800_000_000_000L
-        fun sensor(id: String, atMs: Long, kind: String?) =
-            EventEntry(id, atMs, EventSource.SENSOR, EventLevel.ALARM, "Sensor alarm $id", trackerId = "T", kind = kind)
-        fun monitor(id: String, atMs: Long, type: AlarmType) = EventEntry(id, atMs, EventSource.MONITOR, EventLevel.ALARM, alarmMessage(type))
-        val events = listOf(
-            sensor("lift", t, LIFT_ALERT_STATUS), monitor("m-lift", t + 2_000, AlarmType.LIFT_ALERT),
-            sensor("tilt", t + 1_000, TILT_ALERT_STATUS), // No tilt alarm answered it; the lift alarm does not count.
-            sensor("old", t + 3_000, null), // A Sensor before Nov23.4 names no kind.
-            sensor("long-before", t + 2_000 - ECHO_AFTER_MS - 1, LIFT_ALERT_STATUS),
-            sensor("clock-ahead", t + 2_000 + ECHO_BEFORE_MS, LIFT_ALERT_STATUS),
-            sensor("too-far-ahead", t + 2_001 + ECHO_BEFORE_MS, LIFT_ALERT_STATUS),
-            sensor("jump", t + 10_000, "JUMP"), monitor("m-jump", t + 9_000, AlarmType.GPS_JUMP)
-        )
-        assertEquals(setOf("lift", "clock-ahead", "jump"), echoedSensorAlarms(events))
-        assertEquals("No Monitor alarm, nothing hidden", emptySet<String>(), echoedSensorAlarms(events.filter { it.source == EventSource.SENSOR }))
-    }
-
     /** ISSUE-DEC23.18-O283. */
     @Test
     fun `every Sensor event is listed only under All`() {
@@ -410,8 +389,6 @@ class MonitorEventsTest {
             mapOf("lift-1" to "Alarm: An older wording, acknowledged t${t + 1}"),
             finishedAlarmTexts(events) { "t$it" }.english()
         )
-        val sensorLift = EventEntry("s-lift", t, EventSource.SENSOR, EventLevel.ALARM, "Sensor lift", trackerId = "T", kind = LIFT_ALERT_STATUS)
-        assertEquals(setOf("s-lift"), echoedSensorAlarms(events + sensorLift))
     }
 
     /** Chapter 253 (ISSUE-NOV22.7-O134): a Monitor that takes the shared set says so in its list, not only under All. */
@@ -485,7 +462,7 @@ class MonitorEventsTest {
             assertEquals(placement.label, placement.labelArg.english())
         }
         for (sensitivity in listOf(0.0f, 0.1f, 0.5f, 1.0f)) {
-            assertEquals(com.jd.core.shared.tamperLimitLabel(sensitivity), com.jd.core.shared.tamperLimitText(sensitivity).shown(texts))
+            com.jd.core.shared.tamperLimitText(sensitivity).let { assertEquals(it.english(), it.shown(texts)) }
         }
     }
 

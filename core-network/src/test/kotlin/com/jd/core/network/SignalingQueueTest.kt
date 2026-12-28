@@ -2,7 +2,6 @@ package com.jd.core.network
 
 import com.jd.core.shared.LocationUpdate
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.concurrent.thread
@@ -147,14 +146,6 @@ class SignalingQueueTest {
         queue.offer(LocationUpdate(sequenceId = 5L, isCritical = true))
         queue.offer(LocationUpdate(sequenceId = 5L, isCritical = true))
         assertEquals(2, queue.size())
-    }
-
-    @Test
-    fun testResetClearsTheCriticalFlag() {
-        val update = LocationUpdate(status = "OUTLIER", isCritical = true)
-        update.reset()
-        assertEquals("VALID", update.status)
-        assertFalse("A pooled update must not stay critical", update.isCritical)
     }
 
     @Test

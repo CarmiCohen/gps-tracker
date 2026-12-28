@@ -1316,7 +1316,7 @@ class SensorService : Service(), SensorEventListener {
             replaceRunning = restart
         ) {
             initJob?.join()
-            val update = PoolRegistry.locationUpdatePool.acquire()
+            val update = LocationUpdate() // A fresh row each tick: no field left over from the previous one (ISSUE-DEC27.16-O352 (23)).
             try {
                 val gravity = motionSentinel.gravity() ?: DoubleArray(3)
                 val worldAccel = SensingEngine.rotateToWorldSpace(
@@ -1329,7 +1329,6 @@ class SensorService : Service(), SensorEventListener {
                 update.monotonicNanos = System.nanoTime()
                 update.sequenceId = sequenceIdCounter.getAndIncrement()
                 serviceStatus.setNextSequence(update.sequenceId + 1) // For the settings file (ISSUE-NOV10.8-O80).
-                update.status = "VALID"
                 update.batteryLevel = lastBatteryLevel
                 update.isCharging = lastIsCharging
                 update.isPluggedIn = lastIsPluggedIn
@@ -1457,7 +1456,7 @@ class SensorService : Service(), SensorEventListener {
                     wasWatched = isWatched
                 }
                 if (chaseMode.isOn) {
-                    chaseRows.offer(update.snapshot(), nowElapsedMs, currentIntervalMs).forEach { signalingClient.sendTelemetry(it) }
+                    chaseRows.offer(update, nowElapsedMs, currentIntervalMs).forEach { signalingClient.sendTelemetry(it) }
                 } else if (rowPacing.shouldSend(update, isRelayConnected, isMonitorInRoom, isWatched, nowElapsedMs)) {
                     signalingClient.sendTelemetry(update)
                 }
@@ -1470,8 +1469,6 @@ class SensorService : Service(), SensorEventListener {
                 throw e // The service is stopping: no loop error (ISSUE-DEC24.20-O315).
             } catch (e: Exception) {
                 SystemLogger.e("SensorService", "Loop error: ${e.message}")
-            } finally {
-                PoolRegistry.locationUpdatePool.release(update)
             }
         }
     }

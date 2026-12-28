@@ -14,14 +14,10 @@ class MapCenterResolverTest {
         TrailEntity("T", sequence, sequence, lat, lng, 5f, "VALID")
 
     @Test
-    fun knownPositionsDropsNoFixRowsAndKeepsOrder() {
-        val trail = listOf(
-            trailPoint(3, sensor.lat, sensor.lng),
-            trailPoint(2, 0.0, 0.0),
-            trailPoint(1, local.lat, local.lng)
-        )
+    fun newestKnownPositionSkipsNoFixRows() {
+        val trail = listOf(trailPoint(3, 0.0, 0.0), trailPoint(2, sensor.lat, sensor.lng), trailPoint(1, local.lat, local.lng))
 
-        assertEquals(listOf(sensor, local), knownPositions(trail))
+        assertEquals(sensor, newestKnownPosition(trail))
     }
 
     private fun row(minute: Long, lat: Double, status: String = "VALID", accuracy: Float = 5f) =
@@ -58,10 +54,9 @@ class MapCenterResolverTest {
     }
 
     @Test
-    fun knownPositionsKeepsEquatorAndMeridianPoints() {
-        val trail = listOf(trailPoint(2, 0.0, 34.78), trailPoint(1, 32.08, 0.0))
-
-        assertEquals(2, knownPositions(trail).size)
+    fun newestKnownPositionKeepsEquatorAndMeridianPoints() {
+        assertEquals(MapPosition(0.0, 34.78), newestKnownPosition(listOf(trailPoint(2, 0.0, 34.78))))
+        assertEquals(MapPosition(32.08, 0.0), newestKnownPosition(listOf(trailPoint(1, 32.08, 0.0))))
     }
 
     @Test

@@ -7,11 +7,13 @@ import org.junit.Test
 /** ISSUE-DEC6.2-O206, ISSUE-DEC13.2-O235: the map buttons are grouped by purpose, zoom buttons included. */
 class MapButtonLayoutTest {
 
-    private fun rowOf(button: MapButton) = MAP_BUTTON_ROWS.single { button in it }
+    private val rows = MAP_BUTTON_UPPER_ROWS + MAP_BUTTON_LOWER_ROWS
+
+    private fun rowOf(button: MapButton) = rows.single { button in it }
 
     @Test
     fun `every button appears exactly once`() {
-        val all = MAP_BUTTON_ROWS.flatten()
+        val all = rows.flatten()
         assertEquals(MapButton.entries.toSet(), all.toSet())
         assertEquals(all.size, all.toSet().size)
     }
@@ -56,6 +58,6 @@ class MapButtonLayoutTest {
     @Test
     fun `no row is wider than its group's clearance`() {
         assertTrue(MAP_BUTTON_UPPER_ROWS.all { it.size in 1..MAP_BUTTON_UPPER_MAX_PER_ROW })
-        assertTrue(MAP_BUTTON_LOWER_ROWS.all { it.size in 1..MAP_BUTTON_LOWER_MAX_PER_ROW })
+        assertTrue("A lower row fits a phone's width", MAP_BUTTON_LOWER_ROWS.all { it.size in 1..5 })
     }
 }

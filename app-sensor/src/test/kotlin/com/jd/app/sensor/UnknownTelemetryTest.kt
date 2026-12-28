@@ -15,13 +15,4 @@ class UnknownTelemetryTest {
         assertNull(update.batteryLevel)
         assertNull(update.tempCelsius)
     }
-
-    @Test
-    fun locationUpdateResetRestoresUnknownValues() {
-        val update = LocationUpdate(speed = 10f, batteryLevel = 80, tempCelsius = 35f)
-        update.reset()
-        assertEquals(-1f, update.speed, 0.001f)
-        assertNull(update.batteryLevel)
-        assertNull(update.tempCelsius)
-    }
 }

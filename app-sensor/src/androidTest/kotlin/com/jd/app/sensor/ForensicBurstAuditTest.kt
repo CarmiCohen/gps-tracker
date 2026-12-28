@@ -2,7 +2,7 @@ package com.jd.app.sensor
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jd.core.shared.ForensicBuffer
-import com.jd.core.shared.PoolRegistry
+import com.jd.core.shared.LocationUpdate
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.runBlocking
@@ -47,9 +47,8 @@ class ForensicBurstAuditTest {
     @Test
     fun verifySustained100HzBurst() = runBlocking {
         val burstSize = 1000 // 10 seconds at 100Hz
-        val update = PoolRegistry.locationUpdatePool.acquire()
-        
-        try {
+        val update = LocationUpdate()
+        run {
             val timeTaken = measureTimeMillis {
                 repeat(burstSize) { i ->
                     update.apply {
@@ -69,9 +68,6 @@ class ForensicBurstAuditTest {
             // Verify readability of the burst
             val readBack = buffer.readRange(0, 999)
             assertTrue("Buffer must return all $burstSize updates", readBack.size == burstSize)
-            
-        } finally {
-            PoolRegistry.locationUpdatePool.release(update)
         }
     }
 
@@ -81,12 +77,11 @@ class ForensicBurstAuditTest {
     @Test
     fun verifyDrainEfficiency() = runBlocking {
         val count = 500
-        val update = PoolRegistry.locationUpdatePool.acquire()
+        val update = LocationUpdate()
         repeat(count) { i ->
             update.sequenceId = i.toLong()
             buffer.writeTrace(update)
         }
-        PoolRegistry.locationUpdatePool.release(update)
 
         val timeTaken = measureTimeMillis {
             val result = buffer.readRange(0, 499)

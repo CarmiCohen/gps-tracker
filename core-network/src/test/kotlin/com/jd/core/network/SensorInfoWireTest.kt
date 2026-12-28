@@ -231,7 +231,6 @@ class SensorInfoWireTest {
                 satsUsed = 9; satsInView = 21; meanCn0DbHz = 33.5f; noiseDbfs = -58f; lightLux = 250f; isCritical = true
             }
             client.sendTelemetry(update)
-            update.reset() // The pool zeroes it at once.
             runCurrent()
             val sent = (socket.emittedEvents.first { it.first == "location_batch" }.second as JSONArray).getJSONObject(0)
 

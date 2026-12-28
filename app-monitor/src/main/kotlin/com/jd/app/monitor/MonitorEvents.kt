@@ -146,35 +146,12 @@ fun acknowledgementEvent(book: AlarmBook): LoggedEvent? =
             loggedEvent(EventLevel.DETAIL, userText(UserTextKey.ALARMS_ACKNOWLEDGED, titles))
         }
 
-/** A Monitor alarm answers a Sensor alarm raised up to this long before it, on the Sensor's clock... */
-const val ECHO_AFTER_MS = 5 * 60_000L
-
-/** ...or this long after it, for the difference of the two phones' clocks. */
-const val ECHO_BEFORE_MS = 60_000L
-
 /**
  * Every event received from the Sensor, alarms included: listed only under All, so Main and Alarms show the Monitor's
  * own lines, which already tell what the Sensor's data raised (ISSUE-DEC23.18-O283).
  */
 fun sensorEventIds(events: List<EventEntry>): Set<String> =
     events.filter { it.source == EventSource.SENSOR }.mapTo(HashSet()) { it.id }
-
-/**
- * The Sensor alarms the Monitor answered with its own alarm of the same kind (ISSUE-NOV23.4-O139), listed only under
- * All, so an alarm shows as one line, the Monitor's. A Sensor alarm the Monitor did not answer (learned after the
- * alarm window) stays listed, and so does one from a Sensor before Nov23.4, which names no kind.
- */
-fun echoedSensorAlarms(events: List<EventEntry>): Set<String> {
-    val raised = events.filter { it.source == EventSource.MONITOR && it.level == EventLevel.ALARM }
-    if (raised.isEmpty()) return emptySet()
-    return events.filter { sensor ->
-        val kind = sensor.kind
-        sensor.source == EventSource.SENSOR && sensor.level == EventLevel.ALARM && kind != null &&
-            violationAlarm(kind).let { type ->
-                raised.any { it.alarmType() == type && it.timestampMs - sensor.timestampMs in -ECHO_BEFORE_MS..ECHO_AFTER_MS }
-            }
-    }.mapTo(HashSet()) { it.id }
-}
 
 /**
  * The one-line text of a Monitor alarm (SIMP-NOV25.0-S1), by event id: a lasting alarm that ended reads as a span

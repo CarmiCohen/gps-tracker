@@ -1,7 +1,7 @@
 package com.jd.app.sensor
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.jd.core.shared.PoolRegistry
+import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.SensingEngine
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -56,17 +56,12 @@ class ProductionReadinessAuditTest {
     @Test
     fun verifyForensicSensingBurst() = runBlocking {
         val burstSize = 100
-        val updates = List(burstSize) { PoolRegistry.locationUpdatePool.acquire() }
-        
-        try {
-            updates.forEachIndexed { i, update ->
-                update.timestamp = System.currentTimeMillis()
-                update.lat = 32.0 + (i * 0.0001)
-                update.lng = 34.0 + (i * 0.0001)
-            }
-            assertEquals(burstSize, updates.size)
-        } finally {
-            updates.forEach { PoolRegistry.locationUpdatePool.release(it) }
+        val updates = List(burstSize) { LocationUpdate() }
+        updates.forEachIndexed { i, update ->
+            update.timestamp = System.currentTimeMillis()
+            update.lat = 32.0 + (i * 0.0001)
+            update.lng = 34.0 + (i * 0.0001)
         }
+        assertEquals(burstSize, updates.size)
     }
 }

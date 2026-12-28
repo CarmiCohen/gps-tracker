@@ -65,10 +65,10 @@ class MovementCheck {
             ?.let { SentinelLogic.validateMovement(it, fix).status == SentinelLogic.SentinelStatus.VALID } == true
         if (!holdsNewPlace) {
             newPlace.clear()
-            newPlace.add(fix.snapshot())
+            newPlace.add(fix)
             return verdict
         }
-        newPlace.add(fix.snapshot())
+        newPlace.add(fix)
         if (newPlace.size >= NEW_PLACE_CONFIRM_FIXES) {
             return trust(fix, SentinelLogic.ValidationResult(SentinelLogic.SentinelStatus.VALID, "New position confirmed"))
         }
@@ -81,7 +81,7 @@ class MovementCheck {
     fun isSuspect(fixTimestamp: Long): Boolean = newPlace.lastOrNull()?.timestamp == fixTimestamp
 
     private fun trust(fix: LocationUpdate, verdict: SentinelLogic.ValidationResult): SentinelLogic.ValidationResult {
-        trusted = fix.snapshot()
+        trusted = fix
         newPlace.clear()
         return verdict
     }

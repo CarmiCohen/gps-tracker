@@ -82,8 +82,8 @@ class TamperSuspicionTest {
         assertEquals(2, tamperLimitForSensitivity(0.1f))
         assertEquals(1, tamperLimitForSensitivity(0.5f))
         assertEquals(0, tamperLimitForSensitivity(1.0f))
-        assertEquals("1 point", tamperLimitLabel(0.5f))
-        assertEquals("2 points", tamperLimitLabel(0.1f))
+        assertEquals("1 point", tamperLimitText(0.5f).english())
+        assertEquals("2 points", tamperLimitText(0.1f).english())
         assertNotNull("Most sensitive: one kind", TamperWatch().onRow(TILT_ALERT_STATUS, 0L).evaluate(0L, 0).second)
     }
 

@@ -66,13 +66,13 @@ class SignalingBatchTest {
         override fun createSocket(url: String, options: IO.Options): Socket = socket
     }
 
-    private fun pooledUpdate(sequence: Long) = LocationUpdate(
+    private fun row(sequence: Long) = LocationUpdate(
         lat = 32.5, lng = 35.25, timestamp = 1_000L + sequence, sequenceId = sequence,
         accuracy = 5f, speed = 2f, batteryLevel = 79, isCharging = true, tempCelsius = 31f
     )
 
     @Test
-    fun testRecycledUpdateIsSentIntactAndRoundTrips() = runTest {
+    fun testBatchedRowsAreSentIntactAndRoundTrip() = runTest {
         val fakeSocket = FakeSocket()
         val client = SocketioSignalingClient(FakeSocketFactory(fakeSocket), StandardTestDispatcher(testScheduler))
 
@@ -82,9 +82,7 @@ class SignalingBatchTest {
             runCurrent()
 
             repeat(10) {
-                val update = pooledUpdate(it.toLong())
-                client.sendTelemetry(update)
-                update.reset() // What ObjectPool.release does immediately after sending
+                client.sendTelemetry(row(it.toLong()))
             }
             runCurrent()
 
@@ -119,9 +117,7 @@ class SignalingBatchTest {
             fakeSocket.simulateConnect()
             runCurrent()
 
-            val update = pooledUpdate(1L).apply { isNoiseDetectionOff = true; isCritical = true }
-            client.sendTelemetry(update)
-            update.reset()
+            client.sendTelemetry(row(1L).apply { isNoiseDetectionOff = true; isCritical = true })
             runCurrent()
 
             val sent = (fakeSocket.emittedEvents.first { it.first == "location_batch" }.second as JSONArray).getJSONObject(0)
@@ -141,7 +137,8 @@ class SignalingBatchTest {
     }
 
     @Test
-    fun testRecycledUpdateSurvivesOfflineQueue() = runTest {
+    /** ISSUE-DEC27.16-O352 (23): the queue keeps its own copy, marked buffered; the caller's row stays as it was sent. */
+    fun testARowQueuedOfflineIsTheClientsOwnCopy() = runTest {
         val fakeSocket = FakeSocket()
         val client = SocketioSignalingClient(FakeSocketFactory(fakeSocket), StandardTestDispatcher(testScheduler))
 
@@ -149,9 +146,10 @@ class SignalingBatchTest {
             client.connect("http://localhost", "test-device", "secret")
             runCurrent()
 
-            val update = pooledUpdate(7L)
+            val update = row(7L)
             client.sendTelemetry(update)
-            update.reset()
+            assertEquals("The caller's row is not marked by the queue", row(7L), update)
+            update.lat = 0.0 // A caller changing its row afterwards does not change the queued one.
 
             fakeSocket.simulateConnect()
             runCurrent()
@@ -273,10 +271,10 @@ class SignalingBatchTest {
             fakeSocket.simulateConnect()
             runCurrent()
 
-            client.sendTelemetry(pooledUpdate(1))
-            client.sendTelemetry(pooledUpdate(2))
+            client.sendTelemetry(row(1))
+            client.sendTelemetry(row(2))
             fakeSocket.disconnect() // The link drops; its move of the pending rows is launched, not yet run.
-            client.sendTelemetry(pooledUpdate(3))
+            client.sendTelemetry(row(3))
             runCurrent()
 
             fakeSocket.simulateConnect()

@@ -41,8 +41,6 @@ fun tamperLimitForSensitivity(sensitivity: Float): Int = when {
     else -> 0
 }
 
-fun tamperLimitLabel(sensitivity: Float): String = tamperLimitText(sensitivity).english().orEmpty()
-
 /** The tamper score limit by key (ISSUE-NOV25.22-O152): `1 point`, `2 points`. */
 fun tamperLimitText(sensitivity: Float): UserText =
     tamperLimitForSensitivity(sensitivity).let {

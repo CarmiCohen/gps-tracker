@@ -3,6 +3,16 @@ package com.jd.core.shared
 import java.io.File
 import java.util.Locale
 
+/** The spans as text lines for the user to check, e.g. `  4.1-  6.0 s  SIT           +3.2` (the number: how much better the label explains its rows than the background); test tooling only (ISSUE-DEC27.16-O352 (20)). */
+object MotionTimeline {
+    fun format(spans: List<LabelSpan>, periodMs: Long): String = spans.joinToString("\n") { s ->
+        String.format(
+            Locale.US, "%5.1f-%5.1f s  %-13s %+.1f",
+            s.startRow * periodMs / 1000.0, s.endRow * periodMs / 1000.0, s.label?.name ?: "unknown", s.meanLogRatio
+        )
+    }
+}
+
 /**
  * Offline evaluation of the annotated demonstrations in RECORDINGS/ (ISSUE-DEC1.6-O188), run by
  * TESTS/evaluate_recordings.ps1: training on all of them (poor fits shown for checking), then each one decoded by

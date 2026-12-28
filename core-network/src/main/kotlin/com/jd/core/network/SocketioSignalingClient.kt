@@ -429,8 +429,8 @@ class SocketioSignalingClient @Inject constructor(
             return false
         }
 
-        // Callers recycle pooled updates on return, so anything held past this call must be a copy.
-        val owned = update.snapshot()
+        // The client holds the row past this call and its queue marks it buffered: its own copy leaves the caller's row as sent.
+        val owned = update.copy()
 
         if (!_isConnected.value) {
             queueOffline(owned)

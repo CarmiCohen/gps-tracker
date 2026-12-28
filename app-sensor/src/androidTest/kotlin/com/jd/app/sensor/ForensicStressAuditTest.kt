@@ -2,7 +2,7 @@ package com.jd.app.sensor
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jd.core.shared.ForensicBuffer
-import com.jd.core.shared.PoolRegistry
+import com.jd.core.shared.LocationUpdate
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.*
@@ -45,7 +45,7 @@ class ForensicStressAuditTest {
         val intervalMs = 10L
         val successWrites = AtomicInteger(0)
         
-        val update = PoolRegistry.locationUpdatePool.acquire()
+        val update = LocationUpdate()
         
         val job = launch(Dispatchers.Default) {
             repeat(burstCount) { i ->
@@ -60,7 +60,6 @@ class ForensicStressAuditTest {
         }
         
         job.join()
-        PoolRegistry.locationUpdatePool.release(update)
         
         assertEquals("Failed to write all traces to forensic buffer", burstCount, successWrites.get())
 
@@ -77,7 +76,7 @@ class ForensicStressAuditTest {
     fun verifyBufferWrapAroundStability() {
         val cap = buffer.capacity
         val overflowCount = cap + 100
-        val update = PoolRegistry.locationUpdatePool.acquire()
+        val update = LocationUpdate()
         
         repeat(overflowCount) { i ->
             update.sequenceId = i.toLong()
@@ -89,6 +88,5 @@ class ForensicStressAuditTest {
         assertTrue("Buffer must contain the latest entries", recovered.any { it.sequenceId == (overflowCount - 1).toLong() })
         assertFalse("Oldest entries must be purged", recovered.any { it.sequenceId == 0L })
         
-        PoolRegistry.locationUpdatePool.release(update)
     }
 }

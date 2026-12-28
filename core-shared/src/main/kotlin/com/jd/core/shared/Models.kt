@@ -2,11 +2,7 @@ package com.jd.core.shared
 
 import kotlinx.serialization.Serializable
 
-/**
- * Project Revolution: Master Telemetry & Command Models
- * Hardened for Zero-Allocation Pooling, E2EE, and Forensic Integrity.
- */
-
+/** One Sensor row: built fresh for each sensing tick (ISSUE-DEC27.16-O352 (23)), sent to the relay and kept in its history. */
 @Serializable
 data class LocationUpdate(
     var deviceId: String = "", // Added for Multi-Peer identification (R-ID 768)
@@ -18,7 +14,6 @@ data class LocationUpdate(
     var altitude: Double = 0.0,
     var timestamp: Long = 0L,
     var monotonicNanos: Long = 0L,
-    var serverArrivalTs: Long = 0L, 
     var sequenceId: Long = 0L,
     var isCharging: Boolean = false,
     /**
@@ -36,7 +31,6 @@ data class LocationUpdate(
     var cellDbm: Int? = null,
     var isCellNoService: Boolean = false,
     var gnssCn0DbHz: Float? = null,
-    var networkType: String = "--",
     var isBuffered: Boolean = false,
     /**
      * How long before it was sent the Sensor took this row, for a row it held while the relay was away
@@ -50,8 +44,6 @@ data class LocationUpdate(
     var isRelayReplay: Boolean = false,
     /** Battery temperature, null when not known: any number, also -1 or below zero, is a real reading (SIMP-NOV17.7-S1). */
     var tempCelsius: Float? = null,
-    var isThermalThrottled: Boolean = false,
-    var cumulativeBytesSent: Long = 0L,
     var status: String = "VALID", // What the reading means (VALID, NO_FIX, JUMP, ...); delivery never depends on it
     /** The Sensor's noise detection is off: no microphone after a restart, denied, silenced, or failed (ISSUE-NOV8.103-O60). */
     var isNoiseDetectionOff: Boolean = false,
@@ -102,38 +94,6 @@ data class LocationUpdate(
     var alertDetail: UserText? = null,
     /** When each level condition holding began, Sensor time (ISSUE-DEC27.12-O349); `since` and `sinceStart`, live rows only. */
     var levelSince: Map<LevelCondition, LevelSince> = emptyMap()
-) {
-    /** Copy for holders that outlive a pooled instance, which is zeroed on release; every field is a value. */
-    fun snapshot(): LocationUpdate = copy()
-
-    fun reset() {
-        deviceId = ""; lat = 0.0; lng = 0.0; accuracy = 0f; speed = -1f; bearing = 0f; altitude = 0.0
-        timestamp = 0L; monotonicNanos = 0L; serverArrivalTs = 0L; sequenceId = 0L
-        isCharging = false; isPluggedIn = null; batteryLevel = null; networkType = "--"
-        cellDbm = null; isCellNoService = false; gnssCn0DbHz = null
-        isBuffered = false; ageMs = 0L; isRelayReplay = false; tempCelsius = null
-        isThermalThrottled = false; cumulativeBytesSent = 0L; status = "VALID"; isNoiseDetectionOff = false; isCritical = false
-        satsUsed = -1; satsInView = -1; meanCn0DbHz = null; noiseDbfs = null; lightLux = null; vibrationG = 0f
-        isSeated = false; sitForMs = null; sitAgoMs = null; heldBackAlerts = 0; isHomeBreached = null; pacedFromSeq = null
-        isChaseMode = false; chaseCommand = ChaseCommand.AUTO; alertDetail = null; levelSince = emptyMap()
-    }
-}
-
-@Serializable
-data class HandshakeRequest(
-    val deviceId: String,
-    val nonce: String,
-    val signature: String,
-    val protocolVersion: Int = 1,
-    val minMonitorVersion: Int = 1,
-    val lastReceivedSequenceId: Long = 0L,
-    val isOwner: Boolean = false
-)
-
-@Serializable
-data class Acknowledgement(
-    val upToSequenceId: Long,
-    val nonce: String? = null
 )
 
 /**

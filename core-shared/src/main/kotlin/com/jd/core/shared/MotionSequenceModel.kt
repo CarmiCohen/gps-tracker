@@ -1,6 +1,5 @@
 package com.jd.core.shared
 
-import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.ln
 
@@ -511,14 +510,4 @@ object SequenceTrainer {
             }
             LabelModel(label, states.map { it.first }, DoubleArray(states.size) { states[it].second })
         }
-}
-
-/** The spans as text lines for the user to check, e.g. `  4.1-  6.0 s  SIT           +3.2` (the number: how much better the label explains its rows than the background). */
-object MotionTimeline {
-    fun format(spans: List<LabelSpan>, periodMs: Long): String = spans.joinToString("\n") { s ->
-        String.format(
-            Locale.US, "%5.1f-%5.1f s  %-13s %+.1f",
-            s.startRow * periodMs / 1000.0, s.endRow * periodMs / 1000.0, s.label?.name ?: "unknown", s.meanLogRatio
-        )
-    }
 }

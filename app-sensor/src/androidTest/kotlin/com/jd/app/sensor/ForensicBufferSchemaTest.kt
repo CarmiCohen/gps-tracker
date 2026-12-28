@@ -2,7 +2,7 @@ package com.jd.app.sensor
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jd.core.shared.ForensicBuffer
-import com.jd.core.shared.PoolRegistry
+import com.jd.core.shared.LocationUpdate
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.*
@@ -36,7 +36,7 @@ class ForensicBufferSchemaTest {
 
     @Test
     fun verifySchemaAlignment() {
-        val update = PoolRegistry.locationUpdatePool.acquire().apply {
+        val update = LocationUpdate().apply {
             timestamp = 12345L
             lat = 32.123456
             lng = 34.654321
@@ -52,7 +52,6 @@ class ForensicBufferSchemaTest {
         assertEquals(update.lat, read.lat, 0.000001)
         assertEquals(update.status, read.status)
         
-        PoolRegistry.locationUpdatePool.release(update)
     }
 
     @Test
@@ -60,7 +59,7 @@ class ForensicBufferSchemaTest {
         val cap = buffer.capacity
         buffer.clear()
         
-        val update = PoolRegistry.locationUpdatePool.acquire()
+        val update = LocationUpdate()
         
         repeat(cap) { i ->
             update.apply {
@@ -85,6 +84,5 @@ class ForensicBufferSchemaTest {
         assertTrue("Newest entry should be present", entities.any { it.timestamp == overflowTs })
         assertEquals("Head of buffer should be the second entry", 1001L, entities.first().timestamp)
         
-        PoolRegistry.locationUpdatePool.release(update)
     }
 }

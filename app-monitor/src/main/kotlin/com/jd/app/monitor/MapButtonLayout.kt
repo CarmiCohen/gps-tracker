@@ -18,11 +18,5 @@ val MAP_BUTTON_LOWER_ROWS: List<List<MapButton>> = listOf(
     listOf(MapButton.SPAN, MapButton.DAYS, MapButton.LOAD, MapButton.SAVE, MapButton.CLEAR),
 )
 
-/** All the map buttons, top to bottom. */
-val MAP_BUTTON_ROWS: List<List<MapButton>> = MAP_BUTTON_UPPER_ROWS + MAP_BUTTON_LOWER_ROWS
-
 /** Widest row of [MAP_BUTTON_UPPER_ROWS]; the map editors' start padding keeps clear of it. */
 const val MAP_BUTTON_UPPER_MAX_PER_ROW = 2
-
-/** Widest row of [MAP_BUTTON_LOWER_ROWS]; it must fit a phone's width. */
-const val MAP_BUTTON_LOWER_MAX_PER_ROW = 5

@@ -2,7 +2,7 @@ package com.jd.app.sensor
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jd.core.shared.ForensicBuffer
-import com.jd.core.shared.PoolRegistry
+import com.jd.core.shared.LocationUpdate
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.*
@@ -40,7 +40,7 @@ class ForensicRecoveryAuditTest {
         val buffer1 = ForensicBuffer(testDir)
         buffer1.initialize()
         
-        val update = PoolRegistry.locationUpdatePool.acquire()
+        val update = LocationUpdate()
         repeat(testTraceCount) { i ->
             update.apply {
                 timestamp = baseTs + i
@@ -49,7 +49,6 @@ class ForensicRecoveryAuditTest {
             }
             buffer1.writeTrace(update)
         }
-        PoolRegistry.locationUpdatePool.release(update)
 
         assertTrue("Buffer should have pending traces", buffer1.hasPending())
 

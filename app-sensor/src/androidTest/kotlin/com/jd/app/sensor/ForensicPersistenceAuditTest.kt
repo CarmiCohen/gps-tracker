@@ -6,7 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.jd.core.network.ForensicIdentityManager
 import com.jd.core.shared.ForensicBuffer
 import com.jd.core.shared.ForensicIdentity
-import com.jd.core.shared.PoolRegistry
+import com.jd.core.shared.LocationUpdate
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.flow.first
@@ -64,7 +64,7 @@ class ForensicPersistenceAuditTest {
         val buffer = ForensicBuffer(testDir)
         buffer.initialize()
         
-        val update = PoolRegistry.locationUpdatePool.acquire().apply {
+        val update = LocationUpdate().apply {
             timestamp = 123456789L
             monotonicNanos = 987654321L
         }
@@ -76,7 +76,6 @@ class ForensicPersistenceAuditTest {
         
         assertTrue("Recovery buffer should detect the magic number 'REVO'", recoveryBuffer.hasPending())
         
-        PoolRegistry.locationUpdatePool.release(update)
         testDir.deleteRecursively()
     }
 
@@ -92,14 +91,13 @@ class ForensicPersistenceAuditTest {
         buffer.initialize()
         
         for (i in 0 until 10) {
-            val update = PoolRegistry.locationUpdatePool.acquire().apply {
+            val update = LocationUpdate().apply {
                 timestamp = 1000L + i
                 sequenceId = i.toLong()
                 vibrationG = i.toFloat()
                 isCritical = true
             }
             buffer.writeTrace(update)
-            PoolRegistry.locationUpdatePool.release(update)
         }
         
         val recoveryBuffer = ForensicBuffer(testDir, capacity = 100)

@@ -2,7 +2,7 @@ package com.jd.app.sensor
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jd.core.shared.ForensicBuffer
-import com.jd.core.shared.PoolRegistry
+import com.jd.core.shared.LocationUpdate
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertFalse
@@ -44,7 +44,7 @@ class StoragePressureAuditTest {
      */
     @Test
     fun verifyForensicPriorityUnderPressure() {
-        val update = PoolRegistry.locationUpdatePool.acquire()
+        val update = LocationUpdate()
         update.sequenceId = 777L
         
         // 1. Verify normal write
@@ -66,7 +66,6 @@ class StoragePressureAuditTest {
             testDir.setWritable(true)
         }
         
-        PoolRegistry.locationUpdatePool.release(update)
     }
 
     /**
@@ -75,7 +74,7 @@ class StoragePressureAuditTest {
     @Test
     fun verifyPruningStability() {
         val count = 50
-        val update = PoolRegistry.locationUpdatePool.acquire()
+        val update = LocationUpdate()
         repeat(count) { i ->
             update.sequenceId = i.toLong()
             buffer.writeTrace(update)
@@ -89,6 +88,5 @@ class StoragePressureAuditTest {
         assertTrue("Buffer must report empty after external file deletion", result.isEmpty())
         assertFalse("hasPending must return false", buffer.hasPending())
         
-        PoolRegistry.locationUpdatePool.release(update)
     }
 }

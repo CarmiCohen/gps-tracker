@@ -2,7 +2,7 @@ package com.jd.app.sensor
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jd.core.network.SignalingClient
-import com.jd.core.shared.PoolRegistry
+import com.jd.core.shared.LocationUpdate
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.delay
@@ -41,9 +41,8 @@ class SignalingIntegrityTest {
     @Test
     fun verifyHighPressureSignalingSoak() = runBlocking {
         val burstSize = 100
-        val update = PoolRegistry.locationUpdatePool.acquire()
-        
-        try {
+        val update = LocationUpdate()
+        run {
             // Simulate 100Hz burst (10ms intervals)
             repeat(burstSize) { i ->
                 update.apply {
@@ -59,9 +58,6 @@ class SignalingIntegrityTest {
             
             // Verifies system stability post-burst
             assertTrue("Signaling client must remain responsive after high-pressure burst", true)
-            
-        } finally {
-            PoolRegistry.locationUpdatePool.release(update)
         }
     }
 
