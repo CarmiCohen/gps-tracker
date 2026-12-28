@@ -163,6 +163,7 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.ALARM_SINCE -> R.string.text_alarm_since
     UserTextKey.ALARM_SINCE_SENSOR_START -> R.string.text_alarm_since_sensor_start
     UserTextKey.ALARM_AT_ENDED -> R.string.text_alarm_at_ended
+    UserTextKey.ALARM_WHILE_OFFLINE -> R.string.text_alarm_while_offline
     UserTextKey.NAMED_TRACKER_FORCED_OFFLINE -> R.string.text_named_tracker_forced_offline
     UserTextKey.NAMED_TRACKER_OFFLINE -> R.string.text_named_tracker_offline
     UserTextKey.NAMED_POWER_DISCONNECTED -> R.string.text_named_power_disconnected

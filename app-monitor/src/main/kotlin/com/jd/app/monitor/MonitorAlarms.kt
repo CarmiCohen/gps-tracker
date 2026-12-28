@@ -148,7 +148,10 @@ fun AlertSettings.allows(type: AlarmType): Boolean = isOn(type.alertKind)
 
 fun AlertSettings.styleOf(type: AlarmType): AlarmStyle = styleOf(type.alertKind)
 
-/** The newest telemetry from the paired tracker. [receivedAtMs] is Monitor time, so the clocks of the two phones never meet. */
+/**
+ * The newest telemetry from the paired tracker. [receivedAtMs] is Monitor time, so the clocks of the two phones never
+ * meet: the row's arrival, less its age for a row the Sensor held while the relay was away (ISSUE-DEC27.16-O353).
+ */
 data class TrackerReading(
     val receivedAtMs: Long,
     val sensorTimeMs: Long,
@@ -180,14 +183,17 @@ data class TrackerReading(
     /** What the Sensor measured for the alarm this row carries, such as a lift's height (ISSUE-DEC26.3-O332). */
     val alertDetail: UserText? = null,
     /** When the level alarms' conditions began on the Sensor, Monitor time (ISSUE-DEC27.12-O349). */
-    val levelSince: Map<AlarmType, AlarmSince> = emptyMap()
+    val levelSince: Map<AlarmType, AlarmSince> = emptyMap(),
+    /** The Sensor's backlog: taken [TRACKER_PRESENT_MS] or more before it arrived, history, not news (ISSUE-DEC27.16-O353). */
+    val isBacklog: Boolean = false
 ) {
     /** A charger is connected; without the plugged-in flag, charging is the best guess. */
     val hasPower: Boolean get() = isPluggedIn ?: isCharging
 }
 
-fun LocationUpdate.toTrackerReading(receivedAtMs: Long) =
-    TrackerReading(
+fun LocationUpdate.toTrackerReading(arrivedAtMs: Long): TrackerReading {
+    val receivedAtMs = arrivedAtMs - ageMs
+    return TrackerReading(
         receivedAtMs = receivedAtMs,
         sensorTimeMs = timestamp,
         batteryLevel = batteryLevel,
@@ -208,14 +214,17 @@ fun LocationUpdate.toTrackerReading(receivedAtMs: Long) =
         isChaseMode = isChaseMode,
         isRelayReplay = isRelayReplay,
         alertDetail = alertDetail,
-        levelSince = levelSinceOnMonitor(receivedAtMs)
+        levelSince = levelSinceOnMonitor(receivedAtMs),
+        isBacklog = ageMs >= TRACKER_PRESENT_MS
     )
+}
 
 /**
  * When a level alarm's condition began on the Sensor (ISSUE-DEC27.12-O349), Monitor time. [isFromSensorStart]: it
- * already held when the Sensor's service started, its true start unknown.
+ * already held when the Sensor's service started, its true start unknown. [isWhileOffline]: an event the Sensor
+ * detected while the relay was away, raised when its backlog arrived (ISSUE-DEC27.16-O353).
  */
-data class AlarmSince(val atMs: Long, val isFromSensorStart: Boolean = false)
+data class AlarmSince(val atMs: Long, val isFromSensorStart: Boolean = false, val isWhileOffline: Boolean = false)
 
 private val LEVEL_ALARMS = mapOf(
     LevelCondition.POWER_OFF to AlarmType.POWER_DISCONNECTED,
@@ -280,16 +289,19 @@ fun alarmConditions(
     isOldBreachHeld: Boolean = false
 ): Set<AlarmType> = buildSet {
     val isLinkUp = isRelayConnected && isLocalInternet
+    val unheardRaised = active intersect TRACKER_UNHEARD_ALARMS
     if (!isTrackerHeard(reading, watchingSinceMs, nowMs, silenceCause, linkBackAtMs) && isLinkUp) {
         val lastHeardMs = reading?.receivedAtMs ?: watchingSinceMs
         val isSoonAfterAlarm = lastSensorAlarmAtMs != null && lastHeardMs - lastSensorAlarmAtMs <= FORCED_AFTER_ALARM_MS
         when {
+            // ISSUE-DEC27.16-O353: the backlog tells the silence's past, not its cause: the alarm raised stays as it is.
+            reading?.isBacklog == true && unheardRaised.isNotEmpty() -> addAll(unheardRaised)
             silenceCause == SilenceCause.BATTERY_EMPTY -> add(AlarmType.LOW_BATTERY)
             silenceCause?.isForced == true || isSoonAfterAlarm -> add(AlarmType.TRACKER_FORCED_OFFLINE)
             else -> add(AlarmType.TRACKER_OFFLINE)
         }
     } else if (!isTrackerHeard(reading, watchingSinceMs, nowMs, silenceCause)) {
-        addAll(active intersect TRACKER_UNHEARD_ALARMS)
+        addAll(unheardRaised)
     }
     if (!isRelayConnected && isLocalInternet) {
         val isLost = if (hasRelayConnected) relayLostSinceMs == null || nowMs - relayLostSinceMs >= RELAY_RECONNECT_GRACE_MS
@@ -299,8 +311,9 @@ fun alarmConditions(
     if (!isLocalInternet) add(AlarmType.LOCAL_INTERNET_OFFLINE)
     if (reading == null) return@buildSet
     val fromRow = rowAlarms(reading, nowMs, active, noGpsSignalSinceMs, isOldBreachHeld)
-    // ISSUE-DEC23.20-O285: the relay's replay may be old, so it keeps or ends the alarms its row tells, never raises one.
-    addAll(if (reading.isRelayReplay) fromRow intersect active else fromRow)
+    // ISSUE-DEC23.20-O285: the relay's replay may be old, so it keeps or ends the alarms its row tells, never raises one;
+    // so does the Sensor's backlog (ISSUE-DEC27.16-O353), whose event alarms are raised once as late alarms.
+    addAll(if (reading.isRelayReplay || reading.isBacklog) fromRow intersect active else fromRow)
 }
 
 /** The alarms [reading] itself tells; see [alarmConditions]. */
@@ -414,6 +427,8 @@ data class Alarm(
  * so a silence or a GPS loss that follows reads `JAMMED?`.
  * [trackerHeardAtMs] is when the tracker was last heard (ISSUE-DEC24.0-O289): Monitor time for a live row; for the
  * relay's replay or silence notice, the only news after a Monitor restart, the Sensor's own time; null before either.
+ * [backlogAtMs]: the newest row is the Sensor's backlog, taken then, Monitor time (ISSUE-DEC27.16-O353): an alarm it
+ * ends ended then.
  */
 data class AlarmBook(
     val alarms: List<Alarm> = emptyList(),
@@ -422,7 +437,8 @@ data class AlarmBook(
     val sitEnd: SitEnd? = null,
     val tamperFinding: TamperFinding? = null,
     val isAlertScreenOn: Boolean = true,
-    val isJammingSuspected: Boolean = false
+    val isJammingSuspected: Boolean = false,
+    val backlogAtMs: Long? = null
 ) {
     val conditions: Set<AlarmType> get() = alarms.filter { it.isActive }.mapTo(mutableSetOf()) { it.type }
     val pending: List<Alarm> get() = alarms.filter { !it.isAcknowledged }
@@ -564,7 +580,11 @@ fun alarmBooks(
                 // queued row after a live one) still raises its alarm, once; a copy of an alarm row already read does not.
                 val isAlarmRow = told.status in SENSOR_VIOLATION_ALARMS && !told.isRelayReplay
                 val isUnheardAlarm = isAlarmRow && told.sensorTimeMs !in state.heardAlarmTimes
-                val isLateAlarm = isUnheardAlarm && !isNew && reading !== told
+                // ISSUE-DEC27.16-O353: a backlog alarm is raised as a late one, once while its type waits, so a long
+                // backlog does not raise it anew for every incident; the Events list has each from the Sensor.
+                val isBacklogAlarm = isUnheardAlarm && told.isBacklog &&
+                    state.book.pending.none { it.type == SENSOR_VIOLATION_ALARMS[told.status] }
+                val isLateAlarm = isUnheardAlarm && !told.isBacklog && !isNew && reading !== told || isBacklogAlarm
                 val isEvidence = isNew || isLateAlarm
                 // A breach from a Sensor that does not tell its end (before Dec2.12) holds until acknowledged.
                 val isOldBreach = isNew && told.isHomeBreached == null && told.status == com.jd.core.shared.GEOFENCE_BREACH_STATUS
@@ -641,6 +661,9 @@ fun alarmBooks(
             .evaluate(nowMs, tamperLimitForSensitivity(alertSettings.tamperSensitivity))
         // A late alarm row's event alarm holds for this evaluation only, like an alarm row's own (ISSUE-DEC26.3-O333).
         val lateAlarm = next.lateAlarm?.let { SENSOR_VIOLATION_ALARMS[it.status] }?.takeIf { it.isEvent }
+        // A backlog alarm tells when the Sensor detected it (ISSUE-DEC27.16-O353).
+        val offlineSince = next.lateAlarm?.takeIf { it.isBacklog && lateAlarm != null }
+            ?.let { mapOf(lateAlarm!! to AlarmSince(it.receivedAtMs, isWhileOffline = true)) }.orEmpty()
         val withLate = if (lateAlarm != null) holding + lateAlarm else holding
         val withTamper = if (finding != null) withLate + AlarmType.TAMPER_SUSPECTED else withLate
         val reading = next.reading
@@ -653,12 +676,13 @@ fun alarmBooks(
             lateAlarm = null,
             book = next.book.update(
                 withTamper, alertSettings, nowMs,
-                sensorAlarmDetails(next.lateAlarm) + sensorAlarmDetails(next.reading), next.reading?.levelSince.orEmpty()
+                sensorAlarmDetails(next.lateAlarm) + sensorAlarmDetails(next.reading), next.reading?.levelSince.orEmpty() + offlineSince
             )
                 .copy(
                     isTrackerOnline = isOnline, trackerHeardAtMs = heardAtMs,
                     sitEnd = next.reading?.sitEnd, tamperFinding = finding ?: next.book.tamperFinding,
-                    isJammingSuspected = JammingJudge.bothFell(next.radio) != null
+                    isJammingSuspected = JammingJudge.bothFell(next.radio) != null,
+                    backlogAtMs = reading?.takeIf { it.isBacklog }?.receivedAtMs
                 )
         )
     }.map { it.book }

@@ -73,14 +73,18 @@ fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<Logg
     val ended = previous.alarms.filter { !it.isInhibited && it.isActive && it.type !in current.conditions }.sortedBy { it.type.ordinal }
         .map { alarm ->
             val sitEnd = current.sitEnd?.takeIf { alarm.type == AlarmType.SIT_ALERT }
+            val heldSinceMs = previous.heldSinceMs(alarm)
+            // Ended by the Sensor's backlog: when its row was taken (ISSUE-DEC27.16-O353).
+            val backlogEndMs = current.backlogAtMs?.coerceIn(heldSinceMs, nowMs)
             val length = when {
                 sitEnd != null -> durationText(sitEnd.lengthMs)
                 alarm.type.isEvent -> null
-                else -> durationText(nowMs - previous.heldSinceMs(alarm))
+                else -> durationText((backlogEndMs ?: nowMs) - heldSinceMs)
             }
             val text = if (length == null) userText(UserTextKey.ALARM_ENDED, alarm.type.titleKey)
             else userText(UserTextKey.ALARM_ENDED_FOR, alarm.type.titleKey, length)
-            loggedEvent(EventLevel.DETAIL, text, sitEnd?.atMs?.coerceIn(alarm.raisedAtMs, nowMs), kind = alarm.type.name)
+            val atMs = sitEnd?.atMs ?: backlogEndMs
+            loggedEvent(EventLevel.DETAIL, text, atMs?.coerceIn(alarm.raisedAtMs, nowMs), kind = alarm.type.name)
         }
     val tamper = current.tamperFinding
         ?.takeIf { it != previous.tamperFinding && AlarmType.TAMPER_SUSPECTED in current.conditions }
@@ -104,14 +108,17 @@ const val REPEAT_INFIX = ", again: "
 /** An alarm raised again by its repeat; the map finds the breach reminders by it (ISSUE-DEC6.4-O209). */
 fun EventEntry.isRepeat(): Boolean = text?.let { it.key == UserTextKey.ALARM_REPEATED.name } ?: (REPEAT_INFIX in message)
 
-private fun raisedText(alarm: Alarm): UserText = userText(
-    when {
-        alarm.isSilent -> UserTextKey.ALARM_RAISED_SILENT
-        else -> UserTextKey.ALARM_RAISED
-    },
+private fun raisedText(alarm: Alarm): UserText {
     // What the Sensor measured, such as a lift's height (ISSUE-DEC26.3-O332).
-    alarm.detail?.let { userText(UserTextKey.ALARM_WITH_DETAIL, alarm.type.titleKey, it) } ?: alarm.type.titleKey
-)
+    val told: Any = alarm.detail?.let { userText(UserTextKey.ALARM_WITH_DETAIL, alarm.type.titleKey, it) } ?: alarm.type.titleKey
+    // Detected while the Sensor was offline, raised when its backlog came: its own time (ISSUE-DEC27.16-O353).
+    val timed: Any = if (alarm.since?.isWhileOffline == true) userText(UserTextKey.ALARM_WHILE_OFFLINE, told, clockSecondsText(alarm.sinceMs))
+    else told
+    return userText(if (alarm.isSilent) UserTextKey.ALARM_RAISED_SILENT else UserTextKey.ALARM_RAISED, timed)
+}
+
+/** A time of day to the second, as the alarm screen shows it. */
+internal fun clockSecondsText(timeMs: Long): String = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(timeMs))
 
 /**
  * The type of a Monitor alarm's raise (an ALARM event) or end (a DETAIL event) by its kind (ISSUE-DEC1.2-O185); an

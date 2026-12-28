@@ -39,6 +39,11 @@ data class LocationUpdate(
     var networkType: String = "--",
     var isBuffered: Boolean = false,
     /**
+     * How long before it was sent the Sensor took this row, for a row it held while the relay was away
+     * (ISSUE-DEC27.16-O353), so the Monitor judges it at its own time; `age` on the wire, 0 for any other row.
+     */
+    var ageMs: Long = 0L,
+    /**
      * The relay's copy of the Sensor's last row, sent to a phone as it joins (ISSUE-DEC23.20-O285): last known state,
      * possibly old, not the Sensor's report now; `replay` on the wire, set by the relay only.
      */
@@ -106,7 +111,7 @@ data class LocationUpdate(
         timestamp = 0L; monotonicNanos = 0L; serverArrivalTs = 0L; sequenceId = 0L
         isCharging = false; isPluggedIn = null; batteryLevel = null; networkType = "--"
         cellDbm = null; isCellNoService = false; gnssCn0DbHz = null
-        isBuffered = false; isRelayReplay = false; tempCelsius = null
+        isBuffered = false; ageMs = 0L; isRelayReplay = false; tempCelsius = null
         isThermalThrottled = false; cumulativeBytesSent = 0L; status = "VALID"; isNoiseDetectionOff = false; isCritical = false
         satsUsed = -1; satsInView = -1; meanCn0DbHz = null; noiseDbfs = null; lightLux = null; vibrationG = 0f
         isSeated = false; sitForMs = null; sitAgoMs = null; heldBackAlerts = 0; isHomeBreached = null; pacedFromSeq = null

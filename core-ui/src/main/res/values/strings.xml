@@ -422,6 +422,7 @@
     <string name="text_alarm_since">%1$s since %2$s</string>
     <string name="text_alarm_since_sensor_start">%1$s since the Sensor\'s restart at %2$s</string>
     <string name="text_alarm_at_ended">%1$s at %2$s (event ended)</string>
+    <string name="text_alarm_while_offline">%1$s at %2$s, while the Sensor was offline</string>
     <string name="text_named_tracker_forced_offline">Sensor %1$s disconnected by force</string>
     <string name="text_named_tracker_offline">Sensor %1$s no connection</string>
     <string name="text_named_power_disconnected">Sensor %1$s power disconnected</string>

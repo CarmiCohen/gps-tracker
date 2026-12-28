@@ -248,6 +248,7 @@
     <string name="text_alarm_since">%1$s, מאז %2$s</string>
     <string name="text_alarm_since_sensor_start">%1$s, מאז הפעלת החיישן מחדש ב-%2$s</string>
     <string name="text_alarm_at_ended">%1$s, ב-%2$s (האירוע הסתיים)</string>
+    <string name="text_alarm_while_offline">%1$s, ב-%2$s, בזמן שהחיישן לא היה מחובר</string>
     <string name="text_named_tracker_forced_offline">החיישן %1$s נותק בכוח</string>
     <string name="text_named_tracker_offline">אין חיבור לחיישן %1$s</string>
     <string name="text_named_power_disconnected">החשמל של החיישן %1$s נותק</string>

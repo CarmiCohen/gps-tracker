@@ -456,8 +456,9 @@ class SocketioSignalingClient @Inject constructor(
         if (!_isConnected.value) return false
 
         val batchArray = JSONArray()
+        val sentAtMs = System.currentTimeMillis()
         updates.forEach { update ->
-            batchArray.put(LocationRowWire.encode(update, deviceId, live = true))
+            batchArray.put(LocationRowWire.encode(update, deviceId, live = true, sentAtMs = sentAtMs))
         }
 
         emitCounted("location_batch", batchArray)
@@ -624,8 +625,10 @@ object LocationRowWire {
      * Backfilled battery, charging and temperature are real since Nov17.7 (ISSUE-NOV17.3-O102); since Nov23.1 battery and
      * temperature are left out while not known, so every number sent is a reading (SIMP-NOV17.7-S1).
      * The light level travels on both since Nov22.11 as `lux` (SIMP-NOV22.4-S1), left out while not known.
+     * A live row the Sensor held while the relay was away carries `age`, the time from its taking to [sentAtMs]
+     * (ISSUE-DEC27.16-O353), so the Monitor judges it at its own time, not as news.
      */
-    fun encode(update: LocationUpdate, deviceId: String, live: Boolean): JSONObject = JSONObject().apply {
+    fun encode(update: LocationUpdate, deviceId: String, live: Boolean, sentAtMs: Long? = null): JSONObject = JSONObject().apply {
         put("id", update.deviceId.ifEmpty { deviceId })
         put("lat", update.lat)
         put("lng", update.lng)
@@ -648,6 +651,7 @@ object LocationRowWire {
         update.isHomeBreached?.let { put("breach", it) } // ISSUE-DEC2.11-O194
         if (update.isChaseMode) put("chase", true) // ISSUE-DEC22.7-O264
         if (live) {
+            if (update.isBuffered && sentAtMs != null) put("age", (sentAtMs - update.timestamp).coerceAtLeast(0L))
             put("noiseOff", update.isNoiseDetectionOff)
             if (update.isCritical) put("crit", true)
             if (update.isSeated) put("seated", true) // ISSUE-NOV29.4-O173
@@ -710,6 +714,7 @@ object LocationRowWire {
             isCellNoService = data.optBoolean("cellNone", false),
             isChaseMode = data.optBoolean("chase", false), // ISSUE-DEC22.7-O264
             isRelayReplay = data.optBoolean("replay", false), // The relay's join replay (ISSUE-DEC23.20-O285).
+            ageMs = data.optLong("age", 0L).coerceAtLeast(0L), // A row held while the relay was away (ISSUE-DEC27.16-O353).
             isCritical = data.optBoolean("crit", false), // An alarm row, for its trace (ISSUE-DEC26.3-O333).
             chaseCommand = ChaseCommandWire.parse(data.optString("chaseCmd")) ?: com.jd.core.shared.ChaseCommand.AUTO,
             // One that does not parse is left out (ISSUE-DEC26.3-O332).

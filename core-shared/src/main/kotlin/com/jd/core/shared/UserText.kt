@@ -229,6 +229,8 @@ enum class UserTextKey(val english: String) {
     // Its condition held when the Sensor started, its start unknown (ISSUE-DEC27.12-O349).
     ALARM_SINCE_SENSOR_START("%1\$s since the Sensor's restart at %2\$s"),
     ALARM_AT_ENDED("%1\$s at %2\$s (event ended)"),
+    // An event detected while the Sensor was offline, raised when its backlog came (ISSUE-DEC27.16-O353); also in Events.
+    ALARM_WHILE_OFFLINE("%1\$s at %2\$s, while the Sensor was offline"),
     NAMED_TRACKER_FORCED_OFFLINE("Sensor %1\$s disconnected by force"),
     NAMED_TRACKER_OFFLINE("Sensor %1\$s no connection"),
     NAMED_POWER_DISCONNECTED("Sensor %1\$s power disconnected"),

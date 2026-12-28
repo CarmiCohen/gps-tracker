@@ -55,8 +55,13 @@ fun Alarm.descriptionText(trackerId: String?, seat: SeatType = DEFAULT_SEAT_PLAC
         type.namedTitleKey()?.let { key -> if (type == AlarmType.SIT_ALERT) userText(key, id, seat.kindKey) else userText(key, id) }
     }
     val title = named?.let { UserTextArg.of(it) } ?: UserTextArg.of(type.titleKey)
-    val sinceKey = if (since?.isFromSensorStart == true) UserTextKey.ALARM_SINCE_SENSOR_START else UserTextKey.ALARM_SINCE
-    val description = userText(if (isActive) sinceKey else UserTextKey.ALARM_AT_ENDED, title, time)
+    val key = when {
+        since?.isWhileOffline == true -> UserTextKey.ALARM_WHILE_OFFLINE // Raised when the backlog came (ISSUE-DEC27.16-O353).
+        !isActive -> UserTextKey.ALARM_AT_ENDED
+        since?.isFromSensorStart == true -> UserTextKey.ALARM_SINCE_SENSOR_START
+        else -> UserTextKey.ALARM_SINCE
+    }
+    val description = userText(key, title, time)
     // What the Sensor measured, such as a lift's height (ISSUE-DEC26.3-O332).
     return detail?.let { userText(UserTextKey.ALARM_WITH_DETAIL, description, it) } ?: description
 }
