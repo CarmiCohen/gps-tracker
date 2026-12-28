@@ -17,13 +17,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * ForensicIdentityManager: Unified identity handling for Sensor and Monitor (Point 25).
- * Centralizes hardware-bound hashed ID generation and target tracking (Revol30.1).
- * Hardened for Direct Boot (Point 77): Uses Device Protected Storage.
- * Updated Nov2.21: Enforced DataStore singleton pattern to prevent multi-instance exceptions in tests (ISSUE-REVOL38.1-F2).
- * Updated Nov15.0: the store file is a parameter, so instrumented tests use their own file and never
+ * ForensicIdentityManager: the identity of the Sensor and the Monitor and the followed Sensor.
+ * Hashed hardware-bound ID; one DataStore per file, since two instances on one file throw.
+ * The store file is a parameter, so instrumented tests use their own file and never
  * touch the installed app's pairing (ISSUE-NOV12.6-O93).
- * Updated Nov16.2: the store is in files/datastore so Auto Backup copies the pairing; an older file is
+ * The store is in files/datastore so Auto Backup copies the pairing; an older file is
  * moved once from no_backup (ISSUE-NOV10.8-O80 part 2).
  */
 @Singleton

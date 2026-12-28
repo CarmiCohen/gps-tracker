@@ -7,11 +7,10 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /**
- * SignalingQueue: Handles 10Hz telemetry backpressure (Point 2).
- * Refactored Revol31.9: Atomic size tracking and critical event protection (ISSUE-REVOL31.9-F1).
- * Enhanced Nov4.3: Partition tolerance deduplication and isBuffered flag setting.
- * Hardened Nov7.11 (ISSUE-NOV6.0-O24): Thread-safe queue operations via ReentrantLock and order-preserving pushFront on failed flush.
- * Nov7.21 (SIMP-NOV7.19-S1): criticality comes from [LocationUpdate.isCritical], not from the status text.
+ * SignalingQueue: the Sensor's bounded queue of rows not yet sent.
+ * Atomic size, critical rows kept when full, duplicates dropped, rows marked as buffered; a lock guards the
+ * queue and a failed flush is put back in order by pushFront (ISSUE-NOV6.0-O24).
+ * Criticality comes from [LocationUpdate.isCritical], not from the status text.
  */
 class SignalingQueue(private val maxCapacity: Int = 5000) {
     private val queue = ConcurrentLinkedDeque<LocationUpdate>()

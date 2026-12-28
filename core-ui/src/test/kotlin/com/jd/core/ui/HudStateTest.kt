@@ -4,9 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * HudStateTest: Verifies state logic for SRV LED, GPS LED and Peer Connection (DAT removed in Nov19.5, user-confirmed;
- * the LED rules are in HudLedsTest).
- * Adheres to Requirement R960 and HUD LED Specifications (v9.3.6).
+ * HudStateTest: Verifies state logic for SRV LED, GPS LED and Peer Connection (the LED rules are in HudLedsTest).
  */
 class HudStateTest {
 

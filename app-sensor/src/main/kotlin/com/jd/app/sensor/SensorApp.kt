@@ -9,8 +9,7 @@ import com.jd.core.shared.SystemLogger
 import dagger.hilt.android.HiltAndroidApp
 
 /**
- * SensorApp: Optimized for background persistence.
- * Hardened for Revol30.1: Initializing SystemLogger delegate for forensic visibility.
+ * SensorApp: creates the notification channels and routes [SystemLogger] to Logcat.
  */
 @HiltAndroidApp
 class SensorApp : Application() {
@@ -26,7 +25,7 @@ class SensorApp : Application() {
     override fun onCreate() {
         super.onCreate()
         
-        // Initialize SystemLogger delegate to bridge to Logcat (Point 62 compliance)
+        // SystemLogger lives in core-shared, which has no Android Log; bridge it to Logcat.
         SystemLogger.logDelegate = { level, tag, message ->
             when(level) {
                 "I" -> Log.i("REV_$tag", message)

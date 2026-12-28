@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * MonitorDatabase: Stores telemetry for both the local user and the remote tracker.
- * Hardened for Revol30.6: Enforces unique sequenceId to prevent backfill duplicates (R-ID 770).
+ * A unique sequenceId keeps a backfilled row from being stored twice.
  */
 const val MAX_TRAIL_POINTS = 1000
 

@@ -20,8 +20,7 @@ import java.io.File
 import javax.inject.Inject
 
 /**
- * ForensicPersistenceAuditTest: Ported to JD Revol31.2.
- * Focus: Atomic Header Sync (R-ID 766) and Salted Identity Persistence (R-ID 765).
+ * ForensicPersistenceAuditTest: the history file's header sync and the salted identity's persistence.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)

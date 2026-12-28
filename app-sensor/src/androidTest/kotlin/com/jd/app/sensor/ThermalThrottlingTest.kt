@@ -7,7 +7,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * ThermalThrottlingTest: Verifies multi-stage throttling logic (Revol35.0).
+ * ThermalThrottlingTest: Verifies multi-stage throttling logic.
  * Ensures that battery and thermal constraints correctly override velocity-based intervals.
  */
 @RunWith(AndroidJUnit4::class)

@@ -14,8 +14,7 @@ import org.junit.runner.RunWith
 import javax.inject.Inject
 
 /**
- * ProductionReadinessAuditTest: Ported to JD Revol31.2.
- * Exercises the Sensing Engine and Forensic Pipeline under high-pressure bursts.
+ * ProductionReadinessAuditTest: exercises the Sensing Engine and Forensic Pipeline under high-pressure bursts.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)

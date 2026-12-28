@@ -18,8 +18,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.launch
 
 /**
- * MonitorApp: Hardened for Revol30.1.
- * Standardizes Alert Channels (Point 164) and initializes forensic logging.
+ * MonitorApp: creates the notification channels and routes [SystemLogger] to Logcat.
  * Supplies the Hilt worker factory, which @HiltWorker classes need to be created (ISSUE-NOV5.2-O14).
  */
 @HiltAndroidApp
@@ -47,7 +46,7 @@ class MonitorApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         
-        // Initialize SystemLogger delegate to bridge to Logcat (Point 62)
+        // SystemLogger lives in core-shared, which has no Android Log; bridge it to Logcat.
         SystemLogger.logDelegate = { level, tag, message ->
             when(level) {
                 "I" -> Log.i("REV_$tag", message)

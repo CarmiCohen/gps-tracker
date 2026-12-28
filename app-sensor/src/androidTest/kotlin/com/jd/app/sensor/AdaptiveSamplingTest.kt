@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * AdaptiveSamplingTest: Verifies velocity-based sampling transitions (Revol34.0).
+ * AdaptiveSamplingTest: Verifies velocity-based sampling transitions.
  * Ensures that changes in movement speed correctly adjust the sensing loop interval.
  * Updated Nov1.4: Aligned with survival mode floor (0.1Hz).
  */

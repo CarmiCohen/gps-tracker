@@ -15,8 +15,7 @@ import org.junit.runner.RunWith
 import javax.inject.Inject
 
 /**
- * IdentityPersistenceTest: Ported from OLD codebase.
- * Ensures Tracker/Viewer identity persistence and uniqueness (Point 25).
+ * IdentityPersistenceTest: the Sensor and Monitor identities persist and are unique.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)

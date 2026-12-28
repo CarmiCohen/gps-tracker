@@ -3,7 +3,7 @@ package com.jd.core.shared
 import java.util.UUID
 
 /**
- * ForensicIdentity: Standardized identity generation for Tracker and Viewer (Point 25).
+ * ForensicIdentity: identity generation for the Sensor and the Monitor.
  * Centralizes the 64-char salted SHA-256 hashing logic.
  */
 object ForensicIdentity {

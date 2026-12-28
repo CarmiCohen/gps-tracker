@@ -20,7 +20,7 @@ val StatusGrey = Color(0xFF9E9E9E)
 val BackgroundDark = Color(0xFF121212)
 val SurfaceDark = Color(0xFF1E1E1E)
 
-// Revolution Brand Palette
+// The app palette
 val Slate900 = Color(0xFF0F172A)
 val Slate500 = Color(0xFF64748B)
 val BrandGold = Color(0xFFF59E0B)

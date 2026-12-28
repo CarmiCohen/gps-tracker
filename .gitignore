@@ -9,3 +9,4 @@ capture/
 .claude/settings.local.json
 chat_session.md
 chat_session_*.md
+/before splitting/

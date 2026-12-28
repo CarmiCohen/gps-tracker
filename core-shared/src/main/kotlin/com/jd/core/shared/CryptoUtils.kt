@@ -4,13 +4,12 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * CryptoUtils: the hash behind the forensic identities.
- * Updated Revol29.4: Standardized hex output for forensic identities.
+ * CryptoUtils: the hash behind the forensic identities, as lower-case hex.
  */
 object CryptoUtils {
 
     /**
-     * Hashes ANDROID_ID with a persistent salt to create a unique Tracker ID (Point 25).
+     * Hashes ANDROID_ID with a persistent salt to create a unique device ID.
      * Returns a 64-character hex string (SHA-256).
      */
     fun hashIdentity(androidId: String, salt: String): String {

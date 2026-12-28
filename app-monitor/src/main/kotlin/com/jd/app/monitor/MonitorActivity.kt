@@ -79,7 +79,7 @@ import org.osmdroid.views.overlay.Marker
 
 /**
  * MonitorActivity: The primary UI for the Monitor (Watcher).
- * Hardened with upper menu line, setup button, fixed SRV/GPS LEDs, map settings wheel, and map control buttons.
+ * The upper menu line, the setup button, the SRV and GPS LEDs, the map settings wheel and the map control buttons.
  */
 @AndroidEntryPoint
 class MonitorActivity : ComponentActivity() {

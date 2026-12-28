@@ -14,7 +14,6 @@ const val WHOLE_METER_ACCURACY = 9.95f
 
 /**
  * HudState: Master state data model for HUD across Monitor and Sensor applications.
- * Adheres to Requirement R960 and HUD LED Specifications (v9.3.6).
  * A null reading means the value is not known, so the HUD never shows an invented number.
  */
 @Immutable

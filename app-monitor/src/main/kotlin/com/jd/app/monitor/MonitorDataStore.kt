@@ -81,8 +81,7 @@ internal object SirenTypeIntoAlertSettingsMigration : DataMigration<Preferences>
 
 /**
  * MonitorDataStore: Persistent settings for the Watcher application.
- * Hardened Revol30.1: Identity and Target tracking moved to ForensicIdentityManager.
- * This class now handles UI and application-specific settings only.
+ * UI and application settings only; the identity and the followed Sensor are in ForensicIdentityManager.
  * [store] is the app's `monitor_settings`; the device tests pass their own, so they neither read nor change the
  * installed Monitor's trail marks and settings (ISSUE-DEC17.4-O250).
  */

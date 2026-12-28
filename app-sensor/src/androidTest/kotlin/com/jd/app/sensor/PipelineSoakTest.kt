@@ -23,9 +23,8 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * PipelineSoakTest: High-stress reliability simulation for Revol31.9 (ISSUE-REVOL31.9-F1).
- * Exercises SentinelLogic, ForensicBuffer, and SocketioSignalingClient simultaneously.
- * Verifies R-ID 772, 773, and 775 under sustained load.
+ * PipelineSoakTest: High-stress reliability simulation.
+ * Exercises SentinelLogic, ForensicBuffer, and SocketioSignalingClient simultaneously under sustained load.
  * Updated Nov1.2 to support Forensic Signaling Batching (ISSUE-REVOL33.0-F1).
  * Updated Nov1.5: Increased timeout to 120s to accommodate batching intervals (200 batches * 500ms).
  */

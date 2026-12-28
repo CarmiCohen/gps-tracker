@@ -11,13 +11,9 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.CRC32
 
 /**
- * ForensicBuffer: Ultimate Production Version (Point 181).
- * Implements full bit-level persistence with Wrap-Around and Atomic Sync.
- * Hardened for Direct Boot recovery (R-ID 744, 748, 749).
- * Hardened for Revol31.1: Robust I/O and Disk Space checks (ISSUE-REVOL30.0-F8).
- * Updated Nov2.21: Added file existence checks and write-integrity guards for R197 (ISSUE-REVOL38.1-F3).
- * Fixed Nov2.21: Corrected index advancement order to ensure header sync reflects latest write.
- * Hardened Nov6.0: Each entry carries a CRC32, so a half-written entry or one lost to power failure
+ * ForensicBuffer: the Sensor's history rows in a wrap-around file, readable before the first unlock.
+ * Checks the file and the free space before writing; the header is synced after the entry it indexes.
+ * Each entry carries a CRC32, so a half-written entry or one lost to power failure
  * is skipped on read. The header reserves sequence numbers ahead of use (ISSUE-NOV6.0-O20).
  *
  * This module compiles against the JDK, not android.jar, and Gradle builds do not run lint on it.
