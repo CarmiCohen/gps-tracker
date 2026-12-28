@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.jd.core.network.ForensicIdentityManager
 import com.jd.core.network.SignalingClient
+import com.jd.core.network.internetAvailableFlow
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventLog
 import com.jd.core.shared.LIST_SEPARATOR
@@ -44,8 +45,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import kotlin.time.Duration.Companion.seconds
 
 /** One siren episode sounds this long. */
@@ -88,13 +87,6 @@ class MonitorAlarmEngine @Inject constructor(
     private val acknowledgements = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     private var watchJob: Job? = null
 
-    private fun localInternetFlow(): Flow<Boolean> = flow {
-        while (true) {
-            emit(isNetworkAvailable(context))
-            delay(1.seconds)
-        }
-    }.distinctUntilChanged()
-
     /** Starts watching in [scope]; a second call while watching does nothing. */
     @Synchronized
     fun watch(scope: CoroutineScope) {
@@ -109,7 +101,8 @@ class MonitorAlarmEngine @Inject constructor(
                 ticks = secondTicks(),
                 acknowledgements = acknowledgements,
                 isRelayConnected = signalingClient.isConnected,
-                isLocalInternet = localInternetFlow(),
+                // Told by the default-network callback, not polled (ISSUE-DEC28.12-O362).
+                isLocalInternet = internetAvailableFlow(context) { isNetworkAvailable(context) },
                 clock = System::currentTimeMillis
             ).onEach { book ->
                 val previous = _alarms.value

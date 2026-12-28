@@ -39,6 +39,46 @@ class DefaultNetworkSwitch<N : Any, K : Any> {
     }
 }
 
+/**
+ * Whether the phone's default network has internet, kept from the default-network callbacks instead of a poll
+ * (ISSUE-DEC28.12-O362). A network is told by its handle [N]; a loss or block of any other network changes nothing.
+ * Each call returns the state after it.
+ */
+class DefaultNetworkInternet<N : Any> {
+    private var current: N? = null
+    private var hasInternet = false
+    private var isBlocked = false
+
+    @get:Synchronized
+    val isAvailable: Boolean get() = current != null && hasInternet && !isBlocked
+
+    /** [network] is the default now, with or without the internet capability. */
+    @Synchronized
+    fun onCapabilities(network: N, internet: Boolean): Boolean {
+        if (network != current) isBlocked = false
+        current = network
+        hasInternet = internet
+        return isAvailable
+    }
+
+    /** The system blocks or unblocks [network] for this app, as in Doze or Data Saver. */
+    @Synchronized
+    fun onBlocked(network: N, blocked: Boolean): Boolean {
+        if (network == current) isBlocked = blocked
+        return isAvailable
+    }
+
+    @Synchronized
+    fun onLost(network: N): Boolean {
+        if (network == current) {
+            current = null
+            hasInternet = false
+            isBlocked = false
+        }
+        return isAvailable
+    }
+}
+
 /** The Events line of a network change (ISSUE-DEC26.2-O327): `Network: Wi-Fi to Mobile`, `Network lost: Wi-Fi`, `Network back: Mobile`. */
 fun networkChangeText(change: NetworkChange<UserTextKey>): UserText {
     val from = change.from

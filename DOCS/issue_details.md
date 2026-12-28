@@ -29,7 +29,7 @@ A read-only review of the whole project at Dec27.15 (both apps, the core modules
 **Sensor and shared code**
 (15) resolved in Dec28.7 (appended in order, pruned with a 1 h and 500-event slack).
 (16) resolved in Dec28.11 (a replacing loop waits for the replaced one; a start request keeps a running loop, only the watchdog replaces a stalled one).
-(17) **Low**: the Monitor polls its own internet state every second (`MonitorAlarmEngine.localInternetFlow`, line 91) instead of a `ConnectivityManager.NetworkCallback`: wakeups for O122.
+(17) resolved in Dec28.12 (ISSUE-DEC28.12-O362, the internet state from the default-network callback).
 **Monitor UI**
 (18) resolved in Dec28.9 (the map's overlays kept per layer and updated in place).
 (19) **Medium**, maintainability: large classes: `SensorService` 1792 lines with about 100 fields whose thread confinement is stated only in comments; `MonitorActivity` 1814 lines (`MonitorScreen` about 890 lines, about 55 parameters); `GraphsOverlay` 1070; `MonitorViewModel` about 800. Direction: split by feature (alarm engine glue, settings, map, events) as the next versions touch them.
@@ -60,6 +60,9 @@ Since Dec28.2 the session service, the push service (with `firebase-messaging-di
 
 ### ISSUE-DEC27.16-O355 limits (Low, known limitation) - One channel: no alarm leaves the Sensor without the relay (Dec28.5)
 User decision 2026-12-28: no SMS fallback. While the relay or the Sensor's mobile data is down (no coverage, Render down, the 5 GB month used up) no alarm leaves the Sensor; the Monitor learns only "Sensor offline" after 35 s, if the relay's silence push works. A cellular jammer would block SMS as well; the jamming detectors (O184, O296) stay the answer there.
+
+### ISSUE-DEC28.12-O362 limits (Low) - The Monitor's internet state from the default-network callback (Dec28.12)
+The alarm engine's 1-second tick (`secondTicks`, needed to notice a silent Sensor) still wakes the Monitor every second; the change removes only the per-second ConnectivityManager call (for O122). The Monitor's HUD LED still reads the state on each refresh. Not yet seen in the installed Monitor (phone test of the flow only).
 
 ### ISSUE-DEC28.7-O361 limits (Low) - The Sensor's freshness by the Monitor's clock (Dec28.7)
 Since Dec28.7 the Monitor's age column, TRK chip, the Sensor's dot (gray, "last seen") and its GPS LED judge the Sensor by when its rows arrived (arrival less the row's `age`, the Monitor's clock), not by the Sensor's clock; the relay's join replay counts by the Sensor's time until a live row comes. Found on the phones in Dec28.7: with the A15's clock 650 s behind, the S21FE's Monitor Dec28.6 showed a live Sensor 11 min old, gray (no false offline alarm: O357 held). Limits: (1) the events list is sorted by the Sensor's time, so an event after a clock step back sorts below earlier ones; (2) the Info screen's fix age and its waiting-row staleness use the Sensor's clock; (3) after a Monitor restart, before the first live row, the dot uses the stored row's Sensor time; (4) an alarm text's older Sensor time is shifted by the current clock offset: in Dec28.8, with the A15 710 s behind, the power alarm's "since the Sensor restarted at 13:57:30" became 14:09:21 on its 5 min reminder. Seen on the phones in Dec28.8 (release Dec28.7): the A15's clock 710 s behind for 6 min, the S21FE's Monitor showed S-A15 2 to 3 s old throughout and after automatic time came back.

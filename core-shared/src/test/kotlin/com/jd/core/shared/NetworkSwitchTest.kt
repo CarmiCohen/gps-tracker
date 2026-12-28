@@ -28,6 +28,22 @@ class NetworkSwitchTest {
         assertEquals("Back after the loss", NetworkChange(null, wifi), switch.onDefault("w2", wifi))
     }
 
+    /** ISSUE-DEC28.12-O362: the Monitor's own internet state from the default-network callbacks, not a poll. */
+    @Test
+    fun `the internet state follows the default network only`() {
+        val net = DefaultNetworkInternet<String>()
+        assertFalse("Nothing known yet", net.isAvailable)
+        assertTrue("Wi-Fi with internet", net.onCapabilities("w1", internet = true))
+        assertFalse("Wi-Fi without internet", net.onCapabilities("w1", internet = false))
+        assertTrue(net.onCapabilities("w1", internet = true))
+        assertFalse("Blocked for the app", net.onBlocked("w1", blocked = true))
+        assertFalse("Another network unblocked", net.onBlocked("c1", blocked = false))
+        assertTrue("A new default is not blocked", net.onCapabilities("c1", internet = true))
+        assertTrue("The old default lost", net.onLost("w1"))
+        assertFalse("The default lost", net.onLost("c1"))
+        assertFalse("Unblocking a lost network", net.onBlocked("c1", blocked = false))
+    }
+
     @Test
     fun `the Events lines name the networks`() {
         assertEquals("Network: Wi-Fi to Mobile", networkChangeText(NetworkChange(wifi, mobile)).english())
