@@ -4,22 +4,52 @@ import android.content.Context
 import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
-import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 import com.jd.core.shared.AlertSettings
+import com.jd.core.shared.BackupStoreFile
 import com.jd.core.shared.GeofenceConfig
 import com.jd.core.shared.SensorBehaviour
 import com.jd.core.shared.importedOver
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-val Context.monitorDataStore by preferencesDataStore(
-    name = "monitor_settings",
-    produceMigrations = { listOf(SirenTypeIntoAlertSettingsMigration) }
-)
+/** The store's file; the backup rules in res/xml name it too. */
+const val MONITOR_SETTINGS_FILE = "monitor_settings.preferences_pb"
+
+/**
+ * The Monitor's settings, in device-protected storage: the session reads them before the phone's first unlock
+ * (ISSUE-DEC27.16-O354). One store per process, as DataStore needs.
+ */
+val Context.monitorDataStore: DataStore<Preferences>
+    get() = MonitorSettingsStore.get(this)
+
+private object MonitorSettingsStore {
+    @Volatile private var instance: DataStore<Preferences>? = null
+
+    fun get(context: Context): DataStore<Preferences> = instance ?: synchronized(this) {
+        instance ?: run {
+            val app = context.applicationContext
+            val protectedContext = app.createDeviceProtectedStorageContext()
+            PreferenceDataStoreFactory.create(
+                migrations = listOf(SirenTypeIntoAlertSettingsMigration),
+                produceFile = { monitorSettingsFile(app.filesDir, protectedContext.filesDir) }
+            ).also { instance = it }
+        }
+    }
+}
+
+/**
+ * The settings file under [protectedFilesDir]; an installed Monitor's file, where `preferencesDataStore` kept it in
+ * credential-protected storage, is moved there once.
+ */
+internal fun monitorSettingsFile(credentialFilesDir: java.io.File, protectedFilesDir: java.io.File): java.io.File =
+    BackupStoreFile.moveIfNeeded(
+        legacy = java.io.File(credentialFilesDir, "datastore/$MONITOR_SETTINGS_FILE"),
+        target = BackupStoreFile.location(protectedFilesDir, MONITOR_SETTINGS_FILE)
+    )
 
 /** The stored [AlertSettings] as JSON. */
 internal val ALERT_SETTINGS_KEY = stringPreferencesKey("alert_settings_json")

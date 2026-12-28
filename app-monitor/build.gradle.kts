@@ -104,6 +104,8 @@ dependencies {
     // Firebase
     implementation(platform("com.google.firebase:firebase-bom:32.7.2"))
     implementation("com.google.firebase:firebase-messaging-ktx")
+    // Delivers the pushes before the phone's first unlock (ISSUE-DEC27.16-O354).
+    implementation("com.google.firebase:firebase-messaging-directboot")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockito:mockito-core:5.11.0")

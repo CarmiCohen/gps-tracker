@@ -14,6 +14,14 @@ class MonitorBootReceiverTest {
         assertTrue(MonitorBootReceiver.startsSessionOn("android.intent.action.MY_PACKAGE_REPLACED", "T2"))
     }
 
+    /** ISSUE-DEC27.16-O354: a reboot starts the session before the first unlock. */
+    @Test
+    fun aPairedMonitorStartsBeforeTheFirstUnlock() {
+        assertTrue(MonitorBootReceiver.startsSessionOn("android.intent.action.LOCKED_BOOT_COMPLETED", "T2"))
+        assertFalse(MonitorBootReceiver.startsSessionOn("android.intent.action.LOCKED_BOOT_COMPLETED", null))
+        assertEquals("System reboot, before the first unlock", MonitorBootReceiver.startReason("android.intent.action.LOCKED_BOOT_COMPLETED", wasForceStopped = false))
+    }
+
     @Test
     fun anUnpairedMonitorStaysStopped() {
         assertFalse(MonitorBootReceiver.startsSessionOn("android.intent.action.BOOT_COMPLETED", null))
@@ -24,7 +32,6 @@ class MonitorBootReceiverTest {
     fun otherBroadcastsStartNothing() {
         assertFalse(MonitorBootReceiver.startsSessionOn(null, "T2"))
         assertFalse(MonitorBootReceiver.startsSessionOn("android.intent.action.PACKAGE_REPLACED", "T2"))
-        assertFalse(MonitorBootReceiver.startsSessionOn("android.intent.action.LOCKED_BOOT_COMPLETED", "T2"))
     }
 
     /** ISSUE-DEC2.3-O191: Android 15's `BOOT_COMPLETED` after a force-stop is not logged as a reboot. */

@@ -55,11 +55,15 @@
             android:launchMode="singleInstance"
             android:taskAffinity=""
             android:showOnLockScreen="true"
+            android:directBootAware="true"
             android:theme="@style/Theme.AppCompat.NoActionBar" />
 
+        <!-- ISSUE-DEC27.16-O354: the session, its pushes, its boot start and the alarm screen run before the phone's
+             first unlock; they use only device-protected storage, the trails database waits for the unlock (UserUnlock). -->
         <service
             android:name=".MonitorMessagingService"
-            android:exported="false">
+            android:exported="false"
+            android:directBootAware="true">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
@@ -68,12 +72,15 @@
         <service
             android:name=".MonitorSessionService"
             android:foregroundServiceType="dataSync|location|remoteMessaging"
-            android:exported="false" />
+            android:exported="false"
+            android:directBootAware="true" />
 
         <receiver
             android:name=".MonitorBootReceiver"
-            android:exported="false">
+            android:exported="false"
+            android:directBootAware="true">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
@@ -81,7 +88,8 @@
 
         <receiver
             android:name=".AlarmActionReceiver"
-            android:exported="false" />
+            android:exported="false"
+            android:directBootAware="true" />
 
         <!-- MonitorApp supplies the WorkManager configuration, so the default start-up is removed. -->
         <provider

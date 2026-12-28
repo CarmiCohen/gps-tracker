@@ -36,7 +36,8 @@ import javax.inject.Singleton
 class MonitorRepository @Inject constructor(
     private val trailDao: TrailDao,
     private val signalingClient: SignalingClient,
-    private val dataStore: MonitorDataStore
+    private val dataStore: MonitorDataStore,
+    private val unlock: UserUnlock = UserUnlock.unlocked()
 ) {
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val ledger = BackfillLedger()
@@ -58,9 +59,14 @@ class MonitorRepository @Inject constructor(
     private val openRowsByDevice = ConcurrentHashMap<String, Long>()
 
     init {
-        observeTelemetry()
-        observeBackfill()
-        observeGapScans()
+        // The trails database is credential-protected (ISSUE-DEC27.16-O354): before the first unlock the Sensor's rows
+        // are not stored; the first live row after it finds the hole and asks for them by backfill.
+        repositoryScope.launch {
+            unlock.awaitUnlocked()
+            observeTelemetry()
+            observeBackfill()
+            observeGapScans()
+        }
     }
 
     fun getTrail(trackerId: String): Flow<List<TrailEntity>> = trailDao.getTrail(trackerId)

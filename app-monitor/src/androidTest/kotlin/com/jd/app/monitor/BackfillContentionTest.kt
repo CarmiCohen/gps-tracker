@@ -208,6 +208,11 @@ object TestMonitorModule {
     @Singleton
     fun provideTrailDao(db: MonitorDatabase) = db.trailDao()
 
+    /** Tests run on an unlocked phone (ISSUE-DEC27.16-O354). */
+    @Provides
+    @Singleton
+    fun provideUserUnlock(): UserUnlock = UserUnlock.unlocked()
+
     @Provides
     @Singleton
     fun provideMonitorDataStore(): MonitorDataStore = testMonitorDataStore(ApplicationProvider.getApplicationContext())

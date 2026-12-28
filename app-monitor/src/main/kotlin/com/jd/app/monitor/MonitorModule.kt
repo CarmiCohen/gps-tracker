@@ -34,33 +34,45 @@ object MonitorModule {
     @Provides
     fun provideTrailDao(db: MonitorDatabase): TrailDao = db.trailDao()
 
+    /** The trails database above is credential-protected; what writes it waits for the first unlock (ISSUE-DEC27.16-O354). */
+    @Provides
+    @Singleton
+    fun provideUserUnlock(@ApplicationContext context: Context): UserUnlock = UserUnlock.watch(context)
+
     @Provides
     @Singleton
     fun provideMonitorDataStore(@ApplicationContext context: Context): MonitorDataStore {
         return MonitorDataStore(context)
     }
 
-    /** The Monitor's events and the Sensor's events it received (ISSUE-NOV10.8-O84). */
+    /**
+     * The Monitor's events and the Sensor's events it received (ISSUE-NOV10.8-O84), in device-protected storage: the
+     * session runs before the first unlock (ISSUE-DEC27.16-O354).
+     */
     @Provides
     @Singleton
     fun provideEventLog(@ApplicationContext context: Context): EventLog =
-        EventLog(File(context.filesDir, EventLog.FILE_NAME), EventSource.MONITOR)
+        EventLog(File(context.createDeviceProtectedStorageContext().filesDir, EventLog.FILE_NAME), EventSource.MONITOR)
 
-    /** The paired Sensor's samples it received and the Monitor's own, for the Graphs (ISSUE-NOV10.8-O84 part 3). */
+    /** The paired Sensor's samples it received and the Monitor's own, for the Graphs (ISSUE-NOV10.8-O84 part 3), as the events. */
     @Provides
     @Singleton
-    fun provideMonitorGraphs(@ApplicationContext context: Context): MonitorGraphs = MonitorGraphs(
-        sensor = GraphHistory(File(context.filesDir, GraphHistory.SENSOR_FILE_NAME)),
-        own = GraphHistory(File(context.filesDir, GraphHistory.MONITOR_FILE_NAME))
-    )
+    fun provideMonitorGraphs(@ApplicationContext context: Context): MonitorGraphs {
+        val filesDir = context.createDeviceProtectedStorageContext().filesDir
+        return MonitorGraphs(
+            sensor = GraphHistory(File(filesDir, GraphHistory.SENSOR_FILE_NAME)),
+            own = GraphHistory(File(filesDir, GraphHistory.MONITOR_FILE_NAME))
+        )
+    }
 
     @Provides
     @Singleton
     fun provideMonitorRepository(
         trailDao: TrailDao,
         signalingClient: SignalingClient,
-        dataStore: MonitorDataStore
+        dataStore: MonitorDataStore,
+        unlock: UserUnlock
     ): MonitorRepository {
-        return MonitorRepository(trailDao, signalingClient, dataStore)
+        return MonitorRepository(trailDao, signalingClient, dataStore, unlock)
     }
 }

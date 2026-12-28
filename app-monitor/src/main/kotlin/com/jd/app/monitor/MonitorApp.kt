@@ -15,6 +15,7 @@ import androidx.work.Configuration
 import com.jd.core.shared.SystemLogger
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 /**
  * MonitorApp: Hardened for Revol30.1.
@@ -38,6 +39,7 @@ class MonitorApp : Application(), Configuration.Provider {
     }
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var userUnlock: UserUnlock
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -58,7 +60,11 @@ class MonitorApp : Application(), Configuration.Provider {
         // English until the user picks another language in Setup (ISSUE-DEC22.6-O262).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) com.jd.core.ui.applyDefaultLanguage(this)
         createMonitorNotificationChannels(this)
-        TrailPruningWorker.schedule(this)
+        // WorkManager's database and the trails are credential-protected (ISSUE-DEC27.16-O354).
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            userUnlock.awaitUnlocked()
+            TrailPruningWorker.schedule(this@MonitorApp)
+        }
     }
 }
 

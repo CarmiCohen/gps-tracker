@@ -24,7 +24,8 @@ import javax.inject.Singleton
 class OwnTrailRecorder @Inject constructor(
     private val locationSource: MonitorLocationSource,
     private val identityManager: ForensicIdentityManager,
-    private val repository: MonitorRepository
+    private val repository: MonitorRepository,
+    private val unlock: UserUnlock = UserUnlock.unlocked()
 ) {
     private var watchJob: Job? = null
 
@@ -34,6 +35,8 @@ class OwnTrailRecorder @Inject constructor(
     fun watch(scope: CoroutineScope) {
         if (watchJob?.isActive == true || !locationSource.hasPermission()) return
         watchJob = scope.launch {
+            // The trail is in the credential-protected database (ISSUE-DEC27.16-O354).
+            unlock.awaitUnlocked()
             identityManager.selfId
                 .filter(::isRealMonitorId)
                 .distinctUntilChanged()

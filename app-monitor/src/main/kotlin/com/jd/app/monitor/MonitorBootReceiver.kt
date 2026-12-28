@@ -23,6 +23,8 @@ import kotlinx.coroutines.launch
  * start a foreground service from the background; the session's base type on API 34+ is `remoteMessaging`, which
  * Android 15 still allows from `BOOT_COMPLETED`. The location type is taken only with `Allow all the time`
  * (ISSUE-NOV29.36-O176), else the own trail waits for the app to be opened.
+ * A reboot starts it at `LOCKED_BOOT_COMPLETED`, before the first unlock (ISSUE-DEC27.16-O354); the later
+ * `BOOT_COMPLETED` finds it running.
  */
 class MonitorBootReceiver : BroadcastReceiver() {
 
@@ -64,12 +66,13 @@ class MonitorBootReceiver : BroadcastReceiver() {
         /** The log's name for what started the session (ISSUE-DEC2.3-O191: a force-stop was logged as a reboot). */
         fun startReason(action: String?, wasForceStopped: Boolean): String = when {
             action == Intent.ACTION_MY_PACKAGE_REPLACED -> "App update"
+            action == Intent.ACTION_LOCKED_BOOT_COMPLETED -> "System reboot, before the first unlock"
             wasForceStopped -> "Start after a force-stop"
             else -> "System reboot"
         }
 
         /** The broadcasts after which the session starts itself; the manifest declares the same. */
-        val START_ACTIONS = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)
+        val START_ACTIONS = setOf(Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)
 
         /** Only a paired Monitor runs a session, as on the screen ([sessionCommandFor]). */
         fun startsSessionOn(action: String?, targetId: String?): Boolean =
