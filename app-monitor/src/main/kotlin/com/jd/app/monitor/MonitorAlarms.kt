@@ -55,31 +55,31 @@ const val FORCED_AFTER_ALARM_MS = 5 * 60_000L
 /** The tracker's GPS counts as lost once it has reported no position this long, so the time to a first fix does not sound the siren. */
 const val GPS_SIGNAL_LOSS_AFTER_MS = 30_000L
 
-/** An acknowledged breach is raised again this long after, while the tracker is still out (ISSUE-DEC2.11-O194). */
-const val BREACH_REPEAT_MS = 5 * 60_000L
-
-/** An acknowledged disconnection is raised again like a breach, while the tracker stays unheard (ISSUE-DEC13.0-O232). */
-const val OFFLINE_REPEAT_MS = BREACH_REPEAT_MS
+/**
+ * The one repeat of every alarm: a pending alarm rings again this long after its last ring (ISSUE-DEC27.16-O358); an
+ * acknowledged state alarm with a repeat this long after its acknowledgement while it holds (ISSUE-DEC2.11-O194, O232).
+ */
+const val ALARM_REPEAT_MS = 5 * 60_000L
 
 /**
  * The Monitor-side alarms; the Alert Settings entry named in [AlertSettings.sounds] chooses whether one sounds the siren.
  * An event alarm ([isEvent]) reports something that happened in one row, so it stays until acknowledged; a state
  * alarm reports a condition that lasts, so it ends as soon as the condition clears (ISSUE-NOV17.10-O110).
- * A state alarm with [repeatAfterMs] is raised again that long after each acknowledgement while it holds, for
- * [repeatCause], which the Events line of the repeat names. Title and cause are texts by key (ISSUE-NOV25.22-O152).
+ * A state alarm that [repeatsAfterAcknowledged] is raised again [ALARM_REPEAT_MS] after each acknowledgement while it
+ * holds, for [repeatCause], which the Events line of the repeat names. Title and cause are texts by key (ISSUE-NOV25.22-O152).
  */
 enum class AlarmType(
     val titleKey: UserTextKey,
     val isEvent: Boolean = false,
-    val repeatAfterMs: Long? = null,
+    val repeatsAfterAcknowledged: Boolean = false,
     val repeatCause: UserTextKey = UserTextKey.REPEAT_STILL_ACTIVE
 ) {
     // First: the highest priority (ISSUE-NOV22.10-O137); next the combined evidence, above any one alarm (ISSUE-NOV25.9-O140).
     TRACKER_FORCED_OFFLINE(
-        UserTextKey.ALARM_TRACKER_FORCED_OFFLINE, repeatAfterMs = OFFLINE_REPEAT_MS, repeatCause = UserTextKey.REPEAT_STILL_DISCONNECTED
+        UserTextKey.ALARM_TRACKER_FORCED_OFFLINE, repeatsAfterAcknowledged = true, repeatCause = UserTextKey.REPEAT_STILL_DISCONNECTED
     ),
     TAMPER_SUSPECTED(UserTextKey.ALARM_TAMPER_SUSPECTED, isEvent = true),
-    TRACKER_OFFLINE(UserTextKey.ALARM_TRACKER_OFFLINE, repeatAfterMs = OFFLINE_REPEAT_MS, repeatCause = UserTextKey.REPEAT_STILL_NO_CONNECTION),
+    TRACKER_OFFLINE(UserTextKey.ALARM_TRACKER_OFFLINE, repeatsAfterAcknowledged = true, repeatCause = UserTextKey.REPEAT_STILL_NO_CONNECTION),
     POWER_DISCONNECTED(UserTextKey.ALARM_POWER_DISCONNECTED),
     LOW_BATTERY(UserTextKey.ALARM_LOW_BATTERY),
     HIGH_TEMPERATURE(UserTextKey.ALARM_HIGH_TEMPERATURE),
@@ -91,7 +91,7 @@ enum class AlarmType(
     SIT_ALERT(UserTextKey.ALARM_SIT_ALERT, isEvent = true),
     GPS_JUMP(UserTextKey.ALARM_GPS_JUMP, isEvent = true),
     // Held while the tracker is out of the home area, again every 5 min (ISSUE-DEC2.11-O194).
-    GEOFENCE_BREACH(UserTextKey.ALARM_GEOFENCE_BREACH, repeatAfterMs = BREACH_REPEAT_MS, repeatCause = UserTextKey.REPEAT_STILL_OUTSIDE_HOME),
+    GEOFENCE_BREACH(UserTextKey.ALARM_GEOFENCE_BREACH, repeatsAfterAcknowledged = true, repeatCause = UserTextKey.REPEAT_STILL_OUTSIDE_HOME),
     ACOUSTIC_ALERT(UserTextKey.ALARM_ACOUSTIC_ALERT, isEvent = true),
     LIGHT_ALERT(UserTextKey.ALARM_LIGHT_ALERT, isEvent = true),
     TILT_ALERT(UserTextKey.ALARM_TILT_ALERT, isEvent = true),
@@ -383,7 +383,7 @@ fun violationAlarm(type: String): AlarmType = SENSOR_VIOLATION_ALARMS[type] ?: A
 
 /**
  * One raised alarm. [isActive] is false once its condition has cleared, which only an event alarm outlives.
- * [acknowledgedAtMs] starts an acknowledged alarm's [AlarmType.repeatAfterMs]. [isSilent]: the siren does not sound
+ * [acknowledgedAtMs] starts an acknowledged alarm's repeat ([AlarmType.repeatsAfterAcknowledged]). [isSilent]: the siren does not sound
  * for it, by the settings of the newest evaluation (ISSUE-DEC4.0-O200). [isInhibited]: its type's switch is off
  * (ISSUE-DEC6.1-O205).
  */
@@ -398,15 +398,18 @@ data class Alarm(
     /** What the Sensor measured for it, such as a lift's height; null when it told nothing (ISSUE-DEC26.3-O332). */
     val detail: UserText? = null,
     /** When its condition began on the Sensor, for a level alarm whose Sensor tells it (ISSUE-DEC27.12-O349). */
-    val since: AlarmSince? = null
+    val since: AlarmSince? = null,
+    /** When it last rang: its raise, its repeat or its reminder (ISSUE-DEC27.16-O358). */
+    val rungAtMs: Long = raisedAtMs
 ) {
     /** When its condition began: the Sensor's start of it, never after the raise, else the raise. */
     val sinceMs: Long get() = since?.atMs?.coerceAtMost(raisedAtMs) ?: raisedAtMs
 
-    fun isDueAgain(nowMs: Long): Boolean {
-        val repeatMs = type.repeatAfterMs ?: return false
-        return isAcknowledged && acknowledgedAtMs != null && nowMs - acknowledgedAtMs >= repeatMs
-    }
+    fun isDueAgain(nowMs: Long): Boolean =
+        type.repeatsAfterAcknowledged && isAcknowledged && acknowledgedAtMs != null && nowMs - acknowledgedAtMs >= ALARM_REPEAT_MS
+
+    /** A pending alarm, event or state, rings again until acknowledged (ISSUE-DEC27.16-O358). */
+    fun isReminderDue(nowMs: Long): Boolean = !isAcknowledged && nowMs - rungAtMs >= ALARM_REPEAT_MS
 }
 
 /**
@@ -459,11 +462,11 @@ data class AlarmBook(
 
     /**
      * Alarm types with an alarm pending here but not in [previous]: newly raised, raised again after an acknowledgement,
-     * or a new incident of an event alarm still waiting (ISSUE-DEC26.2-O329).
+     * a new incident of an event alarm still waiting (ISSUE-DEC26.2-O329), or rung again as a reminder (ISSUE-DEC27.16-O358).
      */
     fun newlyPendingTypes(previous: AlarmBook): Set<AlarmType> {
-        val before = previous.pending.mapTo(HashSet()) { it.type to it.raisedAtMs }
-        return pending.filter { (it.type to it.raisedAtMs) !in before }.mapTo(mutableSetOf()) { it.type }
+        val before = previous.pending.mapTo(HashSet()) { Triple(it.type, it.raisedAtMs, it.rungAtMs) }
+        return pending.filter { Triple(it.type, it.raisedAtMs, it.rungAtMs) !in before }.mapTo(mutableSetOf()) { it.type }
     }
 
     /**
@@ -487,7 +490,7 @@ data class AlarmBook(
         val kept = alarms.mapNotNull { alarm ->
             when {
                 alarm.type in holding && alarm.isDueAgain(nowMs) ->
-                    alarm.copy(isActive = true, isAcknowledged = false, acknowledgedAtMs = null)
+                    alarm.copy(isActive = true, isAcknowledged = false, acknowledgedAtMs = null, rungAtMs = nowMs)
                 // A new incident of an event alarm still waiting is raised anew below, so it is announced (ISSUE-DEC26.2-O329).
                 alarm.type in holding && !alarm.isActive && !alarm.isAcknowledged -> null
                 alarm.type in holding -> alarm.copy(isActive = true, since = since[alarm.type] ?: alarm.since)
@@ -495,6 +498,7 @@ data class AlarmBook(
                 else -> alarm.copy(isActive = false)
             }
         }.map { it.following(settings) }
+            .map { if (it.isReminderDue(nowMs)) it.copy(rungAtMs = nowMs) else it }
         val raised = (holding - kept.mapTo(mutableSetOf()) { it.type })
             .sortedBy { it.ordinal }
             .map { Alarm(it, nowMs, isActive = true, isAcknowledged = false, detail = details[it], since = since[it]).following(settings) }

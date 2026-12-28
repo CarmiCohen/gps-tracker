@@ -70,6 +70,10 @@ fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<Logg
     val acknowledged = previous.alarms.filter { it.isAcknowledged }.mapTo(HashSet()) { it.type to it.raisedAtMs }
     val repeated = current.alarms.filter { !it.isInhibited && !it.isAcknowledged && (it.type to it.raisedAtMs) in acknowledged }
         .map { loggedEvent(EventLevel.ALARM, userText(UserTextKey.ALARM_REPEATED, raisedText(it), it.type.repeatCause), kind = it.type.name) }
+    // A pending alarm rung again as a reminder (ISSUE-DEC27.16-O358).
+    val waiting = previous.pending.associateBy { it.type to it.raisedAtMs }
+    val reminded = current.pending.filter { alarm -> waiting[alarm.type to alarm.raisedAtMs]?.let { it.rungAtMs != alarm.rungAtMs } == true }
+        .map { loggedEvent(EventLevel.ALARM, userText(UserTextKey.ALARM_REPEATED, raisedText(it), UserTextKey.REPEAT_NOT_ACKNOWLEDGED), kind = it.type.name) }
     val ended = previous.alarms.filter { !it.isInhibited && it.isActive && it.type !in current.conditions }.sortedBy { it.type.ordinal }
         .map { alarm ->
             val sitEnd = current.sitEnd?.takeIf { alarm.type == AlarmType.SIT_ALERT }
@@ -89,7 +93,7 @@ fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<Logg
     val tamper = current.tamperFinding
         ?.takeIf { it != previous.tamperFinding && AlarmType.TAMPER_SUSPECTED in current.conditions }
         ?.let { loggedEvent(EventLevel.INFO, it.text) }
-    return raised + repeated + listOfNotNull(tamper) + ended + listOfNotNull(trackerLinkEvent(previous.isTrackerOnline, current.isTrackerOnline))
+    return raised + repeated + reminded + listOfNotNull(tamper) + ended + listOfNotNull(trackerLinkEvent(previous.isTrackerOnline, current.isTrackerOnline))
 }
 
 /** A change of the tracker being heard; none before it is first heard, nor when a new pairing starts over. */

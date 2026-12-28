@@ -104,7 +104,7 @@ class GeofenceBreachAlarmTest {
         watch.acks.emit(Unit)
         watch.awaitBook { !it.needsSiren }
 
-        watch.now += BREACH_REPEAT_MS
+        watch.now += ALARM_REPEAT_MS
         watch.ticks.emit(Unit)
         val again = watch.awaitBook { it.needsSiren }
         assertEquals("The same breach, its start kept", 1_000_000L, again.breach()!!.raisedAtMs)
@@ -122,9 +122,9 @@ class GeofenceBreachAlarmTest {
         val settings = AlertSettings()
         val breach = setOf(AlarmType.GEOFENCE_BREACH)
         val acknowledged = AlarmBook().update(breach, settings, nowMs = 0L).acknowledge(nowMs = 240_000L)
-        assertTrue("Not 5 min after the raise", !acknowledged.update(breach, settings, BREACH_REPEAT_MS).needsSiren)
-        assertTrue("Not just before", !acknowledged.update(breach, settings, 240_000L + BREACH_REPEAT_MS - 1).needsSiren)
-        val again = acknowledged.update(breach, settings, 240_000L + BREACH_REPEAT_MS)
+        assertTrue("Not 5 min after the raise", !acknowledged.update(breach, settings, ALARM_REPEAT_MS).needsSiren)
+        assertTrue("Not just before", !acknowledged.update(breach, settings, 240_000L + ALARM_REPEAT_MS - 1).needsSiren)
+        val again = acknowledged.update(breach, settings, 240_000L + ALARM_REPEAT_MS)
         assertTrue(again.needsSiren)
         assertEquals(0L, again.alarms.single().raisedAtMs)
         assertTrue("Home again: ended", again.update(emptySet(), settings, 600_000L).alarms.isEmpty())
@@ -140,7 +140,7 @@ class GeofenceBreachAlarmTest {
         val acknowledged = AlarmBook().update(breach, settings, nowMs = 0L).acknowledge(nowMs = 10_000L)
         val still = acknowledged.update(breach, settings, 20_000L)
         assertEquals("Nothing while it waits", emptyList<LoggedEvent>(), alarmEvents(acknowledged, still, 20_000L))
-        val again = still.update(breach, settings, 10_000L + BREACH_REPEAT_MS)
+        val again = still.update(breach, settings, 10_000L + ALARM_REPEAT_MS)
         assertEquals(
             listOf(
                 PlainEvent(
@@ -148,7 +148,7 @@ class GeofenceBreachAlarmTest {
                     kind = AlarmType.GEOFENCE_BREACH.name
                 )
             ),
-            alarmEvents(still, again, 10_000L + BREACH_REPEAT_MS).map { it.plain() }
+            alarmEvents(still, again, 10_000L + ALARM_REPEAT_MS).map { it.plain() }
         )
         assertEquals("Acknowledged: Geofence boundary breach", acknowledgementEvent(again)?.message)
     }
@@ -170,7 +170,7 @@ class GeofenceBreachAlarmTest {
 
         watch.acks.emit(Unit)
         watch.awaitBook { it.breach() == null }
-        watch.now += BREACH_REPEAT_MS
+        watch.now += ALARM_REPEAT_MS
         watch.telemetry.emit(row("VALID", timestamp = 3L))
         val after = watch.awaitBook { book -> book.alarms.none { it.type == AlarmType.POWER_DISCONNECTED } }
         assertTrue("No repeat: its end is not known", after.alarms.isEmpty())

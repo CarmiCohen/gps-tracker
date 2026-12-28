@@ -128,6 +128,7 @@ enum class UserTextKey(val english: String) {
     REPEAT_STILL_DISCONNECTED("still disconnected"),
     REPEAT_STILL_NO_CONNECTION("still no connection"),
     REPEAT_STILL_OUTSIDE_HOME("still outside the home area"),
+    REPEAT_NOT_ACKNOWLEDGED("not acknowledged"), // ISSUE-DEC27.16-O358
 
     // The Monitor's alarm events and their one-line summaries; %1$s is an alarm title or a raised alarm's text.
     // An alarm line is its title alone: its colour marks it (ISSUE-DEC24.10-O301).

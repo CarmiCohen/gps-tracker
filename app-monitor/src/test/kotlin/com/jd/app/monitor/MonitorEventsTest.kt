@@ -73,10 +73,10 @@ class MonitorEventsTest {
         val silenced = sounding.update(setOf(AlarmType.GEOFENCE_BREACH), silent, nowMs = 2_000L)
         assertEquals("Silent turned on ends nothing", emptyList<LoggedEvent>(), alarmEvents(sounding, silenced, 2_000L))
 
-        val repeat = silenced.acknowledge(nowMs = 2_000L).update(setOf(AlarmType.GEOFENCE_BREACH), silent, nowMs = 2_000L + BREACH_REPEAT_MS)
+        val repeat = silenced.acknowledge(nowMs = 2_000L).update(setOf(AlarmType.GEOFENCE_BREACH), silent, nowMs = 2_000L + ALARM_REPEAT_MS)
         assertEquals(
             "Geofence boundary breach (silent), again: still outside the home area",
-            alarmEvents(silenced.acknowledge(nowMs = 2_000L), repeat, 2_000L + BREACH_REPEAT_MS).single().message
+            alarmEvents(silenced.acknowledge(nowMs = 2_000L), repeat, 2_000L + ALARM_REPEAT_MS).single().message
         )
     }
 
@@ -456,7 +456,7 @@ class MonitorEventsTest {
         assertEquals(summary.english(), summary.shown(texts))
 
         val outside = AlarmBook().update(setOf(AlarmType.GEOFENCE_BREACH), settings, nowMs = 0L).acknowledge(nowMs = 0L)
-        val again = alarmEvents(outside, outside.update(setOf(AlarmType.GEOFENCE_BREACH), settings, nowMs = BREACH_REPEAT_MS), BREACH_REPEAT_MS).single()
+        val again = alarmEvents(outside, outside.update(setOf(AlarmType.GEOFENCE_BREACH), settings, nowMs = ALARM_REPEAT_MS), ALARM_REPEAT_MS).single()
         assertEquals("Geofence boundary breach, again: still outside the home area", again.text!!.shown(texts))
         assertTrue(EventEntry("b", 1L, EventSource.MONITOR, again.level, "A reworded line", text = again.text).isRepeat())
         assertEquals("Relay connection lost", relayLinkEvent(false).text!!.shown(texts))

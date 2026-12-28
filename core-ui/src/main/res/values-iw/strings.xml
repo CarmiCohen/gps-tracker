@@ -162,6 +162,7 @@
     <string name="text_repeat_still_disconnected">עדיין מנותק</string>
     <string name="text_repeat_still_no_connection">עדיין אין חיבור</string>
     <string name="text_repeat_still_outside_home">עדיין מחוץ לאזור הבית</string>
+    <string name="text_repeat_not_acknowledged">טרם אושרה</string>
     <string name="text_alarm_raised">%1$s</string>
     <string name="text_alarm_raised_silent">%1$s (שקטה)</string>
     <string name="text_alarm_with_detail">%1$s: %2$s</string>

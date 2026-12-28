@@ -77,6 +77,7 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.REPEAT_STILL_DISCONNECTED -> R.string.text_repeat_still_disconnected
     UserTextKey.REPEAT_STILL_NO_CONNECTION -> R.string.text_repeat_still_no_connection
     UserTextKey.REPEAT_STILL_OUTSIDE_HOME -> R.string.text_repeat_still_outside_home
+    UserTextKey.REPEAT_NOT_ACKNOWLEDGED -> R.string.text_repeat_not_acknowledged
     UserTextKey.ALARM_RAISED -> R.string.text_alarm_raised
     UserTextKey.ALARM_RAISED_SILENT -> R.string.text_alarm_raised_silent
     UserTextKey.ALARM_WITH_DETAIL -> R.string.text_alarm_with_detail
