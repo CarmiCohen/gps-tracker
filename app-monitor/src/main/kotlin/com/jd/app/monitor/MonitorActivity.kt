@@ -68,7 +68,6 @@ import com.jd.core.network.ForensicIdentityManager
 import javax.inject.Inject
 import dagger.hilt.android.AndroidEntryPoint
 import org.osmdroid.config.Configuration
-import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.ScaleBarOverlay
@@ -844,15 +843,17 @@ fun MonitorScreen(
             controller.setZoom(WORLD_ZOOM)
         }
     }
-    // A metric scale at the bottom right (ISSUE-NOV17.0-O101, user decision 2026-11-17); the overlays are rebuilt
-    // below, so it is added again each time.
-    val scaleBar = remember(mapView) {
-        ScaleBarOverlay(mapView).apply {
-            setUnitsOfMeasure(ScaleBarOverlay.UnitsOfMeasure.metric)
-            setAlignBottom(true)
-            setAlignRight(true)
-            setScaleBarOffset(SCALE_BAR_OFFSET_PX, SCALE_BAR_OFFSET_PX)
-        }
+    // The overlays are built once and kept, each row updating only what it changes (ISSUE-DEC27.16-O352 (18)).
+    val currentIsEditingHome by rememberUpdatedState(isEditingHome)
+    val mapLayers = remember(mapView) {
+        MapOverlayLayers(
+            mapView,
+            onMapTap = { p ->
+                if (currentIsEditingHome) currentOnAddHomePoint(p.latitude, p.longitude)
+                currentIsEditingHome
+            },
+            onHomeMarkerTap = { index, marker -> if (currentIsEditingHome) pendingHomeRemoval = index else marker.showInfoWindow() }
+        )
     }
     var hasZoomed by remember(mapView) { mutableStateOf(false) }
     // The map centers once per start or return to the foreground, not on every new position, so the user can pan
@@ -909,118 +910,15 @@ fun MonitorScreen(
     }
 
     // Overlays
-    LaunchedEffect(remoteHudState.isPeerActive, drawnTrail, drawnSensorPosition, localSegments, drawnLocalPosition, sensorPieces, geofence,
-        isEditingHome, isEditingRadius, isFenceVisible, isJumpsVisible, isBreachesVisible, reminders, sensorMarkerLook, localMarkerLook) {
-        mapView.overlays.clear()
-        mapView.overlays.add(scaleBar)
-
-        // Bottom overlay: taps that no marker takes add a Home Point while editing.
-        mapView.overlays.add(MapEventsOverlay(object : MapEventsReceiver {
-            override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
-                if (!isEditingHome) return false
-                currentOnAddHomePoint(p.latitude, p.longitude)
-                return true
-            }
-            override fun longPressHelper(p: GeoPoint): Boolean = false
-        }))
-
-        geofence.points.forEachIndexed { index, home ->
-            val center = GeoPoint(home.lat, home.lng)
-            // FENCE hides only the circle; the Home marker stays (ISSUE-NOV17.7-O108).
-            if (isFenceVisible || isEditingHome || isEditingRadius) mapView.overlays.add(Polygon(mapView).apply {
-                points = Polygon.pointsAsCircle(center, geofence.radiusMeters)
-                // More transparent, so the map under the fence stays readable (ISSUE-NOV17.7-O108).
-                fillPaint.color = com.jd.core.ui.SensorGreen.copy(alpha = FENCE_FILL_ALPHA / 255f).toArgb()
-                outlinePaint.color = com.jd.core.ui.SensorGreen.copy(alpha = FENCE_OUTLINE_ALPHA / 255f).toArgb()
-                outlinePaint.strokeWidth = 3f
-                setOnClickListener { _, _, _ -> false } // Taps inside the circle still reach the map.
-            })
-            mapView.overlays.add(Marker(mapView).apply {
-                position = center
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                icon = homeMarkerIcon(context)
-                title = context.texts().get(R.string.marker_home, index + 1)
-                setOnMarkerClickListener { marker, _ ->
-                    if (isEditingHome) pendingHomeRemoval = index else marker.showInfoWindow()
-                    true
-                }
-            })
-        }
-
-        // OUT markers: where the tracker reported leaving every Home Point.
-        if (isBreachesVisible) breaches.forEach { breach ->
-            addAccuracyCircle(mapView, breach, BREACH_CIRCLE_COLOR)
-            mapView.overlays.add(Marker(mapView).apply {
-                position = GeoPoint(breach.lat, breach.lng)
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                icon = breachMarkerIcon(context)
-                title = context.getString(R.string.marker_breach)
-                snippet = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(breach.timestamp))
-            })
-        }
-        // The 5-minute reminders of a held breach, where the tracker was at each (ISSUE-DEC6.4-O209); with the OUT markers.
-        if (isBreachesVisible) reminders.forEach { reminder ->
-            mapView.overlays.add(Marker(mapView).apply {
-                position = GeoPoint(reminder.row.lat, reminder.row.lng)
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                icon = reminderMarkerIcon(context)
-                title = context.getString(R.string.marker_still_outside)
-                snippet = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(reminder.atMs))
-            })
-        }
-
-        // Jump markers: fixes the tracker marked JUMP or OUTLIER, kept off the trail line (ISSUE-NOV25.22-O149, O153).
-        if (isJumpsVisible) jumps.forEach { jump ->
-            addAccuracyCircle(mapView, jump, JUMP_CIRCLE_COLOR)
-            mapView.overlays.add(Marker(mapView).apply {
-                position = GeoPoint(jump.lat, jump.lng)
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                icon = jumpMarkerIcon(context)
-                title = context.texts().get(R.string.marker_jump, jump.status)
-                snippet = context.getString(
-                    R.string.marker_jump_snippet,
-                    java.text.DateFormat.getDateTimeInstance().format(java.util.Date(jump.timestamp)), jump.accuracy.toInt()
-                )
-            })
-        }
-
-        localSegments.forEach { segment ->
-            mapView.overlays.add(Polyline().apply {
-                setPoints(segment.map { GeoPoint(it.lat, it.lng) })
-                outlinePaint.color = MONITOR_MARKER_COLOR
-                outlinePaint.strokeWidth = 4f
-            })
-        }
-
-        drawnLocalPosition?.let { pos ->
-            val localMarker = Marker(mapView).apply {
-                position = GeoPoint(pos.lat, pos.lng)
-                placeDeviceIcon(deviceMarkerIcon(context, MONITOR_MARKER_COLOR, localMarkerLook))
-                title = context.getString(R.string.marker_local)
-            }
-            mapView.overlays.add(localMarker)
-        }
-
-        // One line per piece, so jumps, coarse fixes and outages draw no straight lines (ISSUE-NOV25.22-O153); in the
-        // Sensor's dot color (SIMP-NOV17.6-S1), red while out of the home area (ISSUE-DEC6.4-O209).
-        sensorPieces.forEach { (piece, color) ->
-            mapView.overlays.add(Polyline().apply {
-                setPoints(piece.points.map { GeoPoint(it.lat, it.lng) })
-                outlinePaint.color = if (piece.isOutsideHome) OUTSIDE_HOME_TRAIL_COLOR else color
-                outlinePaint.strokeWidth = 5f
-            })
-        }
-
-        drawnSensorPosition?.let { latest ->
-            val marker = Marker(mapView).apply {
-                position = GeoPoint(latest.lat, latest.lng)
-                placeDeviceIcon(deviceMarkerIcon(context, SENSOR_MARKER_COLOR, sensorMarkerLook))
-                title = context.getString(R.string.marker_tracker)
-            }
-            mapView.overlays.add(marker)
-        }
-
-        mapView.invalidate()
+    LaunchedEffect(mapLayers, breaches, reminders, jumps, localSegments, drawnLocalPosition, sensorPieces, drawnSensorPosition, geofence,
+        isEditingHome, isEditingRadius, isFenceVisible, isJumpsVisible, isBreachesVisible, sensorMarkerLook, localMarkerLook) {
+        mapLayers.show(
+            mapLayerInput(
+                geofence, isFenceShown = isFenceVisible || isEditingHome || isEditingRadius, isBreachesVisible, isJumpsVisible,
+                breaches, reminders, jumps, localSegments, drawnLocalPosition, localMarkerLook, MONITOR_MARKER_COLOR, sensorPieces,
+                drawnSensorPosition, sensorMarkerLook
+            )
+        )
     }
 
     // In landscape the map's short height keeps its text small (ISSUE-DEC24.10-O303).
@@ -1676,62 +1574,6 @@ fun HomePointEditor(
 internal fun homePointLabel(index: Int, point: com.jd.core.shared.HomePoint): String =
     String.format(java.util.Locale.US, "%d.  %.5f, %.5f", index + 1, point.lat, point.lng)
 
-/** A red dot, so an OUT marker cannot be mistaken for the tracker or a Home Point marker. */
-private fun breachMarkerIcon(context: android.content.Context): android.graphics.drawable.Drawable =
-    android.graphics.drawable.ShapeDrawable(android.graphics.drawable.shapes.OvalShape()).apply {
-        val sizePx = (18 * context.resources.displayMetrics.density).toInt()
-        paint.color = android.graphics.Color.RED
-        intrinsicWidth = sizePx
-        intrinsicHeight = sizePx
-    }
-
-/** A hollow magenta square, as the jump marker before the split (ISSUE-NOV25.22-O149). */
-private fun jumpMarkerIcon(context: android.content.Context): android.graphics.drawable.Drawable {
-    val density = context.resources.displayMetrics.density
-    val sizePx = (12 * density).toInt()
-    val bitmap = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        style = android.graphics.Paint.Style.STROKE
-        color = android.graphics.Color.MAGENTA
-        strokeWidth = 2f * density
-    }
-    val off = paint.strokeWidth / 2f
-    android.graphics.Canvas(bitmap).drawRect(off, off, sizePx - off, sizePx - off, paint)
-    return android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
-}
-
-/** A hollow red ring, smaller than the OUT dot: a breach reminder (ISSUE-DEC6.4-O209). */
-private fun reminderMarkerIcon(context: android.content.Context): android.graphics.drawable.Drawable {
-    val density = context.resources.displayMetrics.density
-    val sizePx = (14 * density).toInt()
-    val bitmap = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        style = android.graphics.Paint.Style.STROKE
-        color = android.graphics.Color.RED
-        strokeWidth = 3f * density
-    }
-    android.graphics.Canvas(bitmap).drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f - paint.strokeWidth / 2f, paint)
-    return android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
-}
-
-/** The Sensor's trail while out of the home area (ISSUE-DEC6.4-O209, the user's choice: red). */
-private val OUTSIDE_HOME_TRAIL_COLOR = android.graphics.Color.RED
-
-private const val JUMP_CIRCLE_COLOR = 0x60FF00FF
-private const val BREACH_CIRCLE_COLOR = 0x60FF0000
-
-/** A marked row's accuracy circle, outline only, that lets taps through (ISSUE-NOV25.22-O149). */
-private fun addAccuracyCircle(mapView: MapView, row: TrailEntity, color: Int) {
-    if (row.accuracy <= 0f) return
-    mapView.overlays.add(Polygon(mapView).apply {
-        points = Polygon.pointsAsCircle(GeoPoint(row.lat, row.lng), row.accuracy.toDouble())
-        fillPaint.color = 0
-        outlinePaint.color = color
-        outlinePaint.strokeWidth = 2f
-        setOnClickListener { _, _, _ -> false }
-    })
-}
-
 /** Device colors of the HUD (HudStatusBar): purple for the Monitor, green for the Sensor (ISSUE-NOV19.2-O123). */
 internal val MONITOR_MARKER_COLOR = com.jd.core.ui.MonitorPurple.toArgb()
 internal val SENSOR_MARKER_COLOR = com.jd.core.ui.SensorGreen.toArgb()
@@ -1743,11 +1585,6 @@ internal const val DEVICE_DOT_SIZE_DP = 24
 
 /** A device's dot and where its center lies in the icon (fractions), the point that sits on the position. */
 internal class DeviceMarkerIcon(val drawable: android.graphics.drawable.BitmapDrawable, val anchorU: Float, val anchorV: Float)
-
-private fun Marker.placeDeviceIcon(device: DeviceMarkerIcon) {
-    icon = device.drawable
-    setAnchor(device.anchorU, device.anchorV)
-}
 
 /**
  * A device's location: a dot inside a white ring with a dark edge, readable on any map tile; in the device [color]
