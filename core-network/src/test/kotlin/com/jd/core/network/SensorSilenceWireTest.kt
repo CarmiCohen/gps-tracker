@@ -55,11 +55,12 @@ class SensorSilenceWireTest {
     }
 
     @Test
-    fun testTheLastWordCarriesTheSensorItsCauseAndItsTime() {
-        val word = LastWordWire.encode("T", SilenceCause.OWNER_STOP, sentAtMs = 5600L)
+    fun testTheLastWordCarriesTheSensorItsCauseItsTimeAndItsLastRow() {
+        val word = LastWordWire.encode("T", SilenceCause.OWNER_STOP, sentAtMs = 5600L, lastSequenceId = 42L)
         assertEquals("T", word.getString("id"))
         assertEquals("owner_stop", word.getString("cause"))
         assertEquals(5600L, word.getLong("ts"))
+        assertEquals("the newest row sent before it (ISSUE-DEC27.16-O357)", 42L, word.getLong("seq"))
         assertEquals("sensor_last_word", LastWordWire.EVENT)
     }
 }

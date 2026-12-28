@@ -130,6 +130,7 @@ class SocketioSignalingClient @Inject constructor(
     private var pingJob: Job? = null
 
     private val bytesSent = java.util.concurrent.atomic.AtomicLong() // Sent from several threads (ISSUE-DEC24.20-O315).
+    private val lastSentSequence = java.util.concurrent.atomic.AtomicLong() // For the last word (ISSUE-DEC27.16-O357).
     private val arrivalLag = ArrivalLagMeter() // Used only on the socket's event thread (ISSUE-NOV10.7-O73).
     private var currentDeviceId: String? = null
     private var currentUrl: String? = null
@@ -422,12 +423,7 @@ class SocketioSignalingClient @Inject constructor(
         val owned = update.snapshot()
 
         if (!_isConnected.value) {
-            // The disconnect's own move of the pending rows may not have run yet; they are older (ISSUE-DEC24.20-O315).
-            batchMutex.withLock {
-                movePendingToQueueLocked()
-                queue.offer(owned)
-            }
-            if (owned.isCritical) SystemLogger.i("Signaling", alarmRowLine(owned, "queued: relay offline"))
+            queueOffline(owned)
             return false
         }
 
@@ -436,7 +432,8 @@ class SocketioSignalingClient @Inject constructor(
         if (owned.isCritical) {
             flushPendingBatch() // Flush pending first to maintain order
             val isSent = sendTelemetryBatch(listOf(owned))
-            SystemLogger.i("Signaling", alarmRowLine(owned, if (isSent) "sent" else "NOT SENT: relay offline"))
+            // ISSUE-DEC27.16-O356: the link dropped since the check above: the row waits in the queue like any offline row.
+            if (isSent) SystemLogger.i("Signaling", alarmRowLine(owned, "sent")) else queueOffline(owned)
             return isSent
         }
 
@@ -448,6 +445,20 @@ class SocketioSignalingClient @Inject constructor(
         }
         
         return true
+    }
+
+    /** Holds [owned] for the next connection; a session left on purpose takes no rows. */
+    private suspend fun queueOffline(owned: LocationUpdate) {
+        if (currentDeviceId == null) {
+            if (owned.isCritical) SystemLogger.w("Signaling", alarmRowLine(owned, "NOT SENT: no relay session"))
+            return
+        }
+        // The disconnect's own move of the pending rows may not have run yet; they are older (ISSUE-DEC24.20-O315).
+        batchMutex.withLock {
+            movePendingToQueueLocked()
+            queue.offer(owned)
+        }
+        if (owned.isCritical) SystemLogger.i("Signaling", alarmRowLine(owned, "queued: relay offline"))
     }
 
     override suspend fun sendTelemetryBatch(updates: List<LocationUpdate>): Boolean {
@@ -462,6 +473,7 @@ class SocketioSignalingClient @Inject constructor(
         }
 
         emitCounted("location_batch", batchArray)
+        updates.maxOf { it.sequenceId }.let { seq -> lastSentSequence.accumulateAndGet(seq, ::maxOf) }
         return true
     }
 
@@ -474,7 +486,7 @@ class SocketioSignalingClient @Inject constructor(
                 return@launch
             }
             flushPendingBatch() // The rows taken before the word reach the relay before it.
-            emitCounted(LastWordWire.EVENT, LastWordWire.encode(deviceId, cause, sentAtMs))
+            emitCounted(LastWordWire.EVENT, LastWordWire.encode(deviceId, cause, sentAtMs, lastSentSequence.get()))
             SystemLogger.i("Signaling", "Last word sent: ${cause.wire}")
         }
     }

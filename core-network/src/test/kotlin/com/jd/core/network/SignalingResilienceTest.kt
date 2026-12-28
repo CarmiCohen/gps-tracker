@@ -28,6 +28,8 @@ class SignalingResilienceTest {
         val emittedEvents = mutableListOf<Pair<String, Any>>()
         val listeners = mutableMapOf<String, MutableList<Emitter.Listener>>()
         private var _connected = false
+        /** Runs once after the next emit of this event: the link dropping while it goes out. */
+        var afterNextEmit: Pair<String, () -> Unit>? = null
 
         override fun connect(): Socket {
             return this
@@ -52,6 +54,7 @@ class SignalingResilienceTest {
             } else {
                 emittedEvents.add(event to Unit)
             }
+            afterNextEmit?.takeIf { it.first == event }?.let { afterNextEmit = null; it.second() }
             return this
         }
 
@@ -118,6 +121,64 @@ class SignalingResilienceTest {
                 }
             
             assertEquals("All queued updates should be flushed in order", listOf(2L, 3L, 4L, 5L), flushedSeqs)
+        } finally {
+            client.disconnect()
+        }
+    }
+
+    /**
+     * ISSUE-DEC27.16-O356: the link drops between the critical row's connection check and its send (here while the
+     * pending batch ahead of it goes out): the row waits in the queue and goes out live on reconnection.
+     */
+    @Test
+    fun testACriticalRowWhoseSendFailsIsQueued() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val fakeSocket = FakeSocket()
+        val client = SocketioSignalingClient(FakeSocketFactory(fakeSocket), testDispatcher)
+
+        try {
+            client.connect("http://localhost", "test-device", "secret")
+            fakeSocket.simulateConnect()
+            runCurrent()
+            client.sendTelemetry(LocationUpdate(sequenceId = 1L)) // Pending in the half-second batch.
+            fakeSocket.afterNextEmit = "location_batch" to { fakeSocket.disconnect() }
+
+            val isSent = client.sendTelemetry(LocationUpdate(sequenceId = 2L, status = "VIBRATION", isCritical = true))
+            runCurrent()
+
+            assertFalse("The critical row did not go out", isSent)
+            assertEquals("The critical row waits in the queue", 1, client.queuedRowCount())
+            fakeSocket.emittedEvents.clear()
+            fakeSocket.simulateConnect()
+            runCurrent()
+            val flushed = fakeSocket.emittedEvents.filter { it.first == "location_batch" }
+                .flatMap { (_, data) -> (data as JSONArray).let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } } }
+            assertEquals("Sent on reconnection", listOf(2L), flushed.map { it.getLong("seq") })
+            assertTrue("Still marked as an alarm row", flushed.single().optBoolean("crit"))
+        } finally {
+            client.disconnect()
+        }
+    }
+
+    /** ISSUE-DEC27.16-O357: the last word names the newest row sent before it, so the relay orders it by number. */
+    @Test
+    fun testTheLastWordNamesTheNewestRowSentBeforeIt() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val fakeSocket = FakeSocket()
+        val client = SocketioSignalingClient(FakeSocketFactory(fakeSocket), testDispatcher)
+
+        try {
+            client.connect("http://localhost", "test-device", "secret")
+            fakeSocket.simulateConnect()
+            runCurrent()
+            client.sendTelemetry(LocationUpdate(sequenceId = 7L))
+            client.sendTelemetry(LocationUpdate(sequenceId = 8L))
+
+            client.sendLastWord(com.jd.core.shared.SilenceCause.OWNER_STOP)
+            runCurrent()
+
+            val word = fakeSocket.emittedEvents.single { it.first == LastWordWire.EVENT }.second as JSONObject
+            assertEquals("The pending rows went first; the word names the newest", 8L, word.getLong("seq"))
         } finally {
             client.disconnect()
         }

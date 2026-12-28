@@ -139,6 +139,20 @@ class HomeZoneTest {
         assertEquals("A clock that went back still yields a newer revision", 5_001L, config.revisedAfter(previous, nowMs = 10L).revision)
     }
 
+    /**
+     * ISSUE-DEC27.16-O357: the revision is a logical clock: a Monitor whose clock runs an hour fast does not win the
+     * later edits of a Monitor that took its set, so wall clocks do not decide which edit wins.
+     */
+    @Test
+    fun `a later edit wins over a set from a Monitor whose clock runs fast`() {
+        val nowMs = 1_800_000_000_000L
+        val fast = config.revisedAfter(config.copy(revision = nowMs - 60_000L), nowMs = nowMs + 3_600_000L)
+        val taken = fast // The other Monitor stores the shared set it took.
+        val later = taken.cleared().revisedAfter(taken, nowMs = nowMs + 60_000L)
+        assertTrue(later.supersedes(fast))
+        assertTrue(later.cleared().revisedAfter(later, nowMs = nowMs + 120_000L).supersedes(later))
+    }
+
     /** Chapter 253 (ISSUE-NOV22.7-O134): one shared set, the newest edit wins on every phone. */
     @Test
     fun `only a newer revision replaces a set`() {

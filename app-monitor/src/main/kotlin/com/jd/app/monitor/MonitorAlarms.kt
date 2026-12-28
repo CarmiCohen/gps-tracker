@@ -185,7 +185,9 @@ data class TrackerReading(
     /** When the level alarms' conditions began on the Sensor, Monitor time (ISSUE-DEC27.12-O349). */
     val levelSince: Map<AlarmType, AlarmSince> = emptyMap(),
     /** The Sensor's backlog: taken [TRACKER_PRESENT_MS] or more before it arrived, history, not news (ISSUE-DEC27.16-O353). */
-    val isBacklog: Boolean = false
+    val isBacklog: Boolean = false,
+    /** The row's number on the Sensor, which orders its rows (ISSUE-DEC27.16-O357); 0 when it has none. */
+    val sequenceId: Long = 0L
 ) {
     /** A charger is connected; without the plugged-in flag, charging is the best guess. */
     val hasPower: Boolean get() = isPluggedIn ?: isCharging
@@ -196,6 +198,7 @@ fun LocationUpdate.toTrackerReading(arrivedAtMs: Long): TrackerReading {
     return TrackerReading(
         receivedAtMs = receivedAtMs,
         sensorTimeMs = timestamp,
+        sequenceId = sequenceId,
         batteryLevel = batteryLevel,
         isCharging = isCharging,
         tempCelsius = tempCelsius,
@@ -249,9 +252,23 @@ data class SitEnd(val lengthMs: Long, val atMs: Long)
 fun TrackerReading.hasGpsSignal(): Boolean =
     isKnownPosition(lat, lng) && accuracy > 0f && status != "NO_FIX" && status != "GPS_SIGNAL_LOSS"
 
-/** Keeps [current] unless [incoming] is at least as new on the tracker's clock, so a late queued update cannot undo a newer one. */
+/**
+ * The Sensor's order of its rows (ISSUE-DEC27.16-O357): by their sequence numbers, which a step of the Sensor's clock
+ * cannot turn back; by the Sensor's time only between copies of one row and for a row without a number.
+ */
+fun isLaterOnSensor(seq: Long, timeMs: Long, otherSeq: Long, otherTimeMs: Long): Boolean =
+    if (seq > 0L && otherSeq > 0L && seq != otherSeq) seq > otherSeq else timeMs > otherTimeMs
+
+fun TrackerReading.isLaterThan(other: TrackerReading): Boolean =
+    isLaterOnSensor(sequenceId, sensorTimeMs, other.sequenceId, other.sensorTimeMs)
+
+/** The notice is about rows up to this one or later. */
+fun TrackerReading.isAfter(silence: SensorSilence): Boolean =
+    isLaterOnSensor(sequenceId, sensorTimeMs, silence.lastSequenceId, silence.lastSensorTimeMs)
+
+/** Keeps [current] unless [incoming] is at least as new on the Sensor, so a late queued update cannot undo a newer one. */
 fun newerReading(current: TrackerReading?, incoming: TrackerReading): TrackerReading =
-    if (current == null || incoming.sensorTimeMs >= current.sensorTimeMs) incoming else current
+    if (current == null || !current.isLaterThan(incoming)) incoming else current
 
 /**
  * The alarm conditions that hold at [nowMs]. With nothing heard yet, offline counts from [watchingSinceMs].
@@ -537,7 +554,7 @@ fun secondTicks(): Flow<Unit> = flow {
  * switched-off alarm cannot sound at start. Each [acknowledgements] event acknowledges the book as it stands.
  *
  * Each of [silences], the relay's notice that the tracker went silent, holds the tracker offline until a row newer
- * than the notice's last row arrives, on the tracker's clock (ISSUE-NOV10.8-O86). So the relay's replay of that last
+ * than the notice's last row arrives, in the Sensor's order, see [isLaterOnSensor] (ISSUE-NOV10.8-O86). So the relay's replay of that last
  * row on joining does not end it, and a notice about rows this Monitor has already outrun is ignored.
  *
  * Tamper suspicion (ISSUE-NOV25.9-O140): each new row's detection and held-back alerts, and the tracker going unheard,
@@ -573,12 +590,12 @@ fun alarmBooks(
                 val told = if (event.reading.isHomeBreached != null) event.reading
                 else event.reading.copy(isHomeBreached = state.reading?.isHomeBreached)
                 // A replay of a row already read must not turn the live row into a replay (ISSUE-DEC23.20-O285).
-                if (told.isRelayReplay && state.reading != null && told.sensorTimeMs <= state.reading.sensorTimeMs) {
+                if (told.isRelayReplay && state.reading != null && !told.isLaterThan(state.reading)) {
                     return@scan state
                 }
                 val reading = newerReading(state.reading, told)
                 // A copy of a row already read (relay and push) is no new evidence, nor is the relay's replay (O285).
-                val isNew = (state.reading == null || event.reading.sensorTimeMs > state.reading.sensorTimeMs) &&
+                val isNew = (state.reading == null || event.reading.isLaterThan(state.reading)) &&
                     !told.isRelayReplay
                 // ISSUE-DEC26.3-O333: an alarm row read after a later row (its pushed copy after a lost socket copy, a
                 // queued row after a live one) still raises its alarm, once; a copy of an alarm row already read does not.
@@ -602,13 +619,13 @@ fun alarmBooks(
                     tamper = if (isEvidence) state.tamper.onRow(event.reading.status, event.reading.receivedAtMs)
                     else state.tamper,
                     noGpsSignalSinceMs = if (reading.hasGpsSignal()) null else state.noGpsSignalSinceMs ?: reading.receivedAtMs,
-                    silence = state.silence?.takeIf { reading.sensorTimeMs <= it.lastSensorTimeMs },
+                    silence = state.silence?.takeIf { !reading.isAfter(it) },
                     lastSensorAlarmAtMs = if (event.reading.status in SENSOR_VIOLATION_ALARMS) event.reading.receivedAtMs
                     else state.lastSensorAlarmAtMs
                 )
             }
             is BookEvent.Silence -> {
-                if (state.reading != null && state.reading.sensorTimeMs > event.silence.lastSensorTimeMs) state
+                if (state.reading != null && state.reading.isAfter(event.silence)) state
                 else state.copy(silence = event.silence)
             }
             is BookEvent.Settings -> state.copy(settings = event.settings)

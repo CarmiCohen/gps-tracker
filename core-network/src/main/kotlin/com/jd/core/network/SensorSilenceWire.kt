@@ -7,8 +7,8 @@ import org.json.JSONObject
 /**
  * The relay's notice that the Sensor [trackerId] stopped sending rows (ISSUE-NOV10.8-O86), and why ([cause],
  * ISSUE-NOV22.10-O137). [lastSensorTimeMs] and [lastSequenceId] belong to the newest row the relay got from it, or to
- * the Sensor's last word when that is newer, on the Sensor's clock, so the Monitor can tell whether it has heard from
- * the Sensor since. [silentMs] is how long the relay had heard nothing when it sent the notice.
+ * the Sensor's last word when that is newer, in the Sensor's order (ISSUE-DEC27.16-O357), so the Monitor can tell
+ * whether it has heard from the Sensor since. [silentMs] is how long the relay had heard nothing when it sent the notice.
  */
 data class SensorSilence(
     val trackerId: String,
@@ -55,14 +55,16 @@ object SensorSilenceWire {
 
 /**
  * The Sensor's last word before it goes silent (ISSUE-NOV22.10-O137): the `sensor_last_word` event the relay turns
- * into an immediate [SensorSilence] notice. Its `ts` is the Sensor's clock, so a row sent before the word cannot end it.
+ * into an immediate [SensorSilence] notice. Its `seq` is the newest row sent before it (ISSUE-DEC27.16-O357), so a
+ * row sent before the word cannot end it; `ts` is the Sensor's clock.
  */
 object LastWordWire {
     const val EVENT = "sensor_last_word"
 
-    fun encode(deviceId: String, cause: SilenceCause, sentAtMs: Long): JSONObject = JSONObject().apply {
+    fun encode(deviceId: String, cause: SilenceCause, sentAtMs: Long, lastSequenceId: Long): JSONObject = JSONObject().apply {
         put("id", deviceId)
         put("cause", cause.wire)
         put("ts", sentAtMs)
+        put("seq", lastSequenceId)
     }
 }
