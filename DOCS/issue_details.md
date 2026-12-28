@@ -28,7 +28,7 @@ A read-only review of the whole project at Dec27.15 (both apps, the core modules
 (14) resolved in Dec28.13 (ISSUE-DEC28.13-O363, the cloud backup holds the settings and the pairing only; a device transfer still carries the trails).
 **Sensor and shared code**
 (15) resolved in Dec28.7 (appended in order, pruned with a 1 h and 500-event slack).
-(16) resolved in Dec28.11 (a replacing loop waits for the replaced one; a start request keeps a running loop, only the watchdog replaces a stalled one).
+(16) resolved in Dec28.11 (a replacing loop waits for the replaced one; a start request keeps a running loop, only the watchdog replaces a stalled one; limit: a tick stuck in non-cancellable blocking code delays its replacement instead of running beside it).
 (17) resolved in Dec28.12 (ISSUE-DEC28.12-O362, the internet state from the default-network callback).
 **Monitor UI**
 (18) resolved in Dec28.9 (the map's overlays kept per layer and updated in place).
