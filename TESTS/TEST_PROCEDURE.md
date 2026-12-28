@@ -423,7 +423,7 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 
 ## Chapter 105 - Cloud Relay Server Revival & Default OnRender Relay URL Configuration (Nov4.21)
 **Status: L** - Verified
-*   **105.1 Cloud Relay Server Health & Persistence:** Verify that `relay-server/index.js` responds successfully to HTTP health checks (`200 OK`) and maintains persistent device state caching via `device_cache.json`.
+*   **105.1 Cloud Relay Server Health & Last Rows:** Verify that `relay-server/index.js` responds successfully to HTTP health checks (`200 OK`) and replays each Sensor's last row from memory, writing no file (Dec28.14: `relay.test.js`, `registry.test.js` `LastRows`).
 *   **105.2 Default OnRender Relay URL Fallback:** Verify that `MonitorSessionService` defaults to `https://gps-survival-relay.onrender.com` when no custom relay URL is configured in DataStore, enabling seamless out-of-the-box cross-network communication between physical devices (`A15` and `S21FE`).
 
 ## Chapter 106 - HUD Integration & Status LED Verification (Nov4.22-addHUD)
