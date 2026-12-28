@@ -28,7 +28,7 @@ A read-only review of the whole project at Dec27.15 (both apps, the core modules
 (14) **Low**: the Monitor's cloud backup includes the trails database (`monitor_db` with `-wal`, `-shm`): location history in the user's Drive, a live SQLite copy that may restore inconsistent, against the 25 MB backup quota. Direction: exclude it (settings only).
 **Sensor and shared code**
 (15) resolved in Dec28.7 (appended in order, pruned with a 1 h and 500-event slack).
-(16) **Low**: `TickOrchestrator.launchPeriodicLoop` cancels the old loop without joining it, so a tick may overlap the new loop's first; `startSensingLoop` is called on every `onStartCommand` (`SensorService` line 607) and by the watchdog (line 1618), restarting a healthy loop. Direction: join before relaunching; restart only a dead loop.
+(16) resolved in Dec28.11 (a replacing loop waits for the replaced one; a start request keeps a running loop, only the watchdog replaces a stalled one).
 (17) **Low**: the Monitor polls its own internet state every second (`MonitorAlarmEngine.localInternetFlow`, line 91) instead of a `ConnectivityManager.NetworkCallback`: wakeups for O122.
 **Monitor UI**
 (18) resolved in Dec28.9 (the map's overlays kept per layer and updated in place).

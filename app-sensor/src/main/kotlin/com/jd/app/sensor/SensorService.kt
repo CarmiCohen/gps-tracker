@@ -604,7 +604,7 @@ class SensorService : Service(), SensorEventListener {
             applyForegroundStart(start)
             
             if (!isMuzzled) {
-                startSensingLoop()
+                startSensingLoop(restart = false)
                 startWatchdog()
             }
         } else {
@@ -1306,12 +1306,14 @@ class SensorService : Service(), SensorEventListener {
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
-    private fun startSensingLoop() {
-        SystemLogger.i("SensorService", "Sensing loop initializing...")
+    /** [restart] replaces a running loop (a stalled one, by the watchdog); otherwise only a stopped loop starts (ISSUE-DEC27.16-O352 (16)). */
+    private fun startSensingLoop(restart: Boolean) {
+        SystemLogger.i("SensorService", "Sensing loop initializing (restart=$restart)...")
         orchestrator.launchPeriodicLoop(
             name = "sensing_loop",
             scope = serviceScope,
-            intervalProvider = { currentIntervalMs }
+            intervalProvider = { currentIntervalMs },
+            replaceRunning = restart
         ) {
             initJob?.join()
             val update = PoolRegistry.locationUpdatePool.acquire()
@@ -1604,7 +1606,8 @@ class SensorService : Service(), SensorEventListener {
         orchestrator.launchPeriodicLoop(
             name = "forensic_watchdog",
             scope = serviceScope,
-            intervalProvider = { 5000L }
+            intervalProvider = { 5000L },
+            replaceRunning = false
         ) {
             renewWakeLock()
             val elapsedNanos = orchestrator.getNanosecondsSinceLastTick("sensing_loop")
@@ -1615,7 +1618,7 @@ class SensorService : Service(), SensorEventListener {
             
             if (elapsedMs > threshold) {
                 eventLog.record(EventLevel.WARNING, userText(UserTextKey.LOOP_STALLED, elapsedMs / 1000))
-                startSensingLoop()
+                startSensingLoop(restart = true)
             }
         }
     }
