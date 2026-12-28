@@ -25,7 +25,7 @@ A read-only review of the whole project at Dec27.15 (both apps, the core modules
 (11) moved to ISSUE-DEC27.16-O354 (the Monitor dead after a reboot until unlocked).
 (12) moved to ISSUE-DEC27.16-O358 (an unacknowledged event alarm rings once).
 (13) **Low**, for discussion: the Sensor is easy to recognize on the stolen phone: its launcher label, the persistent notification's text and icon. Direction: a neutral label and notification text chosen in setup.
-(14) **Low**: the Monitor's cloud backup includes the trails database (`monitor_db` with `-wal`, `-shm`): location history in the user's Drive, a live SQLite copy that may restore inconsistent, against the 25 MB backup quota. Direction: exclude it (settings only).
+(14) resolved in Dec28.13 (ISSUE-DEC28.13-O363, the cloud backup holds the settings and the pairing only; a device transfer still carries the trails).
 **Sensor and shared code**
 (15) resolved in Dec28.7 (appended in order, pruned with a 1 h and 500-event slack).
 (16) resolved in Dec28.11 (a replacing loop waits for the replaced one; a start request keeps a running loop, only the watchdog replaces a stalled one).
@@ -60,6 +60,9 @@ Since Dec28.2 the session service, the push service (with `firebase-messaging-di
 
 ### ISSUE-DEC27.16-O355 limits (Low, known limitation) - One channel: no alarm leaves the Sensor without the relay (Dec28.5)
 User decision 2026-12-28: no SMS fallback. While the relay or the Sensor's mobile data is down (no coverage, Render down, the 5 GB month used up) no alarm leaves the Sensor; the Monitor learns only "Sensor offline" after 35 s, if the relay's silence push works. A cellular jammer would block SMS as well; the jamming detectors (O184, O296) stay the answer there.
+
+### ISSUE-DEC28.13-O363 limits (Low) - The Monitor's cloud backup without the trails (Dec28.13)
+A Monitor restored from the cloud starts with empty trails; on Android 11 and down a transfer to a new phone no longer carries them either (one rule file for both). Not yet seen in a real restore.
 
 ### ISSUE-DEC28.12-O362 limits (Low) - The Monitor's internet state from the default-network callback (Dec28.12)
 The alarm engine's 1-second tick (`secondTicks`, needed to notice a silent Sensor) still wakes the Monitor every second; the change removes only the per-second ConnectivityManager call (for O122). The Monitor's HUD LED still reads the state on each refresh. Not yet seen in the installed Monitor (phone test of the flow only).

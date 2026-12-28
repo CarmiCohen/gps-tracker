@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ISSUE-NOV10.8-O80 part 2: Auto Backup and device transfer from Android 12. Same files as backup_rules.xml. -->
+<!-- ISSUE-NOV10.8-O80 part 2: Auto Backup and device transfer from Android 12.
+     ISSUE-DEC28.13-O363: the cloud gets the settings and the pairing only; the trails database (location history,
+     a live SQLite copy) moves only by a direct transfer to a new phone. -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="device_file" path="datastore/monitor_settings.preferences_pb" />
         <include domain="device_file" path="datastore/forensic_identity.preferences_pb" />
-        <include domain="database" path="monitor_db" />
-        <include domain="database" path="monitor_db-wal" />
-        <include domain="database" path="monitor_db-shm" />
     </cloud-backup>
     <device-transfer>
         <include domain="device_file" path="datastore/monitor_settings.preferences_pb" />
