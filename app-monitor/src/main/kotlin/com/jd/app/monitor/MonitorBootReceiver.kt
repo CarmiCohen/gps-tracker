@@ -66,8 +66,9 @@ class MonitorBootReceiver : BroadcastReceiver() {
         /** The log's name for what started the session (ISSUE-DEC2.3-O191: a force-stop was logged as a reboot). */
         fun startReason(action: String?, wasForceStopped: Boolean): String = when {
             action == Intent.ACTION_MY_PACKAGE_REPLACED -> "App update"
-            action == Intent.ACTION_LOCKED_BOOT_COMPLETED -> "System reboot, before the first unlock"
+            // Android 15 sends both boot broadcasts to an app leaving the force-stopped state too.
             wasForceStopped -> "Start after a force-stop"
+            action == Intent.ACTION_LOCKED_BOOT_COMPLETED -> "System reboot, before the first unlock"
             else -> "System reboot"
         }
 

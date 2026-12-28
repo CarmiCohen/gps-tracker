@@ -20,6 +20,8 @@ class MonitorBootReceiverTest {
         assertTrue(MonitorBootReceiver.startsSessionOn("android.intent.action.LOCKED_BOOT_COMPLETED", "T2"))
         assertFalse(MonitorBootReceiver.startsSessionOn("android.intent.action.LOCKED_BOOT_COMPLETED", null))
         assertEquals("System reboot, before the first unlock", MonitorBootReceiver.startReason("android.intent.action.LOCKED_BOOT_COMPLETED", wasForceStopped = false))
+        // Android 15 sends it after a force-stop too.
+        assertEquals("Start after a force-stop", MonitorBootReceiver.startReason("android.intent.action.LOCKED_BOOT_COMPLETED", wasForceStopped = true))
     }
 
     @Test
