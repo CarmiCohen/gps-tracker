@@ -52,7 +52,19 @@ class SocketioSignalingClient @Inject constructor(
     @param:com.jd.core.network.IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : SignalingClient {
 
-    private var socket: Socket? = null
+    /**
+     * One relay session's identity and socket, swapped as a whole (ISSUE-DEC27.16-O352 (6)): the socket's callbacks,
+     * the service's calls and the timers read it from different threads; its [scope] owns the session's timers, so
+     * ending the session cancels them and a late connect callback cannot start them again.
+     */
+    private inner class Session(val socket: Socket, val deviceId: String, val room: String, val url: String) {
+        val scope = CoroutineScope(SupervisorJob(clientScope.coroutineContext[Job]) + ioDispatcher)
+        @Volatile var batchFlushJob: Job? = null
+        @Volatile var pingJob: Job? = null
+    }
+
+    @Volatile private var session: Session? = null
+    private val sessionLock = Any() // Serializes connect and disconnect, the only writers of [session].
     private val clientScope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val queue = SignalingQueue(maxCapacity = BURST_CAPACITY)
 
@@ -125,32 +137,30 @@ class SocketioSignalingClient @Inject constructor(
     private val _monitorIdFlow = MutableStateFlow<String?>(null) // ISSUE-NOV22.7-O135; disconnect keeps it.
     override val monitorIdFlow: StateFlow<String?> = _monitorIdFlow.asStateFlow()
 
-    private var currentRoom: String? = null // The room joined as `secret`, where the latency pings go.
     @Volatile private var lastWordJob: Job? = null
-    private var pingJob: Job? = null
 
     private val bytesSent = java.util.concurrent.atomic.AtomicLong() // Sent from several threads (ISSUE-DEC24.20-O315).
     private val lastSentSequence = java.util.concurrent.atomic.AtomicLong() // For the last word (ISSUE-DEC27.16-O357).
     private val arrivalLag = ArrivalLagMeter() // Used only on the socket's event thread (ISSUE-NOV10.7-O73).
-    private var currentDeviceId: String? = null
-    private var currentUrl: String? = null
     @Volatile private var pushToken: String? = null // Monitor only; kept across reconnections (ISSUE-NOV10.8-O86).
 
     // Batching logic (ISSUE-REVOL33.0-F1)
     private val pendingBatch = mutableListOf<LocationUpdate>()
     private val batchMutex = Mutex()
-    private var batchFlushJob: Job? = null
     private val BATCH_TIME_MS = 500L
     private val BATCH_SIZE_LIMIT = 10
 
     override suspend fun connect(url: String, deviceId: String, secret: String, installToken: String?) {
-        if (socket != null && currentDeviceId == deviceId && currentUrl == url && currentRoom == secret) return
+        synchronized(sessionLock) { openSession(url, deviceId, secret, installToken) }
+    }
+
+    /** Under [sessionLock]. */
+    private fun openSession(url: String, deviceId: String, secret: String, installToken: String?) {
+        val old = session
+        if (old != null && old.deviceId == deviceId && old.url == url && old.room == secret) return
 
         // A changed relay, identity or room (another Sensor, ISSUE-DEC24.20-O312) replaces the session; a kept socket would retry forever.
         disconnect()
-        currentDeviceId = deviceId
-        currentUrl = url
-        currentRoom = secret
         val opts = IO.Options.builder()
             .setTransports(arrayOf("websocket"))
             .setReconnection(true)
@@ -159,7 +169,12 @@ class SocketioSignalingClient @Inject constructor(
             .setTimeout(20000)
             .build()
 
-        socket = socketFactory.createSocket(url, opts).apply {
+        val s = Session(socketFactory.createSocket(url, opts), deviceId, secret, url)
+        // Events of a replaced session's socket may still be queued on socket.io's thread: they are dropped.
+        fun on(event: String, body: (Array<Any?>) -> Unit) {
+            s.socket.on(event) { args -> if (session === s) body(args) }
+        }
+        s.socket.apply {
             on(Socket.EVENT_CONNECT) {
                 _isConnected.value = true
                 SystemLogger.i("Signaling", "Connected to relay as $deviceId")
@@ -171,11 +186,11 @@ class SocketioSignalingClient @Inject constructor(
                 pushToken?.let { emit("push_token", pushTokenPayload(it)) } // After join: the relay files it under the joined room.
                 _linkStats.update { it.afterLink(true, System.currentTimeMillis()) }
 
-                clientScope.launch {
+                s.scope.launch {
                     flushQueue()
                 }
-                startBatchTimer()
-                startPinging()
+                startBatchTimer(s)
+                startPinging(s)
             }
 
             on(Socket.EVENT_DISCONNECT) {
@@ -183,8 +198,7 @@ class SocketioSignalingClient @Inject constructor(
                 _viewerStatusFlow.value = false
                 SystemLogger.w("Signaling", "Disconnected from relay")
                 _linkStats.update { it.afterLink(false, System.currentTimeMillis()) }
-                stopBatchTimer()
-                stopPinging()
+                stopTimers(s)
                 clientScope.launch { movePendingToQueue() }
             }
 
@@ -251,7 +265,7 @@ class SocketioSignalingClient @Inject constructor(
                 // One decoder reads the type once (SIMP-NOV15.3-S1).
                 val message = SettingsWire.decode(data)
                 val monitorId = SettingsWire.monitorIdOf(data, message)
-                monitorId?.takeIf { it != currentDeviceId }?.let { _monitorIdFlow.value = it }
+                monitorId?.takeIf { it != s.deviceId }?.let { _monitorIdFlow.value = it }
                 when (message) {
                     is SettingsMessage.Geofence -> _geofenceFlow.tryEmit(message.config)
                     is SettingsMessage.Behaviour -> _sensorBehaviourFlow.tryEmit(message.behaviour)
@@ -276,12 +290,12 @@ class SocketioSignalingClient @Inject constructor(
             // Every ping of the room comes here; only this device's own echo is its latency (ISSUE-NOV10.8-O84 part 2).
             on("ping_relay") { args ->
                 val data = args.getOrNull(0) as? JSONObject ?: return@on
-                val id = currentDeviceId ?: return@on
-                LatencyPingWire.roundTripMs(data, id, monotonicMs())?.let { rtt -> _linkStats.update { it.copy(latencyMs = rtt) } }
+                LatencyPingWire.roundTripMs(data, s.deviceId, monotonicMs())?.let { rtt -> _linkStats.update { it.copy(latencyMs = rtt) } }
             }
 
-            connect()
         }
+        session = s
+        s.socket.connect()
     }
 
     /** Hands a relayed row on; an alarm row is logged by its sequence on arrival and if it is lost (ISSUE-DEC26.3-O333). */
@@ -316,9 +330,9 @@ class SocketioSignalingClient @Inject constructor(
         if (dropped > 0) SystemLogger.w("Signaling", "Queue full: $dropped unsent rows dropped")
     }
 
-    private fun startBatchTimer() {
-        batchFlushJob?.cancel()
-        batchFlushJob = clientScope.launch {
+    private fun startBatchTimer(s: Session) {
+        s.batchFlushJob?.cancel()
+        s.batchFlushJob = s.scope.launch {
             while (isActive) {
                 delay(BATCH_TIME_MS)
                 flushPendingBatch()
@@ -326,30 +340,20 @@ class SocketioSignalingClient @Inject constructor(
         }
     }
 
-    private fun stopBatchTimer() {
-        batchFlushJob?.cancel()
-        batchFlushJob = null
-    }
-
     /** Measures the latency to the relay at once and then every [LATENCY_PING_INTERVAL_MS] while connected. */
-    private fun startPinging() {
-        pingJob?.cancel()
-        pingJob = clientScope.launch {
+    private fun startPinging(s: Session) {
+        s.pingJob?.cancel()
+        s.pingJob = s.scope.launch {
             while (isActive) {
-                val room = currentRoom
-                val id = currentDeviceId
-                if (room != null && id != null && _isConnected.value) {
-                    val payload = LatencyPingWire.encode(room, id, monotonicMs())
-                    emitCounted("ping_cmd", payload)
-                }
+                if (_isConnected.value) emitCounted("ping_cmd", LatencyPingWire.encode(s.room, s.deviceId, monotonicMs()))
                 delay(LATENCY_PING_INTERVAL_MS)
             }
         }
     }
 
-    private fun stopPinging() {
-        pingJob?.cancel()
-        pingJob = null
+    private fun stopTimers(s: Session) {
+        s.batchFlushJob?.cancel()
+        s.pingJob?.cancel()
     }
 
     private fun monotonicMs(): Long = System.nanoTime() / 1_000_000L
@@ -385,30 +389,30 @@ class SocketioSignalingClient @Inject constructor(
 
     override fun registerPushToken(token: String) {
         pushToken = token
-        if (_isConnected.value) socket?.emit("push_token", pushTokenPayload(token))
+        if (_isConnected.value) session?.socket?.emit("push_token", pushTokenPayload(token))
     }
 
     private fun pushTokenPayload(token: String) = JSONObject().put("token", token)
 
-    override fun disconnect() {
+    override fun disconnect() = synchronized(sessionLock) {
+        val s = session
         // Leaving on purpose ends the pushes to this phone; a lost connection keeps them (ISSUE-NOV10.8-O86).
-        pushToken?.let { if (_isConnected.value) socket?.emit("push_token_remove", pushTokenPayload(it)) }
-        socket?.disconnect()
-        socket = null
+        pushToken?.let { if (_isConnected.value) s?.socket?.emit("push_token_remove", pushTokenPayload(it)) }
+        // Cleared first: the socket's own disconnect event is then a replaced session's and changes nothing.
+        session = null
+        s?.scope?.cancel()
+        s?.socket?.disconnect()
+        if (s != null) clientScope.launch { movePendingToQueue() }
         _isConnected.value = false
         _viewerStatusFlow.value = false
         _linkStats.update { it.afterLink(false, System.currentTimeMillis()) }
         _sensorSetupFlow.value = null // The next session may watch another Sensor.
         _sensorInfoFlow.value = null
-        currentDeviceId = null
-        currentRoom = null
-        stopBatchTimer()
-        stopPinging()
     }
 
     /** Drops the session's socket, which reports the disconnection, and opens it again (ISSUE-DEC26.2-O327). */
     override fun renewTransport() {
-        val current = socket ?: return
+        val current = session?.socket ?: return
         SystemLogger.i("Signaling", "Default network changed: reconnecting to the relay")
         current.disconnect()
         current.connect()
@@ -420,7 +424,7 @@ class SocketioSignalingClient @Inject constructor(
     override fun dataBytesSent(): Long = bytesSent.get()
 
     override suspend fun sendTelemetry(update: LocationUpdate): Boolean {
-        if (currentDeviceId == null) {
+        if (session == null) {
             if (update.isCritical) SystemLogger.w("Signaling", alarmRowLine(update, "NOT SENT: no relay session"))
             return false
         }
@@ -455,7 +459,7 @@ class SocketioSignalingClient @Inject constructor(
 
     /** Holds [owned] for the next connection; a session left on purpose takes no rows. */
     private suspend fun queueOffline(owned: LocationUpdate) {
-        if (currentDeviceId == null) {
+        if (session == null) {
             if (owned.isCritical) SystemLogger.w("Signaling", alarmRowLine(owned, "NOT SENT: no relay session"))
             return
         }
@@ -469,7 +473,8 @@ class SocketioSignalingClient @Inject constructor(
 
     override suspend fun sendTelemetryBatch(updates: List<LocationUpdate>): Boolean {
         if (updates.isEmpty()) return true
-        val deviceId = currentDeviceId ?: return false
+        val s = session ?: return false
+        val deviceId = s.deviceId
         if (!_isConnected.value) return false
 
         val batchArray = JSONArray()
@@ -478,7 +483,7 @@ class SocketioSignalingClient @Inject constructor(
             batchArray.put(LocationRowWire.encode(update, deviceId, live = true, sentAtMs = sentAtMs))
         }
 
-        emitCounted("location_batch", batchArray)
+        emitCounted("location_batch", batchArray, s)
         updates.maxOf { it.sequenceId }.let { seq -> lastSentSequence.accumulateAndGet(seq, ::maxOf) }
         return true
     }
@@ -486,7 +491,7 @@ class SocketioSignalingClient @Inject constructor(
     override fun sendLastWord(cause: com.jd.core.shared.SilenceCause) {
         val sentAtMs = System.currentTimeMillis()
         lastWordJob = clientScope.launch {
-            val deviceId = currentDeviceId
+            val deviceId = session?.deviceId
             if (deviceId == null || !_isConnected.value) {
                 SystemLogger.w("Signaling", "Last word ${cause.wire} not sent: not connected")
                 return@launch
@@ -498,11 +503,11 @@ class SocketioSignalingClient @Inject constructor(
     }
 
     override fun disconnectAfterLastWord() {
-        val leaving = socket ?: return
+        val leaving = session ?: return
         val pending = lastWordJob
         clientScope.launch {
             pending?.join()
-            if (socket === leaving) {
+            if (session === leaving) {
                 disconnect()
                 SystemLogger.i("Signaling", "Left the relay: the Sensor stopped")
             }
@@ -525,7 +530,7 @@ class SocketioSignalingClient @Inject constructor(
         sendBackfillChunks(requestId, updates, ::emitBackfillChunk)
 
     private fun emitBackfillChunk(response: BackfillResponse): Boolean {
-        val deviceId = currentDeviceId ?: return false
+        val deviceId = session?.deviceId ?: return false
         if (!_isConnected.value) return false
         val payload = JSONObject().apply {
             put("id", deviceId)
@@ -592,8 +597,8 @@ class SocketioSignalingClient @Inject constructor(
      * The one sender of every data event (SIMP-NOV22.9-S1): the payload leaves and its size counts towards
      * [bytesSent], so no event can be sent uncounted. Only the push-token control messages bypass it.
      */
-    private fun emitCounted(event: String, payload: Any) {
-        socket?.emit(event, payload)
+    private fun emitCounted(event: String, payload: Any, s: Session? = session) {
+        s?.socket?.emit(event, payload)
         bytesSent.addAndGet(payload.toString().length.toLong())
     }
 
@@ -609,11 +614,11 @@ class SocketioSignalingClient @Inject constructor(
 
     /** A Monitor -> Sensor message, stamped with this Monitor's ID by [SettingsWire.fromMonitor]. */
     private inline fun emitFromMonitor(body: () -> JSONObject): Boolean =
-        emitSettings { SettingsWire.fromMonitor(body(), currentDeviceId) }
+        emitSettings { SettingsWire.fromMonitor(body(), session?.deviceId) }
 
     /** A Sensor -> Monitor message, which needs this Sensor's own ID; false before [connect]. */
     private inline fun emitFromSensor(encode: (deviceId: String) -> JSONObject): Boolean {
-        val deviceId = currentDeviceId ?: return false
+        val deviceId = session?.deviceId ?: return false
         return emitSettings { encode(deviceId) }
     }
 
