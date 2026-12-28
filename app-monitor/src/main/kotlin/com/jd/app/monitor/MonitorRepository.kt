@@ -50,12 +50,11 @@ class MonitorRepository @Inject constructor(
     private var lastScanMs = 0L
 
     // The Sensor's rows for the Monitor's own Graphs (ISSUE-NOV10.8-O84 part 3): counted as they arrive, taken each minute.
-    private val liveRows = AtomicInteger()
+    private val liveRows = LiveRowTally()
     private val backfilledRows = AtomicInteger()
     @Volatile private var missingRows = 0L
 
-    // Per Sensor, for the thinning guard (ISSUE-NOV27.1-O168): the newest live row's arrival, the open rows of the last scan.
-    private val lastLiveMs = ConcurrentHashMap<String, Long>()
+    // Per Sensor, for the thinning guard (ISSUE-NOV27.1-O168): the open rows of the last scan.
     private val openRowsByDevice = ConcurrentHashMap<String, Long>()
 
     init {
@@ -84,7 +83,7 @@ class MonitorRepository @Inject constructor(
      * The rows received live and by backfill since the last call, and the rows still missing at the newest gap scan:
      * rows the Sensor answered it no longer holds are not counted (ISSUE-NOV15.6-O100 part 2).
      */
-    fun takeRowCounts(): RowCounts = RowCounts(liveRows.getAndSet(0), backfilledRows.getAndSet(0), missingRows)
+    fun takeRowCounts(): RowCounts = RowCounts(liveRows.takeStored(), backfilledRows.getAndSet(0), missingRows)
 
     /** The rows [clearTrail] would delete for [choice], and the rows of its scope (ISSUE-NOV27.1-O167). */
     suspend fun countTrailClear(choice: TrailClearChoice, nowMs: Long = System.currentTimeMillis()): TrailClearCount {
@@ -141,7 +140,7 @@ class MonitorRepository @Inject constructor(
     private suspend fun sensorThinBefore(trackerId: String, nowMs: Long): Long? {
         val mark = dataStore.trailThinned.first()
         val mayAdvance = ledgerMutex.withLock {
-            mayAdvanceThinning(lastLiveMs[trackerId], nowMs, ledger.isBackfilling(trackerId, nowMs), openRowsByDevice[trackerId])
+            mayAdvanceThinning(liveRows.lastLiveMs(trackerId), nowMs, ledger.isBackfilling(trackerId, nowMs), openRowsByDevice[trackerId])
         }
         if (!mayAdvance) return mark.upToMsOf(trackerId)
         val raised = mark.thinnedTo(trackerId, nowMs - TRAIL_KEEP_ALL_MS)
@@ -168,7 +167,7 @@ class MonitorRepository @Inject constructor(
 
     /** Marks [deviceId] as in contact now, as a live row does; for tests (ISSUE-NOV27.1-O168). */
     internal fun markLiveForTest(deviceId: String, nowMs: Long) {
-        lastLiveMs[deviceId] = nowMs
+        liveRows.markLive(deviceId, nowMs)
     }
 
     /**
@@ -240,7 +239,7 @@ class MonitorRepository @Inject constructor(
     }
 
     private suspend fun processIncomingUpdate(update: LocationUpdate) {
-        lastLiveMs[update.deviceId] = System.currentTimeMillis()
+        liveRows.onArrival(update, System.currentTimeMillis())
         val lastSeq = trailDao.getLastSequenceId(update.deviceId) ?: 0L
 
         val entity = update.toEntity()
@@ -255,7 +254,7 @@ class MonitorRepository @Inject constructor(
 
         // Stored first: a hole can only be read from the table once a newer row exists.
         trailDao.insert(entity)
-        liveRows.incrementAndGet()
+        liveRows.onStored(update)
 
         val isPacedJump = pacedFrom != null && pacedFrom <= lastSeq
         val isSequenceJump = update.sequenceId > lastSeq + 1 && !isPacedJump

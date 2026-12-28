@@ -18,8 +18,8 @@ A read-only review of the whole project at Dec27.15 (both apps, the core modules
 (5) **Low**, a fix idea for O88 (1): the Sensor is the phone always joined; each Monitor sends its push token to its Sensor in settings, the Sensor keeps it and names it on every join, so a relay restart loses no token. The same carries the silence watch (O88 (6)) if the Sensor re-arms it on join.
 (6) resolved in Dec28.10 (one immutable session, a replaced socket's events dropped, timers in the session's scope).
 (7) resolved in Dec28.7 (`pushFront` keeps critical rows, forgets dropped sequences, logs drops).
-(8) **Nit**: the bytes counter (`emitCounted`) counts characters of a second `toString()` of each payload: UTF-8 bytes differ for Hebrew, and each row is serialized twice.
-(9) **Nit**: `MonitorRepository` counts the relay's replay of the last row as a live row (`liveRows`, `lastLiveMs`), so a join with a dead Sensor looks alive for a moment.
+(8) resolved in Dec28.15 (the counter kept to guard the relay's bandwidth, user decision 2026-12-28; it counts UTF-8 bytes; limit: each payload still serialized a second time for the count, and no app reads the counter yet).
+(9) resolved in Dec28.15 (`LiveRowTally`: the relay's replay is stored but is no contact and no live row; not seen on a phone).
 **Concept, requirements, user**
 (10) moved to ISSUE-DEC27.16-O355 (one channel, no SMS fallback).
 (11) moved to ISSUE-DEC27.16-O354 (the Monitor dead after a reboot until unlocked).

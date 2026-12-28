@@ -3,6 +3,9 @@ package com.jd.core.network
 import com.jd.core.network.SignalingBatchTest.FakeSocket
 import com.jd.core.network.SignalingBatchTest.FakeSocketFactory
 import com.jd.core.shared.BackfillRequest
+import com.jd.core.shared.EventEntry
+import com.jd.core.shared.EventLevel
+import com.jd.core.shared.EventSource
 import com.jd.core.shared.GeofenceConfig
 import com.jd.core.shared.LocationUpdate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,11 +49,42 @@ class CountedEmitTest {
             assertTrue("Every data event was sent: $sentEvents", sentEvents.containsAll(dataEvents))
             assertTrue("The control messages were sent too", sentEvents.containsAll(setOf("join", "push_token")))
 
-            val dataBytes = socket.emittedEvents.filter { it.first in dataEvents }
-                .sumOf { it.second.toString().length.toLong() }
+            val dataBytes = socket.emittedEvents.filter { it.first in dataEvents }.sumOf { utf8Bytes(it.second) }
             assertEquals("Each data payload counted once, no control message", dataBytes, client.dataBytesSent())
         } finally {
             client.disconnect()
         }
     }
+
+    /** ISSUE-DEC27.16-O352 (8): the counter guards the relay's bandwidth, so it counts UTF-8 bytes, not characters. */
+    @Test
+    fun `a Hebrew payload is counted in its UTF-8 bytes`() = runTest {
+        val socket = FakeSocket()
+        val client = SocketioSignalingClient(FakeSocketFactory(socket), StandardTestDispatcher(testScheduler))
+        try {
+            client.connect("http://localhost", "D1", "T")
+            socket.simulateConnect()
+            runCurrent()
+            val before = client.dataBytesSent()
+            val event = EventEntry("e1", 5L, EventSource.SENSOR, EventLevel.ALARM, "הרכב זז 🚜")
+
+            assertTrue(client.sendSensorEvents(listOf(event), null))
+
+            val payload = socket.emittedEvents.last().second
+            val bytes = utf8Bytes(payload)
+            assertTrue("Hebrew letters are two bytes each", bytes > payload.toString().length)
+            assertEquals(bytes, client.dataBytesSent() - before)
+        } finally {
+            client.disconnect()
+        }
+    }
+
+    @Test
+    fun `the byte count equals the encoded size`() {
+        listOf("", "abc", "שלום", "€", "🚜", "a\uD800b", "\uDC00", "{\"m\":\"הרכב 🚜 x\"}").forEach {
+            assertEquals(it, it.toByteArray(Charsets.UTF_8).size.toLong(), utf8Length(it))
+        }
+    }
+
+    private fun utf8Bytes(payload: Any) = payload.toString().toByteArray(Charsets.UTF_8).size.toLong()
 }

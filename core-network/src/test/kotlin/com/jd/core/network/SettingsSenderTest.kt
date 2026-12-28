@@ -92,7 +92,7 @@ class SettingsSenderTest {
             }
 
             val settingsBytes = socket.emittedEvents.filter { it.first == "settings_update" }
-                .sumOf { it.second.toString().length.toLong() }
+                .sumOf { it.second.toString().toByteArray(Charsets.UTF_8).size.toLong() }
             assertEquals("Every payload is counted once", settingsBytes, client.dataBytesSent() - bytesBefore)
         } finally {
             client.disconnect()

@@ -595,11 +595,12 @@ class SocketioSignalingClient @Inject constructor(
 
     /**
      * The one sender of every data event (SIMP-NOV22.9-S1): the payload leaves and its size counts towards
-     * [bytesSent], so no event can be sent uncounted. Only the push-token control messages bypass it.
+     * [bytesSent] in UTF-8 bytes, as on the wire (ISSUE-DEC27.16-O352 (8)), so no event can be sent uncounted. Only
+     * the push-token control messages bypass it.
      */
     private fun emitCounted(event: String, payload: Any, s: Session? = session) {
         s?.socket?.emit(event, payload)
-        bytesSent.addAndGet(payload.toString().length.toLong())
+        bytesSent.addAndGet(utf8Length(payload.toString()))
     }
 
     /**
