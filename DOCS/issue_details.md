@@ -3,6 +3,7 @@
 *The full text of each Open Item listed in `DOCS/issues.md`. Find a section by its ID with search and read only its lines (D7). Remove a section when its item is resolved (Rule 5); the commit message is the record (D1).*
 
 ## Standing Decisions
+- **Backward compatibility** (user decision 2026-12-28, reverses Dec10.2): stored data must survive every update. A change to a persisted format or its location (settings, pairing, history file, event log, forensic buffer, DataStore keys) ships with a migration and a unit test that loads the old format; wire changes keep defaults for missing fields; existing compatibility code stays.
 - **User decisions**: sit detection by a developed recognition algorithm (O188's profiles), no more `SIT_*` tuning (2026-12-01); O181 tuning stops, the NoiseLab tool replaces it (2026-12-01); Rule 17; `//` = continue; O122 last; vibration 4 hits in 10 s; noise 2 s within 3 s; MOVING by GPS only; device tests one step at a time, answered by `//`; all sit work on hold (2026-12-17: the phone cannot be taped to the tractor's seat): O188 and everything under it, the sit chapters (254.5, 258.4, 263.2, 271.3, 275.2).
 - **Wire**: install both apps at Nov23.4 or later together; newer fields (`placeId`, the rows' `seated`, `sitFor`, `sitAgo`) are ignored by older apps; since Dec10.3 the events' `r` (recorded time) drives the Monitor's catch-up: Sensor and Monitor Dec10.3 together.
 
@@ -35,7 +36,7 @@ A read-only review of the whole project at Dec27.15 (both apps, the core modules
 (19) **Medium**, maintainability: large classes: `SensorService` 1792 lines with about 100 fields whose thread confinement is stated only in comments; `MonitorActivity` 1814 lines (`MonitorScreen` about 890 lines, about 55 parameters); `GraphsOverlay` 1070; `MonitorViewModel` about 800. Direction: split by feature (alarm engine glue, settings, map, events) as the next versions touch them.
 **Simplification and hygiene**
 (20) resolved in Dec28.16 (the dead classes, the 4 unused row fields and the test-only main code removed; `MotionTimeline` moved to the test sources).
-(21) **Low**: backward-compatibility code against the user's decision (pre-release, none): 55 comment lines in 21 main files (`SocketioSignalingClient` 12, `Models` 9, `FeatureBuffer` 6, `MonitorAlarms` 4, `ForensicBuffer` 4, `SensorEventsWire` 3), `ForensicBuffer`'s upgrade of file versions 2 to 7, wire defaults for fields older apps omitted, `isOldBreachHeld` (Sensors before Dec2.12), the `hasPower` fallback. Direction: remove with their tests (Rule 17: the user confirms each test removed).
+(21) dropped (user decision 2026-12-28: backward compatibility is required again; the compatibility code and its tests stay).
 (22) resolved in Dec28.19 (the legacy tags trimmed from the comments, guarded by `LegacyCommentTagTest`).
 (23) resolved in Dec28.16 (no pool, no `reset()`: a fresh row each sensing tick); the immutable row moved to ISSUE-DEC28.16-O364.
 (24) **Nit**: the row's `status` is a free string compared in several places (`hasGpsSignal`); an enum on the wire's edge only.
