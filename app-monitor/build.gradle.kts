@@ -1,15 +1,15 @@
 ﻿plugins {
-    id("com.android.application") // O189: AGP 9 compiles Kotlin itself (built-in Kotlin), no kotlin-android.
-    id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.devtools.ksp") // O72: annotation processing by KSP, not kapt.
-    id("kotlinx-serialization")
-    id("dagger.hilt.android.plugin")
-    id("com.google.gms.google-services") // Reads google-services.json for the alarm pushes (ISSUE-NOV10.8-O86).
+    alias(libs.plugins.android.application) // O189: AGP 9 compiles Kotlin itself (built-in Kotlin), no kotlin-android.
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp) // O72: annotation processing by KSP, not kapt.
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.hilt)
+    alias(libs.plugins.google.services) // Reads google-services.json for the alarm pushes (ISSUE-NOV10.8-O86).
 }
 
 android {
     namespace = "com.jd.app.monitor"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.jd.app.monitor"
@@ -67,58 +67,59 @@ dependencies {
     implementation(project(":core-ui"))
     implementation(project(":core-shared"))
     implementation(project(":core-network"))
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+    implementation(libs.kotlinx.serialization.json)
 
-    implementation("androidx.core:core-ktx:1.12.0")
-    implementation("androidx.appcompat:appcompat:1.6.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-process:2.8.7") // SIMP-NOV22.8-S2: the app's foreground state
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7") // LocalLifecycleOwner
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.activity:activity-compose:1.8.2")
-    
-    val composeBom = platform("androidx.compose:compose-bom:2025.05.01")
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.process) // SIMP-NOV22.8-S2: the app's foreground state
+    implementation(libs.androidx.lifecycle.runtime.compose) // LocalLifecycleOwner
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.activity.compose)
+
+    val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-graphics")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
-    
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.core) // material3 no longer brings the icons
+
     // Hilt
-    implementation("com.google.dagger:hilt-android:2.60.1")
-    ksp("com.google.dagger:hilt-compiler:2.60.1")
-    implementation("androidx.hilt:hilt-work:1.2.0")
-    ksp("androidx.hilt:hilt-compiler:1.2.0")
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
 
     // Room
-    implementation("androidx.room:room-runtime:2.7.2")
-    ksp("androidx.room:room-compiler:2.7.2")
-    implementation("androidx.room:room-ktx:2.7.2")
+    implementation(libs.androidx.room.runtime)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.room.ktx)
 
     // Storage & Utilities
-    implementation("androidx.datastore:datastore-preferences:1.0.0")
-    implementation("androidx.work:work-runtime-ktx:2.9.0")
-    implementation("org.osmdroid:osmdroid-android:6.1.18")
-    implementation("com.jakewharton.timber:timber:5.0.1")
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.osmdroid.android)
+    implementation(libs.timber)
 
     // Firebase
-    implementation(platform("com.google.firebase:firebase-bom:32.7.2"))
-    implementation("com.google.firebase:firebase-messaging-ktx")
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     // Delivers the pushes before the phone's first unlock (ISSUE-DEC27.16-O354).
-    implementation("com.google.firebase:firebase-messaging-directboot")
+    implementation(libs.firebase.messaging.directboot)
 
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.mockito:mockito-core:5.11.0")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
-    androidTestImplementation("androidx.test.ext:junit:1.1.5")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
-    androidTestImplementation("androidx.work:work-testing:2.9.0")
+    testImplementation(libs.junit)
+    testImplementation(libs.mockito.core)
+    testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.espresso.core)
+    androidTestImplementation(libs.androidx.work.testing)
     androidTestImplementation(composeBom)
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     // Hilt Testing
-    androidTestImplementation("com.google.dagger:hilt-android-testing:2.60.1")
-    kspAndroidTest("com.google.dagger:hilt-compiler:2.60.1")
+    androidTestImplementation(libs.hilt.android.testing)
+    kspAndroidTest(libs.hilt.compiler)
 }

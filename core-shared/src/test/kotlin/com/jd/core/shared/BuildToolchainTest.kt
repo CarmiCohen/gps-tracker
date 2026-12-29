@@ -13,13 +13,15 @@ import kotlin.test.assertTrue
  * and the old `composeOptions` compiler pin from coming back, and keep KSP and the Compose BOM in step.
  * ISSUE-DEC2.0-O189: AGP 9 on Gradle 9 compiles Kotlin itself (built-in Kotlin), so `kotlin-android` must stay
  * out, and it needs KSP 2.3.6+ and Hilt 2.59.2+; it fails on a keep file that does not exist.
+ * ISSUE-DEC27.16-O352 (26): every plugin and library version comes from `gradle/libs.versions.toml`, and every
+ * catalog entry is used, so the catalog and the build files cannot disagree.
  */
 class BuildToolchainTest {
 
     private val modules = listOf("app-sensor", "app-monitor", "core-network", "core-ui", "core-shared")
     private val composeModules = listOf("app-sensor", "app-monitor", "core-ui")
 
-    private fun read(path: String) = File("../$path").readText(Charsets.UTF_8)
+    private fun read(path: String) = File("../$path").readText(Charsets.UTF_8).removePrefix("﻿").replace("\r\n", "\n")
     private fun buildScript(module: String) = read("$module/build.gradle.kts")
     private val catalog by lazy { read("gradle/libs.versions.toml") }
 
@@ -53,17 +55,17 @@ class BuildToolchainTest {
     fun annotationProcessorsRunOnKsp() {
         for (module in listOf("app-sensor", "app-monitor", "core-network")) {
             val script = buildScript(module)
-            assertTrue("id(\"com.google.devtools.ksp\")" in script, "$module must apply the KSP plugin")
-            assertTrue("ksp(\"com.google.dagger:hilt-compiler:" in script, "$module must run the Hilt compiler on KSP")
+            assertTrue("alias(libs.plugins.ksp)" in script, "$module must apply the KSP plugin")
+            assertTrue("ksp(libs.hilt.compiler)" in script, "$module must run the Hilt compiler on KSP")
         }
-        assertTrue("ksp(\"androidx.room:room-compiler:" in buildScript("app-monitor"), "app-monitor must run the Room compiler on KSP")
+        assertTrue("ksp(libs.androidx.room.compiler)" in buildScript("app-monitor"), "app-monitor must run the Room compiler on KSP")
     }
 
     @Test
     fun composeModulesUseTheKotlinComposeCompilerPlugin() {
         for (module in composeModules) {
             val script = buildScript(module)
-            assertTrue("id(\"org.jetbrains.kotlin.plugin.compose\")" in script, "$module must apply the Kotlin Compose compiler plugin")
+            assertTrue("alias(libs.plugins.kotlin.compose)" in script, "$module must apply the Kotlin Compose compiler plugin")
             assertFalse("kotlinCompilerExtensionVersion" in script, "$module must not pin the old Compose compiler; Kotlin 2 brings its own")
         }
     }
@@ -100,8 +102,42 @@ class BuildToolchainTest {
         val hilt = catalogVersion("hilt")
         assertTrue(atLeast(hilt, "2.59.2"), "AGP 9 needs Hilt 2.59.2 or later, found $hilt")
         for (module in listOf("app-sensor", "app-monitor", "core-network")) {
-            val used = Regex("""com\.google\.dagger:hilt-[a-z-]+:([^"]+)""").findAll(buildScript(module)).map { it.groupValues[1] }.toSet()
-            assertEquals(setOf(hilt), used, "$module must use the catalog's Hilt $hilt")
+            val script = buildScript(module)
+            assertTrue("implementation(libs.hilt.android)" in script && "alias(libs.plugins.hilt)" in script, "$module must take Hilt $hilt from the catalog")
+        }
+        assertTrue(Regex("""(?m)^hilt-(android|compiler|android-testing) = \{[^}]*version\.ref = "hilt" }""").findAll(catalog).count() == 3, "every Hilt library must use the catalog's one Hilt version")
+    }
+
+    /** ISSUE-DEC27.16-O352 (26): no module names a plugin id or a versioned library; the catalog holds them all. */
+    @Test
+    fun everyPluginAndLibraryComesFromTheCatalog() {
+        // The two exceptions the catalog cannot express: the buildscript's checker and the `@signature` artifact.
+        val allowed = setOf("org.codehaus.mojo:animal-sniffer:", "net.sf.androidscents.signature:android-api-level-")
+        val scripts = modules.associateWith { buildScript(it) } + ("root" to read("build.gradle.kts"))
+        for ((name, script) in scripts) {
+            val plugins = assertNotNull(Regex("""(?s)\nplugins \{(.*?)\n}""").find("\n" + script)?.groupValues?.get(1), "$name has no plugins block")
+            assertFalse(Regex("""\bid\(""").containsMatchIn(plugins), "$name must apply its plugins by catalog alias")
+            val coordinates = Regex(""""([\w.-]+:[\w.-]+:[^"]*)"""").findAll(script).map { it.groupValues[1] }
+                .filter { c -> allowed.none { c.startsWith(it) } }.toList()
+            assertEquals(emptyList(), coordinates, "$name must take these from the catalog")
+        }
+    }
+
+    /** ISSUE-DEC27.16-O352 (26): a catalog entry no build file uses is the drift that let it disagree with the builds. */
+    @Test
+    fun everyCatalogEntryIsUsed() {
+        val scripts = (modules.map { buildScript(it) } + read("build.gradle.kts")).joinToString("\n")
+        fun section(name: String) = assertNotNull(Regex("""(?s)\[$name]\n(.*?)(\n\[|$)""").find(catalog)?.groupValues?.get(1), "the catalog has no [$name]")
+        fun aliases(name: String) = Regex("""(?m)^([\w-]+)\s*=""").findAll(section(name)).map { it.groupValues[1] }.toList()
+        for (alias in aliases("libraries")) {
+            val accessor = "libs." + alias.replace('-', '.')
+            assertTrue(Regex(Regex.escape(accessor) + """\)""").containsMatchIn(scripts), "the library $alias ($accessor) is used by no build file")
+        }
+        for (alias in aliases("plugins")) {
+            assertTrue("alias(libs.plugins.${alias.replace('-', '.')})" in scripts, "the plugin $alias is applied by no build file")
+        }
+        for (version in aliases("versions")) {
+            assertTrue(Regex("""version\.ref = "$version"""").containsMatchIn(catalog), "the version $version is used by no catalog entry")
         }
     }
 
@@ -140,11 +176,8 @@ class BuildToolchainTest {
     @Test
     fun everyComposeModuleUsesTheSameBom() {
         val boms = composeModules.associateWith { module ->
-            assertNotNull(
-                Regex("""compose-bom:([^"]+)"""").find(buildScript(module))?.groupValues?.get(1),
-                "$module must take Compose from the BOM"
-            )
+            "platform(libs.androidx.compose.bom)" in buildScript(module)
         }
-        assertEquals(1, boms.values.toSet().size, "every Compose module must use one BOM: $boms")
+        assertEquals(composeModules.associateWith { true }, boms, "every Compose module must take Compose from the catalog's one BOM")
     }
 }

@@ -9,22 +9,23 @@ buildscript {
 }
 
 plugins {
-    id("org.jetbrains.kotlin.jvm")
-    id("org.jetbrains.kotlin.plugin.serialization")
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 val androidApiSignature = configurations.dependencyScope("androidApiSignature")
 val androidApiSignatureFile = configurations.resolvable("androidApiSignatureFile") { extendsFrom(androidApiSignature.get()) }
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.coroutines.core)
 
-    // SIMP-NOV6.0-S1: the Android API of the apps' minSdk (26), see androidApiCheck below.
+    // SIMP-NOV6.0-S1: the Android API of the apps' minSdk (26), see androidApiCheck below. Not in the catalog:
+    // a `@signature` artifact (as the buildscript's checker, which the catalog's accessors cannot reach).
     add(androidApiSignature.name, "net.sf.androidscents.signature:android-api-level-26:8.0.0_r2@signature")
 
-    testImplementation("org.jetbrains.kotlin:kotlin-test")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
 
 /**
