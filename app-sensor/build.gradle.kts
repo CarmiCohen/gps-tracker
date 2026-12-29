@@ -15,7 +15,9 @@ android {
     defaultConfig {
         applicationId = "com.jd.app.sensor"
         minSdk = 26
-        targetSdk = 35 // O189: edge-to-edge enforced, see core-ui's SystemBarsFrame.
+        // O352: Android 16's rules (predictive back, no edge-to-edge opt-out, sw600dp resizable), guarded by
+        // TargetSdkRulesTest; edge-to-edge (O189) in core-ui's SystemBarsFrame.
+        targetSdk = 36
         versionCode = providers.gradleProperty("appVersionCode").get().toInt()
         versionName = providers.gradleProperty("appVersionName").get()
 

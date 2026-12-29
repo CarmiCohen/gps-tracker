@@ -32,12 +32,12 @@ class EdgeToEdgeSetupTest {
             ?: error("$name is not declared in the manifest")
 
     @Test
-    fun bothAppsTargetSdk35() {
+    fun bothAppsTargetSdk36() {
         for (module in apps) {
             val script = File("../$module/build.gradle.kts").readText(Charsets.UTF_8)
             val target = Regex("""targetSdk\s*=\s*(\d+)""").find(script)?.groupValues?.get(1)?.toInt()
             val compile = Regex("""compileSdk\s*=\s*(\d+)""").find(script)?.groupValues?.get(1)?.toInt()
-            assertEquals(35, target, "$module must target SDK 35 (O189)")
+            assertEquals(36, target, "$module must target SDK 36 (O352; edge-to-edge since 35, O189)")
             assertTrue(compile != null && compile >= 35, "$module compiles against SDK $compile, below its target $target")
         }
     }
