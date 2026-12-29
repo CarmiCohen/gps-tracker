@@ -1,6 +1,7 @@
 package com.jd.core.network
 
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.RowStatus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
@@ -22,13 +23,13 @@ class SignalingClientTest {
             lat = 32.0
             lng = 34.0
             sequenceId = 123L
-            status = "TEST_SERIAL"
+            status = RowStatus.fromWire("TEST_SERIAL")
         }
         
         // This test ensures that the LocationUpdate model (Kotlinx Serialization)
         // preserves all forensic fields during the round-trip simulation.
         assertTrue("Sequence ID must be preserved", update.sequenceId == 123L)
-        assertTrue("Status must be preserved", update.status == "TEST_SERIAL")
+        assertTrue("Status must be preserved", update.status.code == "TEST_SERIAL")
     }
 
     @Test

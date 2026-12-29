@@ -3,6 +3,7 @@ package com.jd.app.monitor
 import com.jd.core.network.SignalingClient
 import com.jd.core.shared.BackfillRequest
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.RowStatus
 import com.jd.core.shared.SystemLogger
 import com.jd.core.shared.TRAIL_KEEP_ALL_MS
 import com.jd.core.shared.thinTrail
@@ -190,7 +191,7 @@ class MonitorRepository @Inject constructor(
             lat = fix.position.lat,
             lng = fix.position.lng,
             accuracy = fix.reading.accuracyMeters,
-            status = "VALID",
+            status = RowStatus.VALID.code,
             isLocalUser = true
         )
         trailDao.insert(entity)
@@ -270,7 +271,7 @@ class MonitorRepository @Inject constructor(
         lat = lat,
         lng = lng,
         accuracy = accuracy,
-        status = status,
+        status = status.code,
         isLocalUser = false,
         isOutsideHome = isHomeBreached
     )

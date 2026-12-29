@@ -1,5 +1,7 @@
 package com.jd.core.network
 
+import com.jd.core.shared.RowStatus
+
 /**
  * Measures how late live rows arrive from the relay: the receiver's clock minus the row's `ts`, which the Sensor
  * stamps with its own clock when it sends the row (ISSUE-NOV10.7-O73). The two phones' clocks differ by their
@@ -14,9 +16,9 @@ class ArrivalLagMeter(private val windowMs: Long = WINDOW_MS) {
     private var maxLagMs = Long.MIN_VALUE
     private var lagSumMs = 0L
 
-    fun record(status: String, sequenceId: Long, sentAtMs: Long, nowMs: Long): String? {
+    fun record(status: RowStatus, sequenceId: Long, sentAtMs: Long, nowMs: Long): String? {
         val lagMs = nowMs - sentAtMs
-        if (status !in ORDINARY_STATUSES) return "Alert row $status seq $sequenceId arrived ${lagMs} ms after it was sent"
+        if (!status.isOrdinary) return "Alert row $status seq $sequenceId arrived ${lagMs} ms after it was sent"
 
         val start = windowStartMs ?: nowMs.also { windowStartMs = it }
         rows++
@@ -34,6 +36,5 @@ class ArrivalLagMeter(private val windowMs: Long = WINDOW_MS) {
 
     private companion object {
         const val WINDOW_MS = 10_000L
-        val ORDINARY_STATUSES = setOf("VALID", "NO_FIX")
     }
 }

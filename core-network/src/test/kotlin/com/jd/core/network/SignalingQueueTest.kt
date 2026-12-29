@@ -1,6 +1,7 @@
 package com.jd.core.network
 
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.RowStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -88,9 +89,9 @@ class SignalingQueueTest {
     fun testOverflowDropsOrdinaryUpdatesAndKeepsCriticalOnes() {
         // SIMP-NOV7.19-S1: criticality is the flag, not the status text.
         val queue = SignalingQueue(maxCapacity = 3)
-        queue.offer(LocationUpdate(sequenceId = 1L, status = "JUMP", isCritical = true))
-        queue.offer(LocationUpdate(sequenceId = 2L, status = "NO_FIX"))
-        queue.offer(LocationUpdate(sequenceId = 3L, status = "NO_FIX"))
+        queue.offer(LocationUpdate(sequenceId = 1L, status = RowStatus.JUMP, isCritical = true))
+        queue.offer(LocationUpdate(sequenceId = 2L, status = RowStatus.NO_FIX))
+        queue.offer(LocationUpdate(sequenceId = 3L, status = RowStatus.NO_FIX))
         queue.offer(LocationUpdate(sequenceId = 4L))
 
         val batch = queue.pollBatch(10)
@@ -135,8 +136,8 @@ class SignalingQueueTest {
     @Test
     fun testNoFixUpdatesAreDeduplicatedLikeOrdinaryOnes() {
         val queue = SignalingQueue(maxCapacity = 100)
-        queue.offer(LocationUpdate(sequenceId = 5L, status = "NO_FIX"))
-        queue.offer(LocationUpdate(sequenceId = 5L, status = "NO_FIX"))
+        queue.offer(LocationUpdate(sequenceId = 5L, status = RowStatus.NO_FIX))
+        queue.offer(LocationUpdate(sequenceId = 5L, status = RowStatus.NO_FIX))
         assertEquals(1, queue.size())
     }
 

@@ -1,6 +1,7 @@
 package com.jd.app.monitor
 
 import androidx.room.*
+import com.jd.core.shared.RowStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
@@ -30,6 +31,7 @@ data class TrailEntity(
     val lat: Double,
     val lng: Double,
     val accuracy: Float,
+    /** The row's [RowStatus.code], as stored; read it as [rowStatus]. */
     val status: String,
     val isLocalUser: Boolean = false,
     /**
@@ -38,6 +40,9 @@ data class TrailEntity(
      */
     val isOutsideHome: Boolean? = null
 )
+
+/** What the stored row means (ISSUE-DEC27.16-O352 (24)). */
+val TrailEntity.rowStatus: RowStatus get() = RowStatus.fromWire(status)
 
 /** A run of missing sequence numbers, both ends included. */
 data class SequenceGap(val firstMissing: Long, val lastMissing: Long)

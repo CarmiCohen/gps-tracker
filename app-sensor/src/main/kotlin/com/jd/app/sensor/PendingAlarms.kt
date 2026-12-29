@@ -1,5 +1,6 @@
 package com.jd.app.sensor
 
+import com.jd.core.shared.RowStatus
 import com.jd.core.shared.UserText
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -12,7 +13,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
  */
 class PendingAlarms {
     /** [detail]: what was measured, such as a lift's height, sent on the alarm row (ISSUE-DEC26.3-O332). */
-    data class Alarm(val status: String, val logLine: UserText, val detail: UserText? = null)
+    data class Alarm(val status: RowStatus, val logLine: UserText, val detail: UserText? = null)
 
     private val queue = ConcurrentLinkedQueue<Alarm>()
 

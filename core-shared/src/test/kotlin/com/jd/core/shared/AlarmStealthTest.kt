@@ -14,7 +14,7 @@ class AlarmStealthTest {
     fun verifyTrackerModeSuppressionR872() {
         // SCENARIO: A critical violation occurs while in Tracker Mode.
         val update = LocationUpdate().apply {
-            status = "ACOUSTIC_VIOLATION"
+            status = RowStatus.ACOUSTIC_ALERT
             vibrationG = 0.5f
         }
 

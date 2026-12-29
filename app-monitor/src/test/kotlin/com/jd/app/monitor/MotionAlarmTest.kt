@@ -1,11 +1,8 @@
 package com.jd.app.monitor
 
 import com.jd.core.shared.AlertSettings
-import com.jd.core.shared.LIFT_ALERT_STATUS
 import com.jd.core.shared.LocationUpdate
-import com.jd.core.shared.SIT_ALERT_STATUS
-import com.jd.core.shared.TILT_ALERT_STATUS
-import com.jd.core.shared.VIBRATION_ALERT_STATUS
+import com.jd.core.shared.RowStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,13 +44,13 @@ class MotionAlarmTest {
     }
 
     /** An unplugged row: its power alarm shows it was evaluated. */
-    private fun unpluggedRow(status: String) = LocationUpdate(
+    private fun unpluggedRow(status: RowStatus) = LocationUpdate(
         deviceId = "T", lat = 32.0, lng = 34.0, accuracy = 5f, batteryLevel = 80, isCharging = false,
         tempCelsius = 30f, status = status
     )
 
     /** A plugged-in row sent at [timestamp] on the tracker's clock. */
-    private fun row(status: String, timestamp: Long) = LocationUpdate(
+    private fun row(status: RowStatus, timestamp: Long) = LocationUpdate(
         deviceId = "T", lat = 32.0, lng = 34.0, accuracy = 5f, batteryLevel = 80, isCharging = true,
         tempCelsius = 30f, status = status, timestamp = timestamp
     )
@@ -62,15 +59,15 @@ class MotionAlarmTest {
      * The pending alarms after one row with [status]. The row is also unplugged, so the power alarm proves it was
      * evaluated even when the alarm under test is switched off.
      */
-    private fun pendingFor(status: String, settings: AlertSettings = AlertSettings()): List<AlarmType> =
+    private fun pendingFor(status: RowStatus, settings: AlertSettings = AlertSettings()): List<AlarmType> =
         pendingAlarmsFor(status, settings).map { it.type }
 
     /** The pending alarms after one row with [status], without the power alarm; see [pendingFor]. */
-    private fun pendingAlarmsFor(status: String, settings: AlertSettings): List<Alarm> =
+    private fun pendingAlarmsFor(status: RowStatus, settings: AlertSettings): List<Alarm> =
         bookFor(status, settings).pending.filter { it.type != AlarmType.POWER_DISCONNECTED }
 
     /** The book after one row with [status]; see [pendingFor]. */
-    private fun bookFor(status: String, settings: AlertSettings): AlarmBook = runBlocking {
+    private fun bookFor(status: RowStatus, settings: AlertSettings): AlarmBook = runBlocking {
         val watch = Watch(this)
         watch.settings.emit(settings)
         watch.ready()
@@ -84,7 +81,7 @@ class MotionAlarmTest {
      * The one alarm [status] raises with its switch off: recorded, yet inhibited, so not pending: no red alert and no
      * siren (ISSUE-DEC6.1-O205).
      */
-    private fun assertRaisedInhibited(expected: AlarmType, status: String, settings: AlertSettings) {
+    private fun assertRaisedInhibited(expected: AlarmType, status: RowStatus, settings: AlertSettings) {
         val book = bookFor(status, settings)
         val alarm = book.alarms.single { it.type != AlarmType.POWER_DISCONNECTED }
         assertEquals(expected, alarm.type)
@@ -94,18 +91,18 @@ class MotionAlarmTest {
 
     @Test
     fun `a tilt status raises the tilt alarm, not a GPS jump`() {
-        assertEquals(listOf(AlarmType.TILT_ALERT), pendingFor(TILT_ALERT_STATUS))
+        assertEquals(listOf(AlarmType.TILT_ALERT), pendingFor(RowStatus.TILT_ALERT))
     }
 
     @Test
     fun `a lift status raises the lift alarm, not a GPS jump`() {
-        assertEquals(listOf(AlarmType.LIFT_ALERT), pendingFor(LIFT_ALERT_STATUS))
+        assertEquals(listOf(AlarmType.LIFT_ALERT), pendingFor(RowStatus.LIFT_ALERT))
     }
 
     @Test
     fun `switched off tilt and lift alarms are inhibited`() {
-        assertRaisedInhibited(AlarmType.TILT_ALERT, TILT_ALERT_STATUS, AlertSettings(tiltAlert = false))
-        assertRaisedInhibited(AlarmType.LIFT_ALERT, LIFT_ALERT_STATUS, AlertSettings(liftAlert = false))
+        assertRaisedInhibited(AlarmType.TILT_ALERT, RowStatus.TILT_ALERT, AlertSettings(tiltAlert = false))
+        assertRaisedInhibited(AlarmType.LIFT_ALERT, RowStatus.LIFT_ALERT, AlertSettings(liftAlert = false))
     }
 
     /** SIMP-NOV8.13-S2: the lift row is the alarm's only path, so the alarm must outlast the next normal row. */
@@ -114,9 +111,9 @@ class MotionAlarmTest {
         val watch = Watch(this)
         watch.settings.emit(AlertSettings())
         watch.ready()
-        watch.telemetry.emit(row(LIFT_ALERT_STATUS, timestamp = 1L))
+        watch.telemetry.emit(row(RowStatus.LIFT_ALERT, timestamp = 1L))
         assertEquals(listOf(AlarmType.LIFT_ALERT), watch.awaitBook { it.needsSiren }.pending.map { it.type })
-        watch.telemetry.emit(row("VALID", timestamp = 2L))
+        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 2L))
         val passed = watch.awaitBook { book -> book.alarms.any { it.type == AlarmType.LIFT_ALERT && !it.isActive } }
         assertEquals(listOf(AlarmType.LIFT_ALERT), passed.pending.map { it.type })
         watch.acks.emit(Unit)
@@ -145,16 +142,16 @@ class MotionAlarmTest {
     /** ISSUE-NOV25.22-O150: the sit alarm, switched by `Sit / Seat Occupied Sensor` (`sitAlert`), ranks above leaving range. */
     @Test
     fun `a sit status raises the sit alarm, switched by its own setting`() {
-        assertEquals(listOf(AlarmType.SIT_ALERT), pendingFor(SIT_ALERT_STATUS))
+        assertEquals(listOf(AlarmType.SIT_ALERT), pendingFor(RowStatus.SIT_ALERT))
         assertEquals("Sensor touch or sit", AlarmType.SIT_ALERT.title)
         // Switched off: inhibited, not pending (ISSUE-DEC6.1-O205).
-        assertRaisedInhibited(AlarmType.SIT_ALERT, SIT_ALERT_STATUS, AlertSettings(sitAlert = false))
+        assertRaisedInhibited(AlarmType.SIT_ALERT, RowStatus.SIT_ALERT, AlertSettings(sitAlert = false))
         assertFalse(AlertSettings(sitAlert = false).sounds(AlarmType.SIT_ALERT))
         assertTrue(AlertSettings(sitAlert = false).sounds(AlarmType.TILT_ALERT))
         assertTrue(AlertSettings(tiltAlert = false, liftAlert = false, tamperAlert = false).sounds(AlarmType.SIT_ALERT))
         val order = AlarmType.entries
         assertTrue("Above leaving range", order.indexOf(AlarmType.SIT_ALERT) < order.indexOf(AlarmType.GEOFENCE_BREACH))
-        assertEquals(AlarmType.SIT_ALERT, violationAlarm(SIT_ALERT_STATUS))
+        assertEquals(AlarmType.SIT_ALERT, violationAlarm(RowStatus.SIT_ALERT))
     }
 
     /**
@@ -166,16 +163,16 @@ class MotionAlarmTest {
         val watch = Watch(this)
         watch.settings.emit(AlertSettings())
         watch.ready()
-        watch.telemetry.emit(row(SIT_ALERT_STATUS, timestamp = 1L).apply { isSeated = true })
+        watch.telemetry.emit(row(RowStatus.SIT_ALERT, timestamp = 1L).apply { isSeated = true })
         watch.awaitBook { it.needsSiren }
         watch.acks.emit(Unit)
         watch.awaitBook { !it.needsSiren }
         // Unplugged as well: its power alarm shows the row was evaluated.
-        watch.telemetry.emit(row("VALID", timestamp = 2L).apply { isSeated = true; isCharging = false })
+        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 2L).apply { isSeated = true; isCharging = false })
         val seated = watch.awaitBook { book -> book.alarms.any { it.type == AlarmType.POWER_DISCONNECTED } }
         val sit = seated.alarms.single { it.type == AlarmType.SIT_ALERT }
         assertTrue("Still held, acknowledged, not raised again", sit.isActive && sit.isAcknowledged)
-        watch.telemetry.emit(row("VALID", timestamp = 3L).apply { sitForMs = 720_000L; sitAgoMs = 120_000L })
+        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 3L).apply { sitForMs = 720_000L; sitAgoMs = 120_000L })
         val ended = watch.awaitBook { book -> book.alarms.none { it.type == AlarmType.SIT_ALERT } }
         assertEquals(SitEnd(lengthMs = 720_000L, atMs = 880_000L), ended.sitEnd)
         watch.job.cancel()
@@ -183,13 +180,13 @@ class MotionAlarmTest {
 
     @Test
     fun `a vibration status raises the vibration alarm, not a GPS jump`() {
-        assertEquals(listOf(AlarmType.VIBRATION_ALERT), pendingFor(VIBRATION_ALERT_STATUS))
+        assertEquals(listOf(AlarmType.VIBRATION_ALERT), pendingFor(RowStatus.VIBRATION_ALERT))
         assertEquals("Sensor vibration", AlarmType.VIBRATION_ALERT.title)
     }
 
     @Test
     fun `a switched off vibration alarm is inhibited`() {
-        assertRaisedInhibited(AlarmType.VIBRATION_ALERT, VIBRATION_ALERT_STATUS, AlertSettings(tamperAlert = false))
+        assertRaisedInhibited(AlarmType.VIBRATION_ALERT, RowStatus.VIBRATION_ALERT, AlertSettings(tamperAlert = false))
     }
 
     /**
@@ -201,9 +198,9 @@ class MotionAlarmTest {
         val watch = Watch(this)
         watch.settings.emit(AlertSettings())
         watch.ready()
-        watch.telemetry.emit(row(VIBRATION_ALERT_STATUS, timestamp = 1L))
+        watch.telemetry.emit(row(RowStatus.VIBRATION_ALERT, timestamp = 1L))
         watch.awaitBook { book -> book.pending.any { it.type == AlarmType.VIBRATION_ALERT } }
-        watch.telemetry.emit(row(LIFT_ALERT_STATUS, timestamp = 2L))
+        watch.telemetry.emit(row(RowStatus.LIFT_ALERT, timestamp = 2L))
         val book = watch.awaitBook { book -> book.pending.any { it.type == AlarmType.LIFT_ALERT } }
         assertEquals(setOf(AlarmType.VIBRATION_ALERT, AlarmType.LIFT_ALERT, AlarmType.TAMPER_SUSPECTED), book.pending.map { it.type }.toSet())
         watch.job.cancel()

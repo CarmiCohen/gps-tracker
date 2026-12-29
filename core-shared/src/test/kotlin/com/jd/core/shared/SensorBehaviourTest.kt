@@ -90,12 +90,12 @@ class SensorBehaviourTest {
     @Test
     fun `a switched-off kind sends no alert, other rows always pass`() {
         val behaviour = SensorBehaviour(tiltAlert = false, vibrationAlert = false, noiseAlert = false, liftAlert = false, sitAlert = false)
-        listOf(TILT_ALERT_STATUS, VIBRATION_ALERT_STATUS, ACOUSTIC_ALERT_STATUS, LIFT_ALERT_STATUS, SIT_ALERT_STATUS).forEach {
-            assertFalse(it, behaviour.allows(it))
-            assertTrue(it, SensorBehaviour().allows(it))
+        listOf(RowStatus.TILT_ALERT, RowStatus.VIBRATION_ALERT, RowStatus.ACOUSTIC_ALERT, RowStatus.LIFT_ALERT, RowStatus.SIT_ALERT).forEach {
+            assertFalse(it.code, behaviour.allows(it))
+            assertTrue(it.code, SensorBehaviour().allows(it))
         }
-        assertTrue(behaviour.allows(GEOFENCE_BREACH_STATUS))
-        assertTrue(behaviour.allows("VALID"))
+        assertTrue(behaviour.allows(RowStatus.GEOFENCE_BREACH))
+        assertTrue(behaviour.allows(RowStatus.VALID))
     }
 
     @Test

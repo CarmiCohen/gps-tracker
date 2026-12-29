@@ -60,7 +60,7 @@ class BacklogAgeWireTest {
             runCurrent()
             val takenAtMs = System.currentTimeMillis() - 10 * 60_000L
             client.sendTelemetry(row(1L, takenAtMs))
-            client.sendTelemetry(row(2L, takenAtMs + 1_000L).apply { status = com.jd.core.shared.LIFT_ALERT_STATUS; isCritical = true })
+            client.sendTelemetry(row(2L, takenAtMs + 1_000L).apply { status = com.jd.core.shared.RowStatus.LIFT_ALERT; isCritical = true })
 
             socket.simulateConnect()
             runCurrent()

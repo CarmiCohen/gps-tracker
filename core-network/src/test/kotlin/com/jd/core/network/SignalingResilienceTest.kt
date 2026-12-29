@@ -146,7 +146,7 @@ class SignalingResilienceTest {
             client.sendTelemetry(LocationUpdate(sequenceId = 1L)) // Pending in the half-second batch.
             fakeSocket.afterNextEmit = "location_batch" to { fakeSocket.disconnect() }
 
-            val isSent = client.sendTelemetry(LocationUpdate(sequenceId = 2L, status = "VIBRATION", isCritical = true))
+            val isSent = client.sendTelemetry(LocationUpdate(sequenceId = 2L, status = com.jd.core.shared.RowStatus.VIBRATION_ALERT, isCritical = true))
             runCurrent()
 
             assertFalse("The critical row did not go out", isSent)

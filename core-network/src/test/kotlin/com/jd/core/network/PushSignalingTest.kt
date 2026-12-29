@@ -3,6 +3,7 @@ package com.jd.core.network
 import com.jd.core.network.SignalingBatchTest.FakeSocket
 import com.jd.core.network.SignalingBatchTest.FakeSocketFactory
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.RowStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -46,7 +47,7 @@ class PushSignalingTest {
             client.sendTelemetryBatch(
                 listOf(
                     LocationUpdate(sequenceId = 1L),
-                    LocationUpdate(sequenceId = 2L, status = "JUMP", isCritical = true)
+                    LocationUpdate(sequenceId = 2L, status = RowStatus.JUMP, isCritical = true)
                 )
             )
 
@@ -139,7 +140,7 @@ class PushSignalingTest {
             runCurrent()
 
             val alarm = LocationUpdate(
-                lat = 32.5, lng = 35.25, timestamp = 1_700_000_000_123L, sequenceId = 41L, status = "JUMP",
+                lat = 32.5, lng = 35.25, timestamp = 1_700_000_000_123L, sequenceId = 41L, status = RowStatus.JUMP,
                 accuracy = 5f, speed = 2f, batteryLevel = 79, isCharging = true, tempCelsius = 31f, isCritical = true
             )
             client.sendTelemetryBatch(listOf(alarm))
@@ -149,7 +150,7 @@ class PushSignalingTest {
             val row = LocationRowWire.decodeText(pushedText)!!
 
             assertEquals("The Monitor checks the row against its paired tracker", "T", row.deviceId)
-            assertEquals("JUMP", row.status)
+            assertEquals(RowStatus.JUMP, row.status)
             assertEquals(41L, row.sequenceId)
             assertEquals(1_700_000_000_123L, row.timestamp)
             assertEquals(32.5, row.lat, 0.0)

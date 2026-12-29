@@ -122,7 +122,7 @@ class PipelineSoakTest {
 
                 // A. Sentinel Validation
                 val validation = SentinelLogic.validateMovement(lastUpdate, update)
-                update.status = validation.status.name
+                update.status = RowStatus.of(validation.status)
 
                 // B. Forensic Persistence
                 update.isCritical = i % 100 == 0 // As in SensorService: the row's own flag (SIMP-NOV7.21-S1).

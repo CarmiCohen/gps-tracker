@@ -1,15 +1,11 @@
 package com.jd.app.monitor
 
-import com.jd.core.shared.ACOUSTIC_ALERT_STATUS
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.EventLevel
-import com.jd.core.shared.LIGHT_ALERT_STATUS
 import com.jd.core.shared.LocationUpdate
-import com.jd.core.shared.SIT_ALERT_STATUS
-import com.jd.core.shared.TILT_ALERT_STATUS
+import com.jd.core.shared.RowStatus
 import com.jd.core.shared.TamperEvidence
 import com.jd.core.shared.TamperFinding
-import com.jd.core.shared.VIBRATION_ALERT_STATUS
 import com.jd.core.ui.shown
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -51,7 +47,7 @@ class TamperAlarmTest {
         }
 
         /** A new row with [status]; [sameAsLast] repeats the previous row's time, as a copy by relay and push. */
-        suspend fun row(status: String = "VALID", held: Int = 0, sameAsLast: Boolean = false) {
+        suspend fun row(status: RowStatus = RowStatus.VALID, held: Int = 0, sameAsLast: Boolean = false) {
             if (!sameAsLast) rows++
             telemetry.emit(
                 LocationUpdate(
@@ -88,7 +84,7 @@ class TamperAlarmTest {
 
     @Test
     fun `one detection alone is no tamper suspicion`() = watching {
-        row(VIBRATION_ALERT_STATUS)
+        row(RowStatus.VIBRATION_ALERT)
         tick()
         assertFalse(AlarmType.TAMPER_SUSPECTED in pending())
     }
@@ -96,8 +92,8 @@ class TamperAlarmTest {
     @Test
     fun `a sit with a vibration raises it, also with both alarms silent`() =
         watching(AlertSettings(sitAlert = false, tamperAlert = false)) {
-            row(SIT_ALERT_STATUS)
-            row(VIBRATION_ALERT_STATUS)
+            row(RowStatus.SIT_ALERT)
+            row(RowStatus.VIBRATION_ALERT)
             tick()
             // The inhibited alarms are recorded, not pending; only the suspicion shows and sounds (ISSUE-DEC6.1-O205).
             assertEquals(listOf(AlarmType.TAMPER_SUSPECTED), pending())
@@ -107,27 +103,27 @@ class TamperAlarmTest {
 
     @Test
     fun `a noise with a light change raises it`() = watching {
-        row(ACOUSTIC_ALERT_STATUS)
-        row(LIGHT_ALERT_STATUS)
+        row(RowStatus.ACOUSTIC_ALERT)
+        row(RowStatus.LIGHT_ALERT)
         assertTrue(AlarmType.TAMPER_SUSPECTED in pending())
     }
 
     /** ISSUE-DEC26.2-O328: alerts the cool-down held back repeat the kind already counted, so they add nothing. */
     @Test
     fun `the same kind held back by the cool-down does not raise it`() = watching(AlertSettings(tamperAlert = false)) {
-        row(ACOUSTIC_ALERT_STATUS)
+        row(RowStatus.ACOUSTIC_ALERT)
         row(held = 1)
         row(held = 1)
         row(held = 3)
         assertFalse("One noise repeating is one kind", AlarmType.TAMPER_SUSPECTED in pending())
-        row(LIGHT_ALERT_STATUS)
+        row(RowStatus.LIGHT_ALERT)
         assertTrue("A second kind raises it", AlarmType.TAMPER_SUSPECTED in pending())
         assertEquals(listOf(TamperEvidence.NOISE, TamperEvidence.LIGHT), latest.value!!.tamperFinding!!.evidence)
     }
 
     @Test
     fun `the Sensor going offline right after a detection raises it`() = watching(AlertSettings(tiltAlert = false)) {
-        row(TILT_ALERT_STATUS)
+        row(RowStatus.TILT_ALERT)
         nowMs += TRACKER_PRESENT_MS + 1_000L
         tick()
         assertTrue(AlarmType.TRACKER_FORCED_OFFLINE in pending())
@@ -137,24 +133,24 @@ class TamperAlarmTest {
 
     @Test
     fun `an acknowledged suspicion returns only when the evidence grows`() = watching {
-        row(SIT_ALERT_STATUS)
-        row(VIBRATION_ALERT_STATUS)
+        row(RowStatus.SIT_ALERT)
+        row(RowStatus.VIBRATION_ALERT)
         assertTrue(AlarmType.TAMPER_SUSPECTED in pending())
         acks.emit(Unit)
         tick()
         nowMs += 10_000L
-        row(VIBRATION_ALERT_STATUS)
+        row(RowStatus.VIBRATION_ALERT)
         tick()
         assertFalse("The same evidence again: no new siren", AlarmType.TAMPER_SUSPECTED in pending())
-        row(TILT_ALERT_STATUS)
+        row(RowStatus.TILT_ALERT)
         assertTrue("A third kind: raised again", AlarmType.TAMPER_SUSPECTED in pending())
     }
 
     @Test
     fun `evidence older than the window no longer counts`() = watching {
-        row(SIT_ALERT_STATUS)
+        row(RowStatus.SIT_ALERT)
         nowMs += com.jd.core.shared.TAMPER_WINDOW_MS
-        row(VIBRATION_ALERT_STATUS)
+        row(RowStatus.VIBRATION_ALERT)
         tick()
         assertFalse(AlarmType.TAMPER_SUSPECTED in pending())
     }
@@ -163,8 +159,8 @@ class TamperAlarmTest {
     @Test
     fun `its own switch inhibits it and the Siren box silences it`() {
         watching(AlertSettings(tamperSuspicion = false)) {
-            row(SIT_ALERT_STATUS)
-            row(VIBRATION_ALERT_STATUS)
+            row(RowStatus.SIT_ALERT)
+            row(RowStatus.VIBRATION_ALERT)
             assertFalse(AlarmType.TAMPER_SUSPECTED in pending())
             val alarms = latest.value!!.alarms
             // Found and recorded, but inhibited: it holds one evaluation, so its alarm has passed by now.
@@ -173,8 +169,8 @@ class TamperAlarmTest {
             assertFalse("Its own switch only", alarms.single { it.type == AlarmType.VIBRATION_ALERT }.isSilent)
         }
         watching(AlertSettings(globalMute = true)) {
-            row(SIT_ALERT_STATUS)
-            row(VIBRATION_ALERT_STATUS)
+            row(RowStatus.SIT_ALERT)
+            row(RowStatus.VIBRATION_ALERT)
             assertTrue(AlarmType.TAMPER_SUSPECTED in pending())
             assertTrue(latest.value!!.alarms.all { it.isSilent })
             assertFalse(latest.value!!.needsSiren)
@@ -183,10 +179,10 @@ class TamperAlarmTest {
 
     @Test
     fun `a less sensitive limit needs more evidence`() = watching(AlertSettings(tamperSensitivity = 0.1f)) {
-        row(SIT_ALERT_STATUS)
-        row(VIBRATION_ALERT_STATUS)
+        row(RowStatus.SIT_ALERT)
+        row(RowStatus.VIBRATION_ALERT)
         assertFalse(AlarmType.TAMPER_SUSPECTED in pending())
-        row(LIGHT_ALERT_STATUS)
+        row(RowStatus.LIGHT_ALERT)
         assertTrue(AlarmType.TAMPER_SUSPECTED in pending())
     }
 

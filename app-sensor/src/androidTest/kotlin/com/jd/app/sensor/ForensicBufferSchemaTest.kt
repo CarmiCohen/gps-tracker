@@ -3,6 +3,7 @@ package com.jd.app.sensor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jd.core.shared.ForensicBuffer
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.RowStatus
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.*
@@ -40,7 +41,7 @@ class ForensicBufferSchemaTest {
             timestamp = 12345L
             lat = 32.123456
             lng = 34.654321
-            status = "SCHEMA_TEST"
+            status = RowStatus.fromWire("SCHEMA_TEST")
         }
         
         buffer.writeTrace(update)

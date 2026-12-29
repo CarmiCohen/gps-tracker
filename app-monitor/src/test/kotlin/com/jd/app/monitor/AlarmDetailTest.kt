@@ -1,7 +1,7 @@
 package com.jd.app.monitor
 
 import com.jd.core.shared.AlertSettings
-import com.jd.core.shared.LIFT_ALERT_STATUS
+import com.jd.core.shared.RowStatus
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.userText
@@ -19,7 +19,7 @@ class AlarmDetailTest {
     private val liftDetail = userText(UserTextKey.LIFT_DETAIL_ACCELEROMETER, 34, 1.0)
 
     private fun liftReading(detail: com.jd.core.shared.UserText? = liftDetail) =
-        LocationUpdate(deviceId = "T", status = LIFT_ALERT_STATUS, timestamp = 1_000L, alertDetail = detail)
+        LocationUpdate(deviceId = "T", status = RowStatus.LIFT_ALERT, timestamp = 1_000L, alertDetail = detail)
             .toTrackerReading(1_000L)
 
     private fun raise(detail: com.jd.core.shared.UserText? = liftDetail): AlarmBook =
@@ -34,7 +34,7 @@ class AlarmDetailTest {
     @Test
     fun aRowWithoutAnAlarmOrADetailTellsNone() {
         assertEquals(emptyMap<AlarmType, Any>(), sensorAlarmDetails(liftReading(detail = null)))
-        val valid = LocationUpdate(deviceId = "T", status = "VALID", alertDetail = liftDetail).toTrackerReading(1_000L)
+        val valid = LocationUpdate(deviceId = "T", status = RowStatus.VALID, alertDetail = liftDetail).toTrackerReading(1_000L)
         assertEquals(emptyMap<AlarmType, Any>(), sensorAlarmDetails(valid))
         assertNull(raise(detail = null).alarms.single().detail)
     }

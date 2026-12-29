@@ -10,6 +10,7 @@ import com.jd.core.shared.LevelCondition
 import com.jd.core.shared.isHighTemperature
 import com.jd.core.shared.isLowBattery
 import com.jd.core.shared.RadioSample
+import com.jd.core.shared.RowStatus
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.SilenceCause
 import com.jd.core.shared.TamperFinding
@@ -162,7 +163,7 @@ data class TrackerReading(
     val lat: Double = 0.0,
     val lng: Double = 0.0,
     val accuracy: Float = 0f,
-    val status: String = "VALID",
+    val status: RowStatus = RowStatus.VALID,
     val isNoiseDetectionOff: Boolean = false,
     /** Null from a Sensor before Nov17.15 or a backfilled row (ISSUE-NOV17.15-O114). */
     val isPluggedIn: Boolean? = null,
@@ -250,7 +251,7 @@ private fun LocationUpdate.levelSinceOnMonitor(receivedAtMs: Long): Map<AlarmTyp
 data class SitEnd(val lengthMs: Long, val atMs: Long)
 
 fun TrackerReading.hasGpsSignal(): Boolean =
-    isKnownPosition(lat, lng) && accuracy > 0f && status != "NO_FIX" && status != "GPS_SIGNAL_LOSS"
+    isKnownPosition(lat, lng) && accuracy > 0f && !status.isNoFix
 
 /**
  * The Sensor's order of its rows (ISSUE-DEC27.16-O357): by their sequence numbers, which a step of the Sensor's clock
@@ -396,14 +397,14 @@ internal val TRACKER_UNHEARD_ALARMS = setOf(AlarmType.TRACKER_FORCED_OFFLINE, Al
 
 /** Violation types with an alarm of their own; any other violation is a GPS jump. */
 private val SENSOR_VIOLATION_ALARMS = mapOf(
-    com.jd.core.shared.GEOFENCE_BREACH_STATUS to AlarmType.GEOFENCE_BREACH,
-    com.jd.core.shared.ACOUSTIC_ALERT_STATUS to AlarmType.ACOUSTIC_ALERT,
-    com.jd.core.shared.LIGHT_ALERT_STATUS to AlarmType.LIGHT_ALERT,
-    com.jd.core.shared.TILT_ALERT_STATUS to AlarmType.TILT_ALERT,
-    com.jd.core.shared.LIFT_ALERT_STATUS to AlarmType.LIFT_ALERT,
-    com.jd.core.shared.SIT_ALERT_STATUS to AlarmType.SIT_ALERT,
-    com.jd.core.shared.VIBRATION_ALERT_STATUS to AlarmType.VIBRATION_ALERT,
-    com.jd.core.shared.JAMMING_ALERT_STATUS to AlarmType.JAMMING_SUSPECTED
+    RowStatus.GEOFENCE_BREACH to AlarmType.GEOFENCE_BREACH,
+    RowStatus.ACOUSTIC_ALERT to AlarmType.ACOUSTIC_ALERT,
+    RowStatus.LIGHT_ALERT to AlarmType.LIGHT_ALERT,
+    RowStatus.TILT_ALERT to AlarmType.TILT_ALERT,
+    RowStatus.LIFT_ALERT to AlarmType.LIFT_ALERT,
+    RowStatus.SIT_ALERT to AlarmType.SIT_ALERT,
+    RowStatus.VIBRATION_ALERT to AlarmType.VIBRATION_ALERT,
+    RowStatus.JAMMING_ALERT to AlarmType.JAMMING_SUSPECTED
 )
 
 /** The detail [reading] tells for the Sensor alarm it carries, by the alarm's type (ISSUE-DEC26.3-O332). */
@@ -414,7 +415,7 @@ internal fun sensorAlarmDetails(reading: TrackerReading?): Map<AlarmType, UserTe
 }
 
 /** The alarm a Sensor violation of [type] raises (ISSUE-NOV23.4-O139: the Events list matches the two). */
-fun violationAlarm(type: String): AlarmType = SENSOR_VIOLATION_ALARMS[type] ?: AlarmType.GPS_JUMP
+fun violationAlarm(type: RowStatus): AlarmType = SENSOR_VIOLATION_ALARMS[type] ?: AlarmType.GPS_JUMP
 
 /**
  * One raised alarm. [isActive] is false once its condition has cleared, which only an event alarm outlives.
@@ -629,7 +630,7 @@ fun alarmBooks(
                 val isLateAlarm = isUnheardAlarm && !told.isBacklog && !isNew && reading !== told || isBacklogAlarm
                 val isEvidence = isNew || isLateAlarm
                 // A breach from a Sensor that does not tell its end (before Dec2.12) holds until acknowledged.
-                val isOldBreach = isNew && told.isHomeBreached == null && told.status == com.jd.core.shared.GEOFENCE_BREACH_STATUS
+                val isOldBreach = isNew && told.isHomeBreached == null && told.status == RowStatus.GEOFENCE_BREACH
                 state.copy(
                     reading = reading,
                     lateAlarm = if (isLateAlarm) told else null,

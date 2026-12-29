@@ -3,7 +3,7 @@ package com.jd.core.shared
 import kotlin.math.abs
 
 /** One stored trail row as the trail line and its thinning see it (ISSUE-NOV27.1-O168). */
-data class TrailPoint(val timestampMs: Long, val lat: Double, val lng: Double, val accuracy: Float, val status: String)
+data class TrailPoint(val timestampMs: Long, val lat: Double, val lng: Double, val accuracy: Float, val status: RowStatus)
 
 /** Coarser fixes than this are left out of the trail line (ISSUE-NOV25.22-O153). */
 const val TRAIL_MAX_ACCURACY_M = 100f
@@ -14,10 +14,7 @@ const val TRAIL_GAP_MS = 5 * 60_000L
 /** ... breaks the line when they are also farther apart than this, so no straight line crosses an outage. */
 const val TRAIL_GAP_DISTANCE_M = 200.0
 
-/** A row's status for a JUMP or OUTLIER fix: a jump marker off the line, no alarm (ISSUE-DEC26.5-O338). */
-private val JUMP_STATUSES = setOf("JUMP", "OUTLIER")
-
-fun TrailPoint.isJump(): Boolean = status in JUMP_STATUSES
+fun TrailPoint.isJump(): Boolean = status.isJump
 
 /** Drawn in the trail line: a known position, not a jump, not coarser than [TRAIL_MAX_ACCURACY_M]. */
 fun TrailPoint.isLinePoint(): Boolean = hasPosition() && !isJump() && accuracy <= TRAIL_MAX_ACCURACY_M
@@ -47,8 +44,6 @@ val TRAIL_THIN_TIERS = listOf(
     TrailThinTier(7 * DAY_MS, spacingM = 50.0, spacingMs = 10 * 60_000L),
     TrailThinTier(DAY_MS, spacingM = 20.0, spacingMs = 60_000L)
 )
-
-private val ORDINARY_STATUSES = setOf("VALID", "NO_FIX")
 
 /**
  * Thins one trail by age (ISSUE-NOV27.1-O168) and returns the rows to keep, oldest first. Rows from [thinBeforeMs]
@@ -99,7 +94,7 @@ private fun forcedRows(points: List<TrailPoint>): BooleanArray {
     val alarmTimes = mutableListOf<Long>()
     var previousLine = -1
     for ((i, p) in points.withIndex()) {
-        if (p.status !in ORDINARY_STATUSES) {
+        if (!p.status.isOrdinary) {
             forced[i] = true
             alarmTimes += p.timestampMs
         }

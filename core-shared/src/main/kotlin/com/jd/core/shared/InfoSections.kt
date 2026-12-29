@@ -278,7 +278,7 @@ fun newestRowSection(row: LocationUpdate, nowMs: Long, isStale: Boolean): InfoSe
         UserText(INFO_NEWEST_ROW),
         listOfNotNull(
             InfoLine(INFO_SENT, userText(INFO_AGO, durationText(nowMs - row.timestamp)), if (isStale) InfoTone.WARN else InfoTone.NORMAL),
-            InfoLine(INFO_STATUS, plainText(row.status)), // A wire code.
+            InfoLine(INFO_STATUS, plainText(row.status.code)), // A wire code.
             if (hasFix) InfoLine(INFO_POSITION_LABEL, plainText(coordinatesText(row.lat, row.lng))) else InfoLine(INFO_FIX, UserText(INFO_NONE), InfoTone.BAD),
             if (hasFix) InfoLine(INFO_ACCURACY, plainText(accuracyText(row.accuracy)), accuracyTone(row.accuracy)) else null,
             row.satsUsed.takeIf { it >= 0 }?.let { InfoLine(INFO_SATELLITES, userText(INFO_SATELLITES_USED, it, row.satsInView)) },

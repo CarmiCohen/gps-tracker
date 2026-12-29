@@ -1,6 +1,7 @@
 package com.jd.core.network
 
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.RowStatus
 import io.socket.client.IO
 import io.socket.client.Socket
 import io.socket.emitter.Emitter
@@ -420,7 +421,7 @@ class SignalingBatchTest {
             client.sendTelemetry(LocationUpdate(sequenceId = 2L))
             
             // Send critical update
-            client.sendTelemetry(LocationUpdate(sequenceId = 3L, status = "JUMP", isCritical = true))
+            client.sendTelemetry(LocationUpdate(sequenceId = 3L, status = RowStatus.JUMP, isCritical = true))
             runCurrent()
 
             // Filter for relevant signaling events (ignore "join")
@@ -451,7 +452,7 @@ class SignalingBatchTest {
             fakeSocket.simulateConnect()
             runCurrent()
 
-            repeat(3) { client.sendTelemetry(LocationUpdate(sequenceId = it.toLong(), status = "NO_FIX")) }
+            repeat(3) { client.sendTelemetry(LocationUpdate(sequenceId = it.toLong(), status = RowStatus.NO_FIX)) }
             runCurrent()
             assertTrue("NO_FIX must wait for the batch", fakeSocket.emittedEvents.none { it.first == "location_batch" })
 
@@ -482,7 +483,7 @@ class SignalingBatchTest {
 
             client.sendTelemetry(LocationUpdate(sequenceId = 1L))
             
-            client.sendTelemetry(LocationUpdate(sequenceId = 2L, status = "GEOFENCE_BREACH", isCritical = true))
+            client.sendTelemetry(LocationUpdate(sequenceId = 2L, status = RowStatus.GEOFENCE_BREACH, isCritical = true))
             runCurrent()
 
             val sigEvents = fakeSocket.emittedEvents.filter { it.first != "join" && it.first != "ping_cmd" } // The latency ping is no data (ISSUE-NOV10.8-O84 part 2).

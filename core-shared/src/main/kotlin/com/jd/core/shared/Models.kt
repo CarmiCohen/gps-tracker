@@ -44,7 +44,7 @@ data class LocationUpdate(
     var isRelayReplay: Boolean = false,
     /** Battery temperature, null when not known: any number, also -1 or below zero, is a real reading (SIMP-NOV17.7-S1). */
     var tempCelsius: Float? = null,
-    var status: String = "VALID", // What the reading means (VALID, NO_FIX, JUMP, ...); delivery never depends on it
+    var status: RowStatus = RowStatus.VALID, // What the reading means; delivery never depends on it
     /** The Sensor's noise detection is off: no microphone after a restart, denied, silenced, or failed (ISSUE-NOV8.103-O60). */
     var isNoiseDetectionOff: Boolean = false,
     /**
@@ -116,30 +116,6 @@ data class BackfillResponse(
     val updates: List<LocationUpdate>,
     val isComplete: Boolean
 )
-
-/** Telemetry status and violation type the Sensor sends when the tracker leaves all Home Points (ISSUE-NOV8.13-O51). */
-const val GEOFENCE_BREACH_STATUS = "GEOFENCE_BREACH"
-
-/** Telemetry status and violation type the Sensor sends when its microphone hears a sudden loud noise (ISSUE-NOV5.2-O11 Group 4). */
-const val ACOUSTIC_ALERT_STATUS = "ACOUSTIC_ALERT"
-
-/** Telemetry status and violation type the Sensor sends when the resting tracker is tilted (ISSUE-NOV5.2-O11 Group 5). */
-const val TILT_ALERT_STATUS = "TILT_ALERT"
-
-/** Telemetry status and violation type the Sensor sends when the resting tracker is lifted (ISSUE-NOV5.2-O11 Group 5). */
-const val LIFT_ALERT_STATUS = "LIFT_ALERT"
-
-/** Telemetry status and violation type the Sensor sends when someone sits on the seat the tracker rests on (ISSUE-NOV25.22-O150). */
-const val SIT_ALERT_STATUS = "SIT_ALERT"
-
-/** Telemetry status and violation type the Sensor sends when the resting tracker is knocked or shaken (ISSUE-NOV5.2-O11 Group 7). */
-const val VIBRATION_ALERT_STATUS = "VIBRATION_ALERT"
-
-/** Telemetry status and violation type the Sensor sends when the light at it rises suddenly (ISSUE-NOV22.4-O130). */
-const val LIGHT_ALERT_STATUS = "LIGHT_ALERT"
-
-/** Telemetry status and violation type the Sensor sends when it judges its signals jammed (ISSUE-DEC1.2-O184). */
-const val JAMMING_ALERT_STATUS = "JAMMING_ALERT"
 
 /** A user-defined Home Point; the tracker is home while it is within the geofence radius of any one of them. */
 @Serializable
@@ -383,13 +359,13 @@ data class SensorBehaviour(
     fun supersedes(other: SensorBehaviour): Boolean = revision > other.revision
 
     /** False for an alert [status] whose kind is switched off: it is detected and sent, but inhibited on the Monitor. */
-    fun allows(status: String): Boolean = when (status) {
-        TILT_ALERT_STATUS -> tiltAlert
-        VIBRATION_ALERT_STATUS -> vibrationAlert
-        ACOUSTIC_ALERT_STATUS -> noiseAlert
-        LIFT_ALERT_STATUS -> liftAlert
-        LIGHT_ALERT_STATUS -> lightAlert
-        SIT_ALERT_STATUS -> sitAlert
+    fun allows(status: RowStatus): Boolean = when (status) {
+        RowStatus.TILT_ALERT -> tiltAlert
+        RowStatus.VIBRATION_ALERT -> vibrationAlert
+        RowStatus.ACOUSTIC_ALERT -> noiseAlert
+        RowStatus.LIFT_ALERT -> liftAlert
+        RowStatus.LIGHT_ALERT -> lightAlert
+        RowStatus.SIT_ALERT -> sitAlert
         else -> true
     }
 }

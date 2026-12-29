@@ -3,8 +3,8 @@ package com.jd.app.monitor
 import com.jd.core.network.PushMessage
 import com.jd.core.network.SensorSilence
 import com.jd.core.network.isPairedTracker
-import com.jd.core.shared.ACOUSTIC_ALERT_STATUS
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.RowStatus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -23,7 +23,7 @@ import org.junit.Test
 class PushedRowsTest {
 
     private fun row(sequence: Long, tracker: String = "T") =
-        LocationUpdate(deviceId = tracker, sequenceId = sequence, timestamp = 5_000L, status = ACOUSTIC_ALERT_STATUS)
+        LocationUpdate(deviceId = tracker, sequenceId = sequence, timestamp = 5_000L, status = RowStatus.ACOUSTIC_ALERT)
 
     @Test
     fun `a row pushed before the engine started waits for it`() = runBlocking {
@@ -114,11 +114,11 @@ class PushedRowsTest {
         val alarm = row(7)
 
         assertEquals(
-            "Alert row $ACOUSTIC_ALERT_STATUS seq 7 arrived by push 350 ms after it was sent",
+            "Alert row ACOUSTIC_ALERT seq 7 arrived by push 350 ms after it was sent",
             pushArrivalLine(alarm, nowMs = 5_350L, isHighPriority = true)
         )
         assertEquals(
-            "Alert row $ACOUSTIC_ALERT_STATUS seq 7 arrived by push 350 ms after it was sent (delivered at normal priority)",
+            "Alert row ACOUSTIC_ALERT seq 7 arrived by push 350 ms after it was sent (delivered at normal priority)",
             pushArrivalLine(alarm, nowMs = 5_350L, isHighPriority = false)
         )
     }

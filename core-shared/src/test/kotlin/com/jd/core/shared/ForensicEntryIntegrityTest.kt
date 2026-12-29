@@ -273,6 +273,20 @@ class ForensicEntryIntegrityTest {
         assertNull(unknown.isHomeBreached)
     }
 
+    /** ISSUE-DEC27.16-O352 (24): the status is stored as its code; a code no value names, as an older row's, reads back unchanged. */
+    @Test
+    fun statusCodesAreKeptAndAnUnknownCodeStaysAsItCame() {
+        val buffer = openBuffer()
+        buffer.writeTrace(update(0).apply { status = RowStatus.LIFT_ALERT })
+        buffer.writeTrace(update(1).apply { status = RowStatus.fromWire("GEOFENCE_EXIT") })
+        buffer.writeTrace(update(2))
+
+        val (alert, unknown, valid) = openBuffer().readTraces()
+        assertEquals(RowStatus.LIFT_ALERT, alert.status)
+        assertEquals("GEOFENCE_EXIT", unknown.status.code)
+        assertEquals(RowStatus.VALID, valid.status)
+    }
+
     @Test
     fun versionSevenFileKeepsItsReadingsWithUnknownFlagsAfterUpgrade() {
         val buffer = openBuffer()

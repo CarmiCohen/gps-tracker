@@ -1,9 +1,8 @@
 package com.jd.app.monitor
 
-import com.jd.core.shared.ACOUSTIC_ALERT_STATUS
 import com.jd.core.shared.AlertSettings
-import com.jd.core.shared.GEOFENCE_BREACH_STATUS
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.RowStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +44,7 @@ class AcousticAlarmTest {
             withTimeout(5.seconds) { latest.filterNotNull().first(predicate) }
     }
 
-    private fun row(status: String, deviceId: String = "T", timestamp: Long = 0L) = LocationUpdate(
+    private fun row(status: RowStatus, deviceId: String = "T", timestamp: Long = 0L) = LocationUpdate(
         deviceId = deviceId, lat = 32.0, lng = 34.0, accuracy = 5f, batteryLevel = 80, isCharging = true,
         tempCelsius = 30f, status = status, timestamp = timestamp
     )
@@ -57,9 +56,9 @@ class AcousticAlarmTest {
         watch.settings.emit(AlertSettings())
         watch.ready()
 
-        watch.telemetry.emit(row(ACOUSTIC_ALERT_STATUS, deviceId = "U"))
+        watch.telemetry.emit(row(RowStatus.ACOUSTIC_ALERT, deviceId = "U"))
         // The paired tracker's next row is unplugged: its power alarm shows the rows were evaluated in turn.
-        watch.telemetry.emit(row("VALID", timestamp = 1L).apply { isCharging = false })
+        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 1L).apply { isCharging = false })
 
         val book = watch.awaitBook { book -> book.pending.any { it.type == AlarmType.POWER_DISCONNECTED } }
         assertEquals(listOf(AlarmType.POWER_DISCONNECTED), book.pending.map { it.type })
@@ -72,7 +71,7 @@ class AcousticAlarmTest {
         watch.settings.emit(AlertSettings())
         watch.ready()
 
-        watch.telemetry.emit(row(ACOUSTIC_ALERT_STATUS))
+        watch.telemetry.emit(row(RowStatus.ACOUSTIC_ALERT))
 
         val book = watch.awaitBook { it.needsSiren }
         assertEquals(listOf(AlarmType.ACOUSTIC_ALERT), book.pending.map { it.type })
@@ -85,9 +84,9 @@ class AcousticAlarmTest {
         watch.settings.emit(AlertSettings())
         watch.ready()
 
-        watch.telemetry.emit(row(ACOUSTIC_ALERT_STATUS))
+        watch.telemetry.emit(row(RowStatus.ACOUSTIC_ALERT))
         watch.awaitBook { it.needsSiren }
-        watch.telemetry.emit(row("VALID"))
+        watch.telemetry.emit(row(RowStatus.VALID))
         val cleared = watch.awaitBook { book -> book.alarms.any { it.type == AlarmType.ACOUSTIC_ALERT && !it.isActive } }
         assertTrue(cleared.needsSiren)
 
@@ -102,7 +101,7 @@ class AcousticAlarmTest {
         watch.settings.emit(AlertSettings(acousticAlert = false))
         watch.ready()
 
-        watch.telemetry.emit(row(ACOUSTIC_ALERT_STATUS))
+        watch.telemetry.emit(row(RowStatus.ACOUSTIC_ALERT))
         watch.ticks.emit(Unit)
 
         val book = watch.awaitBook { it.alarms.isEmpty() }
@@ -118,9 +117,9 @@ class AcousticAlarmTest {
         watch.ready()
 
         // The breach holds while the tracker is out (ISSUE-DEC2.11-O194).
-        watch.telemetry.emit(row(GEOFENCE_BREACH_STATUS, timestamp = 1L).apply { isHomeBreached = true })
+        watch.telemetry.emit(row(RowStatus.GEOFENCE_BREACH, timestamp = 1L).apply { isHomeBreached = true })
         watch.awaitBook { book -> book.pending.any { it.type == AlarmType.GEOFENCE_BREACH } }
-        watch.telemetry.emit(row(ACOUSTIC_ALERT_STATUS, timestamp = 2L).apply { isHomeBreached = true })
+        watch.telemetry.emit(row(RowStatus.ACOUSTIC_ALERT, timestamp = 2L).apply { isHomeBreached = true })
 
         val book = watch.awaitBook { book -> book.pending.any { it.type == AlarmType.ACOUSTIC_ALERT } }
         assertEquals(setOf(AlarmType.GEOFENCE_BREACH, AlarmType.ACOUSTIC_ALERT), book.pending.map { it.type }.toSet())

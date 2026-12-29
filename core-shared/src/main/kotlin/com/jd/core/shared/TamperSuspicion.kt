@@ -17,13 +17,13 @@ enum class TamperEvidence(val labelKey: UserTextKey, val points: Int) {
 
     companion object {
         /** The evidence a telemetry row of [status] gives, or null. */
-        fun ofStatus(status: String): TamperEvidence? = when (status) {
-            SIT_ALERT_STATUS -> SIT
-            VIBRATION_ALERT_STATUS -> VIBRATION
-            TILT_ALERT_STATUS -> TILT
-            LIFT_ALERT_STATUS -> LIFT
-            ACOUSTIC_ALERT_STATUS -> NOISE
-            LIGHT_ALERT_STATUS -> LIGHT
+        fun ofStatus(status: RowStatus): TamperEvidence? = when (status) {
+            RowStatus.SIT_ALERT -> SIT
+            RowStatus.VIBRATION_ALERT -> VIBRATION
+            RowStatus.TILT_ALERT -> TILT
+            RowStatus.LIFT_ALERT -> LIFT
+            RowStatus.ACOUSTIC_ALERT -> NOISE
+            RowStatus.LIGHT_ALERT -> LIGHT
             else -> null
         }
     }
@@ -65,7 +65,7 @@ data class TamperWatch(
     val incidentScore: Int? = null
 ) {
     /** A new row of [status]. */
-    fun onRow(status: String, atMs: Long): TamperWatch {
+    fun onRow(status: RowStatus, atMs: Long): TamperWatch {
         val kind = TamperEvidence.ofStatus(status) ?: return this
         return copy(seenAtMs = seenAtMs + (kind to atMs))
     }

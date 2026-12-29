@@ -1,6 +1,7 @@
 package com.jd.core.network
 
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.RowStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -21,7 +22,7 @@ import org.robolectric.RobolectricTestRunner
 class LocationRowWireTest {
 
     private fun row() = LocationUpdate(
-        sequenceId = 42L, timestamp = 1_000L, lat = 32.1, lng = 34.8, status = "VALID",
+        sequenceId = 42L, timestamp = 1_000L, lat = 32.1, lng = 34.8, status = RowStatus.VALID,
         satsUsed = 8, satsInView = 20, meanCn0DbHz = 33.5f, noiseDbfs = -60f, lightLux = 412.5f,
         batteryLevel = 57, isCharging = true, tempCelsius = 31.4f, vibrationG = 0.25f,
         isNoiseDetectionOff = true, isCritical = true
@@ -48,7 +49,7 @@ class LocationRowWireTest {
     @Test
     fun theAlarmsDetailTravelsOnLiveRowsOnly() {
         val detail = com.jd.core.shared.userText(com.jd.core.shared.UserTextKey.LIFT_DETAIL_ACCELEROMETER, 34, 1.0)
-        val alarm = row().apply { status = com.jd.core.shared.LIFT_ALERT_STATUS; alertDetail = detail }
+        val alarm = row().apply { status = RowStatus.LIFT_ALERT; alertDetail = detail }
         assertEquals(detail, LocationRowWire.decode(LocationRowWire.encode(alarm, "S1", live = true)).alertDetail)
         assertFalse(LocationRowWire.encode(alarm, "S1", live = false).has("det"))
         assertFalse(LocationRowWire.encode(row(), "S1", live = true).has("det"))
@@ -59,11 +60,22 @@ class LocationRowWireTest {
     /** ISSUE-DEC26.3-O333: a live alarm row is read back as one, for its trace line by sequence; a backfilled row never. */
     @Test
     fun anAlarmRowIsKnownOnArrivalAndTracedBySequence() {
-        val alarm = row().apply { status = com.jd.core.shared.LIFT_ALERT_STATUS; sequenceId = 4711L; isCritical = true }
+        val alarm = row().apply { status = RowStatus.LIFT_ALERT; sequenceId = 4711L; isCritical = true }
         assertTrue(LocationRowWire.decode(LocationRowWire.encode(alarm, "S1", live = true)).isCritical)
         assertFalse(LocationRowWire.decode(LocationRowWire.encode(alarm, "S1", live = false)).isCritical)
         assertFalse(LocationRowWire.decode(LocationRowWire.encode(row().apply { isCritical = false }, "S1", live = true)).isCritical)
         assertEquals("Alarm row LIFT_ALERT seq 4711 sent", alarmRowLine(alarm, "sent"))
+    }
+
+    /** ISSUE-DEC27.16-O352 (24): the status travels as its code; a code no value names comes back unchanged, none is VALID. */
+    @Test
+    fun theStatusTravelsAsItsCode() {
+        val alarm = LocationRowWire.encode(row().apply { status = RowStatus.JAMMING_ALERT }, "S1", live = true)
+        assertEquals("JAMMING_ALERT", alarm.getString("status"))
+        assertEquals(RowStatus.JAMMING_ALERT, LocationRowWire.decode(alarm).status)
+        assertEquals("NEW_KIND", LocationRowWire.decode(alarm.put("status", "NEW_KIND")).status.code)
+        alarm.remove("status")
+        assertEquals(RowStatus.VALID, LocationRowWire.decode(alarm).status)
     }
 
     /** ISSUE-DEC23.20-O285: only the relay marks its join replay; a Sensor's own row never carries the mark. */

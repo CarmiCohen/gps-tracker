@@ -1,5 +1,6 @@
 package com.jd.app.monitor
 
+import com.jd.core.shared.RowStatus
 import com.jd.core.shared.TrailPoint
 import com.jd.core.shared.breaksTrailLine
 import com.jd.core.shared.hasPosition
@@ -19,7 +20,7 @@ fun newestKnownPosition(trail: List<TrailEntity>): MapPosition? =
     trail.firstOrNull { it.toTrailPoint().hasPosition() }?.let { MapPosition(it.lat, it.lng) }
 
 /** The row as the shared trail rules see it (ISSUE-NOV27.1-O168). */
-fun TrailEntity.toTrailPoint() = TrailPoint(timestamp, lat, lng, accuracy, status)
+fun TrailEntity.toTrailPoint() = TrailPoint(timestamp, lat, lng, accuracy, rowStatus)
 
 /**
  * The trail line as separate pieces (ISSUE-NOV25.22-O153): only [isLinePoint] rows, so no (0,0) rows, no JUMP or
@@ -119,7 +120,7 @@ fun gpsJumps(trail: List<TrailEntity>): List<TrailEntity> =
 
 /** Trail rows where the tracker reported leaving every Home Point, shown as OUT markers (ISSUE-NOV8.13-O51). */
 fun geofenceBreaches(trail: List<TrailEntity>): List<TrailEntity> =
-    trail.filter { it.status == com.jd.core.shared.GEOFENCE_BREACH_STATUS && it.toTrailPoint().hasPosition() }
+    trail.filter { it.rowStatus == RowStatus.GEOFENCE_BREACH && it.toTrailPoint().hasPosition() }
 
 /**
  * Selects the device the map should center on, or null when no real position is known.

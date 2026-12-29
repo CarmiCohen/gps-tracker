@@ -369,7 +369,7 @@ class ForensicBuffer(
                             this.sequenceId = seqId
                             this.vibrationG = entryView.getFloat(offVibration)
                             this.monotonicNanos = entryView.getLong(offMonotonic)
-                            this.status = status.ifEmpty { "VALID" }
+                            this.status = RowStatus.fromWire(status)
                             this.satsUsed = entryView.getInt(offSatsUsed)
                             this.satsInView = entryView.getInt(offSatsInView)
                             this.meanCn0DbHz = entryView.getFloat(offMeanCn0).takeUnless { it.isNaN() }
@@ -438,7 +438,7 @@ class ForensicBuffer(
                 entryView.putFloat(offVibration, update.vibrationG)
                 entryView.putLong(offMonotonic, update.monotonicNanos)
                 
-                val statusBytes = update.status.toByteArray(Charsets.UTF_8)
+                val statusBytes = update.status.code.toByteArray(Charsets.UTF_8)
                 entryData.fill(0, offStatus, entryDataSize)
                 System.arraycopy(statusBytes, 0, entryData, offStatus, minOf(statusBytes.size, statusSize))
                 entryView.putInt(offSatsUsed, update.satsUsed)

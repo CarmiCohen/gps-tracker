@@ -411,7 +411,7 @@ class SensorService : Service(), SensorEventListener {
         }
         
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        lightMonitor = LightMonitor(sensorManager, CameraLightMeter(this)) { lux, referenceLux, saturated -> queueAlert(LIGHT_ALERT_STATUS, lightAlertText(lux, referenceLux, saturated)) }
+        lightMonitor = LightMonitor(sensorManager, CameraLightMeter(this)) { lux, referenceLux, saturated -> queueAlert(RowStatus.LIGHT_ALERT, lightAlertText(lux, referenceLux, saturated)) }
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
     }
@@ -506,7 +506,7 @@ class SensorService : Service(), SensorEventListener {
             motion = motionSentinel,
             seatedRows = seatedRows,
             scope = serviceScope,
-            sendSitAlert = { queueAlert(SIT_ALERT_STATUS, it) },
+            sendSitAlert = { queueAlert(RowStatus.SIT_ALERT, it) },
             elapsedMs = SystemClock::elapsedRealtime
         ).also { it.start() }
     }
@@ -706,12 +706,12 @@ class SensorService : Service(), SensorEventListener {
         ContextCompat.checkSelfPermission(this, OPTIONAL_CAMERA_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
     private fun onAcousticAlert(levelDbfs: Double, referenceDbfs: Double) {
-        queueAlert(ACOUSTIC_ALERT_STATUS, acousticAlertText(levelDbfs, referenceDbfs))
+        queueAlert(RowStatus.ACOUSTIC_ALERT, acousticAlertText(levelDbfs, referenceDbfs))
     }
 
     /** Every kind is sent, also one silent on the Monitor, which counts it as tamper evidence (ISSUE-NOV25.9-O140). */
     /** [detail]: what was measured, sent on the alarm row for the Monitor's alarm (ISSUE-DEC26.3-O332). */
-    private fun queueAlert(status: String, logLine: UserText, detail: UserText? = null) {
+    private fun queueAlert(status: RowStatus, logLine: UserText, detail: UserText? = null) {
         if (!alertCoolDown.tryPass(status, SystemClock.elapsedRealtime())) {
             heldBackAlerts.incrementAndGet()
             eventLog.record(EventLevel.DETAIL, userText(UserTextKey.ALERT_COOLED_DOWN, logLine, ALERT_COOL_DOWN_MS / 1000))
@@ -1268,14 +1268,14 @@ class SensorService : Service(), SensorEventListener {
             return
         }
         when (alert.kind) {
-            MotionSentinel.Kind.TILT -> queueAlert(TILT_ALERT_STATUS, userText(UserTextKey.TILT_ALERT, alert.detail), alert.detail.text)
+            MotionSentinel.Kind.TILT -> queueAlert(RowStatus.TILT_ALERT, userText(UserTextKey.TILT_ALERT, alert.detail), alert.detail.text)
             MotionSentinel.Kind.LIFT -> {
                 liftAlertsInMinute.incrementAndGet()
                 liftAlertsInSecond.incrementAndGet()
-                queueAlert(LIFT_ALERT_STATUS, userText(UserTextKey.LIFT_ALERT, alert.detail), alert.detail.text)
+                queueAlert(RowStatus.LIFT_ALERT, userText(UserTextKey.LIFT_ALERT, alert.detail), alert.detail.text)
             }
-            MotionSentinel.Kind.VIBRATION -> queueAlert(VIBRATION_ALERT_STATUS, userText(UserTextKey.VIBRATION_ALERT, alert.detail), alert.detail.text)
-            MotionSentinel.Kind.SIT -> queueAlert(SIT_ALERT_STATUS, userText(UserTextKey.SIT_ALERT_CHECKING, alert.detail), alert.detail.text)
+            MotionSentinel.Kind.VIBRATION -> queueAlert(RowStatus.VIBRATION_ALERT, userText(UserTextKey.VIBRATION_ALERT, alert.detail), alert.detail.text)
+            MotionSentinel.Kind.SIT -> queueAlert(RowStatus.SIT_ALERT, userText(UserTextKey.SIT_ALERT_CHECKING, alert.detail), alert.detail.text)
         }
     }
 
@@ -1357,7 +1357,7 @@ class SensorService : Service(), SensorEventListener {
                 // A fix older than the store's window (chase mode: its step and a margin) is no longer the current position: send NO_FIX without one.
                 val fixCurrentMs = fixStore.currentMs.value
                 val currentFix = fixStore.currentLocation()
-                if (currentFix == null) update.status = NO_FIX_STATUS
+                if (currentFix == null) update.status = RowStatus.NO_FIX
                 if ((currentFix == null) != isReportingNoFix) {
                     isReportingNoFix = currentFix == null
                     if (isReportingNoFix) {
@@ -1417,7 +1417,7 @@ class SensorService : Service(), SensorEventListener {
                     }
                     if (zone.transition == SentinelLogic.GeofenceTransition.EXIT) {
                         breach = PendingAlarms.Alarm(
-                            GEOFENCE_BREACH_STATUS,
+                            RowStatus.GEOFENCE_BREACH,
                             userText(UserTextKey.GEOFENCE_BREACH, zone.distanceToCenter.toInt(), geofence.radiusMeters.toInt(), loc.accuracy.toInt())
                         )
                     }
@@ -1431,7 +1431,7 @@ class SensorService : Service(), SensorEventListener {
                 update.chaseCommand = chaseMode.command
                 // A jump only filters the home area and marks the map, never an alarm (ISSUE-DEC26.5-O338).
                 jumpMark(validation)?.let { jump ->
-                    update.status = jump.status.name
+                    update.status = RowStatus.of(jump.status)
                     eventLog.record(EventLevel.INFO, userText(UserTextKey.QUIET_JUMP, jump.status, jump.reason))
                 }
 
@@ -1441,7 +1441,7 @@ class SensorService : Service(), SensorEventListener {
                 val pressureHpa = motionSentinel.pressureHpa?.toFloat()
                 val radio = RadioSample(radioAtMs, update.gnssCn0DbHz, cell.dbm, cell.isNoService, isStill, pressureHpa)
                 val sky = SkySample(radioAtMs, skyReport.freshAt(radioAtMs), gainReport.freshAt(radioAtMs).orEmpty(), isStill, pressureHpa)
-                jammingAlerts.onSample(radio, sky)?.let { queueAlert(JAMMING_ALERT_STATUS, userText(UserTextKey.JAMMING_SUSPECTED, it)) }
+                jammingAlerts.onSample(radio, sky)?.let { queueAlert(RowStatus.JAMMING_ALERT, userText(UserTextKey.JAMMING_SUSPECTED, it)) }
 
                 // One alarm per row, the oldest waiting; the others follow on the next ticks, run at once (SIMP-NOV8.103-S1).
                 pendingAlarms.takeForTick(breach)?.let { reportViolation(update, it) }
@@ -1595,8 +1595,8 @@ class SensorService : Service(), SensorEventListener {
         update.alertDetail = alarm.detail
         lastAlarmElapsedMs = SystemClock.elapsedRealtime() // Every alarm restarts the alarm window (ISSUE-NOV22.8-O136).
         // The Monitor matches an alarm with its own (ISSUE-NOV23.4-O139); a silent kind is no alarm (ISSUE-NOV25.9-O140).
-        if (sensorBehaviour.allows(status)) eventLog.record(EventLevel.ALARM, logLine, kind = status)
-        else eventLog.record(EventLevel.INFO, userText(UserTextKey.INHIBITED_ON_MONITOR, logLine), kind = status)
+        if (sensorBehaviour.allows(status)) eventLog.record(EventLevel.ALARM, logLine, kind = status.code)
+        else eventLog.record(EventLevel.INFO, userText(UserTextKey.INHIBITED_ON_MONITOR, logLine), kind = status.code)
     }
 
     private fun startWatchdog() {

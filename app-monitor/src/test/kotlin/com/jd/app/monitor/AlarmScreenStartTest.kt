@@ -63,7 +63,7 @@ class AlarmScreenStartTest {
     @Test
     fun anInhibitedLightRaisesNoRedAlertWithTheSirenOffAndTheScreenOn() {
         val settings = AlertSettings(globalMute = true, alertScreen = true, lightAlert = false)
-        val light = TrackerReading(1_000L, 1_000L, 80, true, 30f, 32.0, 34.0, 5f, com.jd.core.shared.LIGHT_ALERT_STATUS)
+        val light = TrackerReading(1_000L, 1_000L, 80, true, 30f, 32.0, 34.0, 5f, com.jd.core.shared.RowStatus.LIGHT_ALERT)
         val holding = alarmConditions(light, watchingSinceMs = 0L, nowMs = 1_000L, active = emptySet())
         assertEquals(setOf(AlarmType.LIGHT_ALERT), holding)
 

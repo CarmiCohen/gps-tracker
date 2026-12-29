@@ -15,13 +15,13 @@ class TrailThinningTest {
     private val day = 24 * hour
 
     /** About 1.1 m of latitude per 1e-5 degree. */
-    private fun point(ts: Long, north: Double = 0.0, status: String = "VALID", accuracy: Float = 5f) =
+    private fun point(ts: Long, north: Double = 0.0, status: RowStatus = RowStatus.VALID, accuracy: Float = 5f) =
         TrailPoint(ts, 32.0 + north * 1e-5 / 1.11, 35.0, accuracy, status)
 
     @Test
     fun aJumpIsAJumpMarkerOffTheLine() {
         // ISSUE-DEC26.5-O338: a JUMP or OUTLIER row is a marker only, wherever the Sensor is.
-        listOf("JUMP", "OUTLIER").forEach { status ->
+        listOf(RowStatus.JUMP, RowStatus.OUTLIER).forEach { status ->
             val jump = point(now, status = status)
             assertTrue(jump.isJump())
             assertFalse(jump.isLinePoint())
@@ -33,7 +33,7 @@ class TrailThinningTest {
         thinTrail(points, now, thinBeforeMs) { it }
 
     /** Still rows every 10 s over [span] ending at [end]. */
-    private fun still(end: Long, span: Long, status: String = "VALID") =
+    private fun still(end: Long, span: Long, status: RowStatus = RowStatus.VALID) =
         (0 until span / (10 * second)).map { point(end - span + it * 10 * second, status = status) }
 
     @Test
@@ -83,8 +83,8 @@ class TrailThinningTest {
         val start = now - 3 * day
         val rows = still(start + hour, hour).toMutableList()
         val alarmAt = rows.indexOfFirst { it.timestampMs == start + 30 * minute }
-        rows[alarmAt] = rows[alarmAt].copy(status = SIT_ALERT_STATUS)
-        rows[alarmAt + 100] = rows[alarmAt + 100].copy(status = "JUMP")
+        rows[alarmAt] = rows[alarmAt].copy(status = RowStatus.SIT_ALERT)
+        rows[alarmAt + 100] = rows[alarmAt + 100].copy(status = RowStatus.JUMP)
         val kept = thin(rows + point(now))
 
         assertTrue(rows[alarmAt] in kept)
@@ -97,7 +97,7 @@ class TrailThinningTest {
     fun theEndsOfANoFixRunAreKept() {
         val start = now - 3 * day
         val fixed = still(start + 30 * minute, 30 * minute)
-        val noFix = still(start + 60 * minute, 30 * minute, status = "NO_FIX").map { it.copy(lat = 0.0, lng = 0.0) }
+        val noFix = still(start + 60 * minute, 30 * minute, status = RowStatus.NO_FIX).map { it.copy(lat = 0.0, lng = 0.0) }
         val after = still(start + 90 * minute, 30 * minute)
         val kept = thin(fixed + noFix + after + point(now))
 
@@ -133,9 +133,9 @@ class TrailThinningTest {
             val ts = start + i * 30 * second
             val moving = (i / 120) % 2 == 1
             val status = when {
-                i % 5_000 == 17 -> SIT_ALERT_STATUS
-                i % 3_000 in 40..60 -> "NO_FIX"
-                else -> "VALID"
+                i % 5_000 == 17 -> RowStatus.SIT_ALERT
+                i % 3_000 in 40..60 -> RowStatus.NO_FIX
+                else -> RowStatus.VALID
             }
             point(ts, north = if (moving) i * 30.0 else (i / 240) * 7_200.0, status = status, accuracy = if (i % 997 == 0) 150f else 5f)
         }

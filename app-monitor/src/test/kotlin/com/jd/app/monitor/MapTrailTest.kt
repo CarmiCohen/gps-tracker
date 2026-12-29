@@ -1,6 +1,6 @@
 package com.jd.app.monitor
 
-import com.jd.core.shared.GEOFENCE_BREACH_STATUS
+import com.jd.core.shared.RowStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -15,8 +15,8 @@ class MapTrailTest {
     private val hour = 60 * minute
 
     /** One row a second; [north] in meters (about 1.1 m per 1e-5 degree). */
-    private fun row(ts: Long, north: Double = 0.0, status: String = "VALID") =
-        TrailEntity("T", ts, ts / second, 32.0 + north * 1e-5 / 1.11, 35.0, 5f, status)
+    private fun row(ts: Long, north: Double = 0.0, status: RowStatus = RowStatus.VALID) =
+        TrailEntity("T", ts, ts / second, 32.0 + north * 1e-5 / 1.11, 35.0, 5f, status.code)
 
     private fun newestFirst(rows: List<TrailEntity>) = rows.sortedByDescending { it.timestamp }.take(MAX_TRAIL_POINTS)
 
@@ -55,14 +55,14 @@ class MapTrailTest {
     fun alarmAndJumpRowsOfTheOlderTrailStay() {
         val rows = (now - 5 * hour..now step second).map {
             when (it) {
-                now - 4 * hour -> row(it, status = GEOFENCE_BREACH_STATUS)
-                now - 3 * hour -> row(it, status = "JUMP")
+                now - 4 * hour -> row(it, status = RowStatus.GEOFENCE_BREACH)
+                now - 3 * hour -> row(it, status = RowStatus.JUMP)
                 else -> row(it)
             }
         }
-        val statuses = thinForMap(rows, now).map { it.status }
-        assertTrue(GEOFENCE_BREACH_STATUS in statuses)
-        assertTrue("JUMP" in statuses)
+        val statuses = thinForMap(rows, now).map { it.rowStatus }
+        assertTrue(RowStatus.GEOFENCE_BREACH in statuses)
+        assertTrue(RowStatus.JUMP in statuses)
     }
 
     @Test
@@ -107,16 +107,16 @@ class MapTrailTest {
     fun breachAndJumpMarkersFollowTheSpan() {
         val rows = (now - 5 * hour..now step minute).map {
             when (it) {
-                now - 4 * hour -> row(it, status = GEOFENCE_BREACH_STATUS)
-                now - 30 * minute -> row(it, status = "JUMP")
+                now - 4 * hour -> row(it, status = RowStatus.GEOFENCE_BREACH)
+                now - 30 * minute -> row(it, status = RowStatus.JUMP)
                 else -> row(it)
             }
         }.asReversed()
         val drawn = MapSpanChoice(1).drawn(rows, own = false, nowMs = now)
         assertTrue(drawn.all { it.timestamp >= now - hour })
         assertEquals(61, drawn.size)
-        assertTrue("the older breach is not drawn", drawn.none { it.status == GEOFENCE_BREACH_STATUS })
-        assertTrue("JUMP" in drawn.map { it.status })
+        assertTrue("the older breach is not drawn", drawn.none { it.rowStatus == RowStatus.GEOFENCE_BREACH })
+        assertTrue(RowStatus.JUMP in drawn.map { it.rowStatus })
         assertEquals("newest first kept", rows.take(61), drawn)
         assertEquals("nothing dropped without a span", rows, rows.drawnSince(null))
     }
@@ -124,7 +124,7 @@ class MapTrailTest {
     /** ISSUE-DEC3.3-O198: a span with no rows (Sensor silent longer than the span) still keeps the Sensor's marker. */
     @Test
     fun theSensorMarkerComesFromTheWholeTrailNotTheSpan() {
-        val rows = listOf(row(now - 3 * hour, north = 2.0, status = "NO_FIX").copy(lat = 0.0, lng = 0.0),
+        val rows = listOf(row(now - 3 * hour, north = 2.0, status = RowStatus.NO_FIX).copy(lat = 0.0, lng = 0.0),
             row(now - 4 * hour, north = 1.0), row(now - 5 * hour))
         val drawn = MapSpanChoice(1).drawn(rows, own = false, nowMs = now)
         assertTrue("nothing within the span", drawn.isEmpty())

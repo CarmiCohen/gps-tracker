@@ -38,8 +38,6 @@ fun thinViewedDays(days: List<ViewedDay>, maxPoints: Int = VIEW_MAX_POINTS): Lis
     return days.map { day -> day.copy(rows = thinEvenly(day.rows, (maxPoints.toLong() * day.rows.size / total).toInt())) }
 }
 
-private val ORDINARY_STATUSES = setOf("VALID", "NO_FIX")
-
 /**
  * [rows] (oldest first) down to about [budget]: the first and last row, every alarm or jump row and every row where the
  * out-of-home verdict changes are kept, so the markers and the red pieces stay; the rest are taken at even steps.
@@ -51,7 +49,7 @@ fun thinEvenly(rows: List<TrailEntity>, budget: Int): List<TrailEntity> {
     keep[rows.lastIndex] = true
     var verdict: Boolean? = null
     rows.forEachIndexed { i, row ->
-        if (row.status !in ORDINARY_STATUSES) keep[i] = true
+        if (!row.rowStatus.isOrdinary) keep[i] = true
         row.isOutsideHome?.let { if (it != verdict) keep[i] = true; verdict = it }
     }
     val ordinary = rows.indices.filterNot { keep[it] }

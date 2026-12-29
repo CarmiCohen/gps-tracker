@@ -4,6 +4,7 @@ import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.HIGH_TEMPERATURE_ABOVE
 import com.jd.core.shared.LOW_BATTERY_BELOW
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.RowStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -35,7 +36,7 @@ class MonitorAlarmsTest {
         lat: Double = 37.7749,
         lng: Double = -122.4194,
         accuracy: Float = 10f,
-        status: String = "VALID"
+        status: RowStatus = RowStatus.VALID
     ) = TrackerReading(
         receivedAtMs = at,
         sensorTimeMs = sensorTime,
@@ -300,20 +301,20 @@ class MonitorAlarmsTest {
             alarmConditions(reading(), watchingSinceMs = start, nowMs = start, active = emptySet(), isRelayConnected = true, isLocalInternet = false)
         )
         // Tracker GPS signal loss (lat/lng 0, zero accuracy, or NO_FIX status), reported for GPS_SIGNAL_LOSS_AFTER_MS
-        val noFixReading = TrackerReading(receivedAtMs = start, sensorTimeMs = start, batteryLevel = 80, isCharging = true, tempCelsius = 30f, lat = 0.0, lng = 0.0, accuracy = 0f, status = "NO_FIX")
+        val noFixReading = TrackerReading(receivedAtMs = start, sensorTimeMs = start, batteryLevel = 80, isCharging = true, tempCelsius = 30f, lat = 0.0, lng = 0.0, accuracy = 0f, status = RowStatus.NO_FIX)
         assertEquals(
             setOf(AlarmType.GPS_SIGNAL_LOSS),
             alarmConditions(noFixReading, watchingSinceMs = start, nowMs = start, active = emptySet(), isRelayConnected = true, isLocalInternet = true, noGpsSignalSinceMs = start - GPS_SIGNAL_LOSS_AFTER_MS)
         )
         // Valid position reading does not trigger GPS signal loss
-        val validFixReading = TrackerReading(receivedAtMs = start, sensorTimeMs = start, batteryLevel = 80, isCharging = true, tempCelsius = 30f, lat = 37.7749, lng = -122.4194, accuracy = 10f, status = "VALID")
+        val validFixReading = TrackerReading(receivedAtMs = start, sensorTimeMs = start, batteryLevel = 80, isCharging = true, tempCelsius = 30f, lat = 37.7749, lng = -122.4194, accuracy = 10f, status = RowStatus.VALID)
         assertEquals(
             emptySet<AlarmType>(),
             alarmConditions(validFixReading, watchingSinceMs = start, nowMs = start, active = emptySet(), isRelayConnected = true, isLocalInternet = true)
         )
         // A GPS jump or outlier row is a map marker only, wherever the Sensor is (ISSUE-DEC26.5-O338).
-        val jumpReading = TrackerReading(receivedAtMs = start, sensorTimeMs = start, batteryLevel = 80, isCharging = true, tempCelsius = 30f, lat = 37.7749, lng = -122.4194, accuracy = 10f, status = "JUMP")
-        listOf("JUMP", "OUTLIER").forEach { status ->
+        val jumpReading = TrackerReading(receivedAtMs = start, sensorTimeMs = start, batteryLevel = 80, isCharging = true, tempCelsius = 30f, lat = 37.7749, lng = -122.4194, accuracy = 10f, status = RowStatus.JUMP)
+        listOf(RowStatus.JUMP, RowStatus.OUTLIER).forEach { status ->
             assertEquals(
                 emptySet<AlarmType>(),
                 alarmConditions(jumpReading.copy(status = status), watchingSinceMs = start, nowMs = start, active = emptySet())
@@ -451,7 +452,7 @@ class MonitorAlarmsTest {
         lat = 37.7749
         lng = -122.4194
         accuracy = 10f
-        status = "VALID"
+        status = RowStatus.VALID
     }
 
     /** Lets the book flow evaluate the last emission before the test moves its clock; merged sources run in their own collectors. */
@@ -624,7 +625,7 @@ class MonitorAlarmsTest {
         watch.ready()
 
         // Unplugged, so the row raises the power alarm: the book is read only after the row was judged.
-        watch.telemetry.emit(unplugged("T", time = 2).apply { status = "OUTLIER" })
+        watch.telemetry.emit(unplugged("T", time = 2).apply { status = RowStatus.OUTLIER })
         assertEquals(listOf(AlarmType.POWER_DISCONNECTED), watch.awaitBook { it.needsSiren }.pending.map { it.type })
         watch.job.cancel()
     }

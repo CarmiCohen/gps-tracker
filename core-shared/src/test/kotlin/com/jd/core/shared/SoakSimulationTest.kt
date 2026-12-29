@@ -48,7 +48,7 @@ class SoakSimulationTest {
                 lat = 37.7749,
                 lng = -122.4194,
                 accuracy = 5.0f,
-                status = "VALID"
+                status = RowStatus.VALID
             )
 
             if (update.sequenceId <= lastSeq) {

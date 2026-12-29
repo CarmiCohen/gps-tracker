@@ -1,7 +1,7 @@
 package com.jd.app.monitor
 
 import com.jd.core.network.peerDeliveries
-import com.jd.core.shared.GEOFENCE_BREACH_STATUS
+import com.jd.core.shared.RowStatus
 import com.jd.core.shared.GeofenceConfig
 import com.jd.core.shared.HomePoint
 import kotlinx.coroutines.delay
@@ -61,9 +61,9 @@ class GeofenceSyncTest {
 
     @Test
     fun `out markers are the breach rows with a position`() {
-        fun row(seq: Long, status: String, lat: Double = 32.0, lng: Double = 34.0) =
-            TrailEntity(trackerId = "T", timestamp = seq, sequenceId = seq, lat = lat, lng = lng, accuracy = 5f, status = status)
-        val trail = listOf(row(1, "VALID"), row(2, GEOFENCE_BREACH_STATUS), row(3, "JUMP"), row(4, GEOFENCE_BREACH_STATUS, lat = 0.0, lng = 0.0))
+        fun row(seq: Long, status: RowStatus, lat: Double = 32.0, lng: Double = 34.0) =
+            TrailEntity(trackerId = "T", timestamp = seq, sequenceId = seq, lat = lat, lng = lng, accuracy = 5f, status = status.code)
+        val trail = listOf(row(1, RowStatus.VALID), row(2, RowStatus.GEOFENCE_BREACH), row(3, RowStatus.JUMP), row(4, RowStatus.GEOFENCE_BREACH, lat = 0.0, lng = 0.0))
         assertEquals(listOf(2L), geofenceBreaches(trail).map { it.sequenceId })
     }
 

@@ -10,8 +10,8 @@ class PositionTest {
     @Test
     fun zeroZeroIsNoPosition() {
         assertFalse(isKnownPosition(0.0, 0.0))
-        assertFalse(LocationUpdate(status = "NO_FIX").hasPosition())
-        assertFalse(TrailPoint(1L, 0.0, 0.0, 0f, "NO_FIX").hasPosition())
+        assertFalse(LocationUpdate(status = RowStatus.NO_FIX).hasPosition())
+        assertFalse(TrailPoint(1L, 0.0, 0.0, 0f, RowStatus.NO_FIX).hasPosition())
     }
 
     @Test
@@ -24,13 +24,13 @@ class PositionTest {
 
     @Test
     fun aRowWithoutAPositionIsNotALinePoint() {
-        assertFalse(TrailPoint(1L, 0.0, 0.0, 5f, "VALID").isLinePoint())
-        assertTrue(TrailPoint(1L, 32.08, 34.78, 5f, "VALID").isLinePoint())
+        assertFalse(TrailPoint(1L, 0.0, 0.0, 5f, RowStatus.VALID).isLinePoint())
+        assertTrue(TrailPoint(1L, 32.08, 34.78, 5f, RowStatus.VALID).isLinePoint())
     }
 
     @Test
     fun theNewestRowSectionShowsNoFixWithoutAPosition() {
-        val section = newestRowSection(LocationUpdate(timestamp = 1_000L, status = "NO_FIX"), nowMs = 2_000L, isStale = false)
+        val section = newestRowSection(LocationUpdate(timestamp = 1_000L, status = RowStatus.NO_FIX), nowMs = 2_000L, isStale = false)
         assertTrue(section.lines.any { it.label == "Fix" && it.value == "None" })
         assertFalse(section.lines.any { it.label == "Position" })
     }

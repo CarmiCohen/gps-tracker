@@ -1,7 +1,7 @@
 package com.jd.app.monitor
 
 import com.jd.core.shared.AlertSettings
-import com.jd.core.shared.GEOFENCE_BREACH_STATUS
+import com.jd.core.shared.RowStatus
 import com.jd.core.shared.LocationUpdate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -45,7 +45,7 @@ class GeofenceBreachAlarmTest {
             withTimeout(5.seconds) { latest.filterNotNull().first(predicate) }
     }
 
-    private fun row(status: String, timestamp: Long, breached: Boolean? = null) = LocationUpdate(
+    private fun row(status: RowStatus, timestamp: Long, breached: Boolean? = null) = LocationUpdate(
         deviceId = "T", lat = 32.003, lng = 34.0, accuracy = 5f, batteryLevel = 80, isCharging = true,
         tempCelsius = 30f, status = status, timestamp = timestamp, isHomeBreached = breached
     )
@@ -59,15 +59,15 @@ class GeofenceBreachAlarmTest {
         watch.settings.emit(AlertSettings())
         watch.ready()
 
-        watch.telemetry.emit(row(GEOFENCE_BREACH_STATUS, timestamp = 1L, breached = true))
+        watch.telemetry.emit(row(RowStatus.GEOFENCE_BREACH, timestamp = 1L, breached = true))
         watch.awaitBook { it.needsSiren }
-        watch.telemetry.emit(row("VALID", timestamp = 2L, breached = true))
+        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 2L, breached = true))
         watch.now += 60_000L
         watch.ticks.emit(Unit)
         val held = watch.awaitBook { book -> book.breach()?.isActive == true }
         assertEquals(listOf(AlarmType.GEOFENCE_BREACH), held.pending.map { it.type })
 
-        watch.telemetry.emit(row("VALID", timestamp = 3L, breached = false))
+        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 3L, breached = false))
         val home = watch.awaitBook { it.breach() == null }
         assertTrue("Ended, not left waiting as cleared", !home.needsSiren)
         watch.job.cancel()
@@ -80,9 +80,9 @@ class GeofenceBreachAlarmTest {
         watch.settings.emit(AlertSettings())
         watch.ready()
 
-        watch.telemetry.emit(row(GEOFENCE_BREACH_STATUS, timestamp = 1L, breached = true))
+        watch.telemetry.emit(row(RowStatus.GEOFENCE_BREACH, timestamp = 1L, breached = true))
         watch.awaitBook { it.needsSiren }
-        watch.telemetry.emit(row("VALID", timestamp = 2L, breached = null))
+        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 2L, breached = null))
         watch.ticks.emit(Unit)
         watch.now += 1_000L
         watch.ticks.emit(Unit)
@@ -98,7 +98,7 @@ class GeofenceBreachAlarmTest {
         watch.settings.emit(AlertSettings())
         watch.ready()
 
-        watch.telemetry.emit(row(GEOFENCE_BREACH_STATUS, timestamp = 1L, breached = true))
+        watch.telemetry.emit(row(RowStatus.GEOFENCE_BREACH, timestamp = 1L, breached = true))
         watch.awaitBook { it.needsSiren }
         watch.now += 30_000L
         watch.acks.emit(Unit)
@@ -111,7 +111,7 @@ class GeofenceBreachAlarmTest {
 
         watch.acks.emit(Unit)
         watch.awaitBook { !it.needsSiren }
-        watch.telemetry.emit(row("VALID", timestamp = 2L, breached = false))
+        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 2L, breached = false))
         watch.awaitBook { it.breach() == null }
         watch.job.cancel()
     }
@@ -160,18 +160,18 @@ class GeofenceBreachAlarmTest {
         watch.settings.emit(AlertSettings())
         watch.ready()
 
-        watch.telemetry.emit(row(GEOFENCE_BREACH_STATUS, timestamp = 1L))
+        watch.telemetry.emit(row(RowStatus.GEOFENCE_BREACH, timestamp = 1L))
         watch.awaitBook { it.needsSiren }
         watch.now += 60_000L
         // The next row unplugs the charger: its power alarm shows the row was read.
-        watch.telemetry.emit(row("VALID", timestamp = 2L).apply { isCharging = false })
+        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 2L).apply { isCharging = false })
         val held = watch.awaitBook { book -> book.alarms.any { it.type == AlarmType.POWER_DISCONNECTED } }
         assertTrue("Still sounding after the next row", held.breach()?.isAcknowledged == false)
 
         watch.acks.emit(Unit)
         watch.awaitBook { it.breach() == null }
         watch.now += ALARM_REPEAT_MS
-        watch.telemetry.emit(row("VALID", timestamp = 3L))
+        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 3L))
         val after = watch.awaitBook { book -> book.alarms.none { it.type == AlarmType.POWER_DISCONNECTED } }
         assertTrue("No repeat: its end is not known", after.alarms.isEmpty())
         watch.job.cancel()
@@ -186,7 +186,7 @@ class GeofenceBreachAlarmTest {
         watch.telemetry.emit(
             LocationUpdate(
                 deviceId = "T", lat = 32.003, lng = 34.0, accuracy = 5f, batteryLevel = 80, isCharging = true,
-                tempCelsius = 30f, status = GEOFENCE_BREACH_STATUS
+                tempCelsius = 30f, status = RowStatus.GEOFENCE_BREACH
             )
         )
 

@@ -1,6 +1,7 @@
 package com.jd.app.sensor
 
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.RowStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -64,8 +65,8 @@ class UnwatchedRowPacingTest {
         assertTrue(pacing.send(row(0).apply { isPluggedIn = true }, 0))
         assertFalse(pacing.send(row(1).apply { isPluggedIn = true }, 1))
         assertTrue("Charger pulled", pacing.send(row(2).apply { isPluggedIn = false }, 2))
-        assertTrue("Fix lost", pacing.send(row(3).apply { isPluggedIn = false; status = "NO_FIX" }, 3))
-        assertFalse(pacing.send(row(4).apply { isPluggedIn = false; status = "NO_FIX" }, 4))
+        assertTrue("Fix lost", pacing.send(row(3).apply { isPluggedIn = false; status = RowStatus.NO_FIX }, 3))
+        assertFalse(pacing.send(row(4).apply { isPluggedIn = false; status = RowStatus.NO_FIX }, 4))
     }
 
     @Test

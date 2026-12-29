@@ -81,6 +81,7 @@ data class SensorHistoryRow(
     val accuracy: Float,
     /** The fix's Doppler speed in m/s, -1 when the fix had none. */
     val speed: Float,
+    /** The row's [com.jd.core.shared.RowStatus.code]. */
     val status: String,
     val satsUsed: Int,
     val satsInView: Int,
@@ -90,7 +91,7 @@ data class SensorHistoryRow(
 
 /** [rows] as the settings file's history, oldest first. */
 fun sensorHistory(rows: List<LocationUpdate>): List<SensorHistoryRow> = rows.sortedBy { it.sequenceId }.map {
-    SensorHistoryRow(it.timestamp, it.sequenceId, it.lat, it.lng, it.accuracy, it.speed, it.status, it.satsUsed, it.satsInView, it.meanCn0DbHz, it.vibrationG)
+    SensorHistoryRow(it.timestamp, it.sequenceId, it.lat, it.lng, it.accuracy, it.speed, it.status.code, it.satsUsed, it.satsInView, it.meanCn0DbHz, it.vibrationG)
 }
 
 @OptIn(ExperimentalSerializationApi::class)

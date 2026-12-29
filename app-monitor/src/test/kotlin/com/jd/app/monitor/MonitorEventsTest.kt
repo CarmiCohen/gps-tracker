@@ -7,7 +7,7 @@ import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.GeofenceConfig
 import com.jd.core.shared.HomePoint
-import com.jd.core.shared.LIFT_ALERT_STATUS
+import com.jd.core.shared.RowStatus
 import com.jd.core.shared.SeatType
 import com.jd.core.shared.UserText
 import com.jd.core.shared.UserTextKey
@@ -220,7 +220,7 @@ class MonitorEventsTest {
     fun `every Sensor event is listed only under All`() {
         val t = 1_800_000_000_000L
         val events = listOf(
-            EventEntry("s-alarm", t, EventSource.SENSOR, EventLevel.ALARM, "Sensor alarm", trackerId = "T", kind = LIFT_ALERT_STATUS),
+            EventEntry("s-alarm", t, EventSource.SENSOR, EventLevel.ALARM, "Sensor alarm", trackerId = "T", kind = RowStatus.LIFT_ALERT.code),
             EventEntry("s-info", t + 1_000, EventSource.SENSOR, EventLevel.INFO, "Sensor info", trackerId = "T"),
             EventEntry("s-warning", t + 2_000, EventSource.SENSOR, EventLevel.WARNING, "Sensor warning", trackerId = "T"),
             EventEntry("m-alarm", t + 3_000, EventSource.MONITOR, EventLevel.ALARM, alarmMessage(AlarmType.LIFT_ALERT)),

@@ -51,7 +51,7 @@ class GeofenceForensicTest {
                 transitionsFound.add(result.transition)
                 // In a real scenario, the service would write a ViolationEvent or a tagged trace.
                 // Here we verify the trace itself is stored with the transition status.
-                update.status = "GEOFENCE_${result.transition}"
+                update.status = RowStatus.fromWire("GEOFENCE_${result.transition}")
                 update.isCritical = true
                 forensicBuffer.writeTrace(update)
             }
@@ -61,7 +61,7 @@ class GeofenceForensicTest {
 
         // 2. Verify all 99 transitions (from i=1 to 99) were detected and stored
         val storedTraces = forensicBuffer.readTraces()
-        val transitionTraces = storedTraces.filter { it.status.startsWith("GEOFENCE_") }
+        val transitionTraces = storedTraces.filter { it.status.code.startsWith("GEOFENCE_") }
         
         assertEquals("Should detect exactly 99 transitions", 99, transitionTraces.size)
         

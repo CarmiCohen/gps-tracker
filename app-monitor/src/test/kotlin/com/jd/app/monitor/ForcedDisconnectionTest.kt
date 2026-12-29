@@ -1,7 +1,7 @@
 package com.jd.app.monitor
 
 import com.jd.core.network.SensorSilence
-import com.jd.core.shared.ACOUSTIC_ALERT_STATUS
+import com.jd.core.shared.RowStatus
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.SilenceCause
@@ -133,7 +133,7 @@ class ForcedDisconnectionTest {
             withTimeout(5.seconds) { latest.filterNotNull().first(predicate) }
     }
 
-    private fun row(sentAtMs: Long, status: String = "VALID") = LocationUpdate(
+    private fun row(sentAtMs: Long, status: RowStatus = RowStatus.VALID) = LocationUpdate(
         deviceId = "T", lat = 32.0, lng = 34.0, accuracy = 5f, batteryLevel = 80, isCharging = true,
         tempCelsius = 30f, status = status, timestamp = sentAtMs
     )
@@ -177,7 +177,7 @@ class ForcedDisconnectionTest {
     fun aPlainSilenceAfterASensorAlarmRowIsForced() = runBlocking {
         val watch = Watch(this)
         watch.ready()
-        watch.relay.emit(row(sentAtMs = 1_000L, status = ACOUSTIC_ALERT_STATUS))
+        watch.relay.emit(row(sentAtMs = 1_000L, status = RowStatus.ACOUSTIC_ALERT))
         watch.now += 30_000L
         watch.relay.emit(row(sentAtMs = 31_000L))
         watch.silences.emit(SensorSilence("T", 31_000L, 2L, 35_000L, SilenceCause.SILENT))

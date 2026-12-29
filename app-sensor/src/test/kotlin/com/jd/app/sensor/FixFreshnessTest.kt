@@ -1,5 +1,6 @@
 package com.jd.app.sensor
 
+import com.jd.core.shared.RowStatus
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -12,6 +13,6 @@ class FixFreshnessTest {
 
     @Test
     fun theNoFixStatusIsTheOneTheMonitorReads() {
-        assertEquals("NO_FIX", NO_FIX_STATUS)
+        assertEquals("NO_FIX", RowStatus.NO_FIX.code)
     }
 }

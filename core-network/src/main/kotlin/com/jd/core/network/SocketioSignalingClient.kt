@@ -16,6 +16,7 @@ import com.jd.core.shared.LINK_STALL_MS
 import com.jd.core.shared.LinkStats
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.ReceivedSensorInfo
+import com.jd.core.shared.RowStatus
 import com.jd.core.shared.SensorInfo
 import com.jd.core.shared.SeatPlacement
 import com.jd.core.shared.SeatType
@@ -696,7 +697,7 @@ object LocationRowWire {
         put("lng", update.lng)
         put("ts", update.timestamp)
         put("seq", update.sequenceId)
-        put("status", update.status)
+        put("status", update.status.code)
         put("vib", update.vibrationG)
         put("acc", update.accuracy)
         put("spd", update.speed)
@@ -744,7 +745,7 @@ object LocationRowWire {
             lng = data.optDouble("lng"),
             timestamp = data.optLong("ts"),
             sequenceId = data.optLong("seq"),
-            status = data.optString("status", "VALID"),
+            status = RowStatus.fromWire(data.optString("status")),
             accuracy = data.optDouble("acc", 0.0).toFloat(),
             speed = data.optDouble("spd", 0.0).toFloat(),
             // Absent while not known (SIMP-NOV17.7-S1); a Sensor before Nov23.1 sent -1 then, never a real level.

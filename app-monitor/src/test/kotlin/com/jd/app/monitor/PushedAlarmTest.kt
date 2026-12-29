@@ -1,12 +1,10 @@
 package com.jd.app.monitor
 
 import com.jd.core.network.SensorSilence
-import com.jd.core.shared.ACOUSTIC_ALERT_STATUS
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.EventLevel
-import com.jd.core.shared.GEOFENCE_BREACH_STATUS
-import com.jd.core.shared.LIFT_ALERT_STATUS
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.RowStatus
 import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.userText
 import kotlinx.coroutines.CoroutineScope
@@ -82,15 +80,15 @@ class PushedAlarmTest {
 
     private val OFFLINE_ALARMS = setOf(AlarmType.TRACKER_OFFLINE, AlarmType.TRACKER_FORCED_OFFLINE)
 
-    private fun row(status: String, sentAtMs: Long) = LocationUpdate(
+    private fun row(status: RowStatus, sentAtMs: Long) = LocationUpdate(
         deviceId = "T", lat = 32.0, lng = 34.0, accuracy = 5f, batteryLevel = 80, isCharging = true,
         tempCelsius = 30f, status = status, timestamp = sentAtMs
     )
 
-    private val earlier = row("VALID", sentAtMs = 1_000L)
-    private val alarm = row(ACOUSTIC_ALERT_STATUS, sentAtMs = 2_000L)
-    private val later = row("VALID", sentAtMs = 3_000L)
-    private val breach = row(GEOFENCE_BREACH_STATUS, sentAtMs = 4_000L)
+    private val earlier = row(RowStatus.VALID, sentAtMs = 1_000L)
+    private val alarm = row(RowStatus.ACOUSTIC_ALERT, sentAtMs = 2_000L)
+    private val later = row(RowStatus.VALID, sentAtMs = 3_000L)
+    private val breach = row(RowStatus.GEOFENCE_BREACH, sentAtMs = 4_000L)
 
     @Test
     fun `a pushed alarm row raises its alarm before the relay delivers it`() = runBlocking {
@@ -143,7 +141,7 @@ class PushedAlarmTest {
         val before = watch.awaitBook { it.trackerHeardAtMs != null }
 
         val detail = userText(UserTextKey.LIFT_DETAIL_ACCELEROMETER, 39, 1.0)
-        watch.push(row(LIFT_ALERT_STATUS, sentAtMs = 2_000L).apply { alertDetail = detail })
+        watch.push(row(RowStatus.LIFT_ALERT, sentAtMs = 2_000L).apply { alertDetail = detail })
 
         val book = watch.awaitBook { it.needsSiren }
         val lift = book.pending.single()
@@ -165,7 +163,7 @@ class PushedAlarmTest {
         val watch = Watch(this)
         watch.settings.emit(AlertSettings())
         watch.ready()
-        val lift = row(LIFT_ALERT_STATUS, sentAtMs = 2_000L)
+        val lift = row(RowStatus.LIFT_ALERT, sentAtMs = 2_000L)
         watch.relay.emit(lift)
         watch.awaitBook { it.needsSiren }
         watch.acks.emit(Unit)
@@ -190,8 +188,8 @@ class PushedAlarmTest {
         watch.relay.emit(later.copy(isHomeBreached = false))
         watch.awaitBook { it.trackerHeardAtMs != null }
 
-        watch.push(row(GEOFENCE_BREACH_STATUS, sentAtMs = 2_000L).apply { isHomeBreached = true })
-        watch.relay.emit(row("VALID", sentAtMs = 5_000L).apply { isCharging = false })
+        watch.push(row(RowStatus.GEOFENCE_BREACH, sentAtMs = 2_000L).apply { isHomeBreached = true })
+        watch.relay.emit(row(RowStatus.VALID, sentAtMs = 5_000L).apply { isCharging = false })
         watch.awaitBook { book -> book.pending.any { it.type == AlarmType.POWER_DISCONNECTED } }
 
         assertFalse(watch.books.any { book -> book.alarms.any { it.type == AlarmType.GEOFENCE_BREACH } })
@@ -238,7 +236,7 @@ class PushedAlarmTest {
         watch.awaitBook { book -> book.alarms.any { it.isAcknowledged && it.isActive } }
 
         // On joining, the relay replays the last row it had; here it carries an alarm, to show it was taken.
-        watch.relay.emit(earlier.copy(status = ACOUSTIC_ALERT_STATUS))
+        watch.relay.emit(earlier.copy(status = RowStatus.ACOUSTIC_ALERT))
         val replayed = watch.awaitBook { it.needsSiren }
         // The tracker's last row was an alarm, so its silence is now a forced disconnection (ISSUE-NOV22.10-O137).
         assertEquals(listOf(AlarmType.TRACKER_FORCED_OFFLINE, AlarmType.ACOUSTIC_ALERT), replayed.pending.map { it.type })
@@ -254,7 +252,7 @@ class PushedAlarmTest {
         val watch = Watch(this)
         watch.settings.emit(AlertSettings())
         watch.ready()
-        watch.relay.emit(later.copy(status = ACOUSTIC_ALERT_STATUS))
+        watch.relay.emit(later.copy(status = RowStatus.ACOUSTIC_ALERT))
         watch.awaitBook { it.needsSiren }
 
         watch.pushSilence(lastSentAtMs = earlier.timestamp) // Late: the tracker was heard again since.

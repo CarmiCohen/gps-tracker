@@ -1,8 +1,7 @@
 package com.jd.app.monitor
 
-import com.jd.core.shared.ACOUSTIC_ALERT_STATUS
 import com.jd.core.shared.AlertSettings
-import com.jd.core.shared.LIGHT_ALERT_STATUS
+import com.jd.core.shared.RowStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,9 +13,9 @@ import org.junit.Test
  */
 class LightAlarmTest {
 
-    private fun reading(status: String) = TrackerReading(1_000L, 1_000L, 80, true, 30f, 32.0, 34.0, 5f, status)
+    private fun reading(status: RowStatus) = TrackerReading(1_000L, 1_000L, 80, true, 30f, 32.0, 34.0, 5f, status)
 
-    private fun conditions(status: String) = alarmConditions(
+    private fun conditions(status: RowStatus) = alarmConditions(
         reading = reading(status),
         watchingSinceMs = 0L,
         nowMs = 1_000L,
@@ -25,7 +24,7 @@ class LightAlarmTest {
 
     @Test
     fun `a light row raises the light alarm, not a GPS jump`() {
-        assertEquals(setOf(AlarmType.LIGHT_ALERT), conditions(LIGHT_ALERT_STATUS))
+        assertEquals(setOf(AlarmType.LIGHT_ALERT), conditions(RowStatus.LIGHT_ALERT))
         assertEquals("Sensor light", AlarmType.LIGHT_ALERT.title)
         assertTrue(AlarmType.LIGHT_ALERT.isEvent)
     }
@@ -57,8 +56,8 @@ class LightAlarmTest {
     @Test
     fun `light and noise together raise both alarms`() {
         val settings = AlertSettings()
-        val light = AlarmBook().update(conditions(LIGHT_ALERT_STATUS), settings, 1_000L)
-        val both = light.update(conditions(ACOUSTIC_ALERT_STATUS), settings, 2_000L)
+        val light = AlarmBook().update(conditions(RowStatus.LIGHT_ALERT), settings, 1_000L)
+        val both = light.update(conditions(RowStatus.ACOUSTIC_ALERT), settings, 2_000L)
         assertEquals(setOf(AlarmType.LIGHT_ALERT, AlarmType.ACOUSTIC_ALERT), both.pending.map { it.type }.toSet())
     }
 }

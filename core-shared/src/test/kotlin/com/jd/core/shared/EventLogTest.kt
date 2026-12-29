@@ -375,10 +375,10 @@ class EventLogTest {
     @Test
     fun `a recorded kind is kept`() = runTest {
         val log = log(EventSource.SENSOR)
-        log.record(EventLevel.ALARM, "Lift alert: 0.3 m", kind = LIFT_ALERT_STATUS)
+        log.record(EventLevel.ALARM, "Lift alert: 0.3 m", kind = RowStatus.LIFT_ALERT.code)
         log.record(EventLevel.INFO, "Relay connected")
         runCurrent()
-        assertEquals(listOf(LIFT_ALERT_STATUS, null), log.events.value.map { it.kind })
+        assertEquals(listOf(RowStatus.LIFT_ALERT.code, null), log.events.value.map { it.kind })
     }
 
     @Test

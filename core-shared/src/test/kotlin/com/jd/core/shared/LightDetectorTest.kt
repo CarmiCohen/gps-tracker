@@ -132,9 +132,9 @@ class LightDetectorTest {
     @Test
     fun theLightSwitchAllowsOnlyTheLightAlert() {
         val off = SensorBehaviour(lightAlert = false)
-        assertTrue(!off.allows(LIGHT_ALERT_STATUS))
-        assertTrue(off.allows(ACOUSTIC_ALERT_STATUS))
-        assertTrue(SensorBehaviour().allows(LIGHT_ALERT_STATUS))
+        assertTrue(!off.allows(RowStatus.LIGHT_ALERT))
+        assertTrue(off.allows(RowStatus.ACOUSTIC_ALERT))
+        assertTrue(SensorBehaviour().allows(RowStatus.LIGHT_ALERT))
         assertEquals(off, AlertSettings(lightAlert = false).sensorBehaviour())
         assertNull(LightDetector().floorLux)
     }

@@ -1,6 +1,6 @@
 package com.jd.app.monitor
 
-import com.jd.core.shared.ACOUSTIC_ALERT_STATUS
+import com.jd.core.shared.RowStatus
 import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.SilenceCause
@@ -162,7 +162,7 @@ class MonitorLinkBackTest {
             withTimeout(5.seconds) { latest.filterNotNull().first(predicate) }
     }
 
-    private fun row(sentAtMs: Long, status: String = "VALID") = LocationUpdate(
+    private fun row(sentAtMs: Long, status: RowStatus = RowStatus.VALID) = LocationUpdate(
         deviceId = "T", lat = 32.0, lng = 34.0, accuracy = 5f, batteryLevel = 80, isCharging = true,
         tempCelsius = 30f, status = status, timestamp = sentAtMs
     )
@@ -175,7 +175,7 @@ class MonitorLinkBackTest {
         val watch = Watch(this)
         watch.ready()
         val t0 = watch.now
-        watch.relay.emit(row(sentAtMs = 1_000L, status = ACOUSTIC_ALERT_STATUS))
+        watch.relay.emit(row(sentAtMs = 1_000L, status = RowStatus.ACOUSTIC_ALERT))
         watch.now = t0 + 3 * 60_000L
         watch.relay.emit(row(sentAtMs = 181_000L))
         watch.awaitBook { it.isTrackerOnline == true && it.active().isEmpty() }

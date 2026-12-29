@@ -1,10 +1,10 @@
 package com.jd.app.monitor
 
 import com.jd.core.shared.AlertSettings
-import com.jd.core.shared.JAMMING_ALERT_STATUS
 import com.jd.core.shared.JammingJudge
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.RadioSample
+import com.jd.core.shared.RowStatus
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onEach
@@ -24,14 +24,14 @@ class JammingAlarmTest {
 
     private val texts = com.jd.core.ui.StringsXmlTexts(listOf(R.string::class.java), listOf("app-monitor"))
 
-    private fun reading(status: String = "VALID", atMs: Long = 1_000L, cn0: Float? = null, cell: Int? = null, noService: Boolean = false) =
+    private fun reading(status: RowStatus = RowStatus.VALID, atMs: Long = 1_000L, cn0: Float? = null, cell: Int? = null, noService: Boolean = false) =
         TrackerReading(atMs, atMs, 80, true, 30f, 32.0, 34.0, 5f, status, gnssCn0DbHz = cn0, cellDbm = cell, isCellNoService = noService)
 
     @Test
     fun aJammingRowRaisesTheJammingAlarmSwitchedByJammerDetection() {
-        val holding = alarmConditions(reading(JAMMING_ALERT_STATUS), watchingSinceMs = 0L, nowMs = 1_000L, active = emptySet())
+        val holding = alarmConditions(reading(RowStatus.JAMMING_ALERT), watchingSinceMs = 0L, nowMs = 1_000L, active = emptySet())
         assertEquals(setOf(AlarmType.JAMMING_SUSPECTED), holding)
-        assertEquals(AlarmType.JAMMING_SUSPECTED, violationAlarm(JAMMING_ALERT_STATUS))
+        assertEquals(AlarmType.JAMMING_SUSPECTED, violationAlarm(RowStatus.JAMMING_ALERT))
         assertTrue(AlarmType.JAMMING_SUSPECTED.isEvent)
         assertEquals("JAMMED?", texts.get(AlarmType.JAMMING_SUSPECTED.chipLabel))
         assertTrue(AlertSettings().allows(AlarmType.JAMMING_SUSPECTED))

@@ -1,7 +1,7 @@
 package com.jd.app.monitor
 
 import com.jd.core.shared.AlertSettings
-import com.jd.core.shared.LIFT_ALERT_STATUS
+import com.jd.core.shared.RowStatus
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.durationText
@@ -61,7 +61,7 @@ class BacklogAlarmTest {
         }
 
         /** A row taken at [takenAtMs] on a Sensor clock equal to this Monitor's, arriving now. */
-        fun row(takenAtMs: Long, plugged: Boolean = true, status: String = "VALID") = LocationUpdate(
+        fun row(takenAtMs: Long, plugged: Boolean = true, status: RowStatus = RowStatus.VALID) = LocationUpdate(
             deviceId = "T", lat = 32.0, lng = 34.0, accuracy = 5f, batteryLevel = 80, isCharging = plugged,
             isPluggedIn = plugged, tempCelsius = 30f, timestamp = takenAtMs, status = status, ageMs = now - takenAtMs
         )
@@ -130,9 +130,9 @@ class BacklogAlarmTest {
 
         val books = watch.booksAfter {
             watch.telemetry.emit(watch.row(wentOfflineMs + 5 * minute))
-            watch.telemetry.emit(watch.row(liftAtMs, status = LIFT_ALERT_STATUS))
+            watch.telemetry.emit(watch.row(liftAtMs, status = RowStatus.LIFT_ALERT))
             watch.telemetry.emit(watch.row(liftAtMs + 30_000L))
-            watch.telemetry.emit(watch.row(liftAtMs + minute, status = LIFT_ALERT_STATUS)) // A second incident.
+            watch.telemetry.emit(watch.row(liftAtMs + minute, status = RowStatus.LIFT_ALERT)) // A second incident.
             watch.telemetry.emit(watch.row(liftAtMs + 2 * minute))
         }
         val lifts = books.flatMap { book -> book.alarms.filter { it.type == AlarmType.LIFT_ALERT } }.distinctBy { it.raisedAtMs }

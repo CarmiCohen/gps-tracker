@@ -8,11 +8,11 @@ package com.jd.core.shared
  * Times are monotonic milliseconds. Thread-safe: the microphone and the motion sensor threads both ask.
  */
 class AlertCoolDown(private val coolDownMs: Long = ALERT_COOL_DOWN_MS) {
-    private val lastPassedMs = HashMap<String, Long>()
+    private val lastPassedMs = HashMap<RowStatus, Long>()
 
     /** True, and the cool-down of [kind] starts again, when its last alert passed at least [coolDownMs] before [nowMs]. */
     @Synchronized
-    fun tryPass(kind: String, nowMs: Long): Boolean {
+    fun tryPass(kind: RowStatus, nowMs: Long): Boolean {
         val last = lastPassedMs[kind]
         if (last != null && nowMs - last < coolDownMs) return false
         lastPassedMs[kind] = nowMs

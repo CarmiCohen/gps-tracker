@@ -1,6 +1,7 @@
 package com.jd.app.sensor
 
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.RowStatus
 
 /**
  * Which rows go to the relay (SIMP-NOV22.8-S1, SIMP-NOV22.8-S2). While nobody looks at a Monitor (no Monitor in the
@@ -47,7 +48,7 @@ class UnwatchedRowPacing(private val intervalMs: Long = UNWATCHED_ROW_INTERVAL_M
 
     /** What the Monitor's state alarms read from a row. */
     private data class RowState(
-        val status: String,
+        val status: RowStatus,
         val isPluggedIn: Boolean?,
         val isCharging: Boolean,
         val isNoiseDetectionOff: Boolean,

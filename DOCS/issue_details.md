@@ -39,7 +39,7 @@ A read-only review of the whole project at Dec27.15 (both apps, the core modules
 (21) dropped (user decision 2026-12-28: backward compatibility is required again; the compatibility code and its tests stay).
 (22) resolved in Dec28.19 (the legacy tags trimmed from the comments, guarded by `LegacyCommentTagTest`).
 (23) resolved in Dec28.16 (no pool, no `reset()`: a fresh row each sensing tick); the immutable row moved to ISSUE-DEC28.16-O364.
-(24) **Nit**: the row's `status` is a free string compared in several places (`hasGpsSignal`); an enum on the wire's edge only.
+(24) resolved in Dec29.8 (`RowStatus`: named values in the code, the code string only at the edges (wire, forensic buffer, trail table, settings file, event kinds); a code no value names is kept as it came; guarded by `RowStatusTest`; limit: not seen on a phone).
 (25) resolved in Dec28.19 (`DOCS/project_skeleton` deleted; the `before splitting` gitlink out of git and ignored, its folder kept on the PC, so it still shows in IDE searches).
 (26) resolved in Dec29.1 (every build file on the catalog, guarded by `BuildToolchainTest`; the libraries on their latest stable versions, compileSdk 37; limits: the Compose BOM held at 2026.09.00 (Compose 1.13 needs compileSdk 37.1), okhttp kept at 4.12.0 under socket.io's engine.io, targetSdk still 35 (28)).
 (27) resolved in Dec29.4 (core-network's tests that reach `org.json` run under Robolectric on Android's own; socket.io's desktop copy excluded from the unit-test classpath, so a test without Robolectric fails; guarded by `AndroidJsonTest`).
