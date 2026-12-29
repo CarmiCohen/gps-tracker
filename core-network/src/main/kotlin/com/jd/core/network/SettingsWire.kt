@@ -58,6 +58,9 @@ sealed interface SettingsMessage {
 
     /** The relay's silence notice, sent to a Monitor at its join while the Sensor stays silent (ISSUE-DEC24.0-O288). */
     data class Silence(val silence: SensorSilence) : SettingsMessage
+
+    /** The relay's list of the Monitors' push tokens, sent to the Sensor only (ISSUE-DEC27.16-O352 (5)). */
+    data class PushTokens(val tokens: SensorPushTokens) : SettingsMessage
 }
 
 /**
@@ -128,6 +131,7 @@ object SettingsWire {
         RelayTrafficWire.TYPE -> RelayTrafficWire.decode(data)?.let(SettingsMessage::RelayTraffic)
         DuplicateSensorWire.TYPE -> DuplicateSensorWire.decode(data)?.let(SettingsMessage::DuplicateSensor)
         SensorSilenceWire.TYPE -> SensorSilenceWire.decode(data)?.let(SettingsMessage::Silence)
+        PushTokensWire.TYPE -> PushTokensWire.decode(data)?.let(SettingsMessage::PushTokens)
         else -> null
     }
 

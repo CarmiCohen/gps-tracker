@@ -42,13 +42,22 @@ interface SignalingClient {
      * Joins the relay as [deviceId] in the room [secret]; rows missed meanwhile are asked for by backfill requests.
      * @param installToken Sensor only: this installation's token, by which the relay tells two phones under one ID
      * from one phone reconnecting (ISSUE-DEC15.4-O243).
+     * @param monitorPushTokens Sensor only: its Monitors' push tokens kept from [monitorPushTokensFlow], named in each
+     * join of a new session, so a restarted relay can push to a Monitor whose session is dead (ISSUE-DEC27.16-O352 (5)).
      */
     suspend fun connect(
-        url: String, 
-        deviceId: String, 
-        secret: String, 
-        installToken: String? = null
+        url: String,
+        deviceId: String,
+        secret: String,
+        installToken: String? = null,
+        monitorPushTokens: List<String> = emptyList()
     )
+
+    /**
+     * Sensor: each list of its Monitors' push tokens the relay sends, at the join and at each change, for the Sensor to
+     * keep for its next session (ISSUE-DEC27.16-O352 (5)). The client names the newest in its rejoins by itself.
+     */
+    val monitorPushTokensFlow: Flow<SensorPushTokens> get() = kotlinx.coroutines.flow.emptyFlow()
 
     fun disconnect()
 

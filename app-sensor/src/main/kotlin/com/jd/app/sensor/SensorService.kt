@@ -464,16 +464,29 @@ class SensorService : Service(), SensorEventListener {
             // Sensor's `T` (ISSUE-DEC13.5-O237).
             relayTargets(identityManager.selfId, sensorDataStore.relayUrl).collect { (selfId, url) ->
                 this@SensorService.selfId = selfId
-                SystemLogger.i("SensorService", "Connecting to relay $url as $selfId")
+                val pushTokens = withContext(Dispatchers.IO) { MonitorPushTokens.read(monitorPushTokensFile(), selfId) }
+                SystemLogger.i("SensorService", "Connecting to relay $url as $selfId (${pushTokens.size} Monitor push tokens kept)")
                 signalingClient.connect(
                     url = url,
                     deviceId = selfId,
                     secret = selfId,
-                    installToken = installToken
+                    installToken = installToken,
+                    monitorPushTokens = pushTokens
                 )
             }
         }
+        // The relay's list of the Monitors' push tokens, kept for its next start (ISSUE-DEC27.16-O352 (5)).
+        signalingClient.monitorPushTokensFlow
+            .onEach { list ->
+                withContext(Dispatchers.IO) { MonitorPushTokens.write(monitorPushTokensFile(), list.sensorId, list.tokens) }
+                SystemLogger.i("SensorService", "${list.tokens.size} Monitor push tokens kept for ${list.sensorId}")
+            }
+            .launchIn(serviceScope)
     }
+
+    /** Device-protected, as it is read before the first unlock after a reboot; outside backup (ISSUE-DEC27.16-O352 (5)). */
+    private fun monitorPushTokensFile() =
+        java.io.File(createDeviceProtectedStorageContext().noBackupFilesDir, MonitorPushTokens.FILE_NAME)
 
     private fun registerBatteryReceiver() {
         try {

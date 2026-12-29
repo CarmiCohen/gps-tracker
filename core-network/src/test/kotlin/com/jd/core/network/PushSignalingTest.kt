@@ -5,7 +5,10 @@ import com.jd.core.network.SignalingBatchTest.FakeSocketFactory
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.RowStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -127,6 +130,81 @@ class PushSignalingTest {
 
         client.disconnect()
         assertEquals("An unconnected client has nothing to take back", 1, socket.sent("push_token_remove").size)
+    }
+
+    private fun FakeSocket.relayPushTokens(id: String, vararg tokens: String) {
+        val payload = JSONObject().put("type", PushTokensWire.TYPE).put("id", id).put("tokens", JSONArray(tokens.toList()))
+        listeners["settings_relay"]?.forEach { it.call(payload) }
+    }
+
+    private fun FakeSocket.joinedTokens(): List<List<String>> = sent("join").map { join ->
+        (join as JSONObject).optJSONArray(PushTokensWire.JOIN_KEY)?.let { a -> (0 until a.length()).map(a::getString) } ?: emptyList()
+    }
+
+    // ISSUE-DEC27.16-O352 (5): a restarted relay learns the Monitors' tokens from the Sensor's join.
+    @Test
+    fun testSensorNamesItsKeptTokensAndTheRelaysNewestListInEveryJoin() = runTest {
+        val socket = FakeSocket()
+        val client = client(socket)
+        val received = mutableListOf<SensorPushTokens>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { client.monitorPushTokensFlow.toList(received) }
+
+        try {
+            client.connect("http://localhost", "X", "X", "install-1", listOf("kept-a"))
+            socket.simulateConnect()
+            runCurrent()
+            assertEquals(listOf(listOf("kept-a")), socket.joinedTokens())
+
+            socket.relayPushTokens("X", "kept-a", "token-b") // A Monitor registered with the relay.
+            socket.relayPushTokens("T", "other") // Not this Sensor's list.
+            assertEquals(listOf(SensorPushTokens("X", listOf("kept-a", "token-b"))), received)
+
+            socket.disconnect() // The relay restarts.
+            socket.simulateConnect()
+            runCurrent()
+            assertEquals(listOf("kept-a", "token-b"), socket.joinedTokens().last())
+
+            socket.relayPushTokens("X") // Every Monitor unpaired.
+            socket.disconnect()
+            socket.simulateConnect()
+            runCurrent()
+            assertEquals("an empty list names no token", emptyList<String>(), socket.joinedTokens().last())
+            assertEquals(SensorPushTokens("X", emptyList()), received.last())
+        } finally {
+            client.disconnect()
+        }
+    }
+
+    @Test
+    fun testMonitorNeitherNamesNorTakesTheRoomsTokens() = runTest {
+        val socket = FakeSocket()
+        val client = client(socket)
+        val received = mutableListOf<SensorPushTokens>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { client.monitorPushTokensFlow.toList(received) }
+
+        try {
+            client.connect("http://localhost", "V", "X", monitorPushTokens = listOf("kept-a"))
+            socket.simulateConnect()
+            runCurrent()
+            socket.relayPushTokens("X", "token-b")
+            assertEquals(listOf(emptyList<String>()), socket.joinedTokens())
+            assertTrue(received.isEmpty())
+        } finally {
+            client.disconnect()
+        }
+    }
+
+    @Test
+    fun testUnreadablePushTokensNoticeIsIgnored() {
+        val notice = { id: String?, tokens: Any? ->
+            JSONObject().put("type", PushTokensWire.TYPE).apply { id?.let { put("id", it) }; tokens?.let { put("tokens", it) } }
+        }
+        assertNull(SettingsWire.decode(notice(null, JSONArray(listOf("a")))))
+        assertNull(SettingsWire.decode(notice("X", null)))
+        assertEquals(
+            SettingsMessage.PushTokens(SensorPushTokens("X", listOf("a"))),
+            SettingsWire.decode(notice("X", JSONArray().put("a").put(7).put("").put("a")))
+        )
     }
 
     @Test

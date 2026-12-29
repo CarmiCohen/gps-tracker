@@ -152,6 +152,9 @@ class SocketioSignalingClient @Inject constructor(
     private val lastSentSequence = java.util.concurrent.atomic.AtomicLong() // For the last word (ISSUE-DEC27.16-O357).
     private val arrivalLag = ArrivalLagMeter() // Used only on the socket's event thread (ISSUE-NOV10.7-O73).
     @Volatile private var pushToken: String? = null // Monitor only; kept across reconnections (ISSUE-NOV10.8-O86).
+    @Volatile private var monitorPushTokens: List<String> = emptyList() // Sensor only (ISSUE-DEC27.16-O352 (5)).
+    private val _monitorPushTokensFlow = MutableSharedFlow<SensorPushTokens>(extraBufferCapacity = 4)
+    override val monitorPushTokensFlow: SharedFlow<SensorPushTokens> = _monitorPushTokensFlow.asSharedFlow()
 
     // Batching logic (ISSUE-REVOL33.0-F1)
     private val pendingBatch = mutableListOf<LocationUpdate>()
@@ -159,17 +162,18 @@ class SocketioSignalingClient @Inject constructor(
     private val BATCH_TIME_MS = 500L
     private val BATCH_SIZE_LIMIT = 10
 
-    override suspend fun connect(url: String, deviceId: String, secret: String, installToken: String?) {
-        synchronized(sessionLock) { openSession(url, deviceId, secret, installToken) }
+    override suspend fun connect(url: String, deviceId: String, secret: String, installToken: String?, monitorPushTokens: List<String>) {
+        synchronized(sessionLock) { openSession(url, deviceId, secret, installToken, monitorPushTokens) }
     }
 
     /** Under [sessionLock]. */
-    private fun openSession(url: String, deviceId: String, secret: String, installToken: String?) {
+    private fun openSession(url: String, deviceId: String, secret: String, installToken: String?, keptPushTokens: List<String>) {
         val old = session
         if (old != null && old.deviceId == deviceId && old.url == url && old.room == secret) return
 
         // A changed relay, identity or room (another Sensor, ISSUE-DEC24.20-O312) replaces the session; a kept socket would retry forever.
         disconnect()
+        monitorPushTokens = if (secret == deviceId) keptPushTokens else emptyList()
         val opts = IO.Options.builder()
             .setTransports(arrayOf("websocket"))
             .setReconnection(true)
@@ -191,6 +195,8 @@ class SocketioSignalingClient @Inject constructor(
                     put("id", deviceId)
                     put("secret", secret)
                     installToken?.let { put("token", it) } // ISSUE-DEC15.4-O243
+                    // The newest list the relay sent, so a restarted relay can push at once (ISSUE-DEC27.16-O352 (5)).
+                    monitorPushTokens.takeIf { it.isNotEmpty() }?.let { put(PushTokensWire.JOIN_KEY, JSONArray(it)) }
                 })
                 pushToken?.let { emit("push_token", pushTokenPayload(it)) } // After join: the relay files it under the joined room.
                 unansweredPing = null
@@ -296,6 +302,10 @@ class SocketioSignalingClient @Inject constructor(
                     is SettingsMessage.RelayTraffic -> _relayTrafficFlow.tryEmit(message.report)
                     is SettingsMessage.DuplicateSensor -> _duplicateSensorFlow.tryEmit(message.notice)
                     is SettingsMessage.Silence -> _sensorSilenceFlow.tryEmit(message.silence)
+                    is SettingsMessage.PushTokens -> if (s.room == s.deviceId && message.tokens.sensorId == s.deviceId) {
+                        monitorPushTokens = message.tokens.tokens
+                        _monitorPushTokensFlow.tryEmit(message.tokens)
+                    }
                     null -> Unit
                 }
             }
