@@ -29,7 +29,7 @@
     <string name="sensor_maintenance_button">MAINTENANCE</string>
     <string name="sensor_relay_setup">Relay Server URL Setup</string>
     <string name="sensor_relay_url_label">Relay URL</string>
-    <string name="sensor_relay_url_invalid">Enter a full address starting with http://, https://, ws://, or wss://</string>
+    <string name="sensor_relay_url_invalid">Enter a full address starting with https:// or wss://</string>
     <string name="sensor_apply_relay_url">APPLY RELAY URL</string>
     <string name="sensor_reset_default">RESET DEFAULT</string>
     <string name="sensor_manual_id_setup">Manual Device ID Setup</string>

@@ -27,9 +27,22 @@ class RelayConfigTest {
     }
 
     @Test
-    fun supportedSchemesAreAccepted() {
-        listOf("http://10.0.0.2:3000", "https://relay.example.com", "ws://relay.example.com", "wss://relay.example.com")
+    fun encryptedSchemesAreAccepted() {
+        listOf("https://relay.example.com", "wss://relay.example.com", "HTTPS://relay.example.com:8443")
             .forEach { assertTrue(it, RelayConfig.isValid(it)) }
+    }
+
+    /** ISSUE-DEC27.16-O352 (29): a cleartext relay URL would send rows in clear. */
+    @Test
+    fun cleartextSchemesAreRejected() {
+        listOf("http://10.0.0.2:3000", "ws://relay.example.com", "HTTP://relay.example.com")
+            .forEach { assertFalse(it, RelayConfig.isValid(it)) }
+    }
+
+    @Test
+    fun aSavedCleartextUrlFallsBackToTheDefault() {
+        assertEquals(RelayConfig.DEFAULT_URL, RelayConfig.resolve("http://127.0.0.1:3000"))
+        assertEquals(RelayConfig.DEFAULT_URL, RelayConfig.resolve("ws://relay.example.com"))
     }
 
     @Test
@@ -39,6 +52,6 @@ class RelayConfigTest {
 
     @Test
     fun savedUrlIsKept() {
-        assertEquals("http://127.0.0.1:3000", RelayConfig.resolve("http://127.0.0.1:3000"))
+        assertEquals("wss://127.0.0.1:3000", RelayConfig.resolve(" wss://127.0.0.1:3000 "))
     }
 }

@@ -28,7 +28,7 @@
     <string name="sensor_maintenance_button">תחזוקה</string>
     <string name="sensor_relay_setup">כתובת שרת הממסר</string>
     <string name="sensor_relay_url_label">כתובת הממסר</string>
-    <string name="sensor_relay_url_invalid">הזן כתובת מלאה שמתחילה ב-http://, https://, ws:// או wss://</string>
+    <string name="sensor_relay_url_invalid">הזן כתובת מלאה שמתחילה ב-https:// או wss://</string>
     <string name="sensor_apply_relay_url">החל את כתובת הממסר</string>
     <string name="sensor_reset_default">ברירת מחדל</string>
     <string name="sensor_manual_id_setup">מזהה מכשיר ידני</string>

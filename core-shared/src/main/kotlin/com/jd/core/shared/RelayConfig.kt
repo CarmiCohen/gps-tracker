@@ -7,7 +7,8 @@ import java.net.URISyntaxException
 object RelayConfig {
     const val DEFAULT_URL = "https://gps-survival-relay.onrender.com"
 
-    private val ALLOWED_SCHEMES = setOf("http", "https", "ws", "wss")
+    /** ISSUE-DEC27.16-O352 (29): encrypted schemes only, so no URL sends rows in clear; both apps also forbid cleartext. */
+    private val ALLOWED_SCHEMES = setOf("https", "wss")
 
     /** True when the socket client can open this address. */
     fun isValid(url: String?): Boolean {
