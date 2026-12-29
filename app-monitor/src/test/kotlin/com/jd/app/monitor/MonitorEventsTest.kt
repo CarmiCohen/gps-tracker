@@ -412,14 +412,14 @@ class MonitorEventsTest {
         val raisedEvents = alarmEvents(AlarmBook(), raised, 1_000L)
         assertEquals(
             listOf(UserTextKey.ALARM_RAISED.name, UserTextKey.DETECTED_ALARM_OFF.name),
-            raisedEvents.map { it.text!!.key }
+            raisedEvents.map { it.text.key }
         )
-        raisedEvents.forEach { assertEquals(it.message, it.text!!.shown(texts)) }
+        raisedEvents.forEach { assertEquals(it.message, it.text.shown(texts)) }
         val acknowledgement = acknowledgementEvent(raised)!!
-        assertEquals("Acknowledged: ${power.title}", acknowledgement.text!!.shown(texts))
+        assertEquals("Acknowledged: ${power.title}", acknowledgement.text.shown(texts))
         val ended = alarmEvents(raised.acknowledge(), raised.acknowledge().update(emptySet(), settings, nowMs = 61_000L), 61_000L)
             .single { it.kind == power.name }
-        assertEquals("Ended: ${power.title}, for 1 min 0 s", ended.text!!.shown(texts))
+        assertEquals("Ended: ${power.title}, for 1 min 0 s", ended.text.shown(texts))
 
         fun entry(id: String, atMs: Long, event: LoggedEvent) =
             EventEntry(id, atMs, EventSource.MONITOR, event.level, "A reworded line", kind = event.kind, text = event.text)
@@ -434,10 +434,10 @@ class MonitorEventsTest {
 
         val outside = AlarmBook().update(setOf(AlarmType.GEOFENCE_BREACH), settings, nowMs = 0L).acknowledge(nowMs = 0L)
         val again = alarmEvents(outside, outside.update(setOf(AlarmType.GEOFENCE_BREACH), settings, nowMs = ALARM_REPEAT_MS), ALARM_REPEAT_MS).single()
-        assertEquals("Geofence boundary breach, again: still outside the home area", again.text!!.shown(texts))
+        assertEquals("Geofence boundary breach, again: still outside the home area", again.text.shown(texts))
         assertTrue(EventEntry("b", 1L, EventSource.MONITOR, again.level, "A reworded line", text = again.text).isRepeat())
-        assertEquals("Relay connection lost", relayLinkEvent(false).text!!.shown(texts))
-        assertEquals("Settings: Home radius 150 m", radiusChangeEvent(GeofenceConfig(radiusMeters = 0.0), GeofenceConfig(radiusMeters = 150.0))!!.text!!.shown(texts))
+        assertEquals("Relay connection lost", relayLinkEvent(false).text.shown(texts))
+        assertEquals("Settings: Home radius 150 m", radiusChangeEvent(GeofenceConfig(radiusMeters = 0.0), GeofenceConfig(radiusMeters = 150.0))!!.text.shown(texts))
     }
 
     /** ISSUE-NOV25.22-O152: the settings-change event's labels and values are keys, its English unchanged. */
@@ -449,14 +449,14 @@ class MonitorEventsTest {
             tamperSensitivity = 0.1f, seatPlacements = settings.seatPlacements + office, activePlacementId = office.id
         )
         val event = settingsChangeEvent(settings, changed)!!
-        assertEquals(UserTextKey.SETTINGS_CHANGED.name, event.text!!.key)
+        assertEquals(UserTextKey.SETTINGS_CHANGED.name, event.text.key)
         assertEquals(event.message, event.text.shown(texts))
         assertTrue(event.message, "Placement Office (car seat)" in event.message)
         assertTrue(event.message, "Siren wave Chimes" in event.message)
         assertTrue(event.message, "Tamper score limit 2 points" in event.message)
         assertEquals(
             "An unknown wave as it is", "Settings: Siren wave Bell",
-            settingsChangeEvent(settings, settings.copy(sirenType = "Bell"))!!.text!!.shown(texts)
+            settingsChangeEvent(settings, settings.copy(sirenType = "Bell"))!!.text.shown(texts)
         )
         for (placement in listOf(office, com.jd.core.shared.DEFAULT_SEAT_PLACEMENT, office.copy(name = "car SEAT"))) {
             assertEquals(placement.label, placement.labelArg.english())

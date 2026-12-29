@@ -14,7 +14,7 @@ data class UserText(val key: String, val args: List<UserTextArg> = emptyList()) 
 
     /** The text in English, the event's message; null for a key this version does not know. */
     fun english(): String? {
-        val known = UserTextKey.entries.find { it.name == key } ?: return null
+        val known = UserTextKey.byName(key) ?: return null
         return String.format(Locale.US, known.english, *args.map { it.english() }.toTypedArray())
     }
 
@@ -689,7 +689,15 @@ enum class UserTextKey(val english: String) {
     GRAPHS_STOP_UNTIL_NOW("%1\$s until now: %2\$s"),
     GRAPHS_STOPPED_ON_SENSOR("stopped on the Sensor phone"),
     GRAPHS_OUTAGE_FOR("%1\$s for %2\$s"),
-    GRAPHS_OUTAGE_UNTIL_NOW("%1\$s until now")
+    GRAPHS_OUTAGE_UNTIL_NOW("%1\$s until now");
+
+    companion object {
+        /** Each key by its name, built once: a text lookup must not scan all keys (ISSUE-DEC27.16-O352 (30)). */
+        private val names: Map<String, UserTextKey> = entries.associateBy { it.name }
+
+        /** The key of [name]; null for a key this version does not know (a newer phone's). */
+        fun byName(name: String): UserTextKey? = names[name]
+    }
 }
 
 /** A text shown as it is: a number with its unit, an ID, a version. */

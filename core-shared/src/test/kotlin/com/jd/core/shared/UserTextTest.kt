@@ -25,6 +25,14 @@ class UserTextTest {
         assertNull("A newer phone's key", UserText("A_NEWER_PHONES_KEY").english())
     }
 
+    /** Every key is found by its own name, an unknown name by none (ISSUE-DEC27.16-O352 (30)). */
+    @Test
+    fun everyKeyIsFoundByItsName() {
+        for (key in UserTextKey.entries) assertEquals(key, UserTextKey.byName(key.name))
+        assertNull(UserTextKey.byName("A_NEWER_PHONES_KEY"))
+        assertNull(UserTextKey.byName("trails_saved_to"))
+    }
+
     /** A settings page name keeps English in the message and its phone's language when shown; it travels with both. */
     @Test
     fun aSettingsNameIsEnglishInTheMessageAndItsPhonesLanguageWhenShown() {

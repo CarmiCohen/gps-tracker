@@ -8,7 +8,7 @@ import com.jd.core.shared.UserTextKey
 
 /** [text] in the phone's language; null for a key this version does not know (ISSUE-NOV25.22-O152). */
 fun UserText.shown(texts: Texts): String? {
-    val known = UserTextKey.entries.find { it.name == key } ?: return null
+    val known = UserTextKey.byName(key) ?: return null
     return texts.get(known.resource(), *args.map { it.shown(texts) }.toTypedArray())
 }
 
