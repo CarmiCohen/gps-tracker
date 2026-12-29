@@ -99,6 +99,8 @@ class SocketioSignalingClient @Inject constructor(
 
     private val _linkStats = MutableStateFlow(LinkStats(countingSinceMs = System.currentTimeMillis())) // ISSUE-NOV15.5-O99 part 3
     override val linkStats: StateFlow<LinkStats> = _linkStats.asStateFlow()
+    private val _relayAnsweredAtMs = MutableStateFlow(0L)
+    override val relayAnsweredAtMs: StateFlow<Long> = _relayAnsweredAtMs.asStateFlow()
 
     /** The oldest of this device's pings not yet echoed, by its wall-clock send time; any own echo answers it (ISSUE-DEC29.2-O368). */
     private class UnansweredPing(val sentAtMs: Long)
@@ -191,7 +193,9 @@ class SocketioSignalingClient @Inject constructor(
                 })
                 pushToken?.let { emit("push_token", pushTokenPayload(it)) } // After join: the relay files it under the joined room.
                 unansweredPing = null
-                _linkStats.update { it.afterLink(true, System.currentTimeMillis()) }
+                val nowMs = System.currentTimeMillis()
+                _linkStats.update { it.afterLink(true, nowMs) }
+                _relayAnsweredAtMs.value = nowMs
 
                 s.scope.launch {
                     flushQueue()
@@ -377,6 +381,7 @@ class SocketioSignalingClient @Inject constructor(
     /** This device's own ping came back after [rttMs]: the latency, and a stalled link working again. */
     private fun onOwnEcho(rttMs: Long) {
         unansweredPing = null
+        _relayAnsweredAtMs.value = System.currentTimeMillis()
         val before = _linkStats.getAndUpdate {
             (if (!it.isConnected && _isConnected.value) it.afterLink(true, System.currentTimeMillis()) else it).copy(latencyMs = rttMs)
         }

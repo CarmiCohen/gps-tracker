@@ -308,6 +308,7 @@ class FakeSignalingClient : SignalingClient {
     override suspend fun requestSensorEvents(targetId: String, afterMs: Long): Boolean = true
     override fun registerPushToken(token: String) = Unit
     override val linkStats: StateFlow<com.jd.core.shared.LinkStats> = MutableStateFlow(com.jd.core.shared.LinkStats())
+    override val relayAnsweredAtMs: StateFlow<Long> = MutableStateFlow(0L)
     override fun queuedRowCount(): Int = 0
     override val infoRequestFlow: Flow<Boolean> = MutableSharedFlow()
     override suspend fun requestSensorInfo(targetId: String, withSatellites: Boolean): Boolean = true

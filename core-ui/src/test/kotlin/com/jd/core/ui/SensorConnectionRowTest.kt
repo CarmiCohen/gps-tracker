@@ -21,17 +21,17 @@ class SensorConnectionRowTest {
     @Test
     fun theRowNamesTheSensorInEnglish() {
         val english = strings("values")
-        assertString(english, "alerts_peer_connection", "Sensor Connection Offline")
-        assertString(english, "text_setting_server_connection", "Sensor Connection Offline")
-        assertEquals("Sensor Connection Offline", UserTextKey.SETTING_SERVER_CONNECTION.english)
+        assertString(english, "alerts_peer_connection", "Sensor Lost Its Connection")
+        assertString(english, "text_setting_server_connection", "Sensor Lost Its Connection")
+        assertEquals("Sensor Lost Its Connection", UserTextKey.SETTING_SERVER_CONNECTION.english)
         assertFalse("no text calls the Sensor a peer", Regex(">[^<]*\\bPeer Connection\\b").containsMatchIn(english))
     }
 
     @Test
     fun theRowNamesTheSensorInHebrew() {
         val hebrew = strings("values-iw")
-        assertString(hebrew, "alerts_peer_connection", "החיבור לחיישן מנותק")
-        assertString(hebrew, "text_setting_server_connection", "החיבור לחיישן מנותק")
+        assertString(hebrew, "alerts_peer_connection", "החיישן איבד את החיבור")
+        assertString(hebrew, "text_setting_server_connection", "החיישן איבד את החיבור")
         assertFalse("no text calls the Sensor a peer", "לעמית" in hebrew)
     }
 }

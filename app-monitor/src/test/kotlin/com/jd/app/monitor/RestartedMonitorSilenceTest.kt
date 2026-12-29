@@ -114,7 +114,7 @@ class RestartedMonitorSilenceTest {
         watch.telemetry.emit(row(watch.now))
         val ended = watch.awaitBook { AlarmType.TRACKER_OFFLINE !in it.types() }
         watch.settle()
-        assertEquals("Ended: Sensor no connection, for ${durationText(TRACKER_PRESENT_MS + 10_000L)}", endLine(raised, ended, watch.now))
+        assertEquals("Ended: Sensor lost its connection, for ${durationText(TRACKER_PRESENT_MS + 10_000L)}", endLine(raised, ended, watch.now))
         val offline = alarmEvents(watch.books.value.first { it.isTrackerOnline == true }, raised, watch.now)
             .single { it.text.key == com.jd.core.shared.UserTextKey.SENSOR_OFFLINE.name }
         assertEquals("The offline line dated at the last row", watch.now - 10_000L - TRACKER_PRESENT_MS, offline.atMs)

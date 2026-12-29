@@ -289,6 +289,9 @@ fun newerReading(current: TrackerReading?, incoming: TrackerReading): TrackerRea
  * ISSUE-DEC13.0-O232: while the Monitor's own link is down or just back, the tracker's state is unknown, so an alarm
  * already raised for its silence ([active]) is kept until a row is heard: a blink of the Monitor's own link neither
  * ends it nor raises it again.
+ * ISSUE-DEC29.3-O369: the silence is the Sensor's side only once the relay answered this phone after the Sensor's
+ * last row ([relayAnsweredAtMs], see [isSensorSideSilence]) or told of the silence itself; until then the state is
+ * unknown as above, so a stall of the Monitor's own link not yet found raises no Sensor alarm.
  */
 fun alarmConditions(
     reading: TrackerReading?,
@@ -303,11 +306,14 @@ fun alarmConditions(
     silenceCause: SilenceCause? = null,
     lastSensorAlarmAtMs: Long? = null,
     linkBackAtMs: Long? = null,
-    isOldBreachHeld: Boolean = false
+    isOldBreachHeld: Boolean = false,
+    relayAnsweredAtMs: Long? = null
 ): Set<AlarmType> = buildSet {
     val isLinkUp = isRelayConnected && isLocalInternet
     val unheardRaised = active intersect TRACKER_UNHEARD_ALARMS
-    if (!isTrackerHeard(reading, watchingSinceMs, nowMs, silenceCause, linkBackAtMs) && isLinkUp) {
+    if (!isTrackerHeard(reading, watchingSinceMs, nowMs, silenceCause, linkBackAtMs) &&
+        isLinkUp && isSensorSideSilence(reading, watchingSinceMs, silenceCause, relayAnsweredAtMs)
+    ) {
         val lastHeardMs = reading?.receivedAtMs ?: watchingSinceMs
         val isSoonAfterAlarm = lastSensorAlarmAtMs != null && lastHeardMs - lastSensorAlarmAtMs <= FORCED_AFTER_ALARM_MS
         when {
@@ -372,6 +378,18 @@ fun isTrackerHeard(
     val heardMs = maxOf(reading?.receivedAtMs ?: watchingSinceMs, linkBackAtMs ?: Long.MIN_VALUE)
     return silenceCause == null && nowMs - heardMs < TRACKER_PRESENT_MS
 }
+
+/**
+ * The Sensor's silence is on its side (ISSUE-DEC29.3-O369): the relay told of it, or answered this phone at or after
+ * the Sensor was last heard, so this phone's own link works. Null [relayAnsweredAtMs]: not tracked, taken as answered.
+ */
+fun isSensorSideSilence(
+    reading: TrackerReading?,
+    watchingSinceMs: Long,
+    silenceCause: SilenceCause?,
+    relayAnsweredAtMs: Long?
+): Boolean = silenceCause != null || relayAnsweredAtMs == null ||
+    relayAnsweredAtMs >= (reading?.receivedAtMs ?: watchingSinceMs)
 
 /** The alarms of a tracker not heard, kept while the Monitor's own link hides its state (ISSUE-DEC13.0-O232). */
 internal val TRACKER_UNHEARD_ALARMS = setOf(AlarmType.TRACKER_FORCED_OFFLINE, AlarmType.TRACKER_OFFLINE)
@@ -572,6 +590,7 @@ fun alarmBooks(
     isRelayConnected: Flow<Boolean> = flowOf(true),
     isLocalInternet: Flow<Boolean> = flowOf(true),
     silences: Flow<SensorSilence> = flowOf(),
+    relayAnsweredAtMs: Flow<Long>? = null,
     clock: () -> Long
 ): Flow<AlarmBook> = target.flatMapLatest { trackerId ->
     if (trackerId == null) return@flatMapLatest flowOf(AlarmBook())
@@ -583,8 +602,9 @@ fun alarmBooks(
         ticks.map { BookEvent.Tick },
         acknowledgements.map { BookEvent.Acknowledge },
         isRelayConnected.map { BookEvent.RelayConnection(it) },
-        isLocalInternet.map { BookEvent.LocalInternet(it) }
-    ).scan(WatchState()) { state, event ->
+        isLocalInternet.map { BookEvent.LocalInternet(it) },
+        relayAnsweredAtMs?.map { BookEvent.RelayAnswered(it) } ?: flowOf()
+    ).scan(WatchState(relayAnsweredAtMs = if (relayAnsweredAtMs == null) null else 0L)) { state, event ->
         val next = when (event) {
             is BookEvent.Reading -> {
                 // A row that does not tell the breach (backfill) keeps the one known (ISSUE-DEC2.11-O194).
@@ -635,6 +655,7 @@ fun alarmBooks(
                 book = state.book.acknowledge(clock()),
                 isOldBreachHeld = state.isOldBreachHeld && state.book.pending.none { it.type == AlarmType.GEOFENCE_BREACH }
             )
+            is BookEvent.RelayAnswered -> state.copy(relayAnsweredAtMs = event.atMs)
             is BookEvent.RelayConnection -> state.copy(
                 isRelayConnected = event.isConnected,
                 hasRelayConnected = state.hasRelayConnected || event.isConnected,
@@ -665,13 +686,15 @@ fun alarmBooks(
             silenceCause = next.silence?.cause,
             lastSensorAlarmAtMs = next.lastSensorAlarmAtMs,
             linkBackAtMs = next.linkBackAtMs,
-            isOldBreachHeld = next.isOldBreachHeld
+            isOldBreachHeld = next.isOldBreachHeld,
+            relayAnsweredAtMs = next.relayAnsweredAtMs
         )
         // ISSUE-DEC23.14-O281: unheard only as the silence alarm counts it; while the Monitor's own link is down or
         // just back the tracker's state is unknown, so the last known state is kept and no Events line is written.
         val isHeard = isTrackerHeard(next.reading, watchingSinceMs, nowMs, next.silence?.cause)
         val isSilent = next.isRelayConnected && next.isLocalInternet &&
-            !isTrackerHeard(next.reading, watchingSinceMs, nowMs, next.silence?.cause, next.linkBackAtMs)
+            !isTrackerHeard(next.reading, watchingSinceMs, nowMs, next.silence?.cause, next.linkBackAtMs) &&
+            isSensorSideSilence(next.reading, watchingSinceMs, next.silence?.cause, next.relayAnsweredAtMs)
         // ISSUE-DEC23.20-O286: online only once the Sensor itself is heard: no row yet, or the relay's replay, is not it.
         val isOnline = when {
             isHeard && next.reading?.isRelayReplay == false -> true
@@ -733,6 +756,8 @@ private data class WatchState(
     val lastSensorAlarmAtMs: Long? = null,
     /** When the Monitor's own link (relay and internet) last came back (ISSUE-DEC2.6-O192). */
     val linkBackAtMs: Long? = null,
+    /** When the relay last answered this phone, null when not tracked (ISSUE-DEC29.3-O369). */
+    val relayAnsweredAtMs: Long? = null,
     /** A breach from a Sensor before Dec2.12 waits for its acknowledgement (ISSUE-DEC2.11-O194). */
     val isOldBreachHeld: Boolean = false,
     val tamper: TamperWatch = TamperWatch(),
@@ -757,6 +782,7 @@ private sealed interface BookEvent {
     data object Tick : BookEvent
     data object Acknowledge : BookEvent
     data class RelayConnection(val isConnected: Boolean) : BookEvent
+    data class RelayAnswered(val atMs: Long) : BookEvent
     data class LocalInternet(val isConnected: Boolean) : BookEvent
 }
 

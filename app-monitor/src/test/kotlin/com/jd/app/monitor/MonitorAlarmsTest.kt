@@ -23,7 +23,8 @@ import org.junit.Test
 class MonitorAlarmsTest {
 
     private val start = 1_000_000L
-    private val settings = AlertSettings()
+    /** Every alarm switched on, the Monitor's own link alarms too (off by default, ISSUE-DEC29.3-O369). */
+    private val settings = AlertSettings(localInternet = true, relayConnection = true)
 
     private fun reading(
         at: Long = start,
@@ -361,7 +362,7 @@ class MonitorAlarmsTest {
     fun aColdStartRaisesNoAlarmWhileTheRelayConnectsAndTheTrackerFindsItsFirstFix() = runBlocking {
         val watch = Watch(this)
         watch.isRelayConnected.value = false // The socket's initial state, as SocketioSignalingClient starts.
-        watch.settings.emit(AlertSettings())
+        watch.settings.emit(settings)
         watch.ready()
 
         watch.now += 1_400 // 19:46:01.963 to 03.329 on the A15
@@ -382,7 +383,7 @@ class MonitorAlarmsTest {
     fun aRelayThatNeverConnectsIsLostAfterTheGracePeriod() = runBlocking {
         val watch = Watch(this)
         watch.isRelayConnected.value = false
-        watch.settings.emit(AlertSettings())
+        watch.settings.emit(settings)
         watch.ready()
         watch.ticks.emit(Unit)
         delay(200)
@@ -397,7 +398,7 @@ class MonitorAlarmsTest {
     @Test
     fun aTrackerWithoutAPositionForTheLimitRaisesGpsSignalLoss() = runBlocking {
         val watch = Watch(this)
-        watch.settings.emit(AlertSettings())
+        watch.settings.emit(settings)
         watch.ready()
         watch.telemetry.emit(charging("T", time = 1, lat = 0.0, lng = 0.0, accuracy = 0f))
         delay(200)
@@ -412,7 +413,7 @@ class MonitorAlarmsTest {
     @Test
     fun aPositionInBetweenRestartsTheGpsSignalLossLimit() = runBlocking {
         val watch = Watch(this)
-        watch.settings.emit(AlertSettings())
+        watch.settings.emit(settings)
         watch.ready()
         watch.telemetry.emit(charging("T", time = 1, lat = 0.0, lng = 0.0, accuracy = 0f)); settle()
         watch.now += GPS_SIGNAL_LOSS_AFTER_MS - 1_000
@@ -497,7 +498,7 @@ class MonitorAlarmsTest {
 
         assertEquals(emptyList<Alarm>(), watch.latest.value?.alarms.orEmpty())
 
-        watch.settings.emit(AlertSettings())
+        watch.settings.emit(settings)
         assertEquals(listOf(AlarmType.TRACKER_OFFLINE), watch.awaitBook { it.needsSiren }.pending.map { it.type })
         watch.job.cancel()
     }
@@ -529,7 +530,7 @@ class MonitorAlarmsTest {
     @Test
     fun onlyThePairedTrackerRaisesAlarms() = runBlocking {
         val watch = Watch(this)
-        watch.settings.emit(AlertSettings())
+        watch.settings.emit(settings)
         watch.ready()
         watch.telemetry.emit(unplugged("OTHER", time = 1))
         delay(200)
@@ -543,7 +544,7 @@ class MonitorAlarmsTest {
     @Test
     fun relayDisconnectEmitsRelayDisconnectedAlarm() = runBlocking {
         val watch = Watch(this)
-        watch.settings.emit(AlertSettings())
+        watch.settings.emit(settings)
         watch.ready()
 
         watch.isRelayConnected.value = false
@@ -559,7 +560,7 @@ class MonitorAlarmsTest {
     @Test
     fun aRelayThatReconnectsWithinTheGraceRaisesNoAlarm() = runBlocking {
         val watch = Watch(this)
-        watch.settings.emit(AlertSettings())
+        watch.settings.emit(settings)
         watch.ready()
 
         repeat(3) { round ->
@@ -578,7 +579,7 @@ class MonitorAlarmsTest {
     @Test
     fun localInternetLossEmitsLocalInternetOfflineAlarm() = runBlocking {
         val watch = Watch(this)
-        watch.settings.emit(AlertSettings())
+        watch.settings.emit(settings)
         watch.ready()
 
         watch.isLocalInternet.value = false
@@ -589,7 +590,7 @@ class MonitorAlarmsTest {
     @Test
     fun anAcknowledgementSilencesTheBook() = runBlocking {
         val watch = Watch(this)
-        watch.settings.emit(AlertSettings())
+        watch.settings.emit(settings)
         watch.ready()
         watch.telemetry.emit(unplugged("T", time = 2))
         watch.awaitBook { it.needsSiren }
@@ -604,7 +605,7 @@ class MonitorAlarmsTest {
     @Test
     fun aNewPairingStartsAnEmptyBook() = runBlocking {
         val watch = Watch(this)
-        watch.settings.emit(AlertSettings())
+        watch.settings.emit(settings)
         watch.ready()
         watch.telemetry.emit(unplugged("T", time = 2))
         watch.awaitBook { it.needsSiren }

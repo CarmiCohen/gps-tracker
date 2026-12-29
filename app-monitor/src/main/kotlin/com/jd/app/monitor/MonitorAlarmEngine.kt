@@ -100,7 +100,9 @@ class MonitorAlarmEngine @Inject constructor(
                 settings = dataStore.alertSettings,
                 ticks = secondTicks(),
                 acknowledgements = acknowledgements,
-                isRelayConnected = signalingClient.isConnected,
+                // The real-time link: a stalled open socket is down, so its silence is the Monitor's side (ISSUE-DEC29.3-O369).
+                isRelayConnected = signalingClient.linkStats.map { it.isConnected }.distinctUntilChanged(),
+                relayAnsweredAtMs = signalingClient.relayAnsweredAtMs,
                 // Told by the default-network callback, not polled (ISSUE-DEC28.12-O362).
                 isLocalInternet = internetAvailableFlow(context) { isNetworkAvailable(context) },
                 clock = System::currentTimeMillis

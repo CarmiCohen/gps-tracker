@@ -223,9 +223,10 @@ enum class AlertKind(val settingKey: UserTextKey) {
  */
 @Serializable
 data class AlertSettings(
-    val localInternet: Boolean = true,
+    /** The Monitor's own link lost (its internet, the relay): no alarm unless chosen (ISSUE-DEC29.3-O369). */
+    val localInternet: Boolean = false,
     val serverConnection: Boolean = true,
-    val relayConnection: Boolean = true,
+    val relayConnection: Boolean = false,
     val jammerDetection: Boolean = true,
     val signalLoss: Boolean = true,
     val gpsStalling: Boolean = true,

@@ -176,6 +176,12 @@ interface SignalingClient {
      */
     val linkStats: StateFlow<LinkStats>
 
+    /**
+     * When the relay last answered this phone (its connect or its own ping's echo), this phone's clock; 0 before the
+     * first. The Monitor blames a silence on the Sensor only once the relay answered after it (ISSUE-DEC29.3-O369).
+     */
+    val relayAnsweredAtMs: StateFlow<Long>
+
     /** Sensor: the rows held while offline, waiting to be sent, for its Info (ISSUE-NOV10.8-O84 part 2). */
     fun queuedRowCount(): Int
 

@@ -64,6 +64,7 @@ class SignalingClientTest {
             override suspend fun requestSensorEvents(targetId: String, afterMs: Long) = true
             override fun registerPushToken(token: String) = Unit
             override val linkStats = kotlinx.coroutines.flow.MutableStateFlow(com.jd.core.shared.LinkStats())
+            override val relayAnsweredAtMs = kotlinx.coroutines.flow.MutableStateFlow(0L)
             override fun queuedRowCount() = 0
             override val infoRequestFlow = kotlinx.coroutines.flow.emptyFlow<Boolean>()
             override suspend fun requestSensorInfo(targetId: String, withSatellites: Boolean) = true
