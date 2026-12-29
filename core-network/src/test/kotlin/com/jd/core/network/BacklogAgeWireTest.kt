@@ -13,12 +13,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * ISSUE-DEC27.16-O353: a row the Sensor held while the relay was away carries its age, the time from its taking to
  * its sending, so the Monitor judges it at its own time and not as news; a row sent at once carries none.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class BacklogAgeWireTest {
 
     private fun row(sequence: Long, takenAtMs: Long) = LocationUpdate(

@@ -7,11 +7,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * ISSUE-NOV25.9-O140: the Monitor's `Use microphone` reaches the Sensor as `mic`, and the alerts the Sensor's cool-down
  * held back reach the Monitor on live rows as `held`; both are absent from older apps and read as before.
  */
+@RunWith(RobolectricTestRunner::class)
 class TamperWireTest {
 
     @Test

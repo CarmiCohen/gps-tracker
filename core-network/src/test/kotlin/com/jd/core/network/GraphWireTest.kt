@@ -21,12 +21,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Chapter 192 (ISSUE-NOV10.8-O84 part 3): a Monitor's Graphs screen asks the Sensor for its newer samples, and the
  * samples come back, both inside the relay's existing settings_update / settings_relay event, so the relay needs no change.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class GraphWireTest {
 
     private val samples = listOf(

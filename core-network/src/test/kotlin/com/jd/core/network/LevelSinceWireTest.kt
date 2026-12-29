@@ -7,8 +7,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /** ISSUE-DEC27.12-O349: when each level condition began travels on live rows as `since`, those from the Sensor's start in `sinceStart`. */
+@RunWith(RobolectricTestRunner::class)
 class LevelSinceWireTest {
 
     private val since = mapOf(

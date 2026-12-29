@@ -6,8 +6,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /** ISSUE-DEC2.11-O194: the home-area breach travels on every row as `breach`; absent means not known. */
+@RunWith(RobolectricTestRunner::class)
 class HomeBreachWireTest {
 
     @Test

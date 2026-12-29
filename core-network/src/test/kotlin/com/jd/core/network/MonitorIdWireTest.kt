@@ -16,12 +16,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Chapter 240 (ISSUE-NOV22.7-O135): each message a Monitor sends its Sensor carries the Monitor's own ID as `from`, inside
  * the relay's existing settings event, so the relay needs no change; the Sensor keeps the ID it heard last.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class MonitorIdWireTest {
 
     private fun TestScope.client(socket: FakeSocket) =

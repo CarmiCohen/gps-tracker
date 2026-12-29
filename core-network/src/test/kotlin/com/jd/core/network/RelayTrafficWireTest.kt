@@ -7,8 +7,11 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /** ISSUE-NOV27.1-O166: the relay's traffic report and the Monitor's plan on the wire. */
+@RunWith(RobolectricTestRunner::class)
 class RelayTrafficWireTest {
 
     @Test

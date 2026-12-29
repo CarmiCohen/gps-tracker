@@ -11,6 +11,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -21,6 +23,7 @@ import org.json.JSONObject
  * Updated: Replaced advanceUntilIdle with runCurrent to prevent infinite loop with timer.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class SignalingResilienceTest {
 
     // Helper to bypass heavy Socket constructor

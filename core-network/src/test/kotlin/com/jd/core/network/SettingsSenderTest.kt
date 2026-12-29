@@ -17,6 +17,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Chapter 242 (SIMP-NOV22.3-S1): the fourteen settings messages leave through one sender, so each one is sent only while
@@ -25,6 +27,7 @@ import org.junit.Test
  * ISSUE-DEC23.20-O287.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class SettingsSenderTest {
 
     private fun TestScope.client(socket: FakeSocket) =

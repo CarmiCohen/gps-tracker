@@ -16,12 +16,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * ISSUE-DEC23.20-O287: the Sensor sends the detection set it uses back to its room, inside the relay's existing
  * settings event, so the relay needs no change; a Monitor reads it, and another Monitor's edit, on the same flow.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class SharedSensorBehaviourTest {
 
     private fun TestScope.client(socket: FakeSocket) =

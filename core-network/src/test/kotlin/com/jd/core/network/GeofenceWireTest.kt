@@ -6,11 +6,14 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Chapter 156 (ISSUE-NOV8.13-O51): the geofence travels from the Monitor to the Sensor inside the relay's
  * existing settings_update / settings_relay event, so the relay needs no change.
  */
+@RunWith(RobolectricTestRunner::class)
 class GeofenceWireTest {
 
     private val config = GeofenceConfig(

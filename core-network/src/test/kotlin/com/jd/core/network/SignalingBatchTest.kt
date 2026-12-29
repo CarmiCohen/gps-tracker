@@ -15,6 +15,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -24,6 +26,7 @@ import org.json.JSONObject
  * Updated: Accounted for "join" event in assertions.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class SignalingBatchTest {
 
     class FakeSocket : Socket(null, null, null) {

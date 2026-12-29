@@ -15,11 +15,14 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Chapter 236 (SIMP-NOV15.3-S1): one decoder reads every message of the relay's settings_update / settings_relay
  * event once, by its type, into one sealed [SettingsMessage].
  */
+@RunWith(RobolectricTestRunner::class)
 class SettingsWireTest {
 
     /** The payload as the relay forwards it: JSON text read back, not the sender's own object. */

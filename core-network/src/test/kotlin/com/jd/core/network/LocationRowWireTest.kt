@@ -6,6 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Chapter 203: live and backfilled rows share one encoder, and both carry satellites, signal and noise
@@ -15,6 +17,7 @@ import org.junit.Test
  * (SIMP-NOV22.11-S1). Chapter 249: battery and temperature are left out while not known, and any temperature sent,
  * also -1 or below zero, is a reading (SIMP-NOV17.7-S1).
  */
+@RunWith(RobolectricTestRunner::class)
 class LocationRowWireTest {
 
     private fun row() = LocationUpdate(

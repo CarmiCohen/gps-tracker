@@ -20,6 +20,12 @@ android {
     }
 }
 
+// O352 (27): socket.io brings a desktop org.json; the unit tests must use Android's (through Robolectric),
+// so a test reaching org.json without Robolectric fails instead of passing on the wrong library.
+configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
+    exclude(group = "org.json", module = "json")
+}
+
 dependencies {
     implementation(project(":core-shared"))
     
@@ -47,7 +53,8 @@ dependencies {
     // Testing
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.org.json)
+    // O352 (27): Robolectric runs the wire tests on Android's own org.json, not a desktop copy.
+    testImplementation(libs.robolectric)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)
 }

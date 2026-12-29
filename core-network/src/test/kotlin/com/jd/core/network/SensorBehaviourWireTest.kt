@@ -8,11 +8,14 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Chapter 188 (ISSUE-NOV10.8-O83): the Sensor's detection settings travel from the Monitor inside the relay's existing
  * settings_update / settings_relay event, next to the geofence, so the relay needs no change.
  */
+@RunWith(RobolectricTestRunner::class)
 class SensorBehaviourWireTest {
 
     private val behaviour = SensorBehaviour(

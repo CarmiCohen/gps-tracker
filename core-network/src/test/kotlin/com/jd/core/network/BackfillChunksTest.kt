@@ -13,12 +13,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Chapter 137 (ISSUE-NOV6.4-O33): a failed backfill chunk ends the answer. Moved from the Sensor's
  * `BackfillResponderTest` with the chunking itself (SIMP-NOV7.15-S1).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class BackfillChunksTest {
 
     private fun rows(count: Int) = (1..count).map { LocationUpdate(deviceId = "S1", sequenceId = it.toLong()) }

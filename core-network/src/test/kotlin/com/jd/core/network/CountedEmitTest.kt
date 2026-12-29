@@ -15,12 +15,15 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Chapter 245 (SIMP-NOV22.9-S1): every data event leaves through one counted sender, so the data use is exactly the
  * sum of the data payloads sent; the join and push-token control messages are not counted.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class CountedEmitTest {
 
     private val dataEvents = setOf(

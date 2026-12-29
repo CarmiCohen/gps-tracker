@@ -19,6 +19,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Chapter 189 (ISSUE-NOV10.8-O83 part 2): the Sensor's setup report travels to the Monitor inside the relay's existing
@@ -26,6 +28,7 @@ import org.junit.Test
  * Chapter 227 (ISSUE-NOV10.8-O86): the report carries the time it was sent, and the pushed JSON text decodes the same.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class SensorSetupWireTest {
 
     private val report = SensorSetupReport(

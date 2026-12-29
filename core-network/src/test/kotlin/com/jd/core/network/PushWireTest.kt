@@ -6,11 +6,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Chapter 235 (SIMP-NOV18.12-S1): one decoder reads every push the relay sends the Monitor, and one rule tells
  * whether it comes from the paired tracker.
  */
+@RunWith(RobolectricTestRunner::class)
 class PushWireTest {
 
     private val rowText = """{"id":"T","lat":32.1,"lng":34.8,"ts":5000,"seq":7,"status":"ACOUSTIC_ALERT","crit":true}"""

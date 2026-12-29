@@ -5,8 +5,11 @@ import org.junit.Assert.assertEquals
 import org.json.JSONObject
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /** Chapter 181 (ISSUE-NOV10.8-O86): the relay's Sensor silence notice reads back as the relay wrote it. */
+@RunWith(RobolectricTestRunner::class)
 class SensorSilenceWireTest {
 
     @Test

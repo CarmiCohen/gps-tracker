@@ -42,7 +42,7 @@ A read-only review of the whole project at Dec27.15 (both apps, the core modules
 (24) **Nit**: the row's `status` is a free string compared in several places (`hasGpsSignal`); an enum on the wire's edge only.
 (25) resolved in Dec28.19 (`DOCS/project_skeleton` deleted; the `before splitting` gitlink out of git and ignored, its folder kept on the PC, so it still shows in IDE searches).
 (26) resolved in Dec29.1 (every build file on the catalog, guarded by `BuildToolchainTest`; the libraries on their latest stable versions, compileSdk 37; limits: the Compose BOM held at 2026.09.00 (Compose 1.13 needs compileSdk 37.1), okhttp kept at 4.12.0 under socket.io's engine.io, targetSdk still 35 (28)).
-(27) **Low**: the unit tests use the desktop `org.json` 20230227, which differs from Android's (`opt*` and `null` handling, number formats): a wire test may pass on the PC and fail on the phone. Direction: Robolectric's Android `org.json`, or a wire test on the phone.
+(27) resolved in Dec29.4 (core-network's tests that reach `org.json` run under Robolectric on Android's own; socket.io's desktop copy excluded from the unit-test classpath, so a test without Robolectric fails; guarded by `AndroidJsonTest`).
 (28) **Low**: targetSdk 35: for a Play release Play's yearly target rule will require a higher level, and Android 16's behaviour changes (foreground service and alarm rules) are untested.
 (29) **Low**: both manifests allow cleartext traffic and `RelayConfig` accepts `http` and `ws` URLs, though the relay is https: a mistyped or hostile URL sends rows in clear. Direction: cleartext off, https and wss only.
 (30) **Nit**: `UserTextKey.entries.find { it.name == key }` is a linear search per text lookup; a map built once.

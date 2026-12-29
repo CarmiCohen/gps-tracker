@@ -18,6 +18,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * ISSUE-DEC29.2-O368: a socket that stays open while nothing comes through counts as a working link in no display. As at
@@ -26,6 +28,7 @@ import org.junit.Test
  * line then tell the same span.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class LinkStallTest {
 
     private fun TestScope.client(socket: FakeSocket) =

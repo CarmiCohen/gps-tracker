@@ -33,6 +33,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Chapter 191 (ISSUE-NOV10.8-O84 part 2): the detailed Info crosses the relay inside its existing settings_update /
@@ -40,6 +42,7 @@ import org.junit.Test
  * row fields cross the wire, so the relay needs no change.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class SensorInfoWireTest {
 
     private val info = SensorInfo(

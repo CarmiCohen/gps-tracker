@@ -15,12 +15,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Chapter 180 (ISSUE-NOV10.8-O86): the client's side of alarms by push. The Sensor marks its alarm rows for the
  * relay, the Monitor keeps its push token registered with the relay, and a pushed row reads back as the same row.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class PushSignalingTest {
 
     private fun TestScope.client(socket: FakeSocket) =

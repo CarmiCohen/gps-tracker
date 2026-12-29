@@ -10,12 +10,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * ISSUE-DEC26.2-O327: a switch of the default network renews the relay socket at once, so a socket left on the dead
  * network neither reads as connected nor waits for its ping to time out.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class RenewTransportTest {
 
     @Test

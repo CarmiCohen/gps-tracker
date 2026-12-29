@@ -18,9 +18,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /** ISSUE-DEC15.4-O243: the Sensor's join carries its install token; the relay's two-Sensors notice reaches both apps. */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class DuplicateSensorSignalingTest {
 
     private fun TestScope.client(socket: FakeSocket) =

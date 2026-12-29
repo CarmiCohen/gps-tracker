@@ -17,12 +17,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * ISSUE-DEC27.16-O352 (6): a relay session is swapped as a whole; a replaced session's socket events change nothing
  * and its timers end with it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class SessionConfinementTest {
 
     private class SequenceFactory(vararg sockets: FakeSocket) : SocketFactory {

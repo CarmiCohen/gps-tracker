@@ -9,6 +9,7 @@ import com.jd.core.shared.SettingsName
 import com.jd.core.shared.SettingsNames
 import com.jd.core.ui.MonitorSetupItem.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -23,6 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** ISSUE-DEC7.5-O210: each Phone Setup item's live status, and the buttons that must open a page that can grant it. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class SetupStatusTest {
 
     // The steps' words from strings.xml (ISSUE-NOV25.22-O152).

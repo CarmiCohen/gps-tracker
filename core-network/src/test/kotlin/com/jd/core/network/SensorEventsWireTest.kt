@@ -22,12 +22,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Chapter 190 (ISSUE-NOV10.8-O84 Nov15.4): the Sensor's newest events travel to the Monitor inside the relay's existing
  * settings_update / settings_relay event, so the relay needs no change.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class SensorEventsWireTest {
 
     private val events = listOf(
