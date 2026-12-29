@@ -464,12 +464,13 @@ data class AlarmBook(
     val pending: List<Alarm> get() = alarms.filter { !it.isAcknowledged }
 
     /**
-     * When [alarm]'s condition began: its raise, or for an unheard tracker the silence's start, [TRACKER_PRESENT_MS]
-     * after [trackerHeardAtMs], when that is earlier: a restarted Monitor raises it anew (ISSUE-DEC24.0-O289).
+     * When [alarm]'s condition began: its raise, or for an unheard tracker the last thing received, [trackerHeardAtMs]:
+     * its length is the whole time without a real-time connection, as the Events line tells it (ISSUE-DEC29.2-O368), and
+     * a restarted Monitor that raises it anew keeps it (ISSUE-DEC24.0-O289).
      */
     fun heldSinceMs(alarm: Alarm): Long {
         val heardAtMs = trackerHeardAtMs ?: return alarm.sinceMs
-        return if (alarm.type in TRACKER_UNHEARD_ALARMS) minOf(alarm.raisedAtMs, heardAtMs + TRACKER_PRESENT_MS)
+        return if (alarm.type in TRACKER_UNHEARD_ALARMS) minOf(alarm.raisedAtMs, heardAtMs)
         else alarm.sinceMs
     }
 

@@ -179,3 +179,9 @@ const val SENSOR_INFO_STALE_MS = 20_000L
 
 /** The relay latency is measured this often while connected. */
 const val LATENCY_PING_INTERVAL_MS = 30_000L
+
+/**
+ * A ping not answered within this time means the link carries nothing in real time, though its socket stays open: it
+ * counts as down from the ping's sending until an answer comes (ISSUE-DEC29.2-O368).
+ */
+const val LINK_STALL_MS = 10_000L

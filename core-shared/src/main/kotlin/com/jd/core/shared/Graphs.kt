@@ -132,6 +132,8 @@ data class GraphScreenState(
     val monitorOffSpans: List<GraphSpan> = emptyList(),
     /** How long this Monitor did not run within the period. */
     val monitorOffMs: Long = 0L,
+    /** This Monitor's times without a real-time connection to its Sensor, oldest first; for the Summary (ISSUE-DEC29.2-O368). */
+    val sensorOutages: List<SensorOutage> = emptyList(),
     /** The Sensor's seat, right after the connection strip (ISSUE-NOV30.1-O180). */
     val sitting: SittingPanel? = null,
     /** The Sensor's distance from the home points, after [sitting] (ISSUE-NOV30.1-O180). */
@@ -242,6 +244,37 @@ fun sittingPanel(
 /** One point of the [ConnectionStrip]: both links up and no rows missing, or not (ISSUE-NOV25.22-O146). */
 enum class LinkPoint { CONNECTED, NOT_CONNECTED }
 
+/**
+ * A time this Monitor had no real-time connection with its Sensor (ISSUE-DEC29.2-O368): from its `Sensor offline` event,
+ * dated at the last thing received, to the next `Sensor online`, or to [endMs] = now while [isOngoing]. The Events
+ * line, the strip and the Summary all tell this one span.
+ */
+data class SensorOutage(val startMs: Long, val endMs: Long, val isOngoing: Boolean) {
+    fun describeText(timeText: (Long) -> String): UserText =
+        if (isOngoing) userText(UserTextKey.GRAPHS_OUTAGE_UNTIL_NOW, timeText(startMs))
+        else userText(UserTextKey.GRAPHS_OUTAGE_FOR, timeText(startMs), durationText(endMs - startMs))
+}
+
+/**
+ * This Monitor's outages overlapping [startMs]..[endMs], oldest first (ISSUE-DEC29.2-O368). An offline event still open
+ * at a pairing change ends there, as a new pairing starts over; one still open at the newest event lasts to [nowMs].
+ */
+fun sensorOutages(events: List<EventEntry>, startMs: Long, endMs: Long, nowMs: Long): List<SensorOutage> {
+    val outages = ArrayList<SensorOutage>()
+    var open: EventEntry? = null
+    events.filter { it.source == EventSource.MONITOR }.sortedBy { it.timestampMs }.forEach { event ->
+        when (event.text?.key) {
+            UserTextKey.SENSOR_OFFLINE.name -> if (open == null) open = event
+            UserTextKey.SENSOR_ONLINE.name, UserTextKey.PAIRED_WITH.name, UserTextKey.UNPAIRED_FROM.name -> open?.let {
+                outages += SensorOutage(it.timestampMs, maxOf(event.timestampMs, it.timestampMs), isOngoing = false)
+                open = null
+            }
+        }
+    }
+    open?.let { outages += SensorOutage(it.timestampMs, maxOf(nowMs, it.timestampMs), isOngoing = true) }
+    return outages.filter { it.endMs > startMs && it.startMs < endMs }
+}
+
 /** The Monitor-to-Sensor connection over the period, one entry per point, null where it is not known. */
 data class ConnectionStrip(val points: List<LinkPoint?>, val summaryText: UserText) {
     val summary: String get() = summaryText.message()
@@ -252,8 +285,17 @@ data class ConnectionStrip(val points: List<LinkPoint?>, val summaryText: UserTe
  * the Sensor's were up all of it and no Sensor rows were missing, otherwise [LinkPoint.NOT_CONNECTED]. A point without
  * the Monitor's sample is unknown; so is one without a Sensor sample after the newest received, since those samples
  * may still come. Before it, a point without a Sensor sample means the Sensor sent none, so it was not connected.
+ * A point that overlaps one of [outages] is not connected whatever the samples say (ISSUE-DEC29.2-O368): a link that
+ * stays open while nothing arrives counts as up in them.
  */
-fun connectionStrip(sensorSamples: List<GraphSample>, ownSamples: List<GraphSample>, startMs: Long, endMs: Long, count: Int): ConnectionStrip {
+fun connectionStrip(
+    sensorSamples: List<GraphSample>,
+    ownSamples: List<GraphSample>,
+    startMs: Long,
+    endMs: Long,
+    count: Int,
+    outages: List<SensorOutage> = emptyList()
+): ConnectionStrip {
     val own = graphPoints(ownSamples, GraphField.LINK_UP_PERCENT, startMs, endMs, count)
     val missing = graphPoints(ownSamples, GraphField.ROWS_MISSING, startMs, endMs, count)
     val sensor = graphPoints(sensorSamples, GraphField.LINK_UP_PERCENT, startMs, endMs, count)
@@ -262,7 +304,10 @@ fun connectionStrip(sensorSamples: List<GraphSample>, ownSamples: List<GraphSamp
     val points = own.indices.map { i ->
         val ownUp = own[i] ?: return@map null
         val sensorUp = sensor[i]
+        val pointStartMs = startMs + (i * width).toLong()
+        val pointEndMs = startMs + ((i + 1) * width).toLong()
         when {
+            outages.any { it.startMs < pointEndMs && it.endMs > pointStartMs } -> LinkPoint.NOT_CONNECTED
             sensorUp == null && startMs + (i * width).toLong() >= newestSensorMs -> null
             ownUp >= 100f && sensorUp != null && sensorUp >= 100f && (missing[i] ?: 0f) == 0f -> LinkPoint.CONNECTED
             else -> LinkPoint.NOT_CONNECTED
@@ -712,7 +757,8 @@ fun monitorGraphScreen(
     val spans = stoppedSpans(stops, startMs, endMs)
     val monitorOff = monitorOffPeriods(ownSamples, startMs, endMs, nowMs)
     val monitorOffMs = monitorOff.sumOf { it.endMs - it.startMs }
-    val strip = connectionStrip(sensorSamples, ownSamples, startMs, endMs, count)
+    val outages = sensorOutages(events, startMs, endMs, nowMs)
+    val strip = connectionStrip(sensorSamples, ownSamples, startMs, endMs, count, outages)
     val seconds = if (window.isShort) GraphSeconds(sensorSecondSamples, graphSecondCount(window.spanMs)) else null
     return GraphScreenState(
         startMs = startMs,
@@ -736,6 +782,7 @@ fun monitorGraphScreen(
         connectionStrip = if (window.isShort) null else strip,
         monitorOffSpans = monitorOffSpans(monitorOff, startMs, endMs),
         monitorOffMs = monitorOffMs,
+        sensorOutages = outages,
         window = window
     )
 }

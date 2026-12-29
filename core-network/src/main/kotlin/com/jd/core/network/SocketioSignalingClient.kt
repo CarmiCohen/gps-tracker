@@ -12,6 +12,7 @@ import com.jd.core.shared.SensorEventBatch
 import com.jd.core.shared.GeofenceConfig
 import com.jd.core.shared.HomePoint
 import com.jd.core.shared.LATENCY_PING_INTERVAL_MS
+import com.jd.core.shared.LINK_STALL_MS
 import com.jd.core.shared.LinkStats
 import com.jd.core.shared.LocationUpdate
 import com.jd.core.shared.ReceivedSensorInfo
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -97,6 +99,10 @@ class SocketioSignalingClient @Inject constructor(
 
     private val _linkStats = MutableStateFlow(LinkStats(countingSinceMs = System.currentTimeMillis())) // ISSUE-NOV15.5-O99 part 3
     override val linkStats: StateFlow<LinkStats> = _linkStats.asStateFlow()
+
+    /** The oldest of this device's pings not yet echoed, by its wall-clock send time; any own echo answers it (ISSUE-DEC29.2-O368). */
+    private class UnansweredPing(val sentAtMs: Long)
+    @Volatile private var unansweredPing: UnansweredPing? = null
 
     private val _infoRequestFlow = MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
     override val infoRequestFlow: SharedFlow<Boolean> = _infoRequestFlow.asSharedFlow()
@@ -184,6 +190,7 @@ class SocketioSignalingClient @Inject constructor(
                     installToken?.let { put("token", it) } // ISSUE-DEC15.4-O243
                 })
                 pushToken?.let { emit("push_token", pushTokenPayload(it)) } // After join: the relay files it under the joined room.
+                unansweredPing = null
                 _linkStats.update { it.afterLink(true, System.currentTimeMillis()) }
 
                 s.scope.launch {
@@ -197,6 +204,7 @@ class SocketioSignalingClient @Inject constructor(
                 _isConnected.value = false
                 _viewerStatusFlow.value = false
                 SystemLogger.w("Signaling", "Disconnected from relay")
+                unansweredPing = null
                 _linkStats.update { it.afterLink(false, System.currentTimeMillis()) }
                 stopTimers(s)
                 clientScope.launch { movePendingToQueue() }
@@ -290,7 +298,7 @@ class SocketioSignalingClient @Inject constructor(
             // Every ping of the room comes here; only this device's own echo is its latency (ISSUE-NOV10.8-O84 part 2).
             on("ping_relay") { args ->
                 val data = args.getOrNull(0) as? JSONObject ?: return@on
-                LatencyPingWire.roundTripMs(data, s.deviceId, monotonicMs())?.let { rtt -> _linkStats.update { it.copy(latencyMs = rtt) } }
+                LatencyPingWire.roundTripMs(data, s.deviceId, monotonicMs())?.let(::onOwnEcho)
             }
 
         }
@@ -340,15 +348,39 @@ class SocketioSignalingClient @Inject constructor(
         }
     }
 
-    /** Measures the latency to the relay at once and then every [LATENCY_PING_INTERVAL_MS] while connected. */
+    /**
+     * Measures the latency to the relay at once and then every [LATENCY_PING_INTERVAL_MS] while connected. A ping still
+     * unanswered [LINK_STALL_MS] later means the open socket carries nothing in real time: the link counts as down from
+     * that ping's sending until an echo comes (ISSUE-DEC29.2-O368), in the graphs, Info and Events alike.
+     */
     private fun startPinging(s: Session) {
         s.pingJob?.cancel()
         s.pingJob = s.scope.launch {
             while (isActive) {
-                if (_isConnected.value) emitCounted("ping_cmd", LatencyPingWire.encode(s.room, s.deviceId, monotonicMs()))
-                delay(LATENCY_PING_INTERVAL_MS)
+                val ping = if (_isConnected.value) {
+                    (unansweredPing ?: UnansweredPing(System.currentTimeMillis()).also { unansweredPing = it })
+                        .also { emitCounted("ping_cmd", LatencyPingWire.encode(s.room, s.deviceId, monotonicMs())) }
+                } else null
+                delay(LINK_STALL_MS)
+                if (ping != null && unansweredPing === ping) onStall(ping)
+                delay(LATENCY_PING_INTERVAL_MS - LINK_STALL_MS)
             }
         }
+    }
+
+    private fun onStall(ping: UnansweredPing) {
+        if (!_isConnected.value) return
+        val before = _linkStats.getAndUpdate { it.afterLink(false, ping.sentAtMs) }
+        if (before.isConnected) SystemLogger.w("Signaling", "Relay link stalled: no ping answer for ${LINK_STALL_MS / 1000} s")
+    }
+
+    /** This device's own ping came back after [rttMs]: the latency, and a stalled link working again. */
+    private fun onOwnEcho(rttMs: Long) {
+        unansweredPing = null
+        val before = _linkStats.getAndUpdate {
+            (if (!it.isConnected && _isConnected.value) it.afterLink(true, System.currentTimeMillis()) else it).copy(latencyMs = rttMs)
+        }
+        if (!before.isConnected && _isConnected.value) SystemLogger.i("Signaling", "Relay link working again: ping answered after $rttMs ms")
     }
 
     private fun stopTimers(s: Session) {
@@ -405,6 +437,7 @@ class SocketioSignalingClient @Inject constructor(
         if (s != null) clientScope.launch { movePendingToQueue() }
         _isConnected.value = false
         _viewerStatusFlow.value = false
+        unansweredPing = null
         _linkStats.update { it.afterLink(false, System.currentTimeMillis()) }
         _sensorSetupFlow.value = null // The next session may watch another Sensor.
         _sensorInfoFlow.value = null

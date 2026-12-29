@@ -93,14 +93,19 @@ fun alarmEvents(previous: AlarmBook, current: AlarmBook, nowMs: Long): List<Logg
     val tamper = current.tamperFinding
         ?.takeIf { it != previous.tamperFinding && AlarmType.TAMPER_SUSPECTED in current.conditions }
         ?.let { loggedEvent(EventLevel.INFO, it.text) }
-    return raised + repeated + reminded + listOfNotNull(tamper) + ended + listOfNotNull(trackerLinkEvent(previous.isTrackerOnline, current.isTrackerOnline))
+    val link = trackerLinkEvent(previous.isTrackerOnline, current.isTrackerOnline, current.trackerHeardAtMs?.coerceAtMost(nowMs))
+    return raised + repeated + reminded + listOfNotNull(tamper) + ended + listOfNotNull(link)
 }
 
-/** A change of the tracker being heard; none before it is first heard, nor when a new pairing starts over. */
-fun trackerLinkEvent(previous: Boolean?, current: Boolean?): LoggedEvent? = when {
+/**
+ * A change of the tracker being heard; none before it is first heard, nor when a new pairing starts over. The offline
+ * line is dated at [heardAtMs], the last thing received, so its span to the online line is the whole time without a
+ * real-time connection, not only the part after the wait (ISSUE-DEC29.2-O368).
+ */
+fun trackerLinkEvent(previous: Boolean?, current: Boolean?, heardAtMs: Long? = null): LoggedEvent? = when {
     current == null || current == previous -> null
     current -> loggedEvent(EventLevel.INFO, userText(UserTextKey.SENSOR_ONLINE))
-    else -> loggedEvent(EventLevel.WARNING, userText(UserTextKey.SENSOR_OFFLINE, TRACKER_PRESENT_MS / 1000))
+    else -> loggedEvent(EventLevel.WARNING, UserText(UserTextKey.SENSOR_OFFLINE), heardAtMs)
 }
 
 /** A raised alarm's English message, as an event recorded before its text by key reads. */
@@ -344,6 +349,7 @@ fun mapSpanEvent(opened: MapSpanChoice, closed: MapSpanChoice): LoggedEvent? {
     return loggedEvent(USER_ACTION_LEVEL, userText(UserTextKey.MAP_SPAN_SET, span, onOff(closed.showSensor), onOff(closed.showOwn)))
 }
 
-fun relayLinkEvent(isConnected: Boolean): LoggedEvent =
-    if (isConnected) loggedEvent(EventLevel.INFO, userText(UserTextKey.RELAY_CONNECTED))
-    else loggedEvent(EventLevel.WARNING, userText(UserTextKey.RELAY_CONNECTION_LOST))
+/** The relay link's change at [atMs]: a stall is dated at its unanswered ping (ISSUE-DEC29.2-O368). */
+fun relayLinkEvent(isConnected: Boolean, atMs: Long? = null): LoggedEvent =
+    if (isConnected) loggedEvent(EventLevel.INFO, userText(UserTextKey.RELAY_CONNECTED), atMs)
+    else loggedEvent(EventLevel.WARNING, userText(UserTextKey.RELAY_CONNECTION_LOST), atMs)

@@ -45,7 +45,7 @@ class EventSpansTest {
             event("on", 101_000L, UserText(UserTextKey.SENSOR_ONLINE), EventSource.MONITOR)
         )
         assertEquals(setOf("back", "on"), spans.detailIds)
-        assertEquals("Sensor offline: nothing received for 35 s or the relay reported it silent, for 1 s", spans.english()["off"])
+        assertEquals("No real-time connection with the Sensor, for 1 s", spans.english()["off"])
     }
 
     @Test

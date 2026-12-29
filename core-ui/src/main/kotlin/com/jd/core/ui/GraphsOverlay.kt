@@ -53,6 +53,7 @@ import com.jd.core.shared.GraphLine
 import com.jd.core.shared.GraphPanel
 import com.jd.core.shared.GraphScreenState
 import com.jd.core.shared.GraphSpan
+import com.jd.core.shared.SensorOutage
 import com.jd.core.shared.ServiceStop
 import com.jd.core.shared.GraphTone
 import com.jd.core.shared.GraphWindow
@@ -173,6 +174,7 @@ fun GraphsOverlay(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 ShadingLegend(stringResource(R.string.graphs_key_no_data), Shading.EMPTY)
             }
+            SensorOutageList(state.sensorOutages, texts) { timeFormat.format(Date(it)) }
             ServiceStopList(state.serviceStops, texts) { timeFormat.format(Date(it)) }
             if (state.monitorOffMs > 0) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
@@ -323,6 +325,23 @@ private fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, Stri
                     Box(modifier = Modifier.weight(1f)) { TickLabels(tickLabels) }
                 }
             }
+        }
+    }
+}
+
+/**
+ * This Monitor's times without a real-time connection to its Sensor, newest first, at most [MAX_STOPS_LISTED], with their
+ * count and total, in the strip's red: the same spans the Events list tells (ISSUE-DEC29.2-O368).
+ */
+@Composable
+private fun SensorOutageList(outages: List<SensorOutage>, texts: Texts, timeText: (Long) -> String) {
+    if (outages.isEmpty()) return
+    Column(modifier = Modifier.padding(top = 4.dp)) {
+        val header = if (outages.size == 1) stringResource(R.string.graphs_outages_once)
+        else textResource(R.string.graphs_outages_times, outages.size, durationText(outages.sumOf { it.endMs - it.startMs }))
+        Text(header, color = Rose500, fontSize = 11.sp)
+        outages.takeLast(MAX_STOPS_LISTED).reversed().forEach {
+            Text(it.describeText(timeText).display(texts), color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp, modifier = Modifier.padding(start = 11.dp))
         }
     }
 }

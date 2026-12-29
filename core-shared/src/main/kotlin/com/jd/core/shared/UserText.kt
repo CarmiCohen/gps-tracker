@@ -152,7 +152,8 @@ enum class UserTextKey(val english: String) {
 
     // The Monitor's link and Home Points events.
     SENSOR_ONLINE("Sensor online"),
-    SENSOR_OFFLINE("Sensor offline: nothing received for %1\$s s or the relay reported it silent"),
+    // ISSUE-DEC29.2-O368: dated at the last thing received; an older event's argument (35) is ignored.
+    SENSOR_OFFLINE("No real-time connection with the Sensor"),
     RELAY_CONNECTED("Relay connected"),
     RELAY_CONNECTION_LOST("Relay connection lost"),
     HOME_POINTS_SHARED("Home points updated to the shared set: %1\$s, radius %2\$s m"),
@@ -686,7 +687,9 @@ enum class UserTextKey(val english: String) {
     GRAPHS_NOTE_SENSOR_SAMPLE_OLD("Newest Sensor sample %1\$s ago"),
     GRAPHS_STOP_FOR("%1\$s for %2\$s: %3\$s"),
     GRAPHS_STOP_UNTIL_NOW("%1\$s until now: %2\$s"),
-    GRAPHS_STOPPED_ON_SENSOR("stopped on the Sensor phone")
+    GRAPHS_STOPPED_ON_SENSOR("stopped on the Sensor phone"),
+    GRAPHS_OUTAGE_FOR("%1\$s for %2\$s"),
+    GRAPHS_OUTAGE_UNTIL_NOW("%1\$s until now")
 }
 
 /** A text shown as it is: a number with its unit, an ID, a version. */

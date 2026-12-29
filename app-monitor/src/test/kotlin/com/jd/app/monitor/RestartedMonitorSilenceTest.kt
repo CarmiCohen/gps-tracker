@@ -25,6 +25,7 @@ import org.junit.Test
  * ISSUE-DEC24.0-O288: the relay's silence notice at the join keeps the forced cause, so the alarm is the forced one at
  * once, not a plain "no connection" 35 s after the restart.
  * ISSUE-DEC24.0-O289: the alarm's end counts from the silence's start, not from the restarted Monitor's raise.
+ * ISSUE-DEC29.2-O368: the silence starts at the last thing received, the 35 s wait included, as the Events line tells it.
  */
 class RestartedMonitorSilenceTest {
 
@@ -93,13 +94,13 @@ class RestartedMonitorSilenceTest {
         watch.now += 20_000L
         watch.telemetry.emit(row(watch.now))
         val ended = watch.awaitBook { AlarmType.TRACKER_OFFLINE !in it.types() }
-        // 4 min of silence, its first 35 s not yet a silence: not the 20 s since this Monitor raised it.
-        assertTrue(endLine(raised, ended, watch.now).endsWith("for ${durationText(240_000L + 20_000L - TRACKER_PRESENT_MS)}"))
+        // 4 min 20 s without a real-time connection: not the 20 s since this Monitor raised it.
+        assertTrue(endLine(raised, ended, watch.now).endsWith("for ${durationText(240_000L + 20_000L)}"))
         watch.job.cancel()
     }
 
     @Test
-    fun `a silence the Monitor saw from its start keeps its length from the raise`() = runBlocking {
+    fun `a silence the Monitor saw from its start counts from the last row, the wait included`() = runBlocking {
         val watch = Watch(this)
         watch.settings.emit(AlertSettings())
         watch.ready()
@@ -113,7 +114,10 @@ class RestartedMonitorSilenceTest {
         watch.telemetry.emit(row(watch.now))
         val ended = watch.awaitBook { AlarmType.TRACKER_OFFLINE !in it.types() }
         watch.settle()
-        assertEquals("Ended: Sensor no connection, for ${durationText(10_000L)}", endLine(raised, ended, watch.now))
+        assertEquals("Ended: Sensor no connection, for ${durationText(TRACKER_PRESENT_MS + 10_000L)}", endLine(raised, ended, watch.now))
+        val offline = alarmEvents(watch.books.value.first { it.isTrackerOnline == true }, raised, watch.now)
+            .single { it.text.key == com.jd.core.shared.UserTextKey.SENSOR_OFFLINE.name }
+        assertEquals("The offline line dated at the last row", watch.now - 10_000L - TRACKER_PRESENT_MS, offline.atMs)
         watch.job.cancel()
     }
 

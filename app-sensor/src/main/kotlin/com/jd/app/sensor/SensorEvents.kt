@@ -13,9 +13,9 @@ import com.jd.core.shared.isServiceLifecycle
 import com.jd.core.shared.isServiceStop
 import com.jd.core.shared.userText
 
-/** An event to record: its level and text by key (ISSUE-NOV10.8-O84, ISSUE-NOV25.22-O152). */
-data class LoggedEvent(val level: EventLevel, val text: UserText) {
-    constructor(level: EventLevel, key: UserTextKey) : this(level, UserText(key))
+/** An event to record: its level and text by key (ISSUE-NOV10.8-O84, ISSUE-NOV25.22-O152), and its time if before now. */
+data class LoggedEvent(val level: EventLevel, val text: UserText, val atMs: Long? = null) {
+    constructor(level: EventLevel, key: UserTextKey, atMs: Long? = null) : this(level, UserText(key), atMs)
 
     val message: String get() = text.message()
 }
@@ -32,8 +32,10 @@ fun setupChangeEvent(previous: SensorSetupReport?, current: SensorSetupReport): 
     else LoggedEvent(EventLevel.WARNING, userText(UserTextKey.SETUP_NEEDS_ATTENTION, UserTextArg.clauses(problems)))
 }
 
-fun relayLinkEvent(isConnected: Boolean): LoggedEvent =
-    if (isConnected) LoggedEvent(EventLevel.INFO, UserTextKey.RELAY_CONNECTED) else LoggedEvent(EventLevel.WARNING, UserTextKey.RELAY_CONNECTION_LOST)
+/** The relay link's change at [atMs]: a stall is dated at its unanswered ping (ISSUE-DEC29.2-O368). */
+fun relayLinkEvent(isConnected: Boolean, atMs: Long? = null): LoggedEvent =
+    if (isConnected) LoggedEvent(EventLevel.INFO, UserTextKey.RELAY_CONNECTED, atMs)
+    else LoggedEvent(EventLevel.WARNING, UserTextKey.RELAY_CONNECTION_LOST, atMs)
 
 fun monitorLinkEvent(isOnline: Boolean): LoggedEvent =
     LoggedEvent(EventLevel.INFO, if (isOnline) UserTextKey.MONITOR_CONNECTED else UserTextKey.NO_MONITOR_CONNECTED)

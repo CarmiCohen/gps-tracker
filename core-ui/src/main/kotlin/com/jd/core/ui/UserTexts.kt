@@ -580,4 +580,6 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.GRAPHS_STOP_FOR -> R.string.text_graphs_stop_for
     UserTextKey.GRAPHS_STOP_UNTIL_NOW -> R.string.text_graphs_stop_until_now
     UserTextKey.GRAPHS_STOPPED_ON_SENSOR -> R.string.text_graphs_stopped_on_sensor
+    UserTextKey.GRAPHS_OUTAGE_FOR -> R.string.text_graphs_outage_for
+    UserTextKey.GRAPHS_OUTAGE_UNTIL_NOW -> R.string.text_graphs_outage_until_now
 }

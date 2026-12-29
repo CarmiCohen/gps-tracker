@@ -7,6 +7,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -246,6 +247,12 @@ class PeerEventCatchUp(private var syncedMs: Long, private val clock: () -> Long
 
 /** Each change of a link from its first up on, so a phone that starts offline logs no loss before it ever connected. */
 fun Flow<Boolean>.linkChanges(): Flow<Boolean> = distinctUntilChanged().dropWhile { !it }
+
+/**
+ * Each change of the relay link as [LinkStats] counts it, from its first up on, with its time in [LinkStats.changedAtMs]:
+ * a stalled link is down from its unanswered ping, so the Events line tells the same span as the graphs (ISSUE-DEC29.2-O368).
+ */
+fun Flow<LinkStats>.linkStateChanges(): Flow<LinkStats> = distinctUntilChangedBy { it.isConnected }.dropWhile { !it.isConnected }
 
 /** One line per event, in the given order, for the Export button. */
 fun eventLogText(events: List<EventEntry>): String {

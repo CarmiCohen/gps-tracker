@@ -178,7 +178,7 @@
     <string name="text_span_for_then">%1$s, למשך %2$s; %3$s</string>
     <string name="text_span_until_then">%1$s, עד %2$s; %3$s</string>
     <string name="text_sensor_online">החיישן מחובר</string>
-    <string name="text_sensor_offline">החיישן לא מחובר: לא התקבל דבר במשך %1$s שנ׳ או שהממסר דיווח שהוא שקט</string>
+    <string name="text_sensor_offline">אין חיבור בזמן אמת לחיישן</string>
     <string name="text_relay_connected">הממסר מחובר</string>
     <string name="text_relay_connection_lost">החיבור לממסר אבד</string>
     <string name="text_home_points_shared">נקודות הבית עודכנו לסט המשותף: %1$s, רדיוס %2$s מ׳</string>
@@ -704,6 +704,8 @@
     <string name="graphs_now">עכשיו</string>
     <string name="graphs_stopped_once">שירות החיישן נעצר:</string>
     <string name="graphs_stopped_times">שירות החיישן נעצר %1$d פעמים, האחרונה:</string>
+    <string name="graphs_outages_once">אין חיבור בזמן אמת לחיישן:</string>
+    <string name="graphs_outages_times">אין חיבור בזמן אמת לחיישן %1$d פעמים, %2$s בסך הכול, האחרונה:</string>
     <string name="graphs_connection">חיבור מוניטור - חיישן</string>
     <string name="graphs_connected">מחובר</string>
     <string name="graphs_not_connected">לא או חלקית</string>
@@ -782,6 +784,8 @@
     <string name="text_graphs_stop_for">%1$s למשך %2$s: %3$s</string>
     <string name="text_graphs_stop_until_now">%1$s עד עכשיו: %2$s</string>
     <string name="text_graphs_stopped_on_sensor">נעצר בטלפון החיישן</string>
+    <string name="text_graphs_outage_for">%1$s למשך %2$s</string>
+    <string name="text_graphs_outage_until_now">%1$s עד עכשיו</string>
 
     <!-- Each app's language choice -->
     <string name="setup_language">שפה: %1$s</string>

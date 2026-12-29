@@ -828,7 +828,7 @@ class SensorService : Service(), SensorEventListener {
      * online and at each new event while one is (ISSUE-NOV10.8-O84).
      */
     private fun setupEventReporting() {
-        signalingClient.isConnected.linkChanges().onEach { record(relayLinkEvent(it)) }.launchIn(serviceScope)
+        signalingClient.linkStats.linkStateChanges().onEach { record(relayLinkEvent(it.isConnected, it.changedAtMs)) }.launchIn(serviceScope)
         signalingClient.viewerStatusFlow.linkChanges().onEach { record(monitorLinkEvent(it)) }.launchIn(serviceScope)
         signalingClient.viewerStatusFlow.onEach {
             if (!it) monitorViewers.onRoomEmpty()
@@ -862,7 +862,7 @@ class SensorService : Service(), SensorEventListener {
         SystemLogger.i("SensorEvents", "${newest.events.size} newest events sent: $sent")
     }
 
-    private fun record(event: LoggedEvent) = eventLog.record(event.level, event.text)
+    private fun record(event: LoggedEvent) = eventLog.record(event.level, event.text, atMs = event.atMs)
 
     /**
      * Sends this phone's Info to the Monitors every [SENSOR_INFO_SEND_INTERVAL_MS] for [SENSOR_INFO_ANSWER_WINDOW_MS] after
