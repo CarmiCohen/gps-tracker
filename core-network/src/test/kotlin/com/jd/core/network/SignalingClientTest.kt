@@ -19,12 +19,7 @@ class SignalingClientTest {
     
     @Test
     fun verifyTelemetrySerialization() = runBlocking {
-        val update = LocationUpdate().apply {
-            lat = 32.0
-            lng = 34.0
-            sequenceId = 123L
-            status = RowStatus.fromWire("TEST_SERIAL")
-        }
+        val update = LocationUpdate(lat = 32.0, lng = 34.0, sequenceId = 123L, status = RowStatus.fromWire("TEST_SERIAL"))
         
         // This test ensures that the LocationUpdate model (Kotlinx Serialization)
         // preserves all forensic fields during the round-trip simulation.

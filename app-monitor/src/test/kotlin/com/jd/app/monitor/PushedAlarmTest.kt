@@ -141,7 +141,7 @@ class PushedAlarmTest {
         val before = watch.awaitBook { it.trackerHeardAtMs != null }
 
         val detail = userText(UserTextKey.LIFT_DETAIL_ACCELEROMETER, 39, 1.0)
-        watch.push(row(RowStatus.LIFT_ALERT, sentAtMs = 2_000L).apply { alertDetail = detail })
+        watch.push(row(RowStatus.LIFT_ALERT, sentAtMs = 2_000L).copy(alertDetail = detail))
 
         val book = watch.awaitBook { it.needsSiren }
         val lift = book.pending.single()
@@ -188,8 +188,8 @@ class PushedAlarmTest {
         watch.relay.emit(later.copy(isHomeBreached = false))
         watch.awaitBook { it.trackerHeardAtMs != null }
 
-        watch.push(row(RowStatus.GEOFENCE_BREACH, sentAtMs = 2_000L).apply { isHomeBreached = true })
-        watch.relay.emit(row(RowStatus.VALID, sentAtMs = 5_000L).apply { isCharging = false })
+        watch.push(row(RowStatus.GEOFENCE_BREACH, sentAtMs = 2_000L).copy(isHomeBreached = true))
+        watch.relay.emit(row(RowStatus.VALID, sentAtMs = 5_000L).copy(isCharging = false))
         watch.awaitBook { book -> book.pending.any { it.type == AlarmType.POWER_DISCONNECTED } }
 
         assertFalse(watch.books.any { book -> book.alarms.any { it.type == AlarmType.GEOFENCE_BREACH } })

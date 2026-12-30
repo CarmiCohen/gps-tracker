@@ -108,24 +108,24 @@ class PipelineSoakTest {
             assertFalse(signalingClient.isConnected.value)
 
             // 2. Generate Burst: Sentinel Logic -> Forensic Buffer -> Signaling Queue
-            val lastUpdate = LocationUpdate().apply { lat = 37.0; lng = -122.0; timestamp = System.currentTimeMillis() }
+            val lastUpdate = LocationUpdate(lat = 37.0, lng = -122.0, timestamp = System.currentTimeMillis())
             
             for (i in 0 until burstSize) {
-                val update = LocationUpdate().apply {
-                    deviceId = testDeviceId
-                    lat = 37.0 + (i * 0.00001)
-                    lng = -122.0 + (i * 0.00001)
-                    timestamp = System.currentTimeMillis() + (i * 100)
-                    monotonicNanos = System.nanoTime()
+                val fix = LocationUpdate(
+                    deviceId = testDeviceId,
+                    lat = 37.0 + (i * 0.00001),
+                    lng = -122.0 + (i * 0.00001),
+                    timestamp = System.currentTimeMillis() + (i * 100),
+                    monotonicNanos = System.nanoTime(),
                     sequenceId = i.toLong()
-                }
+                )
 
                 // A. Sentinel Validation
-                val validation = SentinelLogic.validateMovement(lastUpdate, update)
-                update.status = RowStatus.of(validation.status)
+                val validation = SentinelLogic.validateMovement(lastUpdate, fix)
 
                 // B. Forensic Persistence
-                update.isCritical = i % 100 == 0 // As in SensorService: the row's own flag (SIMP-NOV7.21-S1).
+                // As in SensorService: the row's own flag (SIMP-NOV7.21-S1).
+                val update = fix.copy(status = RowStatus.of(validation.status), isCritical = i % 100 == 0)
                 forensicBuffer.writeTrace(update)
 
                 // C. Signaling Transmission

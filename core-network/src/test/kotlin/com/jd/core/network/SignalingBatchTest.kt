@@ -121,7 +121,7 @@ class SignalingBatchTest {
             fakeSocket.simulateConnect()
             runCurrent()
 
-            client.sendTelemetry(row(1L).apply { isNoiseDetectionOff = true; isCritical = true })
+            client.sendTelemetry(row(1L).copy(isNoiseDetectionOff = true, isCritical = true))
             runCurrent()
 
             val sent = (fakeSocket.emittedEvents.first { it.first == "location_batch" }.second as JSONArray).getJSONObject(0)
@@ -141,7 +141,7 @@ class SignalingBatchTest {
     }
 
     @Test
-    /** ISSUE-DEC27.16-O352 (23): the queue keeps its own copy, marked buffered; the caller's row stays as it was sent. */
+    /** ISSUE-DEC28.16-O364: the queue keeps its own copy, marked buffered (its age goes on the wire); the caller's row stays as it was sent. */
     fun testARowQueuedOfflineIsTheClientsOwnCopy() = runTest {
         val fakeSocket = FakeSocket()
         val client = SocketioSignalingClient(FakeSocketFactory(fakeSocket), StandardTestDispatcher(testScheduler))
@@ -153,7 +153,6 @@ class SignalingBatchTest {
             val update = row(7L)
             client.sendTelemetry(update)
             assertEquals("The caller's row is not marked by the queue", row(7L), update)
-            update.lat = 0.0 // A caller changing its row afterwards does not change the queued one.
 
             fakeSocket.simulateConnect()
             runCurrent()
@@ -161,6 +160,7 @@ class SignalingBatchTest {
             val batch = fakeSocket.emittedEvents.first { it.first == "location_batch" }.second as JSONArray
             assertEquals(7L, batch.getJSONObject(0).getLong("seq"))
             assertEquals(32.5, batch.getJSONObject(0).getDouble("lat"), 0.0)
+            assertTrue("The queued copy is buffered", batch.getJSONObject(0).has("age"))
         } finally {
             client.disconnect()
         }

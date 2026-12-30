@@ -30,7 +30,7 @@ class BacklogAgeWireTest {
 
     @Test
     fun aHeldRowCarriesItsAgeAtTheSending() {
-        val held = row(1L, takenAtMs = 10_000L).apply { isBuffered = true }
+        val held = row(1L, takenAtMs = 10_000L).copy(isBuffered = true)
         val json = LocationRowWire.encode(held, "S1", live = true, sentAtMs = 75_000L)
         assertEquals(65_000L, json.getLong("age"))
         assertEquals(65_000L, LocationRowWire.decode(json).ageMs)
@@ -39,14 +39,14 @@ class BacklogAgeWireTest {
     @Test
     fun aRowSentAtOnceAndABackfilledRowCarryNoAge() {
         assertFalse(LocationRowWire.encode(row(1L, 10_000L), "S1", live = true, sentAtMs = 75_000L).has("age"))
-        val held = row(2L, 10_000L).apply { isBuffered = true }
+        val held = row(2L, 10_000L).copy(isBuffered = true)
         assertFalse("Backfill is history by its own path", LocationRowWire.encode(held, "S1", live = false, sentAtMs = 75_000L).has("age"))
         assertEquals(0L, LocationRowWire.decode(JSONObject().put("id", "S1").put("ts", 1L)).ageMs)
     }
 
     @Test
     fun aSensorClockBehindItsRowGivesNoNegativeAge() {
-        val held = row(1L, takenAtMs = 10_000L).apply { isBuffered = true }
+        val held = row(1L, takenAtMs = 10_000L).copy(isBuffered = true)
         assertEquals(0L, LocationRowWire.encode(held, "S1", live = true, sentAtMs = 9_000L).getLong("age"))
         assertEquals(0L, LocationRowWire.decode(JSONObject().put("id", "S1").put("age", -5L)).ageMs)
     }
@@ -60,7 +60,7 @@ class BacklogAgeWireTest {
             runCurrent()
             val takenAtMs = System.currentTimeMillis() - 10 * 60_000L
             client.sendTelemetry(row(1L, takenAtMs))
-            client.sendTelemetry(row(2L, takenAtMs + 1_000L).apply { status = com.jd.core.shared.RowStatus.LIFT_ALERT; isCritical = true })
+            client.sendTelemetry(row(2L, takenAtMs + 1_000L).copy(status = com.jd.core.shared.RowStatus.LIFT_ALERT, isCritical = true))
 
             socket.simulateConnect()
             runCurrent()
@@ -71,7 +71,7 @@ class BacklogAgeWireTest {
             assertTrue("Still pushed as an alarm row", flushed[1].getBoolean("crit"))
 
             socket.emittedEvents.clear()
-            client.sendTelemetry(row(3L, System.currentTimeMillis()).apply { isCritical = true })
+            client.sendTelemetry(row(3L, System.currentTimeMillis()).copy(isCritical = true))
             runCurrent()
             val live = (socket.emittedEvents.first { it.first == "location_batch" }.second as JSONArray).getJSONObject(0)
             assertFalse(live.has("age"))

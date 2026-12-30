@@ -24,10 +24,10 @@ class UnwatchedRowPacing(private val intervalMs: Long = UNWATCHED_ROW_INTERVAL_M
     private var hasSkippedWithoutMonitor = false
 
     /**
-     * Whether [update], taken at [nowMs] (monotonic), goes to the relay; a row that goes restarts the interval and may
-     * get [LocationUpdate.pacedFromSeq].
+     * The row to send for [update], taken at [nowMs] (monotonic), or null when it does not go to the relay; a row that
+     * goes restarts the interval and may carry [LocationUpdate.pacedFromSeq] (a copy: rows are immutable, ISSUE-DEC28.16-O364).
      */
-    fun shouldSend(update: LocationUpdate, isConnected: Boolean, isMonitorInRoom: Boolean, isWatched: Boolean, nowMs: Long): Boolean {
+    fun rowToSend(update: LocationUpdate, isConnected: Boolean, isMonitorInRoom: Boolean, isWatched: Boolean, nowMs: Long): LocationUpdate? {
         val state = RowState.of(update)
         val last = lastSentMs
         val send = !isConnected || isWatched || update.isCritical || update.heldBackAlerts > 0 ||
@@ -35,15 +35,15 @@ class UnwatchedRowPacing(private val intervalMs: Long = UNWATCHED_ROW_INTERVAL_M
         if (!send) {
             hasSkipped = true
             if (!isMonitorInRoom) hasSkippedWithoutMonitor = true
-            return false
+            return null
         }
-        if (hasSkipped && !hasSkippedWithoutMonitor) update.pacedFromSeq = lastSentSeq
+        val sent = if (hasSkipped && !hasSkippedWithoutMonitor) update.copy(pacedFromSeq = lastSentSeq) else update
         lastSentMs = nowMs
         lastSentSeq = update.sequenceId
         lastSentState = state
         hasSkipped = false
         hasSkippedWithoutMonitor = false
-        return true
+        return sent
     }
 
     /** What the Monitor's state alarms read from a row. */

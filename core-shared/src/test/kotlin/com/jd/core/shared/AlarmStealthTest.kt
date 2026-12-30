@@ -13,10 +13,7 @@ class AlarmStealthTest {
     @Test
     fun verifyTrackerModeSuppressionR872() {
         // SCENARIO: A critical violation occurs while in Tracker Mode.
-        val update = LocationUpdate().apply {
-            status = RowStatus.ACOUSTIC_ALERT
-            vibrationG = 0.5f
-        }
+        val update = LocationUpdate(status = RowStatus.ACOUSTIC_ALERT, vibrationG = 0.5f)
 
         // Logic check: Any local signaling logic must verify role before acting.
         // In the modular architecture, this is verified by ensuring the 

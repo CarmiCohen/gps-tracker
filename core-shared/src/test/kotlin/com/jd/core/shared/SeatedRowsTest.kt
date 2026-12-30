@@ -11,8 +11,8 @@ class SeatedRowsTest {
 
     private val rows = SeatedRows().apply { onSitAlert(isHeld = false) }
 
-    private fun stamped(isSeated: Boolean, nowMs: Long): Pair<Boolean, LocationUpdate> =
-        LocationUpdate().let { rows.stamp(it, isSeated, nowMs) to it }
+    private fun stamped(isSeated: Boolean, nowMs: Long): Pair<Boolean, SeatedRows.Stamp> =
+        rows.take(isSeated, nowMs).let { it.hasEnd to it }
 
     @Test
     fun aRowCarriesSeatedWhileThePeriodIsOpen() {
@@ -54,25 +54,25 @@ class SeatedRowsTest {
     @Test
     fun aPeriodOpenedByAHeldSitNeverReachesTheRows() {
         val held = SeatedRows().apply { onSitAlert(isHeld = true) }
-        val open = LocationUpdate().also { held.stamp(it, isSeated = true, nowMs = 1_000L) }
+        val open = held.take(isSeated = true, nowMs = 1_000L)
         assertFalse(open.isSeated)
 
         held.onSitPeriod(SitPeriodEvent(SitPeriodEvent.Kind.ENDED_STOOD_UP, startMs = 0L, atMs = 60_000L))
-        val after = LocationUpdate()
-        assertFalse("No end row for a period the Monitor never saw", held.stamp(after, isSeated = true, nowMs = 61_000L))
+        val after = held.take(isSeated = true, nowMs = 61_000L)
+        assertFalse("No end row for a period the Monitor never saw", after.hasEnd)
         assertFalse(after.isSeated)
         assertNull(after.sitForMs)
 
         held.onSitAlert(isHeld = false) // The next sit is sent.
-        assertTrue(LocationUpdate().also { held.stamp(it, isSeated = true, nowMs = 200_000L) }.isSeated)
+        assertTrue(held.take(isSeated = true, nowMs = 200_000L).isSeated)
     }
 
     @Test
     fun aPeriodSeenBeforeItsAlertWaitsForIt() {
         // The sentinel opens the period before its alert is handled: the row in between is not seated.
         val fresh = SeatedRows()
-        assertFalse(LocationUpdate().also { fresh.stamp(it, isSeated = true, nowMs = 1_000L) }.isSeated)
+        assertFalse(fresh.take(isSeated = true, nowMs = 1_000L).isSeated)
         fresh.onSitAlert(isHeld = false)
-        assertTrue(LocationUpdate().also { fresh.stamp(it, isSeated = true, nowMs = 2_000L) }.isSeated)
+        assertTrue(fresh.take(isSeated = true, nowMs = 2_000L).isSeated)
     }
 }

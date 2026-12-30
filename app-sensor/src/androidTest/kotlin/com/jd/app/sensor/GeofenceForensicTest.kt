@@ -36,14 +36,14 @@ class GeofenceForensicTest {
         // 1. Simulate 50 rapid transitions (Exit/Enter cycles)
         for (i in 0 until 100) {
             val isInside = i % 2 == 0
-            val update = LocationUpdate().apply {
+            val update = LocationUpdate(
                 // Alternating between center and 200m away
-                lat = if (isInside) 37.7749 else 37.7769 
-                lng = -122.4194
-                timestamp = System.currentTimeMillis()
-                monotonicNanos = System.nanoTime()
+                lat = if (isInside) 37.7749 else 37.7769,
+                lng = -122.4194,
+                timestamp = System.currentTimeMillis(),
+                monotonicNanos = System.nanoTime(),
                 sequenceId = i.toLong()
-            }
+            )
 
             val result = SentinelLogic.evaluateHomeZone(update.lat, update.lng, update.accuracy, testGeofence, currentState)
             
@@ -51,9 +51,7 @@ class GeofenceForensicTest {
                 transitionsFound.add(result.transition)
                 // In a real scenario, the service would write a ViolationEvent or a tagged trace.
                 // Here we verify the trace itself is stored with the transition status.
-                update.status = RowStatus.fromWire("GEOFENCE_${result.transition}")
-                update.isCritical = true
-                forensicBuffer.writeTrace(update)
+                forensicBuffer.writeTrace(update.copy(status = RowStatus.fromWire("GEOFENCE_${result.transition}"), isCritical = true))
             }
             
             currentState = result.currentState

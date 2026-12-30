@@ -41,16 +41,10 @@ class SignalingIntegrityTest {
     @Test
     fun verifyHighPressureSignalingSoak() = runBlocking {
         val burstSize = 100
-        val update = LocationUpdate()
         run {
             // Simulate 100Hz burst (10ms intervals)
             repeat(burstSize) { i ->
-                update.apply {
-                    sequenceId = i.toLong()
-                    timestamp = System.currentTimeMillis()
-                    lat = 32.0; lng = 34.0
-                }
-                signalingClient.sendTelemetry(update)
+                signalingClient.sendTelemetry(LocationUpdate(sequenceId = i.toLong(), timestamp = System.currentTimeMillis(), lat = 32.0, lng = 34.0))
             }
             
             // Allow time for internal processing

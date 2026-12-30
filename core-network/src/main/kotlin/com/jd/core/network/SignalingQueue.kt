@@ -19,11 +19,10 @@ class SignalingQueue(private val maxCapacity: Int = 5000) {
     private val lock = ReentrantLock()
 
     /**
-     * Offers a new update to the queue. If full, drops the oldest non-critical update.
+     * Offers a new update to the queue, kept as a buffered copy (ISSUE-DEC28.16-O364). If full, drops the oldest non-critical update.
      */
-    fun offer(update: LocationUpdate) = lock.withLock {
-        // Partition tolerance: Mark as buffered
-        update.isBuffered = true
+    fun offer(offered: LocationUpdate) = lock.withLock {
+        val update = offered.copy(isBuffered = true)
 
         // Sequence deduplication for ordinary updates
         if (update.sequenceId > 0 && !update.isCritical) {
@@ -52,8 +51,8 @@ class SignalingQueue(private val maxCapacity: Int = 5000) {
     fun pushFront(updates: List<LocationUpdate>): Int = lock.withLock {
         var dropped = 0
         // Push in reverse order so updates[0] ends up at the very front of queue
-        for (update in updates.asReversed()) {
-            update.isBuffered = true
+        for (failed in updates.asReversed()) {
+            val update = failed.copy(isBuffered = true)
             if (currentSize.get() >= maxCapacity) {
                 if (!update.isCritical || !dropOldestNonCriticalLocked(allowCritical = false)) {
                     dropped++

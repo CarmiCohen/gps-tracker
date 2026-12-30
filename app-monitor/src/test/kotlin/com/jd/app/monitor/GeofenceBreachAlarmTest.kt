@@ -164,7 +164,7 @@ class GeofenceBreachAlarmTest {
         watch.awaitBook { it.needsSiren }
         watch.now += 60_000L
         // The next row unplugs the charger: its power alarm shows the row was read.
-        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 2L).apply { isCharging = false })
+        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 2L).copy(isCharging = false))
         val held = watch.awaitBook { book -> book.alarms.any { it.type == AlarmType.POWER_DISCONNECTED } }
         assertTrue("Still sounding after the next row", held.breach()?.isAcknowledged == false)
 

@@ -443,28 +443,23 @@ class MonitorAlarmsTest {
 
     // 129.3 The book flow
 
-    private fun unplugged(device: String, time: Long) = LocationUpdate().apply {
-        deviceId = device
-        isCharging = false
-        batteryLevel = 80
-        tempCelsius = 30f
-        timestamp = time
-        lat = 37.7749
-        lng = -122.4194
-        accuracy = 10f
+    private fun unplugged(device: String, time: Long) = LocationUpdate(
+        deviceId = device,
+        isCharging = false,
+        batteryLevel = 80,
+        tempCelsius = 30f,
+        timestamp = time,
+        lat = 37.7749,
+        lng = -122.4194,
+        accuracy = 10f,
         status = RowStatus.VALID
-    }
+    )
 
     /** Lets the book flow evaluate the last emission before the test moves its clock; merged sources run in their own collectors. */
     private suspend fun settle() = delay(100)
 
     private fun charging(device: String, time: Long, lat: Double = 37.7749, lng: Double = -122.4194, accuracy: Float = 10f) =
-        unplugged(device, time).apply {
-            isCharging = true
-            this.lat = lat
-            this.lng = lng
-            this.accuracy = accuracy
-        }
+        unplugged(device, time).copy(isCharging = true, lat = lat, lng = lng, accuracy = accuracy)
 
     /** Collects the book flow into [latest]. Shared flows drop emissions without subscribers, so [ready] waits for them. */
     private class Watch(scope: CoroutineScope) {
@@ -625,7 +620,7 @@ class MonitorAlarmsTest {
         watch.ready()
 
         // Unplugged, so the row raises the power alarm: the book is read only after the row was judged.
-        watch.telemetry.emit(unplugged("T", time = 2).apply { status = RowStatus.OUTLIER })
+        watch.telemetry.emit(unplugged("T", time = 2).copy(status = RowStatus.OUTLIER))
         assertEquals(listOf(AlarmType.POWER_DISCONNECTED), watch.awaitBook { it.needsSiren }.pending.map { it.type })
         watch.job.cancel()
     }

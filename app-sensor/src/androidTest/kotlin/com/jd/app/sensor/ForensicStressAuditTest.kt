@@ -45,15 +45,9 @@ class ForensicStressAuditTest {
         val intervalMs = 10L
         val successWrites = AtomicInteger(0)
         
-        val update = LocationUpdate()
-        
         val job = launch(Dispatchers.Default) {
             repeat(burstCount) { i ->
-                update.apply {
-                    sequenceId = i.toLong()
-                    timestamp = System.currentTimeMillis()
-                }
-                buffer.writeTrace(update)
+                buffer.writeTrace(LocationUpdate(sequenceId = i.toLong(), timestamp = System.currentTimeMillis()))
                 successWrites.incrementAndGet()
                 delay(intervalMs)
             }
@@ -76,11 +70,8 @@ class ForensicStressAuditTest {
     fun verifyBufferWrapAroundStability() {
         val cap = buffer.capacity
         val overflowCount = cap + 100
-        val update = LocationUpdate()
-        
         repeat(overflowCount) { i ->
-            update.sequenceId = i.toLong()
-            buffer.writeTrace(update)
+            buffer.writeTrace(LocationUpdate(sequenceId = i.toLong()))
         }
         
         val recovered = buffer.readTraces()

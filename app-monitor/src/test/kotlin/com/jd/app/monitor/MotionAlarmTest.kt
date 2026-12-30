@@ -163,16 +163,16 @@ class MotionAlarmTest {
         val watch = Watch(this)
         watch.settings.emit(AlertSettings())
         watch.ready()
-        watch.telemetry.emit(row(RowStatus.SIT_ALERT, timestamp = 1L).apply { isSeated = true })
+        watch.telemetry.emit(row(RowStatus.SIT_ALERT, timestamp = 1L).copy(isSeated = true))
         watch.awaitBook { it.needsSiren }
         watch.acks.emit(Unit)
         watch.awaitBook { !it.needsSiren }
         // Unplugged as well: its power alarm shows the row was evaluated.
-        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 2L).apply { isSeated = true; isCharging = false })
+        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 2L).copy(isSeated = true, isCharging = false))
         val seated = watch.awaitBook { book -> book.alarms.any { it.type == AlarmType.POWER_DISCONNECTED } }
         val sit = seated.alarms.single { it.type == AlarmType.SIT_ALERT }
         assertTrue("Still held, acknowledged, not raised again", sit.isActive && sit.isAcknowledged)
-        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 3L).apply { sitForMs = 720_000L; sitAgoMs = 120_000L })
+        watch.telemetry.emit(row(RowStatus.VALID, timestamp = 3L).copy(sitForMs = 720_000L, sitAgoMs = 120_000L))
         val ended = watch.awaitBook { book -> book.alarms.none { it.type == AlarmType.SIT_ALERT } }
         assertEquals(SitEnd(lengthMs = 720_000L, atMs = 880_000L), ended.sitEnd)
         watch.job.cancel()

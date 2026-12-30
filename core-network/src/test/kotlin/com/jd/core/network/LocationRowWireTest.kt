@@ -49,7 +49,7 @@ class LocationRowWireTest {
     @Test
     fun theAlarmsDetailTravelsOnLiveRowsOnly() {
         val detail = com.jd.core.shared.userText(com.jd.core.shared.UserTextKey.LIFT_DETAIL_ACCELEROMETER, 34, 1.0)
-        val alarm = row().apply { status = RowStatus.LIFT_ALERT; alertDetail = detail }
+        val alarm = row().copy(status = RowStatus.LIFT_ALERT, alertDetail = detail)
         assertEquals(detail, LocationRowWire.decode(LocationRowWire.encode(alarm, "S1", live = true)).alertDetail)
         assertFalse(LocationRowWire.encode(alarm, "S1", live = false).has("det"))
         assertFalse(LocationRowWire.encode(row(), "S1", live = true).has("det"))
@@ -60,17 +60,17 @@ class LocationRowWireTest {
     /** ISSUE-DEC26.3-O333: a live alarm row is read back as one, for its trace line by sequence; a backfilled row never. */
     @Test
     fun anAlarmRowIsKnownOnArrivalAndTracedBySequence() {
-        val alarm = row().apply { status = RowStatus.LIFT_ALERT; sequenceId = 4711L; isCritical = true }
+        val alarm = row().copy(status = RowStatus.LIFT_ALERT, sequenceId = 4711L, isCritical = true)
         assertTrue(LocationRowWire.decode(LocationRowWire.encode(alarm, "S1", live = true)).isCritical)
         assertFalse(LocationRowWire.decode(LocationRowWire.encode(alarm, "S1", live = false)).isCritical)
-        assertFalse(LocationRowWire.decode(LocationRowWire.encode(row().apply { isCritical = false }, "S1", live = true)).isCritical)
+        assertFalse(LocationRowWire.decode(LocationRowWire.encode(row().copy(isCritical = false), "S1", live = true)).isCritical)
         assertEquals("Alarm row LIFT_ALERT seq 4711 sent", alarmRowLine(alarm, "sent"))
     }
 
     /** ISSUE-DEC27.16-O352 (24): the status travels as its code; a code no value names comes back unchanged, none is VALID. */
     @Test
     fun theStatusTravelsAsItsCode() {
-        val alarm = LocationRowWire.encode(row().apply { status = RowStatus.JAMMING_ALERT }, "S1", live = true)
+        val alarm = LocationRowWire.encode(row().copy(status = RowStatus.JAMMING_ALERT), "S1", live = true)
         assertEquals("JAMMING_ALERT", alarm.getString("status"))
         assertEquals(RowStatus.JAMMING_ALERT, LocationRowWire.decode(alarm).status)
         assertEquals("NEW_KIND", LocationRowWire.decode(alarm.put("status", "NEW_KIND")).status.code)
@@ -108,13 +108,13 @@ class LocationRowWireTest {
     /** ISSUE-DEC1.2-O184: the jamming check's signals travel on live rows only, left out while not known. */
     @Test
     fun liveRowsCarryTheJammingSignals() {
-        val jammed = row().apply { gnssCn0DbHz = 0f; isCellNoService = true }
+        val jammed = row().copy(gnssCn0DbHz = 0f, isCellNoService = true)
         val live = LocationRowWire.decode(LocationRowWire.encode(jammed, "S1", live = true))
         assertEquals(0f, live.gnssCn0DbHz!!, 0f)
         assertNull(live.cellDbm)
         assertTrue(live.isCellNoService)
 
-        val clear = LocationRowWire.decode(LocationRowWire.encode(row().apply { gnssCn0DbHz = 31.5f; cellDbm = -87 }, "S1", live = true))
+        val clear = LocationRowWire.decode(LocationRowWire.encode(row().copy(gnssCn0DbHz = 31.5f, cellDbm = -87), "S1", live = true))
         assertEquals(31.5f, clear.gnssCn0DbHz!!, 0.001f)
         assertEquals(-87, clear.cellDbm)
         assertFalse(clear.isCellNoService)
@@ -145,7 +145,7 @@ class LocationRowWireTest {
     @Test
     fun freezingTemperatureAndEmptyBatteryAreReadings() {
         for (temp in listOf(-1f, 0f, -12.5f)) {
-            val cold = row().apply { tempCelsius = temp; batteryLevel = 0 }
+            val cold = row().copy(tempCelsius = temp, batteryLevel = 0)
             val decoded = LocationRowWire.decode(LocationRowWire.encode(cold, "S1", live = true))
             assertEquals(temp, decoded.tempCelsius!!, 0.001f)
             assertEquals(0, decoded.batteryLevel)
@@ -162,7 +162,7 @@ class LocationRowWireTest {
     /** Chapter 214 (ISSUE-NOV17.15-O114): plugged in travels as `plg`; a row without it reads back as not known. */
     @Test
     fun pluggedInTravelsAndIsUnknownWhenLeftOut() {
-        val held = row().apply { isCharging = false; isPluggedIn = true }
+        val held = row().copy(isCharging = false, isPluggedIn = true)
         val decoded = LocationRowWire.decode(LocationRowWire.encode(held, "S1", live = true))
         assertFalse(decoded.isCharging)
         assertEquals(true, decoded.isPluggedIn)
@@ -175,17 +175,17 @@ class LocationRowWireTest {
     /** ISSUE-NOV29.4-O173: the sitting period travels on live rows only, and is absent from older Sensors' rows. */
     @Test
     fun theSittingPeriodTravelsOnLiveRowsOnly() {
-        val seated = LocationRowWire.decode(LocationRowWire.encode(row().apply { isSeated = true }, "S1", live = true))
+        val seated = LocationRowWire.decode(LocationRowWire.encode(row().copy(isSeated = true), "S1", live = true))
         assertTrue(seated.isSeated)
         assertNull(seated.sitForMs)
 
-        val ended = row().apply { sitForMs = 720_000L; sitAgoMs = 120_000L }
+        val ended = row().copy(sitForMs = 720_000L, sitAgoMs = 120_000L)
         val decoded = LocationRowWire.decode(LocationRowWire.encode(ended, "S1", live = true))
         assertFalse(decoded.isSeated)
         assertEquals(720_000L, decoded.sitForMs)
         assertEquals(120_000L, decoded.sitAgoMs)
 
-        val backfill = LocationRowWire.encode(ended.apply { isSeated = true }, "S1", live = false)
+        val backfill = LocationRowWire.encode(ended.copy(isSeated = true), "S1", live = false)
         listOf("seated", "sitFor", "sitAgo").forEach { assertFalse(it, backfill.has(it)) }
         val older = LocationRowWire.decode(LocationRowWire.encode(row(), "S1", live = true))
         assertFalse(older.isSeated)

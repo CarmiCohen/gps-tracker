@@ -136,11 +136,11 @@ class ForensicBufferStressTest {
         assertEquals(999L, newBuffer.readTraces().first().sequenceId)
     }
 
-    private fun createUpdate(seq: Long) = LocationUpdate().apply {
-        sequenceId = seq
-        timestamp = System.currentTimeMillis()
-        lat = 45.0
-        lng = 9.0
+    private fun createUpdate(seq: Long) = LocationUpdate(
+        sequenceId = seq,
+        timestamp = System.currentTimeMillis(),
+        lat = 45.0,
+        lng = 9.0,
         vibrationG = 0.5f
-    }
+    )
 }

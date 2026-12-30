@@ -478,26 +478,23 @@ class SocketioSignalingClient @Inject constructor(
             return false
         }
 
-        // The client holds the row past this call and its queue marks it buffered: its own copy leaves the caller's row as sent.
-        val owned = update.copy()
-
         if (!_isConnected.value) {
-            queueOffline(owned)
+            queueOffline(update)
             return false
         }
 
         // Critical updates (violations, geofence transitions) bypass batching; an ordinary status such as NO_FIX does not.
         // This row is a violation's only path to the Monitor (SIMP-NOV8.13-S2).
-        if (owned.isCritical) {
+        if (update.isCritical) {
             flushPendingBatch() // Flush pending first to maintain order
-            val isSent = sendTelemetryBatch(listOf(owned))
+            val isSent = sendTelemetryBatch(listOf(update))
             // ISSUE-DEC27.16-O356: the link dropped since the check above: the row waits in the queue like any offline row.
-            if (isSent) SystemLogger.i("Signaling", alarmRowLine(owned, "sent")) else queueOffline(owned)
+            if (isSent) SystemLogger.i("Signaling", alarmRowLine(update, "sent")) else queueOffline(update)
             return isSent
         }
 
         batchMutex.withLock {
-            pendingBatch.add(owned)
+            pendingBatch.add(update)
             if (pendingBatch.size >= BATCH_SIZE_LIMIT) {
                 clientScope.launch { flushPendingBatch() }
             }
@@ -506,18 +503,18 @@ class SocketioSignalingClient @Inject constructor(
         return true
     }
 
-    /** Holds [owned] for the next connection; a session left on purpose takes no rows. */
-    private suspend fun queueOffline(owned: LocationUpdate) {
+    /** Holds [update] for the next connection; a session left on purpose takes no rows. */
+    private suspend fun queueOffline(update: LocationUpdate) {
         if (session == null) {
-            if (owned.isCritical) SystemLogger.w("Signaling", alarmRowLine(owned, "NOT SENT: no relay session"))
+            if (update.isCritical) SystemLogger.w("Signaling", alarmRowLine(update, "NOT SENT: no relay session"))
             return
         }
         // The disconnect's own move of the pending rows may not have run yet; they are older (ISSUE-DEC24.20-O315).
         batchMutex.withLock {
             movePendingToQueueLocked()
-            queue.offer(owned)
+            queue.offer(update)
         }
-        if (owned.isCritical) SystemLogger.i("Signaling", alarmRowLine(owned, "queued: relay offline"))
+        if (update.isCritical) SystemLogger.i("Signaling", alarmRowLine(update, "queued: relay offline"))
     }
 
     override suspend fun sendTelemetryBatch(updates: List<LocationUpdate>): Boolean {

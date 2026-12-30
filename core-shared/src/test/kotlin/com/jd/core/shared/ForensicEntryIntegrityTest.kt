@@ -46,10 +46,7 @@ class ForensicEntryIntegrityTest {
     private val dir: File = Files.createTempDirectory("forensic").toFile()
 
     private fun update(sequence: Long) =
-        LocationUpdate(sequenceId = sequence, timestamp = 1000 + sequence).apply {
-            lat = 32.0 + sequence
-            lng = 34.0
-        }
+        LocationUpdate(sequenceId = sequence, timestamp = 1000 + sequence, lat = 32.0 + sequence, lng = 34.0)
 
     private fun openBuffer(directory: File = dir) =
         ForensicBuffer(directory, capacity).apply { assertTrue(initialize()) }
@@ -166,7 +163,7 @@ class ForensicEntryIntegrityTest {
     @Test
     fun satellitesSignalAndNoiseAreKeptAndUnknownStaysUnknown() {
         val buffer = openBuffer()
-        buffer.writeTrace(update(0).apply { satsUsed = 7; satsInView = 21; meanCn0DbHz = 31.5f; noiseDbfs = -62.25f })
+        buffer.writeTrace(update(0).copy(satsUsed = 7, satsInView = 21, meanCn0DbHz = 31.5f, noiseDbfs = -62.25f))
         buffer.writeTrace(update(1))
 
         val (known, unknown) = openBuffer().readTraces()
@@ -183,7 +180,7 @@ class ForensicEntryIntegrityTest {
     @Test
     fun batteryChargingAndTemperatureAreKeptAndUnknownStaysUnknown() {
         val buffer = openBuffer()
-        buffer.writeTrace(update(0).apply { batteryLevel = 57; isCharging = true; tempCelsius = 31.4f })
+        buffer.writeTrace(update(0).copy(batteryLevel = 57, isCharging = true, tempCelsius = 31.4f))
         buffer.writeTrace(update(1))
 
         val (known, unknown) = openBuffer().readTraces()
@@ -199,7 +196,7 @@ class ForensicEntryIntegrityTest {
     @Test
     fun lightLevelIsKeptAndUnknownStaysUnknown() {
         val buffer = openBuffer()
-        buffer.writeTrace(update(0).apply { lightLux = 412.5f })
+        buffer.writeTrace(update(0).copy(lightLux = 412.5f))
         buffer.writeTrace(update(1))
 
         val (known, unknown) = openBuffer().readTraces()
@@ -210,7 +207,7 @@ class ForensicEntryIntegrityTest {
     @Test
     fun versionFiveFileKeepsItsBatteryWithUnknownLightAfterUpgrade() {
         val buffer = openBuffer()
-        (0L..14L).forEach { buffer.writeTrace(update(it).apply { satsUsed = 9; batteryLevel = 80; isCharging = true; tempCelsius = 30f; lightLux = 500f }) }
+        (0L..14L).forEach { buffer.writeTrace(update(it).copy(satsUsed = 9, batteryLevel = 80, isCharging = true, tempCelsius = 30f, lightLux = 500f)) }
         downgrade(5, versionFiveChecksumOffset, tornSlot = 7) // Slot 7 holds sequence 7.
 
         val traces = openBuffer().readTraces()
@@ -226,7 +223,7 @@ class ForensicEntryIntegrityTest {
     @Test
     fun unknownBatteryAndTemperatureStayUnknownAndFreezingIsKept() {
         val buffer = openBuffer()
-        buffer.writeTrace(update(0).apply { batteryLevel = 0; tempCelsius = -1f })
+        buffer.writeTrace(update(0).copy(batteryLevel = 0, tempCelsius = -1f))
         buffer.writeTrace(update(1))
 
         val (cold, unknown) = openBuffer().readTraces()
@@ -241,7 +238,7 @@ class ForensicEntryIntegrityTest {
     fun versionSixFileReadsItsMinusOneTemperatureAsUnknownAfterUpgrade() {
         val buffer = openBuffer()
         (0L..14L).forEach { seq ->
-            buffer.writeTrace(update(seq).apply { batteryLevel = 80; isCharging = true; tempCelsius = if (seq % 2 == 0L) 30f else -1f; lightLux = 500f })
+            buffer.writeTrace(update(seq).copy(batteryLevel = 80, isCharging = true, tempCelsius = if (seq % 2 == 0L) 30f else -1f, lightLux = 500f))
         }
         downgrade(6, versionSixChecksumOffset, tornSlot = 7) // Slot 7 holds sequence 7.
 
@@ -258,8 +255,8 @@ class ForensicEntryIntegrityTest {
     @Test
     fun rowFlagsAreKeptAndUnknownStaysUnknown() {
         val buffer = openBuffer()
-        buffer.writeTrace(update(0).apply { isPluggedIn = true; isHomeBreached = true; isCritical = true; isChaseMode = true })
-        buffer.writeTrace(update(1).apply { isPluggedIn = false; isHomeBreached = false })
+        buffer.writeTrace(update(0).copy(isPluggedIn = true, isHomeBreached = true, isCritical = true, isChaseMode = true))
+        buffer.writeTrace(update(1).copy(isPluggedIn = false, isHomeBreached = false))
         buffer.writeTrace(update(2))
 
         val (set, cleared, unknown) = openBuffer().readTraces()
@@ -277,8 +274,8 @@ class ForensicEntryIntegrityTest {
     @Test
     fun statusCodesAreKeptAndAnUnknownCodeStaysAsItCame() {
         val buffer = openBuffer()
-        buffer.writeTrace(update(0).apply { status = RowStatus.LIFT_ALERT })
-        buffer.writeTrace(update(1).apply { status = RowStatus.fromWire("GEOFENCE_EXIT") })
+        buffer.writeTrace(update(0).copy(status = RowStatus.LIFT_ALERT))
+        buffer.writeTrace(update(1).copy(status = RowStatus.fromWire("GEOFENCE_EXIT")))
         buffer.writeTrace(update(2))
 
         val (alert, unknown, valid) = openBuffer().readTraces()
@@ -290,7 +287,7 @@ class ForensicEntryIntegrityTest {
     @Test
     fun versionSevenFileKeepsItsReadingsWithUnknownFlagsAfterUpgrade() {
         val buffer = openBuffer()
-        (0L..14L).forEach { buffer.writeTrace(update(it).apply { lightLux = 500f; isHomeBreached = true; isChaseMode = true }) }
+        (0L..14L).forEach { buffer.writeTrace(update(it).copy(lightLux = 500f, isHomeBreached = true, isChaseMode = true)) }
         downgrade(7, versionSevenChecksumOffset, tornSlot = 7) // Slot 7 holds sequence 7.
 
         val traces = openBuffer().readTraces()
@@ -319,7 +316,7 @@ class ForensicEntryIntegrityTest {
     @Test
     fun versionFourFileKeepsItsSatellitesWithUnknownBatteryAfterUpgrade() {
         val buffer = openBuffer()
-        (0L..14L).forEach { buffer.writeTrace(update(it).apply { satsUsed = 9; batteryLevel = 80; tempCelsius = 30f }) }
+        (0L..14L).forEach { buffer.writeTrace(update(it).copy(satsUsed = 9, batteryLevel = 80, tempCelsius = 30f)) }
         downgrade(4, versionFourChecksumOffset, tornSlot = 7) // Slot 7 holds sequence 7.
 
         val upgraded = openBuffer()

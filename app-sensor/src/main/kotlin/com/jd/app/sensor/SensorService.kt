@@ -15,8 +15,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.location.GnssMeasurementsEvent
-import android.location.LocationManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
@@ -30,8 +28,6 @@ import android.os.UserManager
 import android.telephony.SubscriptionManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import androidx.core.location.GnssStatusCompat
-import androidx.core.location.LocationManagerCompat
 import com.google.android.gms.location.*
 import com.jd.core.network.SignalingClient
 import com.jd.core.network.peerDeliveries
@@ -50,7 +46,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -60,7 +55,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
 import java.io.File
-import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -89,9 +83,8 @@ class SensorService : Service(), SensorEventListener {
     private var wakeLock: PowerManager.WakeLock? = null
     private var isMuzzled = false
     private var isInitialized = false
-    private val movementCheck = MovementCheck()
-    private var checkedFixRestMark = RestMark(samples = 0, motions = 0) // Taken at the last fix the movement check judged.
-    private val homeExitAtRest = HomeExitAtRest()
+    // The movement check and the Monitor user's Home Points, enforced here so the Monitor does no per-fix work (ISSUE-NOV8.13-O51).
+    private val homeArea = HomeAreaWatch()
     private var isReportingNoFix = false // Sensing loop only; logs each change between a current fix and NO_FIX.
 
     // Raw IMU caches, written on the motion sensor thread.
@@ -112,24 +105,14 @@ class SensorService : Service(), SensorEventListener {
     private var publishedVibrationArmed: Boolean? = null // Motion sensor thread only.
     
     // Adaptive Sampling & Throttling State
-    private var currentIntervalMs = 1000L
+    @Volatile private var currentIntervalMs = 1000L // Set by refreshSamplingRate on any thread, read by the sensing loop.
     @Volatile private var lastAlarmElapsedMs: Long? = null // Monotonic; starts the alarm window (ISSUE-NOV22.8-O136).
     private val sequenceIdCounter = java.util.concurrent.atomic.AtomicLong(0L)
     private var initJob: Job? = null
     
-    private var lastBatteryLevel: Int? = null // Null when not known, as in the rows (SIMP-NOV17.7-S1).
-    private var lastIsCharging = false
-    private var lastIsPluggedIn = false // A charger is connected, even if the battery is held (ISSUE-NOV17.15-O114).
-    private var lastTempCelsius: Float? = null
+    private val power = PowerWatch()
     // When the level conditions began, sent so the Monitor's alarm tells it (ISSUE-DEC27.12-O349); judged by the sensing loop.
     private val levelSpells = LevelSpells()
-    @Volatile private var isPowerKnown = false // The first battery broadcast has been read.
-    @Volatile private var powerLostAtMs: Long? = null // The newest unplug seen while running, wall time.
-    // The Monitor user's Home Points, enforced here so the Monitor does no per-fix work (ISSUE-NOV8.13-O51).
-    @Volatile private var geofence = GeofenceConfig() // Written by the geofence collector, read by the sensing loop.
-    private var geofenceState = SentinelLogic.GeofenceState.UNKNOWN // Sensing loop only.
-    @Volatile private var geofenceChanged = false
-    private val homeBreach = HomeBreach() // Sensing loop only (ISSUE-DEC2.11-O194).
     // Chase mode (ISSUE-DEC22.7-O264): only the location runs; its step is null while off. Changed by the sensing loop alone.
     private val chaseMode = ChaseMode()
     private val chaseRows = ChaseRowBatch()
@@ -159,20 +142,11 @@ class SensorService : Service(), SensorEventListener {
         onState = { serviceStatus.setMicrophone(it) }
     )
 
-    // For the Info screens and the rows (ISSUE-NOV10.8-O84 part 2); written on their own threads, read anywhere.
-    @Volatile private var satellites: List<SatelliteReading> = emptyList()
-    private var isGnssRegistered = false // Main thread only.
+    // The satellites for the Info and the rows, the sky and gain for the GPS-only jamming check (ISSUE-DEC27.16-O352 (19)).
+    private val gnssWatch by lazy { SensorGnss(this, eventLog, fixStore, serviceStatus) }
     // The jamming check (ISSUE-DEC1.2-O184): the cellular level, and the watch fed on the sensing loop only.
     private val cellSignalWatch by lazy { CellSignalWatch(this) }
     private val jammingAlerts = JammingAlerts()
-    // The GPS-only jamming check (ISSUE-DEC24.6-O296): each satellite's band and side, and the chip's gain per band.
-    @Volatile private var skyReport = GnssReport(0L, emptyList<SkySatellite>())
-    @Volatile private var gainReport = GnssReport(0L, emptyMap<Int, Float>())
-    private var isGnssMeasurementsRegistered = false // Main thread only.
-    private var gainEventsWithout = 0 // Main thread only; -1 once the chip's gain support is logged.
-    private var loggedGains = emptyMap<Int, Float>() // Main thread only.
-    private val gnssStatusWatch = GnssStatusWatch() // Main thread only (ISSUE-DEC25.15-O325, ISSUE-DEC26.5-O335).
-    private var savedWithheld: Boolean? = null // Main thread only: GnssBackgroundVerdict as last stored.
     // The light detection (ISSUE-NOV22.4-O130), created with the sensor manager; it runs while light detection is on.
     private lateinit var lightMonitor: LightMonitor
     @Volatile private var selfId = ""
@@ -192,70 +166,6 @@ class SensorService : Service(), SensorEventListener {
     private val liftAlertsInMinute = java.util.concurrent.atomic.AtomicInteger()
     private val liftAlertsInSecond = java.util.concurrent.atomic.AtomicInteger()
     private val sitGraph = SitGraphTracker() // ISSUE-NOV30.1-O180: the Graphs' Sitting panel.
-    private val homeDistances = HomeDistanceTracker() // ISSUE-NOV30.1-O180: the Graphs' Distance from home points.
-
-    private val gnssCallback = object : GnssStatusCompat.Callback() {
-        override fun onSatelliteStatusChanged(status: GnssStatusCompat) {
-            if (gnssStatusWatch.onStatus(status.satelliteCount) == GnssStatusWatch.Action.STATUS_BACK) {
-                SystemLogger.i("Location", "GNSS status back with ${status.satelliteCount} satellites after ${gnssStatusWatch.restarts} restart(s) of its callbacks")
-                eventLog.record(EventLevel.INFO, userText(UserTextKey.GNSS_STATUS_BACK, status.satelliteCount))
-            }
-            saveBackgroundVerdict()
-            satellites = (0 until status.satelliteCount).map { i ->
-                SatelliteReading(status.getSvid(i), status.getConstellationType(i), status.getCn0DbHz(i), status.usedInFix(i))
-            }
-            skyReport = GnssReport(SystemClock.elapsedRealtime(), (0 until status.satelliteCount).map { i ->
-                val type = status.getConstellationType(i)
-                val carrierHz = if (status.hasCarrierFrequencyHz(i)) status.getCarrierFrequencyHz(i) else null
-                SkySatellite(skySatelliteId(type, status.getSvid(i)), gnssBandMhz(type, carrierHz), status.getCn0DbHz(i), status.getAzimuthDegrees(i))
-            })
-            // The GPS LED means satellites (Nov19.5): the same count the rows carry as `sats`.
-            if (com.jd.core.ui.isSatelliteFix(satellites.count { it.usedInFix })) fixStore.markSatelliteFix(System.currentTimeMillis())
-        }
-
-        override fun onStopped() {
-            satellites = emptyList()
-            skyReport = GnssReport(0L, emptyList())
-        }
-    }
-
-    // The chip's gain control per band (ISSUE-DEC24.6-O296); the support is logged once, as chips differ.
-    private val gnssMeasurementsCallback = object : GnssMeasurementsEvent.Callback() {
-        override fun onGnssMeasurementsReceived(event: GnssMeasurementsEvent) {
-            val measured = event.measurements.size
-            when (val action = gnssStatusWatch.onMeasurements(measured, SystemClock.elapsedRealtime())) {
-                GnssStatusWatch.Action.STATUS_LOST, GnssStatusWatch.Action.RESTART_GNSS -> {
-                    SystemLogger.w("Location", "GNSS status silent while the measurements see $measured satellites: its callbacks registered anew (restart ${gnssStatusWatch.restarts})")
-                    if (action == GnssStatusWatch.Action.STATUS_LOST) eventLog.record(EventLevel.WARNING, userText(UserTextKey.GNSS_STATUS_LOST, measured))
-                    saveBackgroundVerdict()
-                    restartGnssCallbacks()
-                    return
-                }
-                GnssStatusWatch.Action.CHECK_BACKGROUND -> {
-                    SystemLogger.i("Location", "GNSS status callbacks registered anew in the background: does the phone still withhold the status?")
-                    restartGnssCallbacks()
-                    return
-                }
-                GnssStatusWatch.Action.NONE, GnssStatusWatch.Action.STATUS_BACK -> Unit
-            }
-            val gains = gainByBand(gainReadings(event))
-            if (gains.isNotEmpty()) gainReport = GnssReport(SystemClock.elapsedRealtime(), gains)
-            // A change of 1 dB or more is logged, for the field checks: a real gain moves, a fixed one never does.
-            if (gains.isNotEmpty() && gainEventsWithout < 0 && gains.any { (band, db) -> abs(db - (loggedGains[band] ?: db)) >= 1f }) {
-                SystemLogger.i("Location", "GNSS gain control changed: " + gains.entries.joinToString { "${it.key} MHz ${"%.1f".format(it.value)} dB" })
-                loggedGains = gains
-            }
-            if (gainEventsWithout < 0) return
-            loggedGains = gains
-            if (gains.isNotEmpty()) {
-                SystemLogger.i("Location", "GNSS gain control reported: " + gains.entries.joinToString { "${it.key} MHz ${"%.1f".format(it.value)} dB" })
-                gainEventsWithout = -1
-            } else if (++gainEventsWithout >= 30) {
-                SystemLogger.i("Location", "GNSS gain control not reported by this chip: the GPS-only jamming check judges the sky alone")
-                gainEventsWithout = -1
-            }
-        }
-    }
 
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -278,7 +188,8 @@ class SensorService : Service(), SensorEventListener {
     private val lastWordReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (isInitialStickyBroadcast) return // The SIM's state at registration, not a change.
-            val cause = lastWordFor(intent, dataPath.cellularSlot, lastBatteryLevel, lastIsPluggedIn) ?: return
+            val reading = power.reading
+            val cause = lastWordFor(intent, dataPath.cellularSlot, reading.batteryLevel, reading.isPluggedIn) ?: return
             eventLog.record(EventLevel.WARNING, userText(UserTextKey.GOING_SILENT, cause.wire))
             if (intent.action == Intent.ACTION_SHUTDOWN) sayStopWord(cause) else signalingClient.sendLastWord(cause)
         }
@@ -356,22 +267,14 @@ class SensorService : Service(), SensorEventListener {
         } else NO_SLOT
 
     private fun parseBatteryIntent(intent: Intent) {
-        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-        lastBatteryLevel = if (level >= 0 && scale > 0) level * 100 / scale else null
-        
-        val power = batteryPower(
+        power.onBattery(
+            level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
+            scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1),
             status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1),
-            plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+            plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0),
+            tempTenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE),
+            nowMs = System.currentTimeMillis()
         )
-        lastIsCharging = power.isCharging
-        if (isPowerKnown && lastIsPluggedIn && !power.isPluggedIn) powerLostAtMs = System.currentTimeMillis()
-        lastIsPluggedIn = power.isPluggedIn
-        isPowerKnown = true
-                         
-        val tempTenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
-        lastTempCelsius = if (tempTenths != Int.MIN_VALUE) tempTenths / 10.0f else null
-        
         refreshSamplingRate()
     }
 
@@ -401,7 +304,7 @@ class SensorService : Service(), SensorEventListener {
                 )
                 serviceStatus.setNextSequence(sequenceIdCounter.get())
                 serviceStatus.historyReader = forensicBuffer::readTraces // ISSUE-DEC27.6-O343
-                homeBreach.restore(sensorDataStore.homeBreached.first()) // Before the first fix (ISSUE-DEC2.11-O194).
+                homeArea.restore(sensorDataStore.homeBreached.first()) // Before the first fix (ISSUE-DEC2.11-O194).
                 chaseMode.restore(sensorDataStore.chaseCommand.first()) // ISSUE-DEC25.16-O264
                 levelSpells.restore(sensorDataStore.levelSpells.first(), System.currentTimeMillis()) // ISSUE-DEC27.12-O349
                 SystemLogger.i("SensorService", "ForensicBuffer initialized asynchronously. Next seq: ${sequenceIdCounter.get()}")
@@ -430,7 +333,7 @@ class SensorService : Service(), SensorEventListener {
         setupGeofenceListener()
         setupSensorBehaviourListener()
         setupSequenceFloor()
-        setupGnssStatusWatch()
+        gnssWatch.startWatch(serviceScope)
         setupSetupReporting()
         setupEventReporting()
         setupInfoAnswering()
@@ -585,10 +488,7 @@ class SensorService : Service(), SensorEventListener {
             }
             .launchIn(serviceScope)
         sensorDataStore.geofence
-            .onEach { config ->
-                geofence = config
-                geofenceChanged = true // The sensing loop restarts the state from the next fix, without a transition.
-            }
+            .onEach { config -> homeArea.setArea(config) }
             .launchIn(serviceScope)
     }
 
@@ -925,9 +825,9 @@ class SensorService : Service(), SensorEventListener {
         val motion = serviceStatus.motion.value
         val microphone = serviceStatus.microphone.value
         val fix = fixStore.location
-        val home = geofence
+        val home = homeArea.currentArea
         val hasAccelerometer = motion.isRunning
-        val inView = satellites // one read, so the list and its summary agree
+        val inView = gnssWatch.satellites // one read, so the list and its summary agree
         val gnss = gnssSummary(inView)
         return SensorInfo(
             capturedAtMs = nowMs,
@@ -1001,6 +901,7 @@ class SensorService : Service(), SensorEventListener {
         graphSampleTimes()
             .onEach { timeMs ->
                 val link = signalingClient.linkStats.value
+                val reading = power.reading
                 graphHistory.add(
                     sensorGraphSample(
                         timeMs = timeMs,
@@ -1013,15 +914,15 @@ class SensorService : Service(), SensorEventListener {
                         noiseLimitDbfs = acousticMonitor.limitDbfs,
                         lightLimitLux = lightMonitor.limitLux,
                         fixAccuracyM = fixStore.currentLocation()?.accuracy,
-                        gnss = if (isGnssRegistered) gnssSummary(satellites) else null,
+                        gnss = if (gnssWatch.isStatusRegistered) gnssSummary(gnssWatch.satellites) else null,
                         linkUpPercent = linkUpPercent(previousLink, previousMs, link, timeMs),
                         latencyMs = link.latencyMs,
                         queuedRows = signalingClient.queuedRowCount(),
-                        batteryPercent = lastBatteryLevel,
-                        isCharging = lastIsCharging,
-                        temperatureC = lastTempCelsius,
+                        batteryPercent = reading.batteryLevel,
+                        isCharging = reading.isCharging,
+                        temperatureC = reading.tempCelsius,
                         sit = sitGraph.take().takeIf { motionSentinel.isSitEnabled },
-                        homeDistance = homeDistances.take(),
+                        homeDistance = homeArea.distances.take(),
                         seat = sensorSeat?.graphMinute(timeMs),
                         liftExtremeM = liftExtremes.take(),
                         liftAlerts = liftAlertsInMinute.getAndSet(0)
@@ -1106,93 +1007,7 @@ class SensorService : Service(), SensorEventListener {
         } catch (e: SecurityException) {
             SystemLogger.e("Location", "SecurityException during location updates: ${e.message}")
         }
-        registerGnssStatus()
-    }
-
-    /**
-     * The satellites for the Info screens and the rows (ISSUE-NOV10.8-O84 part 2) and the measurements' gain control for
-     * the jamming check (ISSUE-DEC24.6-O296); once per service. Main thread.
-     */
-    private fun registerGnssStatus() {
-        if (isGnssRegistered && isGnssMeasurementsRegistered) return
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
-        val locationManager = getSystemService(LocationManager::class.java) ?: return
-        if (!isGnssRegistered) {
-            try {
-                isGnssRegistered = LocationManagerCompat.registerGnssStatusCallback(locationManager, ContextCompat.getMainExecutor(this), gnssCallback)
-            } catch (e: SecurityException) {
-                SystemLogger.e("Location", "GNSS status refused: ${e.message}")
-            }
-            if (isGnssRegistered) gnssStatusWatch.onRegistered(SystemClock.elapsedRealtime(), serviceStatus.isScreenInFront.value)
-            else SystemLogger.w("Location", "No GNSS status: the Info shows no satellites")
-        }
-        if (isGnssMeasurementsRegistered) return
-        try {
-            isGnssMeasurementsRegistered = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                locationManager.registerGnssMeasurementsCallback(ContextCompat.getMainExecutor(this), gnssMeasurementsCallback)
-            } else {
-                @Suppress("DEPRECATION")
-                locationManager.registerGnssMeasurementsCallback(gnssMeasurementsCallback, Handler(Looper.getMainLooper()))
-            }
-        } catch (e: SecurityException) {
-            SystemLogger.e("Location", "GNSS measurements refused: ${e.message}")
-        }
-        if (!isGnssMeasurementsRegistered) SystemLogger.w("Location", "No GNSS measurements: no gain control for the jamming check")
-    }
-
-    /**
-     * The satellite status a phone withholds in the background (ISSUE-DEC26.5-O335): a Sensor screen coming to the front
-     * registers a lost status anew, a moment later as the phone lifts its rule then; the user's visit to the battery
-     * setting asks for a new check in the background while the phone is known to withhold it.
-     */
-    private fun setupGnssStatusWatch() {
-        savedWithheld = GnssBackgroundVerdict.isWithheld(this)
-        serviceScope.launch {
-            serviceStatus.isScreenInFront.collectLatest { inFront ->
-                if (inFront) delay(SCREEN_FRONT_SETTLE_MS)
-                withContext(Dispatchers.Main) {
-                    if (gnssStatusWatch.onScreen(inFront, SystemClock.elapsedRealtime()) == GnssStatusWatch.Action.RESTART_GNSS) {
-                        SystemLogger.i("Location", "GNSS status lost: its callbacks registered anew with a Sensor screen in front (restart ${gnssStatusWatch.restarts})")
-                        restartGnssCallbacks()
-                    }
-                }
-            }
-        }
-        serviceStatus.backgroundCheckRequests.drop(1)
-            .onEach { withContext(Dispatchers.Main) { if (savedWithheld == true) gnssStatusWatch.requestBackgroundCheck() } }
-            .launchIn(serviceScope)
-    }
-
-    /** Stores the watch's verdict on the background when it changes, for the Phone Setup's battery item. Main thread. */
-    private fun saveBackgroundVerdict() {
-        val withheld = gnssStatusWatch.withheldInBackground ?: return
-        if (withheld == savedWithheld) return
-        savedWithheld = withheld
-        GnssBackgroundVerdict.setWithheld(this, withheld)
-        if (withheld) SystemLogger.w("Location", "The phone withholds the satellite status from the Sensor in the background: Phone Setup's battery item is missing")
-        else SystemLogger.i("Location", "The phone gives the Sensor the satellite status in the background")
-    }
-
-    /** Registers the status and measurements callbacks anew, for a status gone silent (ISSUE-DEC25.15-O325). Main thread. */
-    private fun restartGnssCallbacks() {
-        val locationManager = getSystemService(LocationManager::class.java) ?: return
-        if (isGnssRegistered) LocationManagerCompat.unregisterGnssStatusCallback(locationManager, gnssCallback)
-        if (isGnssMeasurementsRegistered) locationManager.unregisterGnssMeasurementsCallback(gnssMeasurementsCallback)
-        isGnssRegistered = false
-        isGnssMeasurementsRegistered = false
-        registerGnssStatus()
-    }
-
-    /** The gain readings of [event]: the band list on Android 13+, else each measurement's own (ISSUE-DEC24.6-O296). */
-    @Suppress("DEPRECATION")
-    private fun gainReadings(event: GnssMeasurementsEvent): List<GainReading> {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val bands = event.gnssAutomaticGainControls
-            if (bands.isNotEmpty()) return bands.map { GainReading(it.constellationType, it.carrierFrequencyHz.toFloat(), it.levelDb.toFloat()) }
-        }
-        return event.measurements.filter { it.hasAutomaticGainControlLevelDb() }.map {
-            GainReading(it.constellationType, if (it.hasCarrierFrequencyHz()) it.carrierFrequencyHz else null, it.automaticGainControlLevelDb.toFloat())
-        }
+        gnssWatch.register()
     }
 
     /**
@@ -1202,15 +1017,16 @@ class SensorService : Service(), SensorEventListener {
     private fun refreshSamplingRate(preempt: Boolean = true) {
         val speed = fixStore.location?.takeIf { it.hasSpeed() }?.speed ?: 0f
         val isAlarmed = SensingEngine.isInAlarmWindow(lastAlarmElapsedMs, SystemClock.elapsedRealtime())
+        val reading = power.reading
         val newInterval = chaseStepMs ?: SensingEngine.getOptimalIntervalMs(
-            currentTemp = lastTempCelsius,
-            batteryLevel = lastBatteryLevel,
+            currentTemp = reading.tempCelsius,
+            batteryLevel = reading.batteryLevel,
             isMoving = fixStore.isMoving, // Debounced, not one fix's speed (ISSUE-NOV25.25-O162).
             isAlarmed = isAlarmed
         )
         
         if (newInterval != currentIntervalMs) {
-            SystemLogger.i("SensorService", "Sampling Updated: ${newInterval}ms (Speed: ${speed}m/s, moving: ${fixStore.isMoving}, Bat: ${lastBatteryLevel?.let { "$it%" } ?: "unknown"}, Temp: ${lastTempCelsius?.let { "${it}C" } ?: "unknown"}, Alarm window: $isAlarmed)")
+            SystemLogger.i("SensorService", "Sampling Updated: ${newInterval}ms (Speed: ${speed}m/s, moving: ${fixStore.isMoving}, Bat: ${reading.batteryLevel?.let { "$it%" } ?: "unknown"}, Temp: ${reading.tempCelsius?.let { "${it}C" } ?: "unknown"}, Alarm window: $isAlarmed)")
             currentIntervalMs = newInterval
             if (preempt) orchestrator.preemptLoop("sensing_loop")
         }
@@ -1329,150 +1145,10 @@ class SensorService : Service(), SensorEventListener {
             replaceRunning = restart
         ) {
             initJob?.join()
-            val update = LocationUpdate() // A fresh row each tick: no field left over from the previous one (ISSUE-DEC27.16-O352 (23)).
             try {
-                val gravity = motionSentinel.gravity() ?: DoubleArray(3)
-                val worldAccel = SensingEngine.rotateToWorldSpace(
-                    lastAccel[0], lastAccel[1], lastAccel[2],
-                    gravity[0], gravity[1], gravity[2]
-                )
-                
-                update.vibrationG = worldAccel[0].toFloat()
-                update.timestamp = System.currentTimeMillis()
-                update.monotonicNanos = System.nanoTime()
-                update.sequenceId = sequenceIdCounter.getAndIncrement()
-                serviceStatus.setNextSequence(update.sequenceId + 1) // For the settings file (ISSUE-NOV10.8-O80).
-                update.batteryLevel = lastBatteryLevel
-                update.isCharging = lastIsCharging
-                update.isPluggedIn = lastIsPluggedIn
-                update.tempCelsius = lastTempCelsius
-                update.isNoiseDetectionOff = serviceStatus.microphone.value.isNoiseDetectionOff // ISSUE-NOV8.103-O60
-                // For the Monitor's Info now and the graphs later (ISSUE-NOV10.8-O84 part 2); unknown without GNSS status.
-                if (isGnssRegistered) {
-                    val gnss = gnssSummary(satellites)
-                    update.satsUsed = gnss.used
-                    update.satsInView = gnss.inView
-                    update.meanCn0DbHz = gnss.meanCn0DbHz
-                    update.gnssCn0DbHz = medianCn0DbHz(satellites)
-                }
-                val cell = cellSignalWatch.level
-                update.cellDbm = cell.dbm
-                update.isCellNoService = cell.isNoService
-                update.noiseDbfs = acousticMonitor.levelDbfs?.toFloat()
-                update.lightLux = lightMonitor.lux?.toFloat() // SIMP-NOV22.4-S1
-                update.heldBackAlerts = heldBackAlerts.getAndSet(0) // ISSUE-NOV25.9-O140
-                val isSeated = motionSentinel.isSeated // Read before the stamp.
-                if (seatedRows.stamp(update, isSeated, SystemClock.elapsedRealtime())) { // ISSUE-NOV29.4-O173
-                    update.isCritical = true
-                    SystemLogger.i("Motion", "Sitting period end sent on row ${update.sequenceId}: seated ${update.sitForMs} ms, ended ${update.sitAgoMs} ms ago")
-                }
-                
-                // A fix older than the store's window (chase mode: its step and a margin) is no longer the current position: send NO_FIX without one.
-                val fixCurrentMs = fixStore.currentMs.value
-                val currentFix = fixStore.currentLocation()
-                if (currentFix == null) update.status = RowStatus.NO_FIX
-                if ((currentFix == null) != isReportingNoFix) {
-                    isReportingNoFix = currentFix == null
-                    if (isReportingNoFix) {
-                        eventLog.record(EventLevel.WARNING, userText(UserTextKey.NO_GPS_FIX, fixCurrentMs / 1000))
-                    } else {
-                        eventLog.record(EventLevel.INFO, UserText(UserTextKey.GPS_FIX_AGAIN))
-                    }
-                }
-                // Only the tick that carries a new fix is checked; repeated ticks of the same fix stay VALID.
-                var breach: PendingAlarms.Alarm? = null
-                val validation = currentFix?.let { loc ->
-                    update.lat = loc.latitude
-                    update.lng = loc.longitude
-                    update.accuracy = loc.accuracy
-                    update.speed = if (loc.hasSpeed()) loc.speed else -1f
-                    update.bearing = loc.bearing
-                    update.altitude = loc.altitude
-
-                    // A fix off the trusted path is judged before the home area, which must not see it (ISSUE-DEC26.4-O334).
-                    // A held position's step is judged by the motion felt since the previous fix (ISSUE-DEC27.6-O343, ISSUE-DEC25.6-O317).
-                    val restMark = motionSentinel.restMark()
-                    val verdict = movementCheck.check(
-                        fixForMovementCheck(loc.latitude, loc.longitude, loc.accuracy, update.speed, loc.elapsedRealtimeNanos),
-                        isPhoneAtRest = restMark.isRestSince(checkedFixRestMark)
-                    )
-                    if (verdict != null) checkedFixRestMark = restMark
-                    if (movementCheck.isSuspect(loc.elapsedRealtimeNanos / 1_000_000L)) return@let verdict
-
-                    if (geofenceChanged) {
-                        geofenceChanged = false
-                        geofenceState = SentinelLogic.GeofenceState.UNKNOWN
-                    }
-                    val measuredZone = SentinelLogic.evaluateHomeZone(loc.latitude, loc.longitude, loc.accuracy, geofence, geofenceState)
-                    // No exit while the phone has been felt at rest since its last fix inside (ISSUE-DEC25.6-O317).
-                    val judged = homeExitAtRest.judge(measuredZone, restMark)
-                    if (judged.isHoldStart) {
-                        eventLog.record(EventLevel.INFO, userText(UserTextKey.OUTSIDE_AT_REST, measuredZone.distanceToCenter.toInt(), loc.accuracy.toInt()))
-                    }
-                    val zone = judged.zone
-                    geofenceState = zone.currentState
-                    if (geofence.isActive) {
-                        homeDistances.offer(HomeDistance(zone.distanceToCenter, SentinelLogic.homeBoundaryMeters(geofence.radiusMeters, loc.accuracy)))
-                    }
-                    val wasBreached = homeBreach.isBreached
-                    val isBreachEnded = homeBreach.onZone(zone, geofence.isActive)
-                    if (homeBreach.isBreached != wasBreached) {
-                        val isBreached = homeBreach.isBreached
-                        serviceScope.launch(Dispatchers.IO) { sensorDataStore.saveHomeBreached(isBreached) }
-                    }
-                    if (isBreachEnded) {
-                        update.isCritical = true // The return is sent and pushed at once (ISSUE-DEC2.11-O194).
-                        eventLog.record(
-                            EventLevel.INFO,
-                            if (geofence.isActive) userText(UserTextKey.HOME_AGAIN, zone.distanceToCenter.toInt())
-                            else UserText(UserTextKey.BREACH_ENDED_NO_HOME)
-                        )
-                    }
-                    if (zone.transition == SentinelLogic.GeofenceTransition.EXIT) {
-                        breach = PendingAlarms.Alarm(
-                            RowStatus.GEOFENCE_BREACH,
-                            userText(UserTextKey.GEOFENCE_BREACH, zone.distanceToCenter.toInt(), geofence.radiusMeters.toInt(), loc.accuracy.toInt())
-                        )
-                    }
-                    verdict
-                }
-
-                update.isHomeBreached = homeBreach.isBreached
-                stampLevelSpells(update, hasFix = currentFix != null)
-                if (applyChaseMode()) update.isCritical = true // The Monitor learns of the change at once.
-                update.isChaseMode = chaseMode.isOn
-                update.chaseCommand = chaseMode.command
-                // A jump only filters the home area and marks the map, never an alarm (ISSUE-DEC26.5-O338).
-                jumpMark(validation)?.let { jump ->
-                    update.status = RowStatus.of(jump.status)
-                    eventLog.record(EventLevel.INFO, userText(UserTextKey.QUIET_JUMP, jump.status, jump.reason))
-                }
-
-                // Still: rested by the motion sentinel and not moving by GPS (ISSUE-DEC1.2-O184); the sky (ISSUE-DEC24.6-O296).
-                val radioAtMs = SystemClock.elapsedRealtime()
-                val isStill = motionSentinel.isArmed && !fixStore.isMoving
-                val pressureHpa = motionSentinel.pressureHpa?.toFloat()
-                val radio = RadioSample(radioAtMs, update.gnssCn0DbHz, cell.dbm, cell.isNoService, isStill, pressureHpa)
-                val sky = SkySample(radioAtMs, skyReport.freshAt(radioAtMs), gainReport.freshAt(radioAtMs).orEmpty(), isStill, pressureHpa)
-                jammingAlerts.onSample(radio, sky)?.let { queueAlert(RowStatus.JAMMING_ALERT, userText(UserTextKey.JAMMING_SUSPECTED, it)) }
-
-                // One alarm per row, the oldest waiting; the others follow on the next ticks, run at once (SIMP-NOV8.103-S1).
-                pendingAlarms.takeForTick(breach)?.let { reportViolation(update, it) }
-                if (pendingAlarms.isNotEmpty()) orchestrator.preemptLoop("sensing_loop")
-                
+                val update = buildRow()
                 forensicBuffer.writeTrace(update)
-                val nowElapsedMs = SystemClock.elapsedRealtime()
-                val isMonitorInRoom = isMonitorOnline
-                val isWatched = monitorViewers.isWatched(isMonitorInRoom, nowElapsedMs)
-                if (isWatched != wasWatched) {
-                    SystemLogger.i("SensorService", "Rows: ${if (isWatched) "every row, a Monitor is on screen" else "one per 10 s, no Monitor on screen"} (Monitor in room: $isMonitorInRoom)")
-                    wasWatched = isWatched
-                }
-                if (chaseMode.isOn) {
-                    chaseRows.offer(update, nowElapsedMs, currentIntervalMs).forEach { signalingClient.sendTelemetry(it) }
-                } else if (rowPacing.shouldSend(update, isRelayConnected, isMonitorInRoom, isWatched, nowElapsedMs)) {
-                    signalingClient.sendTelemetry(update)
-                }
+                sendRow(update)
                 refreshSamplingRate(preempt = false) // An alarm starts the window at once; its end is seen within a second.
 
                 if (System.currentTimeMillis() % 10000 < currentIntervalMs) {
@@ -1487,26 +1163,135 @@ class SensorService : Service(), SensorEventListener {
     }
 
     /**
-     * Judges the level conditions on [update]'s values and stamps their starts on it (ISSUE-DEC27.12-O349); a value not
-     * yet known is not judged, so a spell kept from before a restart is not lost to the first tick. Sensing loop only.
+     * The tick's row, built once from what the tick read, so no field is left over from the previous row and none is
+     * changed after (ISSUE-DEC28.16-O364). The tick's judgments run here: the fix, the home area, the level spells, chase
+     * mode, the jamming check and the one alarm the row carries. Sensing loop only.
      */
-    private fun stampLevelSpells(update: LocationUpdate, hasFix: Boolean) {
-        val nowMs = update.timestamp
-        var isChanged = levelSpells.judge(LevelCondition.NO_GPS_FIX, !hasFix, nowMs)
-        if (isPowerKnown) {
-            isChanged = levelSpells.judge(LevelCondition.POWER_OFF, !lastIsPluggedIn, nowMs, powerLostAtMs) || isChanged
+    private suspend fun buildRow(): LocationUpdate {
+        val gravity = motionSentinel.gravity() ?: DoubleArray(3)
+        val worldAccel = SensingEngine.rotateToWorldSpace(
+            lastAccel[0], lastAccel[1], lastAccel[2],
+            gravity[0], gravity[1], gravity[2]
+        )
+        val timestamp = System.currentTimeMillis()
+        val monotonicNanos = System.nanoTime()
+        val sequenceId = sequenceIdCounter.getAndIncrement()
+        serviceStatus.setNextSequence(sequenceId + 1) // For the settings file (ISSUE-NOV10.8-O80).
+        val reading = power.reading
+        // For the Monitor's Info now and the graphs later (ISSUE-NOV10.8-O84 part 2); unknown without GNSS status.
+        val satellites = gnssWatch.satellites.takeIf { gnssWatch.isStatusRegistered }
+        val gnss = satellites?.let(::gnssSummary)
+        val gnssCn0DbHz = satellites?.let(::medianCn0DbHz)
+        val cell = cellSignalWatch.level
+        val heldBack = heldBackAlerts.getAndSet(0) // ISSUE-NOV25.9-O140
+        var isCritical = false
+        val isSeated = motionSentinel.isSeated // Read before the stamp.
+        val seated = seatedRows.take(isSeated, SystemClock.elapsedRealtime()) // ISSUE-NOV29.4-O173
+        if (seated.hasEnd) {
+            isCritical = true
+            SystemLogger.i("Motion", "Sitting period end sent on row $sequenceId: seated ${seated.sitForMs} ms, ended ${seated.sitAgoMs} ms ago")
         }
-        lastBatteryLevel?.let { level ->
-            val isLow = isLowBattery(level, levelSpells.isOpen(LevelCondition.LOW_BATTERY))
-            isChanged = levelSpells.judge(LevelCondition.LOW_BATTERY, isLow, nowMs) || isChanged
+
+        // A fix older than the store's window (chase mode: its step and a margin) is no longer the current position: send NO_FIX without one.
+        val fixCurrentMs = fixStore.currentMs.value
+        val currentFix = fixStore.currentLocation()
+        if ((currentFix == null) != isReportingNoFix) {
+            isReportingNoFix = currentFix == null
+            if (isReportingNoFix) {
+                eventLog.record(EventLevel.WARNING, userText(UserTextKey.NO_GPS_FIX, fixCurrentMs / 1000))
+            } else {
+                eventLog.record(EventLevel.INFO, UserText(UserTextKey.GPS_FIX_AGAIN))
+            }
         }
-        lastTempCelsius?.let { celsius ->
-            val isHigh = isHighTemperature(celsius, levelSpells.isOpen(LevelCondition.HIGH_TEMPERATURE))
-            isChanged = levelSpells.judge(LevelCondition.HIGH_TEMPERATURE, isHigh, nowMs) || isChanged
-        }
-        val spells = levelSpells.current()
-        update.levelSince = spells
+        val speed = currentFix?.takeIf { it.hasSpeed() }?.speed ?: -1f
+        val home = currentFix?.let { judgeHomeArea(HomeFix(it.latitude, it.longitude, it.accuracy, speed, it.elapsedRealtimeNanos)) }
+        if (home?.isBreachEnded == true) isCritical = true // The return is sent and pushed at once (ISSUE-DEC2.11-O194).
+        val levelSince = judgeLevelSpells(timestamp, hasFix = currentFix != null)
+        if (applyChaseMode()) isCritical = true // The Monitor learns of the change at once.
+        // A jump only filters the home area and marks the map, never an alarm (ISSUE-DEC26.5-O338).
+        val jump = jumpMark(home?.verdict)
+        jump?.let { eventLog.record(EventLevel.INFO, userText(UserTextKey.QUIET_JUMP, it.status, it.reason)) }
+
+        // Still: rested by the motion sentinel and not moving by GPS (ISSUE-DEC1.2-O184); the sky (ISSUE-DEC24.6-O296).
+        val radioAtMs = SystemClock.elapsedRealtime()
+        val isStill = motionSentinel.isArmed && !fixStore.isMoving
+        val pressureHpa = motionSentinel.pressureHpa?.toFloat()
+        val radio = RadioSample(radioAtMs, gnssCn0DbHz, cell.dbm, cell.isNoService, isStill, pressureHpa)
+        val sky = SkySample(radioAtMs, gnssWatch.skyReport.freshAt(radioAtMs), gnssWatch.gainReport.freshAt(radioAtMs).orEmpty(), isStill, pressureHpa)
+        jammingAlerts.onSample(radio, sky)?.let { queueAlert(RowStatus.JAMMING_ALERT, userText(UserTextKey.JAMMING_SUSPECTED, it)) }
+
+        // One alarm per row, the oldest waiting; the others follow on the next ticks, run at once (SIMP-NOV8.103-S1).
+        val alarm = pendingAlarms.takeForTick(home?.breach)
+        if (pendingAlarms.isNotEmpty()) orchestrator.preemptLoop("sensing_loop")
+        alarm?.let(::recordViolation)
+
+        return LocationUpdate(
+            lat = currentFix?.latitude ?: 0.0,
+            lng = currentFix?.longitude ?: 0.0,
+            accuracy = currentFix?.accuracy ?: 0f,
+            speed = speed,
+            bearing = currentFix?.bearing ?: 0f,
+            altitude = currentFix?.altitude ?: 0.0,
+            timestamp = timestamp,
+            monotonicNanos = monotonicNanos,
+            sequenceId = sequenceId,
+            isCharging = reading.isCharging,
+            isPluggedIn = reading.isPluggedIn,
+            batteryLevel = reading.batteryLevel,
+            cellDbm = cell.dbm,
+            isCellNoService = cell.isNoService,
+            gnssCn0DbHz = gnssCn0DbHz,
+            tempCelsius = reading.tempCelsius,
+            status = alarm?.status ?: jump?.let { RowStatus.of(it.status) } ?: if (currentFix == null) RowStatus.NO_FIX else RowStatus.VALID,
+            isNoiseDetectionOff = serviceStatus.microphone.value.isNoiseDetectionOff, // ISSUE-NOV8.103-O60
+            isCritical = isCritical || alarm != null,
+            satsUsed = gnss?.used ?: -1,
+            satsInView = gnss?.inView ?: -1,
+            meanCn0DbHz = gnss?.meanCn0DbHz,
+            noiseDbfs = acousticMonitor.levelDbfs?.toFloat(),
+            lightLux = lightMonitor.lux?.toFloat(), // SIMP-NOV22.4-S1
+            vibrationG = worldAccel[0].toFloat(),
+            isSeated = seated.isSeated,
+            sitForMs = seated.sitForMs,
+            sitAgoMs = seated.sitAgoMs,
+            heldBackAlerts = heldBack,
+            isHomeBreached = homeArea.isBreached,
+            isChaseMode = chaseMode.isOn,
+            chaseCommand = chaseMode.command,
+            alertDetail = alarm?.detail,
+            levelSince = levelSince
+        )
+    }
+
+    /** Judges a new fix's movement and home area (ISSUE-DEC27.16-O352 (19)); stores a changed breach and logs its events. Sensing loop only. */
+    private fun judgeHomeArea(fix: HomeFix): HomeAreaWatch.Judgment {
+        val judgment = homeArea.judge(fix, motionSentinel.restMark())
+        judgment.breachChangedTo?.let { isBreached -> serviceScope.launch(Dispatchers.IO) { sensorDataStore.saveHomeBreached(isBreached) } }
+        judgment.events.forEach { eventLog.record(EventLevel.INFO, it) }
+        return judgment
+    }
+
+    /** The open level spells for the row (ISSUE-DEC27.12-O349), stored when they changed. Sensing loop only. */
+    private fun judgeLevelSpells(nowMs: Long, hasFix: Boolean): Map<LevelCondition, LevelSince> {
+        val (spells, isChanged) = levelSpells.judgeRow(hasFix, power, nowMs)
         if (isChanged) serviceScope.launch(Dispatchers.IO) { sensorDataStore.saveLevelSpells(spells) }
+        return spells
+    }
+
+    /** Sends [update] as chase mode and the row pacing allow (SIMP-NOV22.8-S1, S2). Sensing loop only. */
+    private suspend fun sendRow(update: LocationUpdate) {
+        val nowElapsedMs = SystemClock.elapsedRealtime()
+        val isMonitorInRoom = isMonitorOnline
+        val isWatched = monitorViewers.isWatched(isMonitorInRoom, nowElapsedMs)
+        if (isWatched != wasWatched) {
+            SystemLogger.i("SensorService", "Rows: ${if (isWatched) "every row, a Monitor is on screen" else "one per 10 s, no Monitor on screen"} (Monitor in room: $isMonitorInRoom)")
+            wasWatched = isWatched
+        }
+        if (chaseMode.isOn) {
+            chaseRows.offer(update, nowElapsedMs, currentIntervalMs).forEach { signalingClient.sendTelemetry(it) }
+        } else {
+            rowPacing.rowToSend(update, isRelayConnected, isMonitorInRoom, isWatched, nowElapsedMs)?.let { signalingClient.sendTelemetry(it) }
+        }
     }
 
     /**
@@ -1515,10 +1300,11 @@ class SensorService : Service(), SensorEventListener {
      * opens them again. Sensing loop only.
      */
     private suspend fun applyChaseMode(): Boolean {
-        val battery = lastBatteryLevel
+        val reading = power.reading
+        val battery = reading.batteryLevel
         val commandBefore = chaseMode.command
         val change = chaseMode.update(
-            homeBreach.isBreached, battery, hasPower = lastIsCharging || lastIsPluggedIn, newCommand = pendingChaseCommand.getAndSet(null)
+            homeArea.isBreached, battery, hasPower = reading.hasPower, newCommand = pendingChaseCommand.getAndSet(null)
         )
         recordChaseCommand(chaseMode.commandResult)
         val step = if (chaseMode.isOn) ChaseMode.chaseIntervalMs(battery) else null
@@ -1597,15 +1383,12 @@ class SensorService : Service(), SensorEventListener {
     }
 
     /**
-     * Marks [update] as [alarm]'s violation, with its measured detail. The critical row, sent at once and pushed by the relay, is the violation's
-     * only path to the Monitor (SIMP-NOV8.13-S2: the separate violation event reached no listener).
+     * The Sensor's side of [alarm], which its tick's row carries as a critical row, sent at once and pushed by the relay:
+     * the violation's only path to the Monitor (SIMP-NOV8.13-S2: the separate violation event reached no listener).
      */
-    private fun reportViolation(update: LocationUpdate, alarm: PendingAlarms.Alarm) {
+    private fun recordViolation(alarm: PendingAlarms.Alarm) {
         val status = alarm.status
         val logLine = alarm.logLine
-        update.status = status
-        update.isCritical = true
-        update.alertDetail = alarm.detail
         lastAlarmElapsedMs = SystemClock.elapsedRealtime() // Every alarm restarts the alarm window (ISSUE-NOV22.8-O136).
         // The Monitor matches an alarm with its own (ISSUE-NOV23.4-O139); a silent kind is no alarm (ISSUE-NOV25.9-O140).
         if (sensorBehaviour.allows(status)) eventLog.record(EventLevel.ALARM, logLine, kind = status.code)
@@ -1720,8 +1503,6 @@ class SensorService : Service(), SensorEventListener {
         private const val RESTART_NOTIFICATION_ID = 2 // The foreground service notification is 1.
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
         private const val SETUP_STATUS_CHECK_MS = 30_000L
-        /** MIUI lifts its background location rule about 0.3 s after a Sensor screen comes to the front (O335). */
-        private const val SCREEN_FRONT_SETTLE_MS = 2_000L
 
         /**
          * The foreground service types to try on API 29+, most first: the full set, then without the microphone, then
@@ -1778,8 +1559,7 @@ class SensorService : Service(), SensorEventListener {
             ownVibrationWatch?.stop()
             motionThread?.quitSafely()
             fusedLocationClient.removeLocationUpdates(locationCallback)
-            if (isGnssRegistered) getSystemService(LocationManager::class.java)?.let { LocationManagerCompat.unregisterGnssStatusCallback(it, gnssCallback) }
-            if (isGnssMeasurementsRegistered) getSystemService(LocationManager::class.java)?.unregisterGnssMeasurementsCallback(gnssMeasurementsCallback)
+            gnssWatch.unregister()
             cellSignalWatch.stop()
             try { unregisterReceiver(batteryReceiver) } catch (e: Exception) {}
             try { unregisterReceiver(lastWordReceiver) } catch (e: Exception) {}

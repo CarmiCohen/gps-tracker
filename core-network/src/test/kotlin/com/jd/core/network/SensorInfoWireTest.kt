@@ -230,9 +230,10 @@ class SensorInfoWireTest {
             socket.simulateConnect()
             runCurrent()
 
-            val update = LocationUpdate(lat = 32.0, lng = 34.0, timestamp = 5_000L, sequenceId = 3L).apply {
-                satsUsed = 9; satsInView = 21; meanCn0DbHz = 33.5f; noiseDbfs = -58f; lightLux = 250f; isCritical = true
-            }
+            val update = LocationUpdate(
+                lat = 32.0, lng = 34.0, timestamp = 5_000L, sequenceId = 3L,
+                satsUsed = 9, satsInView = 21, meanCn0DbHz = 33.5f, noiseDbfs = -58f, lightLux = 250f, isCritical = true
+            )
             client.sendTelemetry(update)
             runCurrent()
             val sent = (socket.emittedEvents.first { it.first == "location_batch" }.second as JSONArray).getJSONObject(0)

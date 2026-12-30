@@ -37,12 +37,7 @@ class ForensicBufferSchemaTest {
 
     @Test
     fun verifySchemaAlignment() {
-        val update = LocationUpdate().apply {
-            timestamp = 12345L
-            lat = 32.123456
-            lng = 34.654321
-            status = RowStatus.fromWire("SCHEMA_TEST")
-        }
+        val update = LocationUpdate(timestamp = 12345L, lat = 32.123456, lng = 34.654321, status = RowStatus.fromWire("SCHEMA_TEST"))
         
         buffer.writeTrace(update)
         val traces = buffer.readTraces()
@@ -60,24 +55,14 @@ class ForensicBufferSchemaTest {
         val cap = buffer.capacity
         buffer.clear()
         
-        val update = LocationUpdate()
-        
         repeat(cap) { i ->
-            update.apply {
-                timestamp = 1000L + i
-                sequenceId = i.toLong()
-            }
-            buffer.writeTrace(update)
+            buffer.writeTrace(LocationUpdate(timestamp = 1000L + i, sequenceId = i.toLong()))
         }
         
         assertTrue(buffer.hasPending())
         
         val overflowTs = 1000L + cap + 1
-        update.apply {
-            timestamp = overflowTs
-            sequenceId = (cap + 1).toLong()
-        }
-        buffer.writeTrace(update)
+        buffer.writeTrace(LocationUpdate(timestamp = overflowTs, sequenceId = (cap + 1).toLong()))
         
         val entities = buffer.readTraces()
         assertEquals(cap, entities.size)

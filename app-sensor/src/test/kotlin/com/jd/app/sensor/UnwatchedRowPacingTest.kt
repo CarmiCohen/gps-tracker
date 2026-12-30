@@ -16,13 +16,21 @@ class UnwatchedRowPacingTest {
 
     private fun row(seq: Long) = LocationUpdate(sequenceId = seq)
 
+    private fun UnwatchedRowPacing.sent(
+        row: LocationUpdate,
+        atS: Int,
+        connected: Boolean = true,
+        inRoom: Boolean = true,
+        watched: Boolean = false
+    ) = rowToSend(row, connected, inRoom, watched, nowMs = atS * 1000L)
+
     private fun UnwatchedRowPacing.send(
         row: LocationUpdate,
         atS: Int,
         connected: Boolean = true,
         inRoom: Boolean = true,
         watched: Boolean = false
-    ) = shouldSend(row, connected, inRoom, watched, nowMs = atS * 1000L)
+    ) = sent(row, atS, connected, inRoom, watched) != null
 
     private fun sentOf(pacing: UnwatchedRowPacing, seconds: IntRange, connected: Boolean = true, inRoom: Boolean = true, watched: Boolean = false) =
         seconds.count { pacing.send(row(it.toLong()), it, connected, inRoom, watched) }
@@ -47,7 +55,7 @@ class UnwatchedRowPacingTest {
     fun anAlarmRowAlwaysGoesAndRestartsTheInterval() {
         val pacing = UnwatchedRowPacing()
         assertTrue(pacing.send(row(0), 0))
-        assertTrue(pacing.send(row(3).apply { isCritical = true }, 3))
+        assertTrue(pacing.send(row(3).copy(isCritical = true), 3))
         assertFalse(pacing.send(row(12), 12))
         assertTrue(pacing.send(row(13), 13))
     }
@@ -56,17 +64,17 @@ class UnwatchedRowPacingTest {
     fun aRowWithHeldBackAlertsAlwaysGoes() {
         val pacing = UnwatchedRowPacing()
         assertTrue(pacing.send(row(0), 0))
-        assertTrue(pacing.send(row(2).apply { heldBackAlerts = 2 }, 2))
+        assertTrue(pacing.send(row(2).copy(heldBackAlerts = 2), 2))
     }
 
     @Test
     fun aChangedStateGoesAtOnce() {
         val pacing = UnwatchedRowPacing()
-        assertTrue(pacing.send(row(0).apply { isPluggedIn = true }, 0))
-        assertFalse(pacing.send(row(1).apply { isPluggedIn = true }, 1))
-        assertTrue("Charger pulled", pacing.send(row(2).apply { isPluggedIn = false }, 2))
-        assertTrue("Fix lost", pacing.send(row(3).apply { isPluggedIn = false; status = RowStatus.NO_FIX }, 3))
-        assertFalse(pacing.send(row(4).apply { isPluggedIn = false; status = RowStatus.NO_FIX }, 4))
+        assertTrue(pacing.send(row(0).copy(isPluggedIn = true), 0))
+        assertFalse(pacing.send(row(1).copy(isPluggedIn = true), 1))
+        assertTrue("Charger pulled", pacing.send(row(2).copy(isPluggedIn = false), 2))
+        assertTrue("Fix lost", pacing.send(row(3).copy(isPluggedIn = false, status = RowStatus.NO_FIX), 3))
+        assertFalse(pacing.send(row(4).copy(isPluggedIn = false, status = RowStatus.NO_FIX), 4))
     }
 
     @Test
@@ -84,17 +92,18 @@ class UnwatchedRowPacingTest {
         assertTrue(pacing.send(row(100), 0))
         for (s in 1..9) assertFalse(pacing.send(row(100L + s), s))
         val next = row(110)
-        assertTrue(pacing.send(next, 10))
-        assertEquals(100L, next.pacedFromSeq)
+        val sent = pacing.sent(next, 10)
+        assertEquals(100L, sent?.pacedFromSeq)
+        assertNull("The sensing loop's own row is not changed", next.pacedFromSeq)
     }
 
     @Test
     fun aRowAfterNoneLeftOutIsNotPaced() {
         val pacing = UnwatchedRowPacing()
         assertTrue(pacing.send(row(1), 0, watched = true))
-        val next = row(2)
-        assertTrue(pacing.send(next, 1, watched = true))
-        assertNull(next.pacedFromSeq)
+        val sent = pacing.sent(row(2), 1, watched = true)
+        assertTrue(sent != null)
+        assertNull(sent?.pacedFromSeq)
     }
 
     @Test
@@ -103,8 +112,8 @@ class UnwatchedRowPacingTest {
         assertTrue(pacing.send(row(100), 0))
         assertFalse(pacing.send(row(101), 1, inRoom = false))
         assertFalse(pacing.send(row(102), 2))
-        val next = row(103)
-        assertTrue(pacing.send(next, 3, watched = true))
-        assertNull(next.pacedFromSeq)
+        val sent = pacing.sent(row(103), 3, watched = true)
+        assertTrue(sent != null)
+        assertNull(sent?.pacedFromSeq)
     }
 }

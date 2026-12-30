@@ -63,10 +63,7 @@ class ForensicPersistenceAuditTest {
         val buffer = ForensicBuffer(testDir)
         buffer.initialize()
         
-        val update = LocationUpdate().apply {
-            timestamp = 123456789L
-            monotonicNanos = 987654321L
-        }
+        val update = LocationUpdate(timestamp = 123456789L, monotonicNanos = 987654321L)
         
         buffer.writeTrace(update)
         
@@ -90,12 +87,7 @@ class ForensicPersistenceAuditTest {
         buffer.initialize()
         
         for (i in 0 until 10) {
-            val update = LocationUpdate().apply {
-                timestamp = 1000L + i
-                sequenceId = i.toLong()
-                vibrationG = i.toFloat()
-                isCritical = true
-            }
+            val update = LocationUpdate(timestamp = 1000L + i, sequenceId = i.toLong(), vibrationG = i.toFloat(), isCritical = true)
             buffer.writeTrace(update)
         }
         

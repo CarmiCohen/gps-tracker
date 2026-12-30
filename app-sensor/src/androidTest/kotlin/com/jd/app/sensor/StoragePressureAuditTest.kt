@@ -44,8 +44,7 @@ class StoragePressureAuditTest {
      */
     @Test
     fun verifyForensicPriorityUnderPressure() {
-        val update = LocationUpdate()
-        update.sequenceId = 777L
+        val update = LocationUpdate(sequenceId = 777L)
         
         // 1. Verify normal write
         buffer.writeTrace(update)
@@ -56,8 +55,7 @@ class StoragePressureAuditTest {
         
         try {
             // Write should handle the failure gracefully (no crash)
-            update.sequenceId = 888L
-            buffer.writeTrace(update)
+            buffer.writeTrace(update.copy(sequenceId = 888L))
             
             // Verify that the new sequence ID was NOT written due to restriction
             val results = buffer.readRange(888, 888)
@@ -74,10 +72,8 @@ class StoragePressureAuditTest {
     @Test
     fun verifyPruningStability() {
         val count = 50
-        val update = LocationUpdate()
         repeat(count) { i ->
-            update.sequenceId = i.toLong()
-            buffer.writeTrace(update)
+            buffer.writeTrace(LocationUpdate(sequenceId = i.toLong()))
         }
         
         // Simulate external pruning (clearing the storage directory)

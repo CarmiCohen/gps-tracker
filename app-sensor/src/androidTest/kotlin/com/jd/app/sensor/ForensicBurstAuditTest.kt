@@ -47,16 +47,10 @@ class ForensicBurstAuditTest {
     @Test
     fun verifySustained100HzBurst() = runBlocking {
         val burstSize = 1000 // 10 seconds at 100Hz
-        val update = LocationUpdate()
         run {
             val timeTaken = measureTimeMillis {
                 repeat(burstSize) { i ->
-                    update.apply {
-                        sequenceId = i.toLong()
-                        timestamp = System.currentTimeMillis()
-                        lat = 32.0; lng = 34.0
-                    }
-                    buffer.writeTrace(update)
+                    buffer.writeTrace(LocationUpdate(sequenceId = i.toLong(), timestamp = System.currentTimeMillis(), lat = 32.0, lng = 34.0))
                 }
             }
             
@@ -77,10 +71,8 @@ class ForensicBurstAuditTest {
     @Test
     fun verifyDrainEfficiency() = runBlocking {
         val count = 500
-        val update = LocationUpdate()
         repeat(count) { i ->
-            update.sequenceId = i.toLong()
-            buffer.writeTrace(update)
+            buffer.writeTrace(LocationUpdate(sequenceId = i.toLong()))
         }
 
         val timeTaken = measureTimeMillis {

@@ -187,9 +187,10 @@ class InfoSectionsTest {
 
     @Test
     fun `the newest row stands in while no Info has come`() {
-        val row = LocationUpdate(lat = 32.0, lng = 34.0, accuracy = 7f, timestamp = now - 12_000L, batteryLevel = 60).apply {
-            satsUsed = 9; satsInView = 20; meanCn0DbHz = 31f; noiseDbfs = -55f; lightLux = 412.6f
-        }
+        val row = LocationUpdate(
+            lat = 32.0, lng = 34.0, accuracy = 7f, timestamp = now - 12_000L, batteryLevel = 60,
+            satsUsed = 9, satsInView = 20, meanCn0DbHz = 31f, noiseDbfs = -55f, lightLux = 412.6f
+        )
         val section = newestRowSection(row, now, isStale = false)
         assertEquals("12 s ago", section.lines.single { it.label == "Sent" }.value)
         assertEquals("9 used / 20 in view", section.lines.single { it.label == "Satellites" }.value)

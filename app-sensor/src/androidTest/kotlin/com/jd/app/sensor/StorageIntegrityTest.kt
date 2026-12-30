@@ -46,8 +46,7 @@ class StorageIntegrityTest {
      */
     @Test
     fun verifyStorageExhaustionResilience() = runBlocking {
-        val update = LocationUpdate()
-        update.sequenceId = 999L
+        val update = LocationUpdate(sequenceId = 999L)
         
         // In a real scenario, the OS would throw an IOException.
         // Here we verify the ForensicBuffer's internal error handling.
@@ -77,10 +76,8 @@ class StorageIntegrityTest {
     @Test
     fun verifyPruningIntegrity() = runBlocking {
         val count = 100
-        val update = LocationUpdate()
         repeat(count) { i ->
-            update.sequenceId = i.toLong()
-            buffer.writeTrace(update)
+            buffer.writeTrace(LocationUpdate(sequenceId = i.toLong()))
         }
         
         // Simulate pruning (clearing old files)

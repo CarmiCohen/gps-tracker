@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicReference
 /**
  * Tells the Monitor about the Sensor's sitting period on its telemetry rows (ISSUE-NOV29.4-O173): `seated` while it is
  * open, and its length once, on the first row after its end, which goes as a critical row so it is never dropped.
- * The motion thread reports sit alerts ([onSitAlert]) and ends ([onSitPeriod]); the sensing loop stamps rows ([stamp]).
+ * The motion thread reports sit alerts ([onSitAlert]) and ends ([onSitPeriod]); the sensing loop takes each row's [Stamp] ([take]).
  * Times are elapsed realtime.
  *
  * Only a period whose sit alert was sent reaches the rows, start to end (ISSUE-DEC1.6-O188): the Monitor raises its sit
@@ -32,15 +32,21 @@ class SeatedRows {
         if (event.isEnd && isPeriodSent) pendingEnd.set(event)
     }
 
+    /** A row's sitting fields; [hasEnd] when it carries a period's end. */
+    data class Stamp(val isSeated: Boolean, val sitForMs: Long?, val sitAgoMs: Long?) {
+        val hasEnd: Boolean get() = sitForMs != null
+    }
+
     /**
-     * Stamps [update]; returns true when it carries an end. [isSeated] must be read before this runs: the sentinel reports
+     * The next row's [Stamp], taking a pending end once. [isSeated] must be read before this runs: the sentinel reports
      * an end before its period closes, so a row that saw the period closed always finds the end here.
      */
-    fun stamp(update: LocationUpdate, isSeated: Boolean, nowMs: Long): Boolean {
+    fun take(isSeated: Boolean, nowMs: Long): Stamp {
         val end = pendingEnd.getAndSet(null)
-        update.isSeated = isSeated && end == null && isPeriodSent
-        update.sitForMs = end?.let { it.atMs - it.startMs }
-        update.sitAgoMs = end?.let { (nowMs - it.atMs).coerceAtLeast(0L) }
-        return end != null
+        return Stamp(
+            isSeated = isSeated && end == null && isPeriodSent,
+            sitForMs = end?.let { it.atMs - it.startMs },
+            sitAgoMs = end?.let { (nowMs - it.atMs).coerceAtLeast(0L) }
+        )
     }
 }

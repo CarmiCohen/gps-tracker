@@ -55,11 +55,8 @@ class ProductionReadinessAuditTest {
     @Test
     fun verifyForensicSensingBurst() = runBlocking {
         val burstSize = 100
-        val updates = List(burstSize) { LocationUpdate() }
-        updates.forEachIndexed { i, update ->
-            update.timestamp = System.currentTimeMillis()
-            update.lat = 32.0 + (i * 0.0001)
-            update.lng = 34.0 + (i * 0.0001)
+        val updates = List(burstSize) { i ->
+            LocationUpdate(timestamp = System.currentTimeMillis(), lat = 32.0 + (i * 0.0001), lng = 34.0 + (i * 0.0001))
         }
         assertEquals(burstSize, updates.size)
     }

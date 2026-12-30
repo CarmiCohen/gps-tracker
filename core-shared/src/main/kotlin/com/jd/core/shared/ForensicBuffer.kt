@@ -360,30 +360,30 @@ class ForensicBuffer(
                     if (seqId in startSeq..endSeq) {
                         val status = String(entryData, offStatus, statusSize, Charsets.UTF_8)
                             .trim { it <= ' ' || it == '\u0000' }
-                        val update = LocationUpdate().apply {
-                            this.timestamp = entryView.getLong(offTimestamp)
-                            this.lat = entryView.getDouble(offLat)
-                            this.lng = entryView.getDouble(offLng)
-                            this.accuracy = entryView.getFloat(offAccuracy)
-                            this.speed = entryView.getFloat(offSpeed)
-                            this.sequenceId = seqId
-                            this.vibrationG = entryView.getFloat(offVibration)
-                            this.monotonicNanos = entryView.getLong(offMonotonic)
-                            this.status = RowStatus.fromWire(status)
-                            this.satsUsed = entryView.getInt(offSatsUsed)
-                            this.satsInView = entryView.getInt(offSatsInView)
-                            this.meanCn0DbHz = entryView.getFloat(offMeanCn0).takeUnless { it.isNaN() }
-                            this.noiseDbfs = entryView.getFloat(offNoise).takeUnless { it.isNaN() }
-                            this.batteryLevel = entryView.getInt(offBattery).takeIf { it >= 0 }
-                            this.isCharging = entryView.getInt(offCharging) == 1
-                            this.tempCelsius = entryView.getFloat(offTemp).takeUnless { it.isNaN() }
-                            this.lightLux = entryView.getFloat(offLux).takeUnless { it.isNaN() }
-                            val flags = entryView.getInt(offFlags)
-                            this.isPluggedIn = threeWay(flags)
-                            this.isHomeBreached = threeWay(flags shr 2)
-                            this.isCritical = flags and CRITICAL_BIT != 0
-                            this.isChaseMode = flags and CHASE_BIT != 0
-                        }
+                        val flags = entryView.getInt(offFlags)
+                        val update = LocationUpdate(
+                            timestamp = entryView.getLong(offTimestamp),
+                            lat = entryView.getDouble(offLat),
+                            lng = entryView.getDouble(offLng),
+                            accuracy = entryView.getFloat(offAccuracy),
+                            speed = entryView.getFloat(offSpeed),
+                            sequenceId = seqId,
+                            vibrationG = entryView.getFloat(offVibration),
+                            monotonicNanos = entryView.getLong(offMonotonic),
+                            status = RowStatus.fromWire(status),
+                            satsUsed = entryView.getInt(offSatsUsed),
+                            satsInView = entryView.getInt(offSatsInView),
+                            meanCn0DbHz = entryView.getFloat(offMeanCn0).takeUnless { it.isNaN() },
+                            noiseDbfs = entryView.getFloat(offNoise).takeUnless { it.isNaN() },
+                            batteryLevel = entryView.getInt(offBattery).takeIf { it >= 0 },
+                            isCharging = entryView.getInt(offCharging) == 1,
+                            tempCelsius = entryView.getFloat(offTemp).takeUnless { it.isNaN() },
+                            lightLux = entryView.getFloat(offLux).takeUnless { it.isNaN() },
+                            isPluggedIn = threeWay(flags),
+                            isHomeBreached = threeWay(flags shr 2),
+                            isCritical = flags and CRITICAL_BIT != 0,
+                            isChaseMode = flags and CHASE_BIT != 0
+                        )
                         result.add(update)
                     }
                 } catch (e: Exception) {

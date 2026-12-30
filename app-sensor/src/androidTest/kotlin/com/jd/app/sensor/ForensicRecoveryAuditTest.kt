@@ -40,14 +40,8 @@ class ForensicRecoveryAuditTest {
         val buffer1 = ForensicBuffer(testDir)
         buffer1.initialize()
         
-        val update = LocationUpdate()
         repeat(testTraceCount) { i ->
-            update.apply {
-                timestamp = baseTs + i
-                sequenceId = i.toLong()
-                lat = 42.0; lng = 24.0
-            }
-            buffer1.writeTrace(update)
+            buffer1.writeTrace(LocationUpdate(timestamp = baseTs + i, sequenceId = i.toLong(), lat = 42.0, lng = 24.0))
         }
 
         assertTrue("Buffer should have pending traces", buffer1.hasPending())
