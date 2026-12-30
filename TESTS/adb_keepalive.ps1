@@ -6,7 +6,7 @@
 #          powershell -File TESTS/adb_keepalive.ps1 -Phones 'R58X40GV2AR=192.168.1.172' -IntervalSec 15
 # Each phone is 'USB serial=Wi-Fi IP'; the IPs stay fixed while each phone uses its own MAC on one network (Dec30.0).
 param(
-    [string[]]$Phones = @('R58X40GV2AR=192.168.1.172', 'R5CRC14PG4F=192.168.1.112'),
+    [string[]]$Phones = @('R58X40GV2AR=192.168.1.172', 'R5CRC14PG4F=192.168.1.112', '40e0e4b30406=192.168.1.125'),
     [int]$IntervalSec = 20,
     [int]$Port = 5555
 )
