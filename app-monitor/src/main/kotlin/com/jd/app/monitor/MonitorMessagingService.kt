@@ -36,7 +36,12 @@ class MonitorMessagingService : FirebaseMessagingService() {
     @Inject lateinit var duplicateSensor: DuplicateSensorWarning
     @Inject lateinit var eventLog: EventLog
 
-    override fun onNewToken(token: String) {
+    /**
+     * Firebase's installation-ID registration (ISSUE-DEC29.3-O370) hands the token here after each
+     * [com.google.firebase.messaging.FirebaseMessaging.register] and whenever it changes.
+     */
+    override fun onRegistered(token: String) {
+        SystemLogger.i("Push", "Push token registered")
         signalingClient.registerPushToken(token)
     }
 

@@ -133,9 +133,9 @@ class MonitorSessionService : Service() {
     private suspend fun followSensor(targetId: String) = coroutineScope {
             identityManager.ensureIdentityGenerated(ForensicIdentity.PREFIX_MONITOR) // ISSUE-NOV8.101-O59
 
-            // The relay also pushes the tracker's alarm rows to this phone (ISSUE-NOV10.8-O86).
-            FirebaseMessaging.getInstance().token
-                .addOnSuccessListener { signalingClient.registerPushToken(it) }
+            // The relay also pushes the tracker's alarm rows to this phone (ISSUE-NOV10.8-O86); the token comes to
+            // MonitorMessagingService.onRegistered (ISSUE-DEC29.3-O370).
+            FirebaseMessaging.getInstance().register()
                 .addOnFailureListener { SystemLogger.w("MonitorService", "No push token, so alarms arrive by the relay connection only: ${it.message}") }
 
             // The tracker enforces the user's geofence; the Monitor only delivers it (ISSUE-NOV8.13-O51).

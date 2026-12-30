@@ -69,6 +69,12 @@
             </intent-filter>
         </service>
 
+        <!-- ISSUE-DEC29.3-O370: Firebase's installation-ID push registration (register() and onRegistered); without
+             it register() refuses, so the Monitor would get no push token. -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
+
         <service
             android:name=".MonitorSessionService"
             android:foregroundServiceType="dataSync|location|remoteMessaging"
