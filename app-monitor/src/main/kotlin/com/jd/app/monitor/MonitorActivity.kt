@@ -53,7 +53,7 @@ class MonitorActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        viewModel.refreshLocationPermission()
+        viewModel.fixes.refreshPermission()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,19 +75,19 @@ class MonitorActivity : ComponentActivity() {
                 // Null until the ID is read; the placeholder is only a screen text, never an ID (ISSUE-NOV25.22-O152).
                 val storedMonitorId by viewModel.selfId.collectAsStateWithLifecycle(initialValue = null)
                 val monitorId = storedMonitorId ?: stringResource(R.string.id_loading)
-                val relayUrl by viewModel.relayUrl.collectAsStateWithLifecycle()
-                val trail by viewModel.trail.collectAsStateWithLifecycle()
-                val localTrail by viewModel.localTrail.collectAsStateWithLifecycle()
-                val sensorPosition by viewModel.sensorPosition.collectAsStateWithLifecycle()
-                val sensorMarkerLook by viewModel.sensorMarkerLook.collectAsStateWithLifecycle()
-                val localMarkerLook by viewModel.localMarkerLook.collectAsStateWithLifecycle()
-                val mapSpan by viewModel.mapSpan.collectAsStateWithLifecycle()
-                val localHudState by viewModel.localHudState.collectAsStateWithLifecycle()
-                val remoteHudState by viewModel.remoteHudState.collectAsStateWithLifecycle()
-                val localPosition by viewModel.localPosition.collectAsStateWithLifecycle()
+                val relayUrl by viewModel.setup.relayUrl.collectAsStateWithLifecycle()
+                val trail by viewModel.map.trail.collectAsStateWithLifecycle()
+                val localTrail by viewModel.map.localTrail.collectAsStateWithLifecycle()
+                val sensorPosition by viewModel.map.sensorPosition.collectAsStateWithLifecycle()
+                val sensorMarkerLook by viewModel.map.sensorMarkerLook.collectAsStateWithLifecycle()
+                val localMarkerLook by viewModel.map.localMarkerLook.collectAsStateWithLifecycle()
+                val mapSpan by viewModel.map.mapSpan.collectAsStateWithLifecycle()
+                val localHudState by viewModel.hud.local.collectAsStateWithLifecycle()
+                val remoteHudState by viewModel.hud.remote.collectAsStateWithLifecycle()
+                val localPosition by viewModel.map.localPosition.collectAsStateWithLifecycle()
                 val locationPermissionLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions()
-                ) { viewModel.refreshLocationPermission() }
+                ) { viewModel.fixes.refreshPermission() }
                 LaunchedEffect(Unit) {
                     // Alarm notifications need the notification permission from Android 13.
                     val notificationPermission = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
@@ -99,46 +99,48 @@ class MonitorActivity : ComponentActivity() {
 
                 // The settings file (ISSUE-NOV10.8-O80) is saved straight to Download/GPS-Tracker/Settings (ISSUE-DEC16.6-O248)
                 // and the map's trail file (ISSUE-NOV17.7-O107) to Download/GPS-Tracker, by the one core-ui saver (SIMP-NOV19.3-S1).
-                val saveSettingsFile = com.jd.core.ui.rememberGpsTrackerSaver(SETTINGS_FILE_MIME_TYPE, SETTINGS_FOLDER, viewModel::exportSettings)
+                val files = viewModel.files
+                val saveSettingsFile = com.jd.core.ui.rememberGpsTrackerSaver(SETTINGS_FILE_MIME_TYPE, SETTINGS_FOLDER, files::exportSettings)
                 val importLauncher = rememberLauncherForActivityResult(
                     com.jd.core.ui.OpenInGpsTrackerFolder(SETTINGS_FOLDER)
-                ) { uri -> uri?.let(viewModel::importSettings) }
-                val saveTrailsFile = com.jd.core.ui.rememberGpsTrackerSaver(SETTINGS_FILE_MIME_TYPE, onSaved = viewModel::saveTrails)
+                ) { uri -> uri?.let(files::importSettings) }
+                val saveTrailsFile = com.jd.core.ui.rememberGpsTrackerSaver(SETTINGS_FILE_MIME_TYPE, onSaved = files::saveTrails)
                 val loadTrailsLauncher = rememberLauncherForActivityResult(
                     com.jd.core.ui.OpenInGpsTrackerFolder()
-                ) { uri -> uri?.let(viewModel::loadTrails) }
+                ) { uri -> uri?.let(files::loadTrails) }
                 // The daily trail archive's folder and the map's view of saved days (ISSUE-NOV25.22-O145).
-                val archiveFolder by viewModel.archiveFolder.collectAsStateWithLifecycle()
-                val viewedDays by viewModel.viewedDays.collectAsStateWithLifecycle()
-                val archiveFolderLauncher = rememberLauncherForActivityResult(PickArchiveFolder()) { uri -> uri?.let(viewModel::setArchiveFolder) }
+                val archiveFolder by files.archiveFolder.collectAsStateWithLifecycle()
+                val viewedDays by files.viewedDays.collectAsStateWithLifecycle()
+                val archiveFolderLauncher = rememberLauncherForActivityResult(PickArchiveFolder()) { uri -> uri?.let(files::setArchiveFolder) }
                 val dayFilesLauncher = rememberLauncherForActivityResult(PickDayFiles(PickDayFiles.folderDocument(archiveFolder))) { uris ->
-                    if (uris.isNotEmpty()) viewModel.viewDayFiles(uris)
+                    if (uris.isNotEmpty()) files.viewDayFiles(uris)
                 }
                 val importSettings = remember(importLauncher) { { importLauncher.launch(arrayOf("*/*")) } } // The content is checked on reading.
                 LaunchedEffect(Unit) {
-                    viewModel.transferMessages.collect {
+                    files.transferMessages.collect {
                         android.widget.Toast.makeText(context, it.display(context.texts()), android.widget.Toast.LENGTH_LONG).show()
                     }
                 }
                 LaunchedEffect(Unit) {
-                    viewModel.dayFileProblems.collect { problems ->
+                    files.dayFileProblems.collect { problems ->
                         dayFilesNotShownText(problems, context.texts())?.let {
                             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
                         }
                     }
                 }
 
-                val alertSettings by viewModel.alertSettings.collectAsStateWithLifecycle()
-                val isSirenPlaying by viewModel.isSirenPlaying.collectAsStateWithLifecycle()
-                val alarmBook by viewModel.alarms.collectAsStateWithLifecycle()
-                val geofence by viewModel.geofence.collectAsStateWithLifecycle()
-                val sensorSetup by viewModel.sensorSetup.collectAsStateWithLifecycle()
+                val alerts = viewModel.alerts
+                val alertSettings by alerts.alertSettings.collectAsStateWithLifecycle()
+                val isSirenPlaying by alerts.isSirenPlaying.collectAsStateWithLifecycle()
+                val alarmBook by alerts.alarms.collectAsStateWithLifecycle()
+                val geofence by viewModel.map.geofence.collectAsStateWithLifecycle()
+                val sensorSetup by alerts.sensorSetup.collectAsStateWithLifecycle()
                 val duplicateSensor by viewModel.duplicateSensor.collectAsStateWithLifecycle()
-                val driveQuestion by viewModel.driveQuestionShown.collectAsStateWithLifecycle()
-                val events by viewModel.events.collectAsStateWithLifecycle()
+                val driveQuestion by alerts.driveQuestionShown.collectAsStateWithLifecycle()
+                val events by viewModel.events.entries.collectAsStateWithLifecycle()
 
                 // A location grant starts the running session again from the screen, so it gains the location type (ISSUE-NOV27.2-O170).
-                val hasLocationPermission by viewModel.hasLocationPermission.collectAsStateWithLifecycle()
+                val hasLocationPermission by viewModel.fixes.hasLocationPermission.collectAsStateWithLifecycle()
                 LaunchedEffect(pairing, hasLocationPermission) {
                     val serviceIntent = Intent(context, MonitorSessionService::class.java)
                     when (sessionCommandFor(pairing)) {
@@ -154,58 +156,60 @@ class MonitorActivity : ComponentActivity() {
                 }
 
                 // The screen's actions, built once: they only reach the ViewModel, the pickers and the session service.
+                val setup = viewModel.setup
+                val map = viewModel.map
                 val setupActions = remember(context, saveSettingsFile, importSettings, archiveFolderLauncher) {
                     MonitorSetupActions(
                         onReset = {
-                            viewModel.clearTargetId()
+                            setup.clearTargetId()
                             context.stopService(Intent(context, MonitorSessionService::class.java))
                         },
-                        onUpdateRelayUrl = viewModel::updateRelayUrl,
-                        onUpdateMonitorId = viewModel::updateMonitorId,
-                        onClearHomePoints = viewModel::clearHomePoints,
-                        onResetStats = viewModel::resetOperationalStatistics,
+                        onUpdateRelayUrl = setup::updateRelayUrl,
+                        onUpdateMonitorId = setup::updateMonitorId,
+                        onClearHomePoints = map::clearHomePoints,
+                        onResetStats = setup::resetOperationalStatistics,
                         onFullInit = {
-                            viewModel.triggerFullSystemReinitialization()
+                            setup.triggerFullSystemReinitialization()
                             context.stopService(Intent(context, MonitorSessionService::class.java))
                         },
                         onBatterySetupOpened = ownGnss::requestBackgroundCheck,
-                        onExportSettings = { saveSettingsFile(viewModel.exportFileName()) },
+                        onExportSettings = { saveSettingsFile(files.exportFileName()) },
                         onImportSettings = importSettings,
                         onPickArchiveFolder = { archiveFolderLauncher.launch(null) }
                     )
                 }
                 val mapActions = remember(saveTrailsFile, loadTrailsLauncher, dayFilesLauncher) {
                     MonitorMapActions(
-                        onAddHomePoint = viewModel::addHomePoint,
-                        onRemoveHomePoint = viewModel::removeHomePoint,
-                        onSetGeofenceRadius = viewModel::setGeofenceRadius,
-                        onSaveTrails = { saveTrailsFile(viewModel.suggestedTrailFileName()) },
+                        onAddHomePoint = map::addHomePoint,
+                        onRemoveHomePoint = map::removeHomePoint,
+                        onSetGeofenceRadius = map::setGeofenceRadius,
+                        onSaveTrails = { saveTrailsFile(files.suggestedTrailFileName()) },
                         onLoadTrails = { loadTrailsLauncher.launch(arrayOf("*/*")) }, // The content is checked on reading.
-                        countTrailClear = viewModel::countTrailClear,
-                        onClearTrails = viewModel::clearTrails,
-                        onSetMapSpan = viewModel::setMapSpan,
+                        countTrailClear = map::countTrailClear,
+                        onClearTrails = map::clearTrails,
+                        onSetMapSpan = map::setMapSpan,
                         onViewDays = { dayFilesLauncher.launch(arrayOf("*/*")) }, // The content is checked on reading.
-                        onCloseDayView = viewModel::closeDayView,
-                        onSpanDialog = { open -> if (open) viewModel.mapSpanDialogOpened() else viewModel.mapSpanDialogClosed() }
+                        onCloseDayView = files::closeDayView,
+                        onSpanDialog = { open -> if (open) map.mapSpanDialogOpened() else map.mapSpanDialogClosed() }
                     )
                 }
                 val alertActions = remember {
                     MonitorAlertActions(
-                        onUpdateAlertSettings = viewModel::updateAlertSettings,
-                        onUpdateAlarmVolume = viewModel::updateAlarmVolume,
-                        onTestSiren = viewModel::testSirenAudio,
-                        onDriveQuestionAnswered = viewModel::dismissDriveQuestion,
-                        onSeatTeach = viewModel::sendSeatTeach,
-                        onSeatVerdict = viewModel::sendSeatVerdict
+                        onUpdateAlertSettings = alerts::updateAlertSettings,
+                        onUpdateAlarmVolume = alerts::updateAlarmVolume,
+                        onTestSiren = alerts::testSirenAudio,
+                        onDriveQuestionAnswered = alerts::dismissDriveQuestion,
+                        onSeatTeach = alerts::sendSeatTeach,
+                        onSeatVerdict = alerts::sendSeatVerdict
                     )
                 }
                 val eventActions = remember {
                     MonitorEventActions(
-                        onClearEvents = viewModel::clearEvents,
-                        onShowGraphsAt = viewModel::showGraphsAt,
-                        onChaseCommand = viewModel::sendChaseCommand,
-                        onStripTap = viewModel::recordStripTap,
-                        onChaseChipTap = viewModel::recordChaseChipTap
+                        onClearEvents = viewModel.events::clearEvents,
+                        onShowGraphsAt = viewModel.pages::showGraphsAt,
+                        onChaseCommand = viewModel.events::sendChaseCommand,
+                        onStripTap = viewModel.events::recordStripTap,
+                        onChaseChipTap = viewModel.events::recordChaseChipTap
                     )
                 }
 
@@ -215,8 +219,8 @@ class MonitorActivity : ComponentActivity() {
                     PairingWizard(
                         relayUrl = relayUrl,
                         monitorId = monitorId,
-                        onPair = { id -> viewModel.setTargetId(id) },
-                        onUpdateRelayUrl = { url -> viewModel.updateRelayUrl(url) },
+                        onPair = setup::setTargetId,
+                        onUpdateRelayUrl = setup::updateRelayUrl,
                         onImportSettings = importSettings
                     )
                 } else MapUnderAlarm(
@@ -224,7 +228,7 @@ class MonitorActivity : ComponentActivity() {
                     isAlarmShown = alarmBook.pending.isNotEmpty() && alarmBook.isAlertScreenOn,
                     alarm = {
                         AlarmAlertScreen(
-                            alarmBook.pending, trackerId, onAcknowledge = viewModel::acknowledgeAlarms, onSilence = viewModel::silenceSiren,
+                            alarmBook.pending, trackerId, onAcknowledge = alerts::acknowledgeAlarms, onSilence = alerts::silenceSiren,
                             seat = alertSettings.activePlacement().type
                         )
                     }
@@ -257,8 +261,8 @@ class MonitorActivity : ComponentActivity() {
                         alertActions = alertActions,
                         events = MonitorEventsState(events, alarmBook, alarmBook.conditions),
                         eventActions = eventActions,
-                        infoOverlay = { onClose, pageLinks -> MonitorInfoScreen(viewModel, onClose, pageLinks) },
-                        graphsOverlay = { onClose, pageLinks -> MonitorGraphsScreen(viewModel, onClose, pageLinks) }
+                        infoOverlay = { onClose, pageLinks -> MonitorInfoScreen(viewModel.pages, onClose, pageLinks) },
+                        graphsOverlay = { onClose, pageLinks -> MonitorGraphsScreen(viewModel.pages, onClose, pageLinks) }
                     )
                 } }
             }
