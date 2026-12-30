@@ -8,13 +8,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventSource
 import com.jd.core.shared.SettingsName.*
 import com.jd.core.shared.SettingsNames
-import com.jd.core.ui.HudState
 import com.jd.core.ui.RevolutionTheme
 import com.jd.core.ui.batteryQuestionStep
 import com.jd.core.ui.systemLanguage
@@ -48,22 +46,8 @@ class SetupNavigationTest {
         composeRule.setContent {
             RevolutionTheme {
                 MonitorScreen(
-                    localHudState = HudState(),
-                    remoteHudState = HudState(),
-                    localPosition = null,
-                    trackerId = "T",
-                    monitorId = "M",
-                    relayUrl = "https://relay.example",
-                    trail = emptyList(),
-                    localTrail = emptyList(),
-                    alertSettings = AlertSettings(),
-                    isSirenPlaying = false,
-                    onUpdateAlertSettings = {},
-                    onUpdateAlarmVolume = {},
-                    onTestSiren = {},
-                    onReset = {},
-                    onUpdateRelayUrl = {},
-                    events = events
+                    setup = MonitorSetupState("T", "M", "https://relay.example"),
+                    events = MonitorEventsState(events)
                 )
             }
         }
@@ -211,7 +195,7 @@ class SetupNavigationTest {
         showMap()
         composeRule.onNodeWithContentDescription("Setup").performClick()
         val firstIdentityTop = composeRule.onNodeWithText("Monitor ID", substring = true).fetchSemanticsNode().boundsInRoot.top
-        listOf("ALERTS", "SIREN", "PHONE", "MAINTENANCE").forEach { button ->
+        listOf("ALERTS", "ALARM", "PHONE", "MAINTENANCE").forEach { button ->
             val bottom = composeRule.onNodeWithText(button).fetchSemanticsNode().boundsInRoot.bottom
             assertTrue("$button below the identities", bottom <= firstIdentityTop)
         }

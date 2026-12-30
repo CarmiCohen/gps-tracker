@@ -58,8 +58,15 @@ class EdgeToEdgeSetupTest {
     @Test
     fun activitiesWithTextFieldsResizeForTheKeyboard() {
         val withFields = mapOf("app-monitor" to "MonitorActivity", "app-sensor" to "AdminActivity")
+        // Where an activity's fields are written when not in its own file: a screen it shows (ISSUE-DEC27.16-O352 (19)).
+        val fieldScreens = mapOf("MonitorActivity" to "PairingWizard")
         for ((module, name) in withFields) {
-            assertTrue("TextField(" in activities(module).getValue(name), "$name was expected to hold a text field")
+            val source = activities(module).getValue(name)
+            val fieldSource = fieldScreens[name]?.let { screen ->
+                assertTrue("$screen(" in source, "$name was expected to show $screen")
+                mainSources(module).single { it.nameWithoutExtension == screen }.readText(Charsets.UTF_8)
+            } ?: source
+            assertTrue("TextField(" in fieldSource, "$name was expected to hold a text field")
             assertTrue(
                 "android:windowSoftInputMode=\"adjustResize\"" in activityElement(manifest(module), name),
                 "$name has text fields, so it must resize for the keyboard"

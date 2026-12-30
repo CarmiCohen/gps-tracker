@@ -9,8 +9,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.jd.core.shared.AlertSettings
-import com.jd.core.ui.HudState
 import com.jd.core.ui.RevolutionTheme
 import org.junit.Rule
 import org.junit.Test
@@ -30,23 +28,7 @@ class RotationStateRestorationTest {
 
         restorationTester.setContent {
             RevolutionTheme {
-                MonitorScreen(
-                    localHudState = HudState(),
-                    remoteHudState = HudState(),
-                    localPosition = null,
-                    trackerId = "T123",
-                    monitorId = "M456",
-                    relayUrl = "https://relay.example",
-                    trail = emptyList(),
-                    localTrail = emptyList(),
-                    alertSettings = AlertSettings(),
-                    isSirenPlaying = false,
-                    onUpdateAlertSettings = {},
-                    onUpdateAlarmVolume = {},
-                    onTestSiren = {},
-                    onReset = {},
-                    onUpdateRelayUrl = {}
-                )
+                MonitorScreen(setup = MonitorSetupState("T123", "M456", "https://relay.example"))
             }
         }
 
@@ -67,23 +49,7 @@ class RotationStateRestorationTest {
 
         restorationTester.setContent {
             RevolutionTheme {
-                MonitorScreen(
-                    localHudState = HudState(),
-                    remoteHudState = HudState(),
-                    localPosition = null,
-                    trackerId = "T123",
-                    monitorId = "M456",
-                    relayUrl = "https://relay.example",
-                    trail = emptyList(),
-                    localTrail = emptyList(),
-                    alertSettings = AlertSettings(),
-                    isSirenPlaying = false,
-                    onUpdateAlertSettings = {},
-                    onUpdateAlarmVolume = {},
-                    onTestSiren = {},
-                    onReset = {},
-                    onUpdateRelayUrl = {}
-                )
+                MonitorScreen(setup = MonitorSetupState("T123", "M456", "https://relay.example"))
             }
         }
 

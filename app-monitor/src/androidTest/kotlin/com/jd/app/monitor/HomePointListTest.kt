@@ -8,10 +8,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.GeofenceConfig
 import com.jd.core.shared.HomePoint
-import com.jd.core.ui.HudState
 import com.jd.core.ui.RevolutionTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -35,30 +33,17 @@ class HomePointListTest {
         composeRule.setContent {
             RevolutionTheme {
                 MonitorScreen(
-                    localHudState = HudState(),
-                    remoteHudState = HudState(),
-                    localPosition = null,
-                    trackerId = "T",
-                    monitorId = "M",
-                    relayUrl = "https://relay.example",
-                    trail = emptyList(),
-                    localTrail = emptyList(),
-                    alertSettings = AlertSettings(),
-                    isSirenPlaying = false,
-                    onUpdateAlertSettings = {},
-                    onUpdateAlarmVolume = {},
-                    onTestSiren = {},
-                    onReset = {},
-                    onUpdateRelayUrl = {},
-                    onClearHomePoints = {},
-                    onResetStats = {},
-                    onFullInit = {},
-                    geofence = GeofenceConfig(points = listOf(HomePoint(32.1, 34.8), HomePoint(31.25, 34.791234))),
-                    onRemoveHomePoint = { removed += it },
-                    onSetGeofenceRadius = { radii += it }
+                    setup = MonitorSetupState("T", "M", "https://relay.example"),
+                    map = MonitorMapState(geofence = GeofenceConfig(points = listOf(HomePoint(32.1, 34.8), HomePoint(31.25, 34.791234)))),
+                    mapActions = MonitorMapActions(
+                        onRemoveHomePoint = { removed += it },
+                        onSetGeofenceRadius = { radii += it }
+                    )
                 )
             }
         }
+        // The map buttons sit behind the settings wheel (ISSUE-DEC22.6-O262).
+        composeRule.onNodeWithContentDescription("Toggle Map Controls").performClick()
         composeRule.onNodeWithText(button).performClick()
     }
 

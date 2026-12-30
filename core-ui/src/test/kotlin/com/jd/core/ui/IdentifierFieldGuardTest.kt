@@ -17,7 +17,8 @@ class IdentifierFieldGuardTest {
     private val identifierScreens = listOf(
         "../app-sensor/src/main/kotlin/com/jd/app/sensor/SensorIdChoice.kt",
         "../app-sensor/src/main/kotlin/com/jd/app/sensor/AdminActivity.kt",
-        "../app-monitor/src/main/kotlin/com/jd/app/monitor/MonitorActivity.kt"
+        "../app-monitor/src/main/kotlin/com/jd/app/monitor/PairingWizard.kt",
+        "../app-monitor/src/main/kotlin/com/jd/app/monitor/MonitorSetupDialog.kt"
     ).map(::File)
 
     @Test

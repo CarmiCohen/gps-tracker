@@ -16,7 +16,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.jd.core.shared.AlertSettings
 import com.jd.core.shared.GeofenceConfig
 import com.jd.core.shared.HomePoint
 import com.jd.core.shared.InfoLine
@@ -163,26 +162,7 @@ class TextFitTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
                 RevolutionTheme {
-                    MonitorScreen(
-                        localHudState = HudState(),
-                        remoteHudState = HudState(),
-                        localPosition = null,
-                        trackerId = "T",
-                        monitorId = "M",
-                        relayUrl = "https://relay.example",
-                        trail = emptyList(),
-                        localTrail = emptyList(),
-                        alertSettings = AlertSettings(),
-                        isSirenPlaying = false,
-                        onUpdateAlertSettings = {},
-                        onUpdateAlarmVolume = {},
-                        onTestSiren = {},
-                        onReset = {},
-                        onUpdateRelayUrl = {},
-                        onClearHomePoints = {},
-                        onResetStats = {},
-                        onFullInit = {}
-                    )
+                    MonitorScreen(setup = MonitorSetupState("T", "M", "https://relay.example"))
                 }
             }
         }

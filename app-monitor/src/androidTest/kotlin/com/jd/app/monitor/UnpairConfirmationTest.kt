@@ -16,8 +16,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.jd.core.shared.AlertSettings
-import com.jd.core.ui.HudState
 import com.jd.core.ui.RevolutionTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -45,24 +43,14 @@ class UnpairConfirmationTest {
         composeRule.setContent {
             RevolutionTheme {
                 MonitorScreen(
-                    localHudState = HudState(),
-                    remoteHudState = HudState(),
-                    localPosition = null,
-                    trackerId = "T",
-                    monitorId = "M",
-                    relayUrl = "https://relay.example",
-                    trail = emptyList(),
-                    localTrail = emptyList(),
-                    alertSettings = AlertSettings(),
-                    isSirenPlaying = false,
-                    onUpdateAlertSettings = {},
-                    onUpdateAlarmVolume = {},
-                    onTestSiren = {},
-                    onReset = { resetCount++ },
-                    onUpdateRelayUrl = { savedRelayUrls += it },
-                    onClearHomePoints = { maintenanceCalls += "clear" },
-                    onResetStats = { maintenanceCalls += "stats" },
-                    onFullInit = { fullInitCount++ },
+                    setup = MonitorSetupState("T", "M", "https://relay.example"),
+                    setupActions = MonitorSetupActions(
+                        onReset = { resetCount++ },
+                        onUpdateRelayUrl = { savedRelayUrls += it },
+                        onClearHomePoints = { maintenanceCalls += "clear" },
+                        onResetStats = { maintenanceCalls += "stats" },
+                        onFullInit = { fullInitCount++ }
+                    ),
                     graphsOverlay = { onClose, pageLinks ->
                         com.jd.core.ui.GraphsOverlay(
                             title = "GRAPHS",

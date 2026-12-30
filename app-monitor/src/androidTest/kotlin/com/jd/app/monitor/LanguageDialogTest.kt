@@ -14,12 +14,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.jd.core.shared.AlertSettings
 import com.jd.core.ui.AppLanguage
 import com.jd.core.ui.LANGUAGE_DIALOG_TAG
 import com.jd.core.ui.LANGUAGE_ROW_TAG
 import com.jd.core.ui.appLanguage
-import com.jd.core.ui.HudState
 import com.jd.core.ui.RevolutionTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -49,24 +47,7 @@ class LanguageDialogTest {
     private fun openLanguageDialog() {
         composeRule.setContent {
             RevolutionTheme {
-                MonitorScreen(
-                    localHudState = HudState(),
-                    remoteHudState = HudState(),
-                    localPosition = null,
-                    trackerId = "T",
-                    monitorId = "M",
-                    relayUrl = "https://relay.example",
-                    trail = emptyList(),
-                    localTrail = emptyList(),
-                    alertSettings = AlertSettings(),
-                    isSirenPlaying = false,
-                    onUpdateAlertSettings = {},
-                    onUpdateAlarmVolume = {},
-                    onTestSiren = {},
-                    onReset = {},
-                    onUpdateRelayUrl = {},
-                    events = emptyList()
-                )
+                MonitorScreen(setup = MonitorSetupState("T", "M", "https://relay.example"))
             }
         }
         composeRule.onNodeWithContentDescription("Setup").performClick()
