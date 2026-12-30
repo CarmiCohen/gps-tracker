@@ -87,6 +87,9 @@ class MonitorAlarmEngine @Inject constructor(
     private val acknowledgements = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     private var watchJob: Job? = null
 
+    // Whether the alarm notification may be shown; true at the start, for one left by an earlier process (ISSUE-DEC30.0-O373).
+    @Volatile private var isNotificationShown = true
+
     /** Starts watching in [scope]; a second call while watching does nothing. */
     @Synchronized
     fun watch(scope: CoroutineScope) {
@@ -168,6 +171,7 @@ class MonitorAlarmEngine @Inject constructor(
         siren.stop()
         _alarms.value = AlarmBook()
         NotificationManagerCompat.from(context).cancel(ALARM_NOTIFICATION_ID)
+        isNotificationShown = false
     }
 
     /**
@@ -229,7 +233,8 @@ class MonitorAlarmEngine @Inject constructor(
     private fun showNotification(book: AlarmBook, postAnew: Boolean) {
         val manager = NotificationManagerCompat.from(context)
         if (book.pending.isEmpty()) {
-            manager.cancel(ALARM_NOTIFICATION_ID)
+            if (alarmNotificationCancelled(book, isNotificationShown)) manager.cancel(ALARM_NOTIFICATION_ID)
+            isNotificationShown = false
             return
         }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
@@ -260,6 +265,7 @@ class MonitorAlarmEngine @Inject constructor(
             .build()
         if (postAnew) manager.cancel(ALARM_NOTIFICATION_ID)
         manager.notify(ALARM_NOTIFICATION_ID, notification)
+        isNotificationShown = true
     }
 
     private fun actionIntent(action: AlarmNotificationAction): PendingIntent = PendingIntent.getBroadcast(
@@ -295,6 +301,12 @@ fun sirenEpisodeChange(previous: AlarmBook, book: AlarmBook): SirenEpisodeChange
  * second) update the notification in place.
  */
 fun notificationPostedAnew(previous: AlarmBook, book: AlarmBook): Boolean = book.newlyPendingTypes(previous).isNotEmpty()
+
+/**
+ * Whether the alarm notification is cancelled (ISSUE-DEC30.0-O373): only once nothing is pending and one may be shown,
+ * not on every row of a quiet Sensor, each of which would be a needless call into the system.
+ */
+fun alarmNotificationCancelled(book: AlarmBook, isShown: Boolean): Boolean = book.pending.isEmpty() && isShown
 
 /** The buttons of the alarm notification (ISSUE-DEC27.6-O344). */
 enum class AlarmNotificationAction(val intentAction: String, val labelRes: Int) {

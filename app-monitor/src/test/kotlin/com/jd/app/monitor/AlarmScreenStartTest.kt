@@ -126,4 +126,13 @@ class AlarmScreenStartTest {
         assertFalse(notificationPostedAnew(tilt, none))
         assertFalse(notificationPostedAnew(book(pending(AlarmType.TILT_ALERT), pending(AlarmType.LIFT_ALERT)), tilt))
     }
+
+    /** ISSUE-DEC30.0-O373: a quiet Sensor's rows cancel nothing; the notification is cancelled once, when its alarms end. */
+    @Test
+    fun theNotificationIsCancelledOnlyWhenOneMayBeShown() {
+        assertTrue("The alarms ended", alarmNotificationCancelled(none, isShown = true))
+        assertFalse("A quiet row", alarmNotificationCancelled(none, isShown = false))
+        assertFalse("Only acknowledged alarms are no reason either", alarmNotificationCancelled(book(acknowledged(AlarmType.TILT_ALERT)), isShown = false))
+        assertFalse("A pending alarm keeps it", alarmNotificationCancelled(book(pending(AlarmType.TILT_ALERT)), isShown = true))
+    }
 }

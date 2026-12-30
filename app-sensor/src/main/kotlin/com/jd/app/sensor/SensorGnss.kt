@@ -15,6 +15,7 @@ import androidx.core.location.LocationManagerCompat
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventLog
 import com.jd.core.shared.GainReading
+import com.jd.core.shared.GnssGainLog
 import com.jd.core.shared.GnssReport
 import com.jd.core.shared.GnssStatusWatch
 import com.jd.core.shared.SatelliteReading
@@ -35,7 +36,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
 
 /**
  * The Sensor's GNSS callbacks (ISSUE-DEC27.16-O352 (19)): the satellites for the Info screens and the rows
@@ -63,7 +63,7 @@ class SensorGnss(
     // Main thread only.
     private var isMeasurementsRegistered = false
     private var gainEventsWithout = 0 // -1 once the chip's gain support is logged.
-    private var loggedGains = emptyMap<Int, Float>()
+    private val gainLog = GnssGainLog()
     private val statusWatch = GnssStatusWatch()
     private var savedWithheld: Boolean? = null // GnssBackgroundVerdict as last stored.
 
@@ -114,13 +114,9 @@ class SensorGnss(
             }
             val gains = gainByBand(gainReadings(event))
             if (gains.isNotEmpty()) gainReport = GnssReport(SystemClock.elapsedRealtime(), gains)
-            // A change of 1 dB or more is logged, for the field checks: a real gain moves, a fixed one never does.
-            if (gains.isNotEmpty() && gainEventsWithout < 0 && gains.any { (band, db) -> abs(db - (loggedGains[band] ?: db)) >= 1f }) {
-                SystemLogger.i("Location", "GNSS gain control changed: " + gains.entries.joinToString { "${it.key} MHz ${"%.1f".format(it.value)} dB" })
-                loggedGains = gains
-            }
+            // For the field checks, a gain leaving its range and a summary every 10 min (ISSUE-DEC30.0-O374).
+            gainLog.onGains(gains, SystemClock.elapsedRealtime())?.let { if (gainEventsWithout < 0) SystemLogger.i("Location", it) }
             if (gainEventsWithout < 0) return
-            loggedGains = gains
             if (gains.isNotEmpty()) {
                 SystemLogger.i("Location", "GNSS gain control reported: " + gains.entries.joinToString { "${it.key} MHz ${"%.1f".format(it.value)} dB" })
                 gainEventsWithout = -1
