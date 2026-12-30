@@ -16,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +36,8 @@ internal const val SENSOR_ID_CHOICE_TAG = "sensor_id_choice"
  */
 @Composable
 internal fun SensorIdChoiceScreen(onStart: (String) -> Unit, onImportSettings: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf(ForensicIdentity.DEFAULT_TRACKER_ID) }
+    val idState = com.jd.core.ui.rememberIdentifierState(ForensicIdentity.DEFAULT_TRACKER_ID)
+    val text = idState.text.toString()
     var confirmImport by rememberSaveable { mutableStateOf(false) }
     if (confirmImport) {
         com.jd.core.ui.ImportSettingsDialog(
@@ -61,13 +61,11 @@ internal fun SensorIdChoiceScreen(onStart: (String) -> Unit, onImportSettings: (
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.sensor_id_choice_text))
                 Spacer(Modifier.height(16.dp))
-                TextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text(stringResource(R.string.sensor_id_label)) },
+                com.jd.core.ui.IdentifierTextField(
+                    state = idState,
+                    label = stringResource(R.string.sensor_id_label),
                     isError = !valid,
-                    supportingText = { if (!valid) Text(stringResource(R.string.sensor_id_blank)) },
-                    singleLine = true,
+                    supportingText = if (valid) null else stringResource(R.string.sensor_id_blank),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Button(

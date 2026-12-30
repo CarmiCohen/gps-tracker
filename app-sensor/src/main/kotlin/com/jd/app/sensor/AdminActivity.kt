@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -508,10 +509,12 @@ fun SettingsOverlay(
     onSetCustomId: (String) -> Unit,
     onUpdateRelayUrl: (String) -> Unit
 ) {
-    var customId by rememberSaveable { mutableStateOf("") }
-    var isError by rememberSaveable { mutableStateOf(false) }
-    var relayUrlInput by rememberSaveable(currentRelayUrl) { mutableStateOf(currentRelayUrl) }
-    var isRelayUrlError by rememberSaveable { mutableStateOf(false) }
+    val customIdState = com.jd.core.ui.rememberIdentifierState("")
+    val customId = customIdState.text.toString()
+    val isError = customId.isNotEmpty() && !ForensicIdentity.isValid(customId)
+    val relayUrlState = com.jd.core.ui.rememberIdentifierState(currentRelayUrl, currentRelayUrl)
+    val relayUrlInput = relayUrlState.text.toString()
+    val isRelayUrlError = relayUrlInput.isNotBlank() && !RelayConfig.isValid(relayUrlInput)
     val scrollState = rememberScrollState()
 
     Column(
@@ -566,19 +569,11 @@ fun SettingsOverlay(
 
         Text(stringResource(R.string.sensor_relay_setup), style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(8.dp))
-        TextField(
-            value = relayUrlInput,
-            onValueChange = {
-                relayUrlInput = it
-                isRelayUrlError = it.isNotBlank() && !RelayConfig.isValid(it)
-            },
-            label = { Text(stringResource(R.string.sensor_relay_url_label)) },
+        com.jd.core.ui.IdentifierTextField(
+            state = relayUrlState,
+            label = stringResource(R.string.sensor_relay_url_label),
             isError = isRelayUrlError,
-            supportingText = {
-                if (isRelayUrlError) {
-                    Text(stringResource(R.string.sensor_relay_url_invalid))
-                }
-            },
+            supportingText = if (isRelayUrlError) stringResource(R.string.sensor_relay_url_invalid) else null,
             modifier = Modifier.fillMaxWidth()
         )
         Row(
@@ -599,7 +594,7 @@ fun SettingsOverlay(
             OutlinedButton(
                 onClick = {
                     val defaultUrl = RelayConfig.DEFAULT_URL
-                    relayUrlInput = defaultUrl
+                    relayUrlState.setTextAndPlaceCursorAtEnd(defaultUrl)
                     onUpdateRelayUrl(defaultUrl)
                 },
                 modifier = Modifier.weight(1f)
@@ -614,19 +609,11 @@ fun SettingsOverlay(
         
         Text(stringResource(R.string.sensor_manual_id_setup), style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(8.dp))
-        TextField(
-            value = customId,
-            onValueChange = { 
-                customId = it
-                isError = it.isNotEmpty() && !ForensicIdentity.isValid(it)
-            },
-            label = { Text(stringResource(R.string.sensor_custom_id_label)) },
+        com.jd.core.ui.IdentifierTextField(
+            state = customIdState,
+            label = stringResource(R.string.sensor_custom_id_label),
             isError = isError,
-            supportingText = {
-                if (isError) {
-                    Text(stringResource(R.string.sensor_custom_id_blank))
-                }
-            },
+            supportingText = if (isError) stringResource(R.string.sensor_custom_id_blank) else null,
             modifier = Modifier.fillMaxWidth()
         )
         Button(

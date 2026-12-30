@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.*
@@ -376,7 +377,8 @@ fun PairingWizard(
     /** A reinstalled Monitor opens here, so the settings file is imported from here too (ISSUE-NOV10.8-O80). */
     onImportSettings: () -> Unit = {}
 ) {
-    var text by rememberSaveable { mutableStateOf(ForensicIdentity.DEFAULT_TRACKER_ID) }
+    val idState = com.jd.core.ui.rememberIdentifierState(ForensicIdentity.DEFAULT_TRACKER_ID)
+    val text = idState.text.toString()
     var confirmImport by rememberSaveable { mutableStateOf(false) }
     if (confirmImport) {
         com.jd.core.ui.ImportSettingsDialog(
@@ -393,7 +395,8 @@ fun PairingWizard(
         ForensicIdentity.monitorIdProblem(monitorId, text) != null -> textResource(R.string.pairing_id_is_own, monitorId)
         else -> null
     }
-    var relayUrlInput by rememberSaveable(relayUrl) { mutableStateOf(relayUrl) }
+    val relayUrlState = com.jd.core.ui.rememberIdentifierState(relayUrl, relayUrl)
+    val relayUrlInput = relayUrlState.text.toString()
     var showRelayConfig by rememberSaveable { mutableStateOf(false) }
     val isRelayUrlValid = RelayConfig.isValid(relayUrlInput)
 
@@ -409,12 +412,11 @@ fun PairingWizard(
         Text(stringResource(R.string.pairing_welcome), style = MaterialTheme.typography.headlineMedium)
         Spacer(modifier = Modifier.height(16.dp))
         
-        TextField(
-            value = text,
-            onValueChange = { text = it },
-            label = { Text(stringResource(R.string.pairing_enter_id)) },
+        com.jd.core.ui.IdentifierTextField(
+            state = idState,
+            label = stringResource(R.string.pairing_enter_id),
             isError = pairingProblem != null,
-            supportingText = { pairingProblem?.let { Text(it) } },
+            supportingText = pairingProblem,
             modifier = Modifier.fillMaxWidth()
         )
         
@@ -434,10 +436,9 @@ fun PairingWizard(
 
         if (showRelayConfig) {
             Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                TextField(
-                    value = relayUrlInput,
-                    onValueChange = { relayUrlInput = it },
-                    label = { Text(stringResource(R.string.pairing_relay_label)) },
+                com.jd.core.ui.IdentifierTextField(
+                    state = relayUrlState,
+                    label = stringResource(R.string.pairing_relay_label),
                     isError = !isRelayUrlValid,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -455,7 +456,7 @@ fun PairingWizard(
                     OutlinedButton(
                         onClick = {
                             val defaultUrl = RelayConfig.DEFAULT_URL
-                            relayUrlInput = defaultUrl
+                            relayUrlState.setTextAndPlaceCursorAtEnd(defaultUrl)
                             onUpdateRelayUrl(defaultUrl)
                         },
                         modifier = Modifier.weight(1f)
@@ -589,9 +590,9 @@ fun MonitorScreen(
     val isEventsOpen = MonitorPage.EVENTS in pages
     LaunchedEffect(isEventsOpen) { if (!isEventsOpen) overlayStates.removeState(EVENTS_STATE_KEY) }
     var isEditingRelayUrl by rememberSaveable { mutableStateOf(false) }
-    var relayUrlInput by rememberSaveable(relayUrl) { mutableStateOf(relayUrl) }
+    val relayUrlState = com.jd.core.ui.rememberIdentifierState(relayUrl, relayUrl)
     var isEditingMonitorId by rememberSaveable { mutableStateOf(false) }
-    var monitorIdInput by rememberSaveable(monitorId) { mutableStateOf(monitorId) }
+    val monitorIdState = com.jd.core.ui.rememberIdentifierState(monitorId, monitorId)
     var followMode by rememberSaveable { mutableStateOf(MapFollowMode.AUTO) }
     // Every control that unpairs asks first; only the dialog's confirm button runs the pending action
     // (Chapter 127; full re-initialization also unpairs, ISSUE-NOV8.2-O46).
@@ -1162,8 +1163,8 @@ fun MonitorScreen(
                 pages.back()
                 isEditingRelayUrl = false
                 isEditingMonitorId = false
-                relayUrlInput = relayUrl
-                monitorIdInput = monitorId
+                relayUrlState.setTextAndPlaceCursorAtEnd(relayUrl)
+                monitorIdState.setTextAndPlaceCursorAtEnd(monitorId)
             },
             // In the Monitor's colour with the other pages' icons, as the pages' headers (ISSUE-DEC24.7-O297).
             title = { com.jd.core.ui.SetupDialogTitle(stringResource(R.string.setup_title), pageLinks) },
@@ -1179,15 +1180,15 @@ fun MonitorScreen(
                     SetupIdentityGroup {
                         // The Monitor's own ID is set here; the Sensor shows the one it heard last (ISSUE-NOV22.7-O135).
                         if (isEditingMonitorId) {
+                            val monitorIdInput = monitorIdState.text.toString()
                             val problem = ForensicIdentity.monitorIdProblem(monitorIdInput, trackerId)
                             SetupEditField(
-                                value = monitorIdInput,
-                                onValueChange = { monitorIdInput = it },
+                                state = monitorIdState,
                                 label = stringResource(R.string.setup_edit_monitor_id),
                                 problem = problem,
                                 saveLabel = stringResource(R.string.setup_save_id),
                                 onCancel = {
-                                    monitorIdInput = monitorId
+                                    monitorIdState.setTextAndPlaceCursorAtEnd(monitorId)
                                     isEditingMonitorId = false
                                 },
                                 onSave = {
@@ -1197,7 +1198,7 @@ fun MonitorScreen(
                             )
                         } else {
                             SetupIdentityRow(textResource(R.string.setup_monitor_id, monitorId), stringResource(R.string.setup_edit)) {
-                                monitorIdInput = monitorId
+                                monitorIdState.setTextAndPlaceCursorAtEnd(monitorId)
                                 isEditingMonitorId = true
                             }
                         }
@@ -1207,14 +1208,14 @@ fun MonitorScreen(
                             requestUnpair()
                         }
                         if (isEditingRelayUrl) {
+                            val relayUrlInput = relayUrlState.text.toString()
                             SetupEditField(
-                                value = relayUrlInput,
-                                onValueChange = { relayUrlInput = it },
+                                state = relayUrlState,
                                 label = stringResource(R.string.setup_edit_relay_url),
                                 problem = if (RelayConfig.isValid(relayUrlInput)) null else stringResource(R.string.setup_relay_url_invalid),
                                 saveLabel = stringResource(com.jd.core.ui.R.string.save),
                                 onCancel = {
-                                    relayUrlInput = relayUrl
+                                    relayUrlState.setTextAndPlaceCursorAtEnd(relayUrl)
                                     isEditingRelayUrl = false
                                 },
                                 onSave = {
@@ -1224,7 +1225,7 @@ fun MonitorScreen(
                             )
                         } else {
                             SetupIdentityRow(textResource(R.string.relay_url_value, relayUrl), stringResource(R.string.setup_edit)) {
-                                relayUrlInput = relayUrl
+                                relayUrlState.setTextAndPlaceCursorAtEnd(relayUrl)
                                 isEditingRelayUrl = true
                             }
                         }
@@ -1348,21 +1349,18 @@ private fun SetupIdentityRow(
 /** An identity being edited in place: the field, then Cancel and Save (Save only while [problem] is null). */
 @Composable
 private fun SetupEditField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: androidx.compose.foundation.text.input.TextFieldState,
     label: String,
     problem: String?,
     saveLabel: String,
     onCancel: () -> Unit,
     onSave: () -> Unit
 ) {
-    TextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
+    com.jd.core.ui.IdentifierTextField(
+        state = state,
+        label = label,
         isError = problem != null,
-        supportingText = { problem?.let { Text(it) } },
-        singleLine = true,
+        supportingText = problem,
         modifier = Modifier.fillMaxWidth()
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
