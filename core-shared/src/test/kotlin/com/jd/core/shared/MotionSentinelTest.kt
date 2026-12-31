@@ -563,6 +563,20 @@ class MotionSentinelTest {
     }
 
     @Test
+    fun theBarometricGapIsReportedOnlyWhileArmed() {
+        // ISSUE-DEC30.0-O371: the pressure log's gap.
+        val phone = Phone()
+        phone.sentinel.onPressure(1013.25, 0)
+        assertEquals(null, phone.sentinel.baroGapM)
+        phone.rest(MOTION_ARM_AFTER_STILL_MS + 1_000)
+        phone.sentinel.feedPressure(phone, 1013.25, 1013.25, 5_000)
+        assertEquals(0.0, phone.sentinel.baroGapM!!, 0.01)
+        phone.sentinel.feedPressure(phone, 1013.25, 1013.19, 1_000) // Half a metre up, fast.
+        phone.sentinel.feedPressure(phone, 1013.19, 1013.19, 5_000)
+        assertEquals(0.5, phone.sentinel.baroGapM!!, 0.1)
+    }
+
+    @Test
     fun weatherDriftIsNoLift() {
         val phone = Phone()
         phone.sentinel.onPressure(1013.25, 0)

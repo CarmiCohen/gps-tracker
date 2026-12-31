@@ -97,6 +97,8 @@ class SensorService : Service(), SensorEventListener {
     private val motionSentinel = MotionSentinel(
         onNote = { SystemLogger.i("Motion", it) }, onSitPeriod = ::onSitPeriodEvent, onWindow = ::onStillnessWindow
     ).apply { isSitDecided = ::isSeatDecoderInCharge }
+    // The barometer's trace, to tell a lift's pressure step from a room's swings (ISSUE-DEC30.0-O371).
+    private val pressureLog = PressureLog(onLine = { SystemLogger.i("Pressure", it) })
     private val seatedRows = SeatedRows() // The sitting period on the rows, its end with its length (ISSUE-NOV29.4-O173).
     // The phone's own ringing shakes it like a knock (ISSUE-NOV9.2-O62): vibration alerts pause while it rings.
     private var ownVibrationWatch: OwnVibrationWatch? = null
@@ -1071,6 +1073,7 @@ class SensorService : Service(), SensorEventListener {
                 featureBuffer.onPressure(event.values[0].toDouble())
                 sensorSeat?.onPressure(event.values[0].toDouble())
                 motionSentinel.onPressure(event.values[0].toDouble(), eventMs)?.let(::onMotionAlert)
+                pressureLog.onSample(event.values[0].toDouble(), motionSentinel.baroGapM, eventMs)
             }
             Sensor.TYPE_MAGNETIC_FIELD -> {
                 val (x, y, z) = Triple(event.values[0].toDouble(), event.values[1].toDouble(), event.values[2].toDouble())

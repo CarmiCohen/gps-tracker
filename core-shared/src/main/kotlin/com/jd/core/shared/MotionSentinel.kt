@@ -197,6 +197,10 @@ class MotionSentinel(
     /** The smoothed air pressure in hPa, null without a barometer (ISSUE-NOV10.8-O84 part 2). */
     val pressureHpa: Double? get() = pressureSmoothed
 
+    /** The barometric lift's height gap from its slow reference in m, null while not armed (ISSUE-DEC30.0-O371). Motion thread. */
+    var baroGapM: Double? = null
+        private set
+
     private var gx = 0.0
     private var gy = 0.0
     private var gz = 0.0
@@ -656,6 +660,7 @@ class MotionSentinel(
             previous + dt / (PRESSURE_TIME_CONSTANT_S + dt) * (hPa - previous)
         }
         pressureSmoothed = smoothed
+        baroGapM = null
         if (!isArmed) return null
         val reference = pressureReference
         if (reference == null || gapMs > MAX_PRESSURE_GAP_MS) {
@@ -666,6 +671,7 @@ class MotionSentinel(
         val dt = gapMs / 1000.0
         pressureReference = reference + dt / (PRESSURE_REFERENCE_TIME_CONSTANT_S + dt) * (smoothed - reference)
         val heightChange = pressureAltitudeMeters(smoothed) - pressureAltitudeMeters(reference)
+        baroGapM = heightChange
         if (abs(heightChange) >= LIFT_BARO_MIN_M) {
             val since = baroSinceMs ?: nowMs.also { baroSinceMs = it }
             if (nowMs - since >= BARO_CONFIRM_MS) {
