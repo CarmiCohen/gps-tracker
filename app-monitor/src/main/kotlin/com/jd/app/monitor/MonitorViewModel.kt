@@ -35,6 +35,7 @@ class MonitorViewModel @Inject constructor(
     driveQuestion: DriveQuestion,
     chaseCommandSender: ChaseCommandSender,
     duplicateSensorWarning: DuplicateSensorWarning,
+    ownGnss: OwnGnss,
     @ApplicationContext context: Context
 ) : ViewModel() {
 
@@ -52,7 +53,7 @@ class MonitorViewModel @Inject constructor(
 
     private val telemetry = MonitorTelemetry(viewModelScope, signalingClient, identityManager)
 
-    val fixes = MonitorLocalFixes(viewModelScope, locationSource)
+    val fixes = MonitorLocalFixes(viewModelScope, locationSource, ownGnss)
 
     val hud = MonitorHud(viewModelScope, context, identityManager, signalingClient, telemetry, fixes)
 

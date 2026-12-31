@@ -62,7 +62,7 @@ class MonitorHud(
                 peerLabel = "TRK",
                 peer = peerLed(isPaired = !target.isNullOrBlank(), isRelayConnected = isLinkUp, isPeerHeard = isTrackerPresent)
             )
-        ).withLocalReadings(fix?.reading, readBattery(context), now, speedValidMs = MONITOR_SPEED_VALID_MS)
+        ).withLocalReadings(fixes.shownReading(fix), readBattery(context), now, speedValidMs = MONITOR_SPEED_VALID_MS)
     }
         .atUiRate()
         .stateIn(scope, SharingStarted.WhileSubscribed(5000), HudState(isSpeedDimmed = true))

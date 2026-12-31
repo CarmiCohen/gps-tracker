@@ -84,6 +84,7 @@ class MonitorPages(
                 newestRow = row,
                 link = link,
                 localFix = fix,
+                shownFix = fixes.shownReading(fix),
                 phone = readPhoneState(context),
                 monitorId = identityManager.selfId.first(),
                 version = getAppVersionName(context),

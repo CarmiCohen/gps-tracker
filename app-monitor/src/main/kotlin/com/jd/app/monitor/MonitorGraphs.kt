@@ -125,4 +125,7 @@ class OwnGnss @Inject constructor(
     }
 
     fun reading(timeMs: Long): OwnGnssReading = OwnGnssReading(status, ownFixAccuracy(fix, timeMs))
+
+    /** The chip's newest fix, also at rest, for the Info screen's own GPS line (ISSUE-DEC31.0-O379); null while not following. */
+    fun latestFix(): FixReading? = fix
 }

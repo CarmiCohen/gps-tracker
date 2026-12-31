@@ -1,5 +1,6 @@
 package com.jd.app.monitor
 
+import com.jd.core.ui.FixReading
 import com.jd.core.ui.isSatelliteFix
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,7 +16,11 @@ import kotlinx.coroutines.flow.stateIn
 
 /** This phone's own location: the permission, its fixes and its satellite fixes (ISSUE-DEC27.16-O352 (19)). */
 @OptIn(ExperimentalCoroutinesApi::class)
-class MonitorLocalFixes(scope: CoroutineScope, private val locationSource: MonitorLocationSource) {
+class MonitorLocalFixes(
+    scope: CoroutineScope,
+    private val locationSource: MonitorLocationSource,
+    private val ownGnss: OwnGnss
+) {
 
     private val _hasLocationPermission = MutableStateFlow(locationSource.hasPermission())
 
@@ -36,6 +41,9 @@ class MonitorLocalFixes(scope: CoroutineScope, private val locationSource: Monit
         .filter { isSatelliteFix(it.used) }
         .map { System.currentTimeMillis() }
         .stateIn(scope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** The reading this phone's HUD line and Info tell for [fix] (ISSUE-DEC31.0-O379): see [ownShownFix]. */
+    fun shownReading(fix: LocalFix?): FixReading? = ownShownFix(fix?.reading, ownGnss.latestFix())
 
     fun refreshPermission() {
         _hasLocationPermission.value = locationSource.hasPermission()

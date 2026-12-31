@@ -21,6 +21,7 @@ import com.jd.core.shared.newestRowSection
 import com.jd.core.shared.satelliteSummary
 import com.jd.core.shared.sensorInfoSections
 import com.jd.core.ui.DeviceInfoOverlay
+import com.jd.core.ui.FixReading
 import com.jd.core.ui.PageLinks
 
 /** The Monitor's Info screen (ISSUE-NOV10.8-O84 part 2); open, it asks the Sensor for its Info. */
@@ -46,14 +47,22 @@ fun MonitorGraphsScreen(pages: MonitorPages, onClose: () -> Unit, pageLinks: Pag
 }
 
 /**
+ * The fix this phone's GPS line tells (ISSUE-DEC31.0-O379): the newer of the location fix, which waits for 10 m of
+ * movement, and the GNSS chip's own fix ([OwnGnss]), which keeps coming at rest.
+ */
+fun ownShownFix(local: FixReading?, gnss: FixReading?): FixReading? = listOfNotNull(local, gnss).maxByOrNull { it.timeMs }
+
+/**
  * What the Monitor's Info screen shows (user decisions 2026-11-15): the Sensor's own Info when one came (gray when it
- * is older than [SENSOR_INFO_STALE_MS]), else the Sensor's newest row, then a short section about this phone.
+ * is older than [SENSOR_INFO_STALE_MS]), else the Sensor's newest row, then a short section about this phone: its GPS
+ * line from [shownFix] ([ownShownFix]), its distance to the Sensor from [localFix]'s position.
  */
 fun monitorInfoScreen(
     received: ReceivedSensorInfo?,
     newestRow: LocationUpdate?,
     link: LinkStats,
     localFix: LocalFix?,
+    shownFix: FixReading?,
     phone: PhoneState,
     monitorId: String,
     version: String,
@@ -70,8 +79,8 @@ fun monitorInfoScreen(
     } else null
     val own = monitorPhoneSection(
         link = link,
-        fixAccuracyM = localFix?.reading?.accuracyMeters,
-        fixAgeMs = localFix?.reading?.timeMs?.let { nowMs - it },
+        fixAccuracyM = shownFix?.accuracyMeters,
+        fixAgeMs = shownFix?.timeMs?.let { nowMs - it },
         distanceToSensorM = distance,
         phone = phone,
         monitorId = monitorId,

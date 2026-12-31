@@ -25,8 +25,39 @@ class MonitorInfoScreenTest {
     private val info = SensorInfo(capturedAtMs = now - 60_000L, sensorId = "T", fixTimeMs = now - 61_000L, lat = 32.0, lng = 34.0, satellites = satellites)
     private val localFix = LocalFix(MapPosition(32.0, 34.01), FixReading(timeMs = now - 4_000L, accuracyMeters = 9f, speedMps = null))
 
-    private fun screen(received: ReceivedSensorInfo?, row: LocationUpdate? = null, fix: LocalFix? = localFix) =
-        monitorInfoScreen(received, row, LinkStats(isConnected = true), fix, PhoneState(), "V", "Nov15.5", now)
+    /** [gnssFix] is the chip's own fix: the screen gets the shown fix as [MonitorLocalFixes.shownReading] gives it. */
+    private fun screen(received: ReceivedSensorInfo?, row: LocationUpdate? = null, fix: LocalFix? = localFix, gnssFix: FixReading? = null) =
+        monitorInfoScreen(received, row, LinkStats(isConnected = true), fix, ownShownFix(fix?.reading, gnssFix), PhoneState(), "V", "Nov15.5", now)
+
+    private fun ownGpsLine(state: com.jd.core.shared.InfoScreenState) = state.sections.last().lines.single { it.label == "GPS" }.value
+
+    /** ISSUE-DEC31.0-O379: at rest the location fix waits for 10 m of movement; the chip's own fix keeps the age fresh. */
+    @Test
+    fun `this phone's GPS line tells the newer of the location fix and the chip's own fix`() {
+        val oldLocal = LocalFix(MapPosition(32.0, 34.01), FixReading(timeMs = now - 180_000L, accuracyMeters = 9f, speedMps = null))
+        val freshChip = FixReading(timeMs = now - 2_000L, accuracyMeters = 4f, speedMps = null)
+        val atRest = ownGpsLine(screen(null, fix = oldLocal, gnssFix = freshChip))
+        assertEquals(ownGpsLine(screen(null, fix = LocalFix(oldLocal.position, freshChip))), atRest)
+        assertTrue(atRest, atRest.contains("2 s"))
+        val row = LocationUpdate(deviceId = "T", lat = 32.0, lng = 34.0, timestamp = now - 5_000L)
+        val distance = screen(null, row, fix = oldLocal, gnssFix = freshChip).sections.last().lines.single { it.label == "Distance to Sensor" }.value
+        assertEquals("The distance still comes from the location fix's position", "943 m", distance)
+
+        val oldChip = FixReading(timeMs = now - 300_000L, accuracyMeters = 4f, speedMps = null)
+        assertEquals("A newer location fix wins over an old chip fix", ownGpsLine(screen(null, fix = oldLocal)), ownGpsLine(screen(null, fix = oldLocal, gnssFix = oldChip)))
+        assertEquals("Without a location fix the chip's fix shows", ownGpsLine(screen(null, fix = LocalFix(oldLocal.position, freshChip))), ownGpsLine(screen(null, fix = null, gnssFix = freshChip)))
+    }
+
+    @Test
+    fun `the shown own fix is the newer one, null without either`() {
+        val a = FixReading(timeMs = 1L, accuracyMeters = 9f, speedMps = null)
+        val b = FixReading(timeMs = 2L, accuracyMeters = 4f, speedMps = null)
+        assertEquals(b, ownShownFix(a, b))
+        assertEquals(b, ownShownFix(b, a))
+        assertEquals(a, ownShownFix(a, null))
+        assertEquals(b, ownShownFix(null, b))
+        assertNull(ownShownFix(null, null))
+    }
 
     @Test
     fun `a fresh Info shows the Sensor's sections, its satellites, then this phone`() {
