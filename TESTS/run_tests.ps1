@@ -13,12 +13,16 @@ $start = Get-Date
 
 $gradleArgs = @()
 foreach ($t in $Tasks) { $gradleArgs += ($t -split ' ') }
-Push-Location $root
-try {
-    # -PrerunTests reruns every requested test task (root build.gradle.kts, O94), so the count is never partial.
-    & (Join-Path $root "gradlew.bat") @gradleArgs -PrerunTests --warning-mode all --console=plain *> $log
-    $exit = $LASTEXITCODE
-} finally { Pop-Location }
+# -PrerunTests reruns every requested test task (root build.gradle.kts, O94), so the count is never partial.
+# O366: Gradle runs in a process that inherits no handle from this script (Start-Process without redirection
+# uses ShellExecute). A daemon started by the run outlives it and keeps every handle it inherited, so a
+# caller's pipe passed down to it would never reach its end. cmd writes the log itself; Gradle's client does
+# not pass its own stdout on to the daemon.
+$cmdLine = "/d /s /c `"`"$(Join-Path $root 'gradlew.bat')`" $($gradleArgs -join ' ') -PrerunTests --warning-mode all --console=plain > `"$log`" 2>&1 < NUL`""
+$p = Start-Process cmd.exe -ArgumentList $cmdLine -WorkingDirectory $root -WindowStyle Hidden -PassThru
+$null = $p.Handle  # keeps the exit code readable after the exit (Windows PowerShell)
+$p.WaitForExit()
+$exit = $p.ExitCode
 
 $tests = 0; $failures = 0; $skipped = 0; $failed = @()
 $results = Get-ChildItem -Path $root -Recurse -Filter "TEST-*.xml" -File |
