@@ -65,9 +65,6 @@ Can the Sensor recognize a thief's phone nearby? Mostly not: a Sensor app sees o
 ### ISSUE-DEC29.1-O365 limits (Low) - Whole-text isolates on a Hebrew screen (Dec31.13)
 Since Dec31.13 a text that is one isolated argument (`%1$s`, the Info screen's plain values and labels) shows without its isolate, so its own first letter sets its direction. Not yet seen on a phone's Info screen (the installed apps are Dec31.12); a text that starts with one argument and ends with another keeps both isolates and still resolves by its outer text.
 
-### ISSUE-DEC29.1-O367 (Low) - The device audit's StackLog count (Dec29.1)
-Samsung logs a `StackLog` line for each network request a process registers (`ConnectivityManager.sendRequestForNetwork`). `TESTS/device_audit.cmd` counts every such line as an anomaly, though one registration at start is no leak. In Dec29.1 the release Monitor showed 2 lines (its own `MonitorSessionService.onStartCommand` callback since O362, and one more), steady minutes later; the Sensor showed 1 from Play services' in-process code, then 0. Direction: count a StackLog anomaly only when the same caller repeats, or compare two counts some minutes apart.
-
 ### ISSUE-DEC30.6-O377 (Low) - A power loss is not pushed to a Monitor without its relay link
 A power loss is a state in every row (`isPluggedIn`, `LevelCondition.POWER_OFF`), raised by the Monitor (`MonitorAlarms`, `POWER_DISCONNECTED`); the Sensor sends the changed row at once (`UnwatchedRowPacing`), but not as an alarm row (`isCritical`), and the relay pushes only alarm rows (`crit`, `relay-server/index.js`). A Monitor whose relay link is down therefore learns of a power cut only when it reconnects, or by the relay's silence notice if the Sensor then goes quiet. Rare with the Monitor's permanent link. For discussion: whether a power loss's start (and other level alarms) should be an alarm row. `/effort medium`.
 

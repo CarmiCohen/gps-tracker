@@ -785,7 +785,7 @@ This document outlines the end-to-end manual testing protocol for the GPS Tracke
 ## Chapter 165 - Startup Frames Audited On The Release Build (Nov9.3-MonitorStart)
 **Status: A / L** - 165.1 automated; 165.2 and 165.3 run on the A15 (ISSUE-NOV8.13-O55, SOT 1.403)
 *   **165.1 Audit Premises:** Verify that neither app makes a build debuggable or adds an application ID suffix, that `install_release.ps1` signs the `assembleRelease` output with the debug key and installs with `install -r`, and that Completion step 1 names the script and the `installDebug` restore. Automated by `ReleaseAuditBuildTest`.
-*   **165.2 Release Cold Start (A15):** After `assembleRelease`, run `TESTS/install_release.ps1`; verify `RELEASE sensor INSTALLED` and `RELEASE monitor INSTALLED`, that each app keeps its ID, pairing, and Home Points, and that a cold start of each gives `device_audit.cmd` 0 Davey frames over 500 ms, 0 StackLog, 0 fatal (Nov9.3: Sensor 388 ms, Monitor 457 ms).
+*   **165.2 Release Cold Start (A15):** After `assembleRelease`, run `TESTS/install_release.ps1`; verify `RELEASE sensor INSTALLED` and `RELEASE monitor INSTALLED`, that each app keeps its ID, pairing, and Home Points, and that a cold start of each gives `device_audit.cmd` 0 Davey frames over 500 ms, 0 repeated StackLog stacks (`stacklog_repeated`), 0 fatal (Nov9.3: Sensor 388 ms, Monitor 457 ms).
 *   **165.3 Restore:** Run `gradlew :app-sensor:installDebug :app-monitor:installDebug`; verify `dumpsys package` shows `DEBUGGABLE`, the debug `STATE` answers the saved state, and the Sensor service runs after one tap on `System Idle`.
 
 ## Chapter 166 - The Sensor Phone's Own Ringing Is No Knock (Nov9.4-OwnVibration)

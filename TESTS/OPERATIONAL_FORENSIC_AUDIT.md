@@ -8,8 +8,8 @@
 **Status: L** - Now checked by `TESTS/device_audit.cmd`
 *   **Action:** Deploy the release build (`TESTS/install_release.ps1`; a debug build runs in ART's interpreter, so its startup frames are not audited, ISSUE-NOV8.13-O55), cold-start the app, and filter Logcat for `StackLog`, `Davey`, or `Exception`.
 *   **Verification:** 
-    1. **Steady-State Enforcement**: Confirm zero `StackLog` leaks during steady-state operation. 
-    2. **Startup Performance**: Confirm zero `Davey` events > 500ms and zero `StackLog` signatures during the first 10 seconds of startup. Any detection of these signatures constitutes an audit failure on budget hardware (A15).
+    1. **Steady-State Enforcement**: Confirm zero `StackLog` leaks during steady-state operation: a leak repeats the same stack; a one-time registration (the app's own, Play services') is no leak (O367, `TESTS/device_audit.cmd` counts only repeated stacks).
+    2. **Startup Performance**: Confirm zero `Davey` events > 500ms and zero repeated `StackLog` stacks during the first 10 seconds of startup. Any detection of these signatures constitutes an audit failure on budget hardware (A15).
     3. Monitor for `Davey` events > 500ms during active 50Hz sensor bursts post-startup.
 
 ## 0.2 Event Log Continuity
