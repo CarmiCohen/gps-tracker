@@ -13,6 +13,8 @@ import kotlin.math.abs
  * A band that only vanished (its satellites to 0 or gone, at most [JAMMING_SKY_MIN_TRACKED] - 1 still tracked) shows no
  * noise floor: the GNSS engine pausing or the chip dropping the band does the same (ISSUE-DEC26.4-O336). Such a fall only
  * continues an episode a measured fall began: the gain fell, or the satellites still tracked fell evenly.
+ * The satellite report (Android's GnssStatus) is derived from the receiver's tracking and can drop satellites the receiver
+ * still measures (ISSUE-DEC31.2-O380): where the chip gives its measurements, a fall counts only when they fell too.
  */
 
 /** Of a band's satellites clear before, at least this many, and at least this share of them fallen. */
@@ -59,6 +61,18 @@ data class SkySatellite(val id: Int, val bandMhz: Int, val cn0DbHz: Float, val a
 
 fun skySatelliteId(constellation: Int, svid: Int): Int = constellation * 1000 + svid
 
+/** One signal the receiver measures: a satellite ([SkySatellite.id]) in a band. */
+data class SkySignal(val id: Int, val bandMhz: Int)
+
+/**
+ * Of the satellites the status shows clear (at least [JAMMING_GNSS_DROP_DB]), how many the receiver measures, and of
+ * how many: the share of the sky its measurements can confirm (O380).
+ */
+fun measuredOfSky(sky: List<SkySatellite>, measured: Map<SkySignal, Float>): Pair<Int, Int> {
+    val clear = sky.filter { it.cn0DbHz >= JAMMING_GNSS_DROP_DB }
+    return clear.count { SkySignal(it.id, it.bandMhz) in measured } to clear.size
+}
+
 /** One gain control reading of the chip: [levelDb] for a [constellation]'s signal at [carrierHz]. */
 data class GainReading(val constellation: Int, val carrierHz: Float?, val levelDb: Float)
 
@@ -73,20 +87,23 @@ data class GnssReport<T>(val atMs: Long, val value: T) {
 
 /**
  * One moment's sky: [satellites] null while the GNSS engine reports none (stopped), [gainDbByBand] empty where the chip
- * gives no gain control.
+ * gives no gain control; [measured] the receiver's own C/N0 per signal from its measurements, null where the chip gives
+ * none or they stopped.
  */
 data class SkySample(
     val atMs: Long,
     val satellites: List<SkySatellite>?,
     val gainDbByBand: Map<Int, Float> = emptyMap(),
     val isStill: Boolean = true,
-    val pressureHpa: Float? = null
+    val pressureHpa: Float? = null,
+    val measured: Map<SkySignal, Float>? = null
 )
 
 /**
  * A band's fall: [fallen] of its [clear] satellites, their median level before and now, and the gain's fall where the
  * chip reports one and it fell; [levelsBefore] the clear satellites' levels, for the recovery; [isNoiseFloorSeen] when
- * the gain fell or the satellites still tracked fell evenly, false when the band only vanished.
+ * the gain fell or the satellites still tracked fell evenly, false when the band only vanished; [isReceiverSteady] when
+ * the receiver's measurements still hold the fallen satellites: only the satellite report fell, no jammer (O380).
  */
 data class SkyFall(
     val bandMhz: Int,
@@ -96,7 +113,8 @@ data class SkyFall(
     val nowDbHz: Float,
     val gainDropDb: Float?,
     val levelsBefore: Map<Int, Float>,
-    val isNoiseFloorSeen: Boolean = true
+    val isNoiseFloorSeen: Boolean = true,
+    val isReceiverSteady: Boolean = false
 ) {
     val text: String
         get() = "satellites only, $bandMhz MHz: $fallen of $clear fell, ${beforeDbHz.toInt()} -> ${nowDbHz.toInt()} dB-Hz" +
@@ -105,7 +123,10 @@ data class SkyFall(
 
 object GpsOnlyJammingJudge {
 
-    /** The jamming signature in one band; [samples] oldest first, the last one is now. */
+    /**
+     * The jamming signature in one band, a band the receiver confirms first; [samples] oldest first, the last one is
+     * now.
+     */
     fun judge(samples: List<SkySample>): SkyFall? {
         val now = samples.lastOrNull() ?: return null
         val sky = now.satellites ?: return null
@@ -114,9 +135,10 @@ object GpsOnlyJammingJudge {
         val before = samples.filter { now.atMs - it.atMs in JAMMING_DROP_WITHIN_MS..JAMMING_BEFORE_FROM_MS }
         if (before.isEmpty()) return null
         val levelNow = sky.associate { it.id to it.cn0DbHz }
-        return levelsBefore(before).groupBy { it.bandMhz }.firstNotNullOfOrNull { (band, satellites) ->
+        val falls = levelsBefore(before).groupBy { it.bandMhz }.mapNotNull { (band, satellites) ->
             judgeBand(band, satellites, levelNow, before, now)
         }
+        return falls.firstOrNull { !it.isReceiverSteady } ?: falls.firstOrNull()
     }
 
     /** Each satellite seen before, its level the median over [before], a sample without it counting 0. */
@@ -139,8 +161,26 @@ object GpsOnlyJammingJudge {
         return SkyFall(
             band, fallen.size, clear.size,
             clear.map { it.cn0DbHz }.median()!!, clear.map { levelNow[it.id] ?: 0f }.median()!!,
-            gainDrop, clear.associate { it.id to it.cn0DbHz }, isNoiseFloorSeen = gainDrop != null || !isVanished
+            gainDrop, clear.associate { it.id to it.cn0DbHz }, isNoiseFloorSeen = gainDrop != null || !isVanished,
+            isReceiverSteady = isMeasuredFall(band, fallen, before, now) == false
         )
+    }
+
+    /**
+     * The receiver's own measurements of [fallen]: true when it lost, or measures fallen by [JAMMING_GNSS_DROP_DB], at
+     * least [JAMMING_SKY_FALLEN_SHARE] of those it measured clear before; false when it still holds them; null when it
+     * cannot tell (no measurements now or through most of [before], fewer than [JAMMING_SKY_MIN_SATELLITES] measured).
+     */
+    private fun isMeasuredFall(band: Int, fallen: List<SkySatellite>, before: List<SkySample>, now: SkySample): Boolean? {
+        val measuredNow = now.measured ?: return null
+        val measuredBefore = before.mapNotNull { it.measured }
+        if (measuredBefore.size * 2 <= before.size) return null
+        val levels = fallen.map { SkySignal(it.id, band) }.mapNotNull { signal ->
+            measuredBefore.map { it[signal] ?: 0f }.median()!!.takeIf { it >= JAMMING_GNSS_DROP_DB }?.let { signal to it }
+        }
+        if (levels.size < JAMMING_SKY_MIN_SATELLITES) return null
+        val lost = levels.count { (signal, level) -> (measuredNow[signal] ?: 0f) <= level - JAMMING_GNSS_DROP_DB }
+        return lost >= levels.size * JAMMING_SKY_FALLEN_SHARE
     }
 
     /** The fallen satellites lie in at least [JAMMING_SKY_MIN_QUARTERS] quarters of the sky: no one wall did it. */
@@ -162,12 +202,14 @@ object GpsOnlyJammingJudge {
  * The Sensor's GPS-only jamming watch: [onSample] each sensing tick, monotonic time; it returns the fall once per
  * episode, once it has held [JAMMING_SKY_HOLD_MS], and re-arms when the fallen band's satellites are back within
  * [JAMMING_GNSS_RECOVERED_DB] of their level. Only a fall with the noise floor seen starts the hold; a band that then
- * vanished (a jammer coming closer) keeps it (ISSUE-DEC26.4-O336).
+ * vanished (a jammer coming closer) keeps it (ISSUE-DEC26.4-O336). A fall the receiver does not confirm is no alert;
+ * [onReceiverSteady] hears of it once per episode, for the log (O380).
  */
-class GpsOnlyJammingWatch {
+class GpsOnlyJammingWatch(private val onReceiverSteady: (SkyFall) -> Unit = {}) {
     private val samples = ArrayDeque<SkySample>()
     private var alerted: SkyFall? = null
     private var fallingSinceMs: Long? = null
+    private var isSteadyFallTold = false
     val isAlerted: Boolean get() = alerted != null
 
     fun onSample(sample: SkySample): SkyFall? {
@@ -178,7 +220,13 @@ class GpsOnlyJammingWatch {
             alerted = null
         }
         val fall = GpsOnlyJammingJudge.judge(samples)
-        if (fall == null || (fallingSinceMs == null && !fall.isNoiseFloorSeen)) {
+        if (fall?.isReceiverSteady == true) {
+            if (!isSteadyFallTold) onReceiverSteady(fall)
+            isSteadyFallTold = true
+        } else {
+            isSteadyFallTold = false
+        }
+        if (fall == null || fall.isReceiverSteady || (fallingSinceMs == null && !fall.isNoiseFloorSeen)) {
             fallingSinceMs = null
             return null
         }

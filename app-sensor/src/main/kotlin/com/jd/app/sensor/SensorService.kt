@@ -146,7 +146,10 @@ class SensorService : Service(), SensorEventListener {
     private val gnssWatch by lazy { SensorGnss(this, eventLog, fixStore, serviceStatus) }
     // The jamming check (ISSUE-DEC1.2-O184): the cellular level, and the watch fed on the sensing loop only.
     private val cellSignalWatch by lazy { CellSignalWatch(this) }
-    private val jammingAlerts = JammingAlerts()
+    // A sky fall the receiver's measurements do not share is logged, not alarmed (ISSUE-DEC31.2-O380).
+    private val jammingAlerts = JammingAlerts(skyWatch = GpsOnlyJammingWatch { fall ->
+        SystemLogger.i("Location", "GNSS status fell, the measurements did not (no jammer): ${fall.text}")
+    })
     // The light detection (ISSUE-NOV22.4-O130), created with the sensor manager; it runs while light detection is on.
     private lateinit var lightMonitor: LightMonitor
     @Volatile private var selfId = ""
@@ -1217,7 +1220,10 @@ class SensorService : Service(), SensorEventListener {
         val isStill = motionSentinel.isArmed && !fixStore.isMoving
         val pressureHpa = motionSentinel.pressureHpa?.toFloat()
         val radio = RadioSample(radioAtMs, gnssCn0DbHz, cell.dbm, cell.isNoService, isStill, pressureHpa)
-        val sky = SkySample(radioAtMs, gnssWatch.skyReport.freshAt(radioAtMs), gnssWatch.gainReport.freshAt(radioAtMs).orEmpty(), isStill, pressureHpa)
+        val sky = SkySample(
+            radioAtMs, gnssWatch.skyReport.freshAt(radioAtMs), gnssWatch.gainReport.freshAt(radioAtMs).orEmpty(), isStill, pressureHpa,
+            gnssWatch.measuredReport.freshAt(radioAtMs)
+        )
         jammingAlerts.onSample(radio, sky)?.let { queueAlert(RowStatus.JAMMING_ALERT, userText(UserTextKey.JAMMING_SUSPECTED, it)) }
 
         // One alarm per row, the oldest waiting; the others follow on the next ticks, run at once (SIMP-NOV8.103-S1).

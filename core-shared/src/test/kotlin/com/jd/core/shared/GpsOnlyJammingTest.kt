@@ -9,7 +9,8 @@ import org.junit.Test
  * ISSUE-DEC24.6-O296: a GPS-only jammer fades nearly all of a band's satellites at once, evenly and from every side,
  * and lowers the band's gain, while the phone lies still; one side blocked, an uneven fall without a gain fall, too
  * few satellites, motion, a pressure change, a slow fade or a stopped engine is none. ISSUE-DEC26.4-O336: a band that
- * only vanished, all at once, is the engine pausing unless a measured fall began the episode.
+ * only vanished, all at once, is the engine pausing unless a measured fall began the episode. ISSUE-DEC31.2-O380: a fall
+ * the receiver's own measurements do not share is the satellite report's, no jammer; without measurements the sky judges.
  */
 class GpsOnlyJammingTest {
 
@@ -19,8 +20,13 @@ class GpsOnlyJammingTest {
     /** GLONASS's own band, which an L1 jammer leaves alone. */
     private val glonass = (1..4).map { SkySatellite(skySatelliteId(3, it), 1602, 35f, it * 90f - 45f) }
 
-    private fun sky(atS: Int, satellites: List<SkySatellite>?, gain: Float? = null, still: Boolean = true, hPa: Float? = 1013f) =
-        SkySample(atS * 1_000L, satellites, gain?.let { mapOf(1575 to it) }.orEmpty(), still, hPa)
+    private fun sky(
+        atS: Int, satellites: List<SkySatellite>?, gain: Float? = null, still: Boolean = true, hPa: Float? = 1013f,
+        measured: Map<SkySignal, Float>? = null
+    ) = SkySample(atS * 1_000L, satellites, gain?.let { mapOf(1575 to it) }.orEmpty(), still, hPa, measured)
+
+    /** The receiver's measurements of [satellites], at their levels. */
+    private fun measuredOf(satellites: List<SkySatellite>) = satellites.associate { SkySignal(it.id, it.bandMhz) to it.cn0DbHz }
 
     private fun lose(db: Float, satellites: List<SkySatellite> = l1) =
         satellites.map { it.copy(cn0DbHz = it.cn0DbHz - db) }.filter { it.cn0DbHz > 0f } + glonass
@@ -147,6 +153,66 @@ class GpsOnlyJammingTest {
         assertTrue(run(watch, clearS = 0, jammedS = 30, jammed = { sky(90 + it, lose(15f)) }).isEmpty())
         val again = run(watch, clearS = 60, jammedS = 10, clear = { sky(120 + it, l1 + glonass) }, jammed = { sky(120 + it, lose(15f)) })
         assertEquals(listOf(65), again.keys.toList())
+    }
+
+    @Test
+    fun aFallTheReceiverStillMeasuresIsTheSatelliteReportsNotAJammer() {
+        // The Redmi at 13:48: the status lost the band, the receiver kept measuring the same satellites at their levels.
+        val told = mutableListOf<SkyFall>()
+        val clearMeasured = measuredOf(l1 + glonass)
+        val alerts = run(
+            GpsOnlyJammingWatch { told += it },
+            clear = { sky(it, l1 + glonass, measured = clearMeasured) },
+            jammed = { sky(it, lose(15f), measured = clearMeasured) }
+        )
+        assertTrue(alerts.isEmpty())
+        assertEquals(1, told.size)
+        assertTrue(told.single().isReceiverSteady)
+        assertEquals("satellites only, 1575 MHz: 8 of 8 fell, 37 -> 22 dB-Hz", told.single().text)
+    }
+
+    @Test
+    fun aFallTheReceiverMeasuresTooOrLosesAlerts() {
+        val told = mutableListOf<SkyFall>()
+        val clear = { s: Int -> sky(s, l1 + glonass, measured = measuredOf(l1 + glonass)) }
+        assertEquals(listOf(65), run(GpsOnlyJammingWatch { told += it }, clear = clear, jammed = { sky(it, lose(15f), measured = measuredOf(lose(15f))) }).keys.toList())
+        // A jammer coming closer: the receiver loses the band's signals while the status still lists them, faded.
+        assertEquals(listOf(65), run(clear = clear, jammed = { sky(it, lose(15f), measured = measuredOf(glonass)) }).keys.toList())
+        assertTrue(told.isEmpty())
+    }
+
+    @Test
+    fun withoutTheReceiversMeasurementsTheSkyAloneJudges() {
+        val clear = { s: Int -> sky(s, l1 + glonass, measured = measuredOf(l1 + glonass)) }
+        // The measurements stopped with the fall.
+        assertEquals(listOf(65), run(clear = clear, jammed = { sky(it, lose(15f), measured = null) }).keys.toList())
+        // Measurements through less than half of the minute before.
+        assertEquals(listOf(65), run(clear = { sky(it, l1 + glonass, measured = measuredOf(l1 + glonass).takeIf { _ -> it >= 30 }) }, jammed = { sky(it, lose(15f), measured = measuredOf(l1 + glonass)) }).keys.toList())
+        // The receiver measured only three of the fallen satellites before.
+        val three = measuredOf(l1.take(3) + glonass)
+        assertEquals(listOf(65), run(clear = { sky(it, l1 + glonass, measured = three) }, jammed = { sky(it, lose(15f), measured = three) }).keys.toList())
+    }
+
+    @Test
+    fun aBandTheReceiverConfirmsIsJudgedBeforeOneItDoesNot() {
+        val glonassClear = (1..4).map { SkySatellite(skySatelliteId(3, it), 1602, 35f, it * 90f - 45f) }
+        val glonassLost = glonassClear.map { it.copy(cn0DbHz = 20f) }
+        // L1 fell in the status only; GLONASS fell in both.
+        val samples = (0..60).map { s ->
+            if (s < 60) sky(s, l1 + glonassClear, measured = measuredOf(l1 + glonassClear))
+            else sky(s, lose(15f).filter { it.bandMhz == 1575 } + glonassLost, measured = measuredOf(l1 + glonassLost))
+        }
+        val fall = GpsOnlyJammingJudge.judge(samples)!!
+        assertEquals(1602, fall.bandMhz)
+        assertTrue(!fall.isReceiverSteady)
+    }
+
+    @Test
+    fun theMeasuredShareCountsTheStatusClearSatellitesTheReceiverMeasures() {
+        val faint = SkySatellite(skySatelliteId(1, 30), 1575, 5f, 0f)
+        assertEquals(3 to 8, measuredOfSky(l1 + faint, measuredOf(l1.take(3) + faint)))
+        // Another band's signal of the same satellite is not this one.
+        assertEquals(0 to 1, measuredOfSky(l1.take(1), mapOf(SkySignal(l1[0].id, 1176) to 40f)))
     }
 
     @Test

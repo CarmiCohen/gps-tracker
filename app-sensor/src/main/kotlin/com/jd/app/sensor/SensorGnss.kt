@@ -20,10 +20,12 @@ import com.jd.core.shared.GnssReport
 import com.jd.core.shared.GnssStatusWatch
 import com.jd.core.shared.SatelliteReading
 import com.jd.core.shared.SkySatellite
+import com.jd.core.shared.SkySignal
 import com.jd.core.shared.SystemLogger
 import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.gainByBand
 import com.jd.core.shared.gnssBandMhz
+import com.jd.core.shared.measuredOfSky
 import com.jd.core.shared.skySatelliteId
 import com.jd.core.shared.userText
 import com.jd.core.ui.GnssBackgroundVerdict
@@ -40,9 +42,10 @@ import kotlinx.coroutines.withContext
 /**
  * The Sensor's GNSS callbacks (ISSUE-DEC27.16-O352 (19)): the satellites for the Info screens and the rows
  * (ISSUE-NOV10.8-O84 part 2), the sky and the chip's gain per band for the GPS-only jamming check (ISSUE-DEC24.6-O296),
- * and the watch that registers a silent status anew (ISSUE-DEC25.15-O325, ISSUE-DEC26.5-O335).
- * Registered and called on the main thread; its readings ([satellites], [skyReport], [gainReport], [isStatusRegistered])
- * are read on any thread.
+ * and the watch that registers a silent status anew (ISSUE-DEC25.15-O325, ISSUE-DEC26.5-O335); the receiver's own
+ * measured levels, which confirm a fall of the sky (ISSUE-DEC31.2-O380).
+ * Registered and called on the main thread; its readings ([satellites], [skyReport], [gainReport], [measuredReport],
+ * [isStatusRegistered]) are read on any thread.
  */
 class SensorGnss(
     private val context: Context,
@@ -56,6 +59,8 @@ class SensorGnss(
         private set
     @Volatile var gainReport = GnssReport(0L, emptyMap<Int, Float>())
         private set
+    @Volatile var measuredReport = GnssReport(0L, emptyMap<SkySignal, Float>())
+        private set
     /** The status callback is registered: without it the satellites are not known. */
     @Volatile var isStatusRegistered = false
         private set
@@ -63,6 +68,7 @@ class SensorGnss(
     // Main thread only.
     private var isMeasurementsRegistered = false
     private var gainEventsWithout = 0 // -1 once the chip's gain support is logged.
+    private var isMeasuredSkyLogged = false
     private val gainLog = GnssGainLog()
     private val statusWatch = GnssStatusWatch()
     private var savedWithheld: Boolean? = null // GnssBackgroundVerdict as last stored.
@@ -111,6 +117,14 @@ class SensorGnss(
                     return
                 }
                 GnssStatusWatch.Action.NONE, GnssStatusWatch.Action.STATUS_BACK -> Unit
+            }
+            measuredReport = GnssReport(SystemClock.elapsedRealtime(), measuredLevels(event))
+            // Once, for the field checks: whether this chip's measurements can confirm the sky's falls.
+            if (!isMeasuredSkyLogged) skyReport.freshAt(measuredReport.atMs)?.let { sky ->
+                val (measured, clear) = measuredOfSky(sky, measuredReport.value)
+                if (clear == 0) return@let
+                SystemLogger.i("Location", "GNSS measurements for the jamming check: the receiver measures $measured of the $clear satellites the status shows clear")
+                isMeasuredSkyLogged = true
             }
             val gains = gainByBand(gainReadings(event))
             if (gains.isNotEmpty()) gainReport = GnssReport(SystemClock.elapsedRealtime(), gains)
@@ -203,6 +217,18 @@ class SensorGnss(
     private fun restart() {
         unregister()
         register()
+    }
+
+    /** The C/N0 of each signal in [event], the strongest where one satellite has two signals in a band. */
+    private fun measuredLevels(event: GnssMeasurementsEvent): Map<SkySignal, Float> = buildMap {
+        for (m in event.measurements) {
+            val signal = SkySignal(
+                skySatelliteId(m.constellationType, m.svid),
+                gnssBandMhz(m.constellationType, if (m.hasCarrierFrequencyHz()) m.carrierFrequencyHz else null)
+            )
+            val level = m.cn0DbHz.toFloat()
+            if (level > (get(signal) ?: -1f)) put(signal, level)
+        }
     }
 
     /** The gain readings of [event]: the band list on Android 13+, else each measurement's own. */
