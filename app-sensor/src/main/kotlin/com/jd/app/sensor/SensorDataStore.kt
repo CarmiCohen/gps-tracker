@@ -58,6 +58,9 @@ class SensorDataStore(private val dataStore: DataStore<Preferences>) {
 
     val relayUrl: Flow<String?> = dataStore.data.map { it[relayUrlKey] }
 
+    /** Each stored state of the settings, the current one first; a backup request follows it (ISSUE-DEC30.0-O372). */
+    val changes: Flow<Unit> = dataStore.data.map { }
+
     /** The detection settings last received from the Monitor, kept across restarts (ISSUE-NOV10.8-O83). */
     val sensorBehaviour: Flow<SensorBehaviour> = dataStore.data.map { prefs -> decodeSensorBehaviour(prefs[SENSOR_BEHAVIOUR_KEY]) }
 

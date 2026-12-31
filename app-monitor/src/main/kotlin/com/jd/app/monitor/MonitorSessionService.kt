@@ -6,6 +6,7 @@ import android.os.IBinder
 import com.google.firebase.messaging.FirebaseMessaging
 import com.jd.core.network.ForensicIdentityManager
 import com.jd.core.network.SignalingClient
+import com.jd.core.network.StoreFilesBackupAgent
 import com.jd.core.network.monitorViewReports
 import com.jd.core.network.peerDeliveries
 import com.jd.core.shared.EventLog
@@ -58,6 +59,8 @@ class MonitorSessionService : Service() {
         super.onCreate()
         // startForeground needs its channel even where MonitorApp did not start, such as under a test application.
         createMonitorNotificationChannels(this)
+        // The settings and pairing go to a key-value backup, which never shuts the Monitor down (ISSUE-DEC30.0-O372).
+        StoreFilesBackupAgent.requestOnChanges(this, serviceScope, dataStore.changes, identityManager.changes)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

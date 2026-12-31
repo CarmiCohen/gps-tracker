@@ -88,6 +88,9 @@ internal object SirenTypeIntoAlertSettingsMigration : DataMigration<Preferences>
 class MonitorDataStore(private val store: DataStore<Preferences>) {
     constructor(context: Context) : this(context.monitorDataStore)
 
+    /** Each stored state of the settings, the current one first; a backup request follows it (ISSUE-DEC30.0-O372). */
+    val changes: Flow<Unit> = store.data.map { }
+
     private val relayUrlKey = stringPreferencesKey("relay_url")
     private val isDndBypassEnabledKey = booleanPreferencesKey("dnd_bypass_enabled")
     private val alertSettingsKey = ALERT_SETTINGS_KEY

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ISSUE-NOV10.8-O80 part 2: Auto Backup up to Android 11. Only the setup and the pairing; the
-     forensic buffer, event log and graph history stay on the phone. -->
+<!-- ISSUE-NOV10.8-O80 part 2: the file rules up to Android 11. Only the setup and the pairing; the
+     forensic buffer, event log and graph history stay on the phone. Since ISSUE-DEC30.0-O372 SensorBackupAgent
+     copies the same two files by key-value backup; these rules restore older cloud copies. -->
 <full-backup-content>
     <include domain="device_file" path="datastore/sensor_settings.preferences_pb" />
     <include domain="device_file" path="datastore/forensic_identity.preferences_pb" />

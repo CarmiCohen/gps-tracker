@@ -30,6 +30,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.*
 import com.jd.core.network.SignalingClient
+import com.jd.core.network.StoreFilesBackupAgent
 import com.jd.core.network.peerDeliveries
 import com.jd.core.network.relayDeliveries
 import com.jd.core.shared.*
@@ -316,6 +317,9 @@ class SensorService : Service(), SensorEventListener {
             }
         }
         
+        // The settings and pairing go to a key-value backup, which never shuts this service down (ISSUE-DEC30.0-O372).
+        StoreFilesBackupAgent.requestOnChanges(this, serviceScope, sensorDataStore.changes, identityManager.changes)
+
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         lightMonitor = LightMonitor(sensorManager, CameraLightMeter(this)) { lux, referenceLux, saturated -> queueAlert(RowStatus.LIGHT_ALERT, lightAlertText(lux, referenceLux, saturated)) }
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)

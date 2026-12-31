@@ -40,6 +40,9 @@ class ForensicIdentityManager(context: Context, fileName: String) {
     private val saltKey = stringPreferencesKey("identity_salt")
     private val targetIdKey = stringPreferencesKey("target_forensic_id")
 
+    /** Each stored state of the identity, the current one first; a backup request follows it (ISSUE-DEC30.0-O372). */
+    val changes: Flow<Unit> = dataStore.data.map { }
+
     /**
      * Flow of this device's forensic identity.
      */

@@ -25,9 +25,12 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
 
+    <!-- ISSUE-DEC30.0-O372: a key-value backup agent, never Auto Backup, which shuts the running Sensor down; the file
+         rules stay for a direct transfer and for cloud copies Auto Backup made before. -->
     <application
         android:name=".SensorApp"
         android:allowBackup="true"
+        android:backupAgent=".SensorBackupAgent"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         tools:targetApi="31"
