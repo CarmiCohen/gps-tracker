@@ -211,10 +211,11 @@ class SocketioSignalingClient @Inject constructor(
                 startPinging(s)
             }
 
-            on(Socket.EVENT_DISCONNECT) {
+            on(Socket.EVENT_DISCONNECT) { args ->
                 _isConnected.value = false
                 _viewerStatusFlow.value = false
-                SystemLogger.w("Signaling", "Disconnected from relay")
+                // socket.io's reason tells which side broke the link (ISSUE-DEC31.0-O378).
+                SystemLogger.w("Signaling", disconnectLogLine(args.getOrNull(0)))
                 unansweredPing = null
                 _linkStats.update { it.afterLink(false, System.currentTimeMillis()) }
                 stopTimers(s)
@@ -678,11 +679,18 @@ class SocketioSignalingClient @Inject constructor(
     }
 }
 
-/** The wire form of a telemetry row as the receiver reads it, from the relay socket or from an alarm push (ISSUE-NOV10.8-O86). */
 /** The trace line of an alarm row at one hop, by its sequence, so a lost alarm shows where it was lost (ISSUE-DEC26.3-O333). */
 internal fun alarmRowLine(row: LocationUpdate, what: String): String =
     "Alarm row ${row.status} seq ${row.sequenceId} $what"
 
+/**
+ * The log line of a lost relay link with socket.io's reason ("transport close", "transport error", "ping timeout",
+ * "io server disconnect", "io client disconnect"), so a log tells which side broke it (ISSUE-DEC31.0-O378).
+ */
+internal fun disconnectLogLine(reason: Any?): String =
+    "Disconnected from relay: ${reason?.toString()?.takeIf { it.isNotBlank() } ?: "no reason given"}"
+
+/** The wire form of a telemetry row as the receiver reads it, from the relay socket or from an alarm push (ISSUE-NOV10.8-O86). */
 object LocationRowWire {
 
     /**
