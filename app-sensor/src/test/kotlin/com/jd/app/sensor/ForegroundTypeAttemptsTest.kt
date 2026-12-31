@@ -15,25 +15,25 @@ class ForegroundTypeAttemptsTest {
     @Test
     fun api34AndLaterNeverUseDataSync() {
         for (sdk in listOf(34, 35, 36)) {
-            assertEquals(listOf(0x288, 0x208, 0x200), SensorService.foregroundTypeAttempts(sdk, withMicrophone = true))
-            assertEquals(listOf(0x208, 0x200), SensorService.foregroundTypeAttempts(sdk, withMicrophone = false))
-            SensorService.foregroundTypeAttempts(sdk, withMicrophone = true).forEach { assertEquals(0, it and 0x1) }
+            assertEquals(listOf(0x288, 0x208, 0x200), SensorAccess.foregroundTypeAttempts(sdk, withMicrophone = true))
+            assertEquals(listOf(0x208, 0x200), SensorAccess.foregroundTypeAttempts(sdk, withMicrophone = false))
+            SensorAccess.foregroundTypeAttempts(sdk, withMicrophone = true).forEach { assertEquals(0, it and 0x1) }
         }
     }
 
     @Test
     fun belowApi34DataSyncStaysTheBase() {
         // remoteMessaging does not exist before API 34.
-        assertEquals(listOf(0x89, 0x9, 0x1), SensorService.foregroundTypeAttempts(30, withMicrophone = true))
-        assertEquals(listOf(0x9, 0x1), SensorService.foregroundTypeAttempts(29, withMicrophone = false))
+        assertEquals(listOf(0x89, 0x9, 0x1), SensorAccess.foregroundTypeAttempts(30, withMicrophone = true))
+        assertEquals(listOf(0x9, 0x1), SensorAccess.foregroundTypeAttempts(29, withMicrophone = false))
     }
 
     @Test
     fun cameraIsDroppedFirst() {
         // ISSUE-DEC1.3-O187: the camera only checks the light sensor.
-        assertEquals(listOf(0x2C8, 0x288, 0x208, 0x200), SensorService.foregroundTypeAttempts(35, withMicrophone = true, withCamera = true))
-        assertEquals(listOf(0x248, 0x208, 0x200), SensorService.foregroundTypeAttempts(35, withMicrophone = false, withCamera = true))
-        assertEquals(listOf(0xC9, 0x89, 0x9, 0x1), SensorService.foregroundTypeAttempts(30, withMicrophone = true, withCamera = true))
+        assertEquals(listOf(0x2C8, 0x288, 0x208, 0x200), SensorAccess.foregroundTypeAttempts(35, withMicrophone = true, withCamera = true))
+        assertEquals(listOf(0x248, 0x208, 0x200), SensorAccess.foregroundTypeAttempts(35, withMicrophone = false, withCamera = true))
+        assertEquals(listOf(0xC9, 0x89, 0x9, 0x1), SensorAccess.foregroundTypeAttempts(30, withMicrophone = true, withCamera = true))
     }
 
     @Test

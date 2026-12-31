@@ -33,11 +33,15 @@ class IdentityAtConnectTest {
     @Test
     fun sensorConnectsOnlyWithAChosenId() {
         val service = read("app-sensor/src/main/kotlin/com/jd/app/sensor/SensorService.kt")
+        // The relay join lives in the service's relay-link holder (ISSUE-DEC27.16-O352 (19)).
+        val link = read("app-sensor/src/main/kotlin/com/jd/app/sensor/SensorRelayLink.kt")
         val admin = read("app-sensor/src/main/kotlin/com/jd/app/sensor/AdminActivity.kt")
         assertFalse(service.contains("ensureIdentityGenerated"), "the Sensor service must not give itself the default ID")
+        assertFalse(link.contains("ensureIdentityGenerated"), "the Sensor's relay link must not give it the default ID")
         assertFalse(admin.contains("ensureIdentityGenerated"), "the Sensor's screen must not give it the default ID unasked")
-        val joined = service.indexOf("relayTargets(identityManager.selfId,")
-        val connect = service.indexOf("signalingClient.connect(")
+        assertFalse(service.contains("signalingClient.connect("), "the Sensor service must connect only through its relay link")
+        val joined = link.indexOf("relayTargets(identityManager.selfId,")
+        val connect = link.indexOf("signalingClient.connect(")
         assertTrue(joined >= 0 && connect > joined, "the Sensor must connect only through relayTargets")
         assertTrue(service.contains("combine(selfIds.filter(ForensicIdentity::isValid)"), "relayTargets must pass a set ID only")
         assertTrue(admin.contains("trackerId == ForensicIdentity.PENDING_ID"), "a Sensor without an ID must show its first screen")
