@@ -3,6 +3,7 @@ package com.jd.app.monitor
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.content.res.Configuration
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,12 +21,14 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Locale
 
 /**
  * Chapter 227.2 (ISSUE-NOV10.8-O86): on the device, a new Sensor phone warning posts the notification on its own
  * default-importance channel, the same warnings again do not post it anew, an older copy is ignored, and a fixed setup
  * removes it. The pairing is kept in a file of this test, so the app's own pairing is not touched. Needs the
- * notification permission (`adb shell pm grant com.jd.app.monitor android.permission.POST_NOTIFICATIONS`).
+ * notification permission (`adb shell pm grant com.jd.app.monitor android.permission.POST_NOTIFICATIONS`). The reports
+ * read English texts whatever the phone's language, with or without the runner's per-app pin (ISSUE-DEC29.1-O365).
  */
 @RunWith(AndroidJUnit4::class)
 class SensorSetupNoticeDeviceTest {
@@ -34,7 +37,8 @@ class SensorSetupNoticeDeviceTest {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val identity = ForensicIdentityManager(context, "sensor_setup_notice_test.preferences_pb")
     private val dataStore = testMonitorDataStore(context)
-    private val reports = SensorSetupReports(context, identity, dataStore)
+    private val english = context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(Locale.ENGLISH) })
+    private val reports = SensorSetupReports(english, identity, dataStore)
 
     private fun setupNotification() = notifications.activeNotifications.singleOrNull { it.id == SENSOR_SETUP_NOTIFICATION_ID }
 

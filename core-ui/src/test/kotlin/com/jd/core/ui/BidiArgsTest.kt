@@ -1,6 +1,7 @@
 package com.jd.core.ui
 
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 
@@ -26,5 +27,19 @@ class BidiArgsTest {
     fun leftToRightKeepsTheArgumentsAsTheyAre() {
         val args = arrayOf<Any>("23 h 58 min", 3)
         assertSame(args, bidiArgs(rtl = false, args))
+    }
+
+    /** A text that is one isolated argument loses the isolate, so its own first letter sets its direction (ISSUE-DEC29.1-O365). */
+    @Test
+    fun anIsolateSpanningTheWholeTextIsRemoved() {
+        assertEquals("סלולרי", withoutWholeIsolate("⁨סלולרי⁩"))
+        assertEquals("⁨a⁩ ⁨b⁩", withoutWholeIsolate("⁨⁨a⁩ ⁨b⁩⁩"))
+    }
+
+    @Test
+    fun isolatesInsideASentenceStay() {
+        assertEquals("⁨a⁩ ו-⁨b⁩", withoutWholeIsolate("⁨a⁩ ו-⁨b⁩"))
+        assertEquals("לפני ⁨5 min⁩", withoutWholeIsolate("לפני ⁨5 min⁩"))
+        assertEquals("", withoutWholeIsolate(""))
     }
 }

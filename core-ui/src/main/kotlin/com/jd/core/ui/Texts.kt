@@ -33,11 +33,29 @@ internal fun bidiArgs(rtl: Boolean, args: Array<out Any>): Array<out Any> =
         args[i].let { if (it is CharSequence && !singleNumber.matches(it)) "$FIRST_STRONG_ISOLATE$it$POP_DIRECTIONAL_ISOLATE" else it }
     }
 
-/** The texts of this context's resources. */
-fun Context.texts(): Texts {
-    val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-    return Texts { id, args -> getString(id, *bidiArgs(rtl, args)) }
+/**
+ * [text] without an isolate that spans all of it (a text that is one argument, `%1$s`): it has no neighbours to keep
+ * apart, and a first-strong direction skips an isolate's content, so a Hebrew value would read left to right
+ * (ISSUE-DEC29.1-O365).
+ */
+internal fun withoutWholeIsolate(text: String): String {
+    if (text.length < 2 || text.first() != FIRST_STRONG_ISOLATE || text.last() != POP_DIRECTIONAL_ISOLATE) return text
+    var depth = 0
+    for (i in 0 until text.length - 1) {
+        when (text[i]) {
+            FIRST_STRONG_ISOLATE -> depth++
+            POP_DIRECTIONAL_ISOLATE -> if (--depth == 0) return text // The first isolate ends before the text does.
+        }
+    }
+    return text.substring(1, text.length - 1)
 }
+
+/** The texts of this context's resources. */
+fun Context.texts(): Texts = texts(rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL)
+
+/** The texts of this context's resources as on a screen of this direction. */
+internal fun Context.texts(rtl: Boolean): Texts =
+    Texts { id, args -> withoutWholeIsolate(getString(id, *bidiArgs(rtl, args))) }
 
 /** The texts of the current screen, renewed when its configuration (the language) changes. */
 @Composable
