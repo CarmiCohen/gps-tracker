@@ -483,6 +483,7 @@
     <string name="text_seated_rest_fixed">מנוחה במצב חדש, %1$s מעלות מהמצב שלפני הישיבה (סף %2$s מעלות, בזמן ישיבה)</string>
     <string name="text_lift_detail_accelerometer">מד תאוצה, כ-%1$s ס״מ למעלה במשך %2$s שנ׳</string>
     <string name="text_lift_detail_barometer">ברומטר, שינוי גובה %1$s מ׳</string>
+    <string name="text_lift_baro_still_step">ברומטר: שינוי גובה %1$s מ׳ כשהטלפון במנוחה, ללא אזעקת הרמה</string>
     <string name="text_vibration_detail">%1$s מכות ב-%2$s שנ׳, החזקה ביותר %3$s g (סף %4$s g)</string>
     <string name="text_vibration_detail_seated">%1$s מכות ב-%2$s שנ׳, החזקה ביותר %3$s g (סף %4$s g בזמן ישיבה)</string>
     <string name="text_sit_first_move_down">תנועה ראשונה למטה %1$s מ׳/שנ׳²</string>

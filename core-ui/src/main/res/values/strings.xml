@@ -659,6 +659,7 @@
     <string name="text_seated_rest_fixed">new resting position, %1$s deg from before the sit (limit %2$s deg, while seated)</string>
     <string name="text_lift_detail_accelerometer">accelerometer, about %1$s cm up for %2$s s</string>
     <string name="text_lift_detail_barometer">barometer, height change %1$s m</string>
+    <string name="text_lift_baro_still_step">Barometer: height change %1$s m with the phone at rest, no lift alarm</string>
     <string name="text_vibration_detail">%1$s hits in %2$s s, strongest %3$s g (limit %4$s g)</string>
     <string name="text_vibration_detail_seated">%1$s hits in %2$s s, strongest %3$s g (limit %4$s g while seated)</string>
     <string name="text_sit_first_move_down">first move down %1$s m/s²</string>

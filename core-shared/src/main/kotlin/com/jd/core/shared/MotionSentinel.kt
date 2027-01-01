@@ -27,7 +27,11 @@ import kotlin.math.sqrt
  *   it falls in, and a new one waits for rest; and the hold counts only while the integrated speed is near zero
  *   ([LIFT_HELD_MAX_SPEED_MPS]): a held phone has none, a weaker knock may leave one that never returns.
  * - **Lift (barometer)**: the smoothed pressure moves at least [LIFT_BARO_MIN_M] of height away from a reference that
- *   follows slowly (so weather does not count), for [BARO_CONFIRM_MS].
+ *   follows slowly (so weather does not count), for [BARO_CONFIRM_MS], and the phone itself moved since arming within
+ *   [LIFT_BARO_MOVEMENT_MS] (ISSUE-DEC30.0-O371: a room's pressure steps that much with the phone perfectly still). Its
+ *   own movement is a motion sample or a movement window ([StillnessMeter.Window.isMovement], slow enough for a crane's
+ *   swing, ISSUE-DEC17.8-O254), not its own ringing. A step at rest goes to [onStillPressureStep] once and alerts late
+ *   if the phone moves while the step still stands.
  * - **Vibration**: [VIBRATION_HITS] hits within [VIBRATION_HIT_WINDOW_MS] (ISSUE-NOV17.10-O111: a single knock on the
  *   table is no intruder); a hit is a rise of the sample's distance from the estimated gravity to [vibrationThreshold]
  *   or more (a knock, a shove, a shake), [VIBRATION_HIT_GAP_MS] or more after the previous hit. It arms after the same rest but
@@ -73,7 +77,8 @@ class MotionSentinel(
     private val armAfterStillMs: Long = MOTION_ARM_AFTER_STILL_MS,
     private val onNote: (String) -> Unit = {},
     private val onSitPeriod: (SitPeriodEvent) -> Unit = {},
-    private val onWindow: (StillnessMeter.Window) -> Unit = {}
+    private val onWindow: (StillnessMeter.Window) -> Unit = {},
+    private val onStillPressureStep: (heightChangeM: Double) -> Unit = {}
 ) {
 
     /** [word] names the kind inside a text, as `tilt` in `tilt alert`. */
@@ -233,6 +238,9 @@ class MotionSentinel(
     private var pressureReference: Double? = null
     private var lastPressureMs = -1L
     private var baroSinceMs: Long? = null
+    private var armedAtMs = 0L
+    private var ownMovementMs: Long? = null // The phone's own last movement since arming (ISSUE-DEC30.0-O371).
+    private var isStillStepReported = false
 
     // The open sit check (ISSUE-NOV25.22-O150), null when none.
     private var sitStartMs: Long? = null
@@ -319,6 +327,7 @@ class MotionSentinel(
         val isMoving = deviation > STILL_MAX_DEVIATION
         val vibrationAlert = checkVibration(vibration, nowMs)
         if (isMoving || vibrationAlert != null) noteMotion(nowMs)
+        if (isArmed && isMoving && !isOwnVibrationRecent(nowMs)) ownMovementMs = nowMs
         val hasRested = nowMs - lastMotionMs >= armAfterStillMs
         if (hasRested) isVibrationArmed = true
         if (sitStartMs == null && isArmed && isMoving && !isOwnVibrationRecent(nowMs)) openSit(nowMs, previousGx, previousGy, previousGz)
@@ -329,6 +338,7 @@ class MotionSentinel(
 
     /** A movement window of the open period, after the sit and after a stand-up's own window (ISSUE-NOV25.23-O155). */
     private fun onStillnessWindow(window: StillnessMeter.Window, nowMs: Long) {
+        if (isArmed && window.isMovement && nowMs - STILLNESS_WINDOW_MS >= armedAtMs && !isOwnVibrationRecent(nowMs)) ownMovementMs = nowMs
         val period = sitPeriod ?: return
         if (!window.isMovement) return
         val windowStartMs = nowMs - STILLNESS_WINDOW_MS
@@ -558,7 +568,7 @@ class MotionSentinel(
 
     private fun tiltOrLift(x: Double, y: Double, z: Double, nowMs: Long, dt: Double, vibration: Double, isMoving: Boolean, hasRested: Boolean): Alert? {
         if (!isArmed) {
-            if (hasRested) arm()
+            if (hasRested) arm(nowMs)
             return null
         }
 
@@ -675,16 +685,26 @@ class MotionSentinel(
         if (abs(heightChange) >= LIFT_BARO_MIN_M) {
             val since = baroSinceMs ?: nowMs.also { baroSinceMs = it }
             if (nowMs - since >= BARO_CONFIRM_MS) {
-                return disarm(nowMs, Alert(Kind.LIFT, UserTextArg.of(userText(UserTextKey.LIFT_DETAIL_BAROMETER, "%.1f".format(java.util.Locale.US, heightChange)))))
+                if (ownMovementMs?.let { nowMs - it <= LIFT_BARO_MOVEMENT_MS } == true) {
+                    return disarm(nowMs, Alert(Kind.LIFT, UserTextArg.of(userText(UserTextKey.LIFT_DETAIL_BAROMETER, "%.1f".format(java.util.Locale.US, heightChange)))))
+                }
+                if (!isStillStepReported) {
+                    isStillStepReported = true
+                    onStillPressureStep(heightChange)
+                }
             }
         } else {
             baroSinceMs = null
+            isStillStepReported = false
         }
         return null
     }
 
-    private fun arm() {
+    private fun arm(nowMs: Long) {
         isArmed = true
+        armedAtMs = nowMs
+        ownMovementMs = null
+        isStillStepReported = false
         refX = gx; refY = gy; refZ = gz
         refMagnitude = norm(gx, gy, gz)
         tiltSinceMs = null
@@ -704,6 +724,8 @@ class MotionSentinel(
         liftHeldSinceMs = null
         pressureReference = null
         baroSinceMs = null
+        ownMovementMs = null
+        isStillStepReported = false
         return alert
     }
 
@@ -908,6 +930,9 @@ const val LIFT_BARO_MIN_M = 0.8
 
 /** A barometric height change must last this long, so a door slam's pressure wave does not count. */
 const val BARO_CONFIRM_MS = 2_000L
+
+/** The phone's own movement counts for a barometric lift this long before it: the slow reference's span, which absorbs older changes. */
+const val LIFT_BARO_MOVEMENT_MS = 120_000L
 
 const val DEFAULT_TILT_SENSITIVITY = 0.5f
 

@@ -477,6 +477,7 @@ enum class UserTextKey(val english: String) {
     SEATED_REST_FIXED("new resting position, %1\$s deg from before the sit (limit %2\$s deg, while seated)"),
     LIFT_DETAIL_ACCELEROMETER("accelerometer, about %1\$s cm up for %2\$s s"),
     LIFT_DETAIL_BAROMETER("barometer, height change %1\$s m"),
+    LIFT_BARO_STILL_STEP("Barometer: height change %1\$s m with the phone at rest, no lift alarm"),
     VIBRATION_DETAIL("%1\$s hits in %2\$s s, strongest %3\$s g (limit %4\$s g)"),
     VIBRATION_DETAIL_SEATED("%1\$s hits in %2\$s s, strongest %3\$s g (limit %4\$s g while seated)"),
     SIT_FIRST_MOVE_DOWN("first move down %1\$s m/s²"),

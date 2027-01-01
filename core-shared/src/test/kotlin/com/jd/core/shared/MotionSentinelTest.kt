@@ -537,13 +537,17 @@ class MotionSentinelTest {
 
     // Barometer: 0.1 hPa is about 0.83 m near sea level.
 
-    private fun MotionSentinel.feedPressure(phone: Phone, fromHpa: Double, toHpa: Double, durationMs: Long, stepMs: Long = 200L) {
+    /** The pressure from [fromHpa] to [toHpa] over [durationMs]; the accelerometer reports [accel] (at rest by default) by the time since the start. */
+    private fun MotionSentinel.feedPressure(
+        phone: Phone, fromHpa: Double, toHpa: Double, durationMs: Long, stepMs: Long = 200L,
+        accel: (tMs: Long) -> DoubleArray = { doubleArrayOf(0.0, 0.0, g) }
+    ) {
         val start = phone.nowMs
         var t = 0L
         while (t < durationMs) {
             val hPa = fromHpa + (toHpa - fromHpa) * t / durationMs
-            // The accelerometer keeps reporting a resting phone.
-            phone.feed(stepMs) { doubleArrayOf(0.0, 0.0, g) }
+            val stepStart = t
+            phone.feed(stepMs) { dt -> accel(stepStart + dt) }
             onPressure(hPa, start + t)?.let { phone.alerts += it }
             t += stepMs
         }
@@ -555,11 +559,92 @@ class MotionSentinelTest {
         phone.sentinel.onPressure(1013.25, 0)
         phone.rest(MOTION_ARM_AFTER_STILL_MS + 1_000)
         phone.sentinel.feedPressure(phone, 1013.25, 1013.25, 5_000)
-        // An elevator: 0.12 hPa (1 m) within 5 s, then steady.
+        phone.jolt(3.0) // Picked up: the phone's own movement (ISSUE-DEC30.0-O371).
+        // Carried up: 0.12 hPa (1 m) within 5 s, then steady.
         phone.sentinel.feedPressure(phone, 1013.25, 1013.13, 5_000)
         phone.sentinel.feedPressure(phone, 1013.13, 1013.13, 5_000)
         assertEquals(listOf(MotionSentinel.Kind.LIFT), phone.alerts.map { it.kind })
         assertTrue(phone.alerts.single().text.startsWith("barometer"))
+    }
+
+    // ISSUE-DEC30.0-O371: a barometric lift needs the phone's own movement; the S21FE at rest saw 0.8 to 0.9 m room steps.
+
+    private class BaroPhone {
+        val steps = mutableListOf<Double>()
+        val phone = Phone(MotionSentinel(onStillPressureStep = { steps += it })).apply {
+            sentinel.onPressure(1013.25, 0)
+            rest(MOTION_ARM_AFTER_STILL_MS + 1_000)
+        }
+
+        fun pressure(fromHpa: Double, toHpa: Double, durationMs: Long, accel: ((Long) -> DoubleArray)? = null) = with(phone) {
+            val start = nowMs
+            var t = 0L
+            while (t < durationMs) {
+                val stepStart = t
+                feed(200L) { dt -> accel?.invoke(stepStart + dt) ?: doubleArrayOf(0.0, 0.0, 9.81) }
+                sentinel.onPressure(fromHpa + (toHpa - fromHpa) * t / durationMs, start + t)?.let { alerts += it }
+                t += 200L
+            }
+        }
+    }
+
+    @Test
+    fun aPressureStepAtRestIsAnEventsLineNotALift() {
+        val baro = BaroPhone()
+        baro.pressure(1013.25, 1013.25, 5_000)
+        baro.pressure(1013.25, 1013.14, 5_000) // 0.9 m in 5 s, the phone perfectly still.
+        baro.pressure(1013.14, 1013.14, 10_000)
+        assertTrue("${baro.phone.alerts}", baro.phone.alerts.isEmpty())
+        assertEquals("One Events line for the step", 1, baro.steps.size)
+        assertEquals(0.9, baro.steps.single(), 0.15)
+        assertTrue("Still armed", baro.phone.sentinel.isArmed)
+    }
+
+    @Test
+    fun aMovementWhileTheStepStandsAlarmsLate() {
+        val baro = BaroPhone()
+        baro.pressure(1013.25, 1013.25, 5_000)
+        baro.pressure(1013.25, 1013.13, 5_000)
+        baro.pressure(1013.13, 1013.13, 5_000)
+        assertTrue(baro.phone.alerts.isEmpty())
+        baro.phone.jolt(3.0)
+        baro.pressure(1013.13, 1013.13, 1_000)
+        assertEquals(listOf(MotionSentinel.Kind.LIFT), baro.phone.tiltOrLift.map { it.kind })
+    }
+
+    @Test
+    fun aMovementAfterTheStepPassedDoesNotAlarm() {
+        val baro = BaroPhone()
+        baro.pressure(1013.25, 1013.25, 5_000)
+        baro.pressure(1013.25, 1013.14, 5_000)
+        baro.pressure(1013.14, 1013.14, 5_000)
+        baro.pressure(1013.14, 1013.25, 5_000) // The room's pressure back.
+        baro.pressure(1013.25, 1013.25, 10_000)
+        baro.phone.jolt(3.0)
+        baro.pressure(1013.25, 1013.25, 5_000)
+        assertTrue("${baro.phone.alerts}", baro.phone.tiltOrLift.isEmpty())
+        assertEquals(1, baro.steps.size)
+    }
+
+    @Test
+    fun aMovementLongBeforeTheStepDoesNotCount() {
+        val baro = BaroPhone()
+        baro.phone.jolt(3.0)
+        baro.pressure(1013.25, 1013.25, LIFT_BARO_MOVEMENT_MS + 15_000) // Past the jolt's own 10 s movement window too.
+        baro.pressure(1013.25, 1013.14, 5_000)
+        baro.pressure(1013.14, 1013.14, 5_000)
+        assertTrue("${baro.phone.alerts}", baro.phone.tiltOrLift.isEmpty())
+        assertEquals(1, baro.steps.size)
+    }
+
+    @Test
+    fun aSmoothCraneLiftAlarmsByItsSlowSwing() {
+        // ISSUE-DEC17.8-O254: no jolt, only a slow swing of 1 degree over 20 s while rising 1 m.
+        val baro = BaroPhone()
+        baro.pressure(1013.25, 1013.25, 5_000)
+        baro.pressure(1013.25, 1013.13, 20_000) { t -> baro.phone.tilted(1.0 * t / 20_000) }
+        baro.pressure(1013.13, 1013.13, 5_000) { baro.phone.tilted(1.0) }
+        assertEquals(listOf(MotionSentinel.Kind.LIFT), baro.phone.tiltOrLift.map { it.kind })
     }
 
     @Test

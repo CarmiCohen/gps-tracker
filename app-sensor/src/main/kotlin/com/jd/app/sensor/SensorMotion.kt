@@ -33,7 +33,8 @@ internal class SensorMotion(
     // Its gravity estimate also replaces the gravity sensor that phones like the A15 lack. Sit checks with a force but no
     // sign go to logcat only (ISSUE-NOV25.22-O150).
     val sentinel = MotionSentinel(
-        onNote = { SystemLogger.i("Motion", it) }, onSitPeriod = ::onSitPeriodEvent, onWindow = ::onStillnessWindow
+        onNote = { SystemLogger.i("Motion", it) }, onSitPeriod = ::onSitPeriodEvent, onWindow = ::onStillnessWindow,
+        onStillPressureStep = ::onStillPressureStep
     ).apply { isSitDecided = { seat()?.isDecoderInCharge == true } } // The seat decoder knows the seat's state (ISSUE-DEC1.6-O188).
     private val pressureLog = PressureLog(onLine = { SystemLogger.i("Pressure", it) })
     val seatedRows = SeatedRows() // The sitting period on the rows, its end with its length (ISSUE-NOV29.4-O173).
@@ -172,6 +173,13 @@ internal class SensorMotion(
             MotionSentinel.Kind.VIBRATION -> alarms.queue(RowStatus.VIBRATION_ALERT, userText(UserTextKey.VIBRATION_ALERT, alert.detail), alert.detail.text)
             MotionSentinel.Kind.SIT -> alarms.queue(RowStatus.SIT_ALERT, userText(UserTextKey.SIT_ALERT_CHECKING, alert.detail), alert.detail.text)
         }
+    }
+
+    /** A barometric step with the phone at rest: an Events line, not a lift alarm (ISSUE-DEC30.0-O371). Motion sensor thread. */
+    private fun onStillPressureStep(heightChangeM: Double) {
+        val height = "%.1f".format(java.util.Locale.US, heightChangeM)
+        SystemLogger.i("Motion", "Barometric step of $height m with the phone at rest: no lift alarm")
+        eventLog.record(EventLevel.INFO, userText(UserTextKey.LIFT_BARO_STILL_STEP, height))
     }
 
     /** Each stillness window feeds the Graphs' Sitting panel and logcat (ISSUE-NOV26.0-O163). Motion sensor thread. */

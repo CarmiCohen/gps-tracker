@@ -383,6 +383,7 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.SEATED_REST_FIXED -> R.string.text_seated_rest_fixed
     UserTextKey.LIFT_DETAIL_ACCELEROMETER -> R.string.text_lift_detail_accelerometer
     UserTextKey.LIFT_DETAIL_BAROMETER -> R.string.text_lift_detail_barometer
+    UserTextKey.LIFT_BARO_STILL_STEP -> R.string.text_lift_baro_still_step
     UserTextKey.VIBRATION_DETAIL -> R.string.text_vibration_detail
     UserTextKey.VIBRATION_DETAIL_SEATED -> R.string.text_vibration_detail_seated
     UserTextKey.SIT_FIRST_MOVE_DOWN -> R.string.text_sit_first_move_down
