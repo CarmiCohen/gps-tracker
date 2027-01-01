@@ -684,6 +684,16 @@ class MotionSentinelTest {
     }
 
     @Test
+    fun aSettlingBarometerThatGoesFlatIsNoLift() {
+        // ISSUE-JAN1.0-O384: 0.155 hPa up in 10 minutes after the phone came to rest, then flat; handled each minute.
+        val baro = BaroPhone()
+        baro.crank(1013.25, 1013.405, 10, isShaken = true)
+        baro.crank(1013.405, 1013.405, 16, isShaken = true)
+        assertTrue("${baro.phone.alerts}", baro.phone.tiltOrLift.isEmpty())
+        assertTrue("${baro.steps}", baro.steps.isEmpty())
+    }
+
+    @Test
     fun theRiseIsReportedAlsoWhileNotArmed() {
         val phone = Phone()
         var t = 0L
