@@ -570,7 +570,7 @@ fun secondTicks(): Flow<Unit> = flow {
 
 /**
  * The alarm book of the paired tracker, re-evaluated at [clock] time on every reading, settings change, and tick.
- * A new pairing starts an empty book, and nothing is evaluated before the saved settings are known, so a
+ * A new pairing starts an empty book (the same target told again keeps it, ISSUE-JAN1.0-O382), and nothing is evaluated before the saved settings are known, so a
  * switched-off alarm cannot sound at start. Each [acknowledgements] event acknowledges the book as it stands.
  *
  * Each of [silences], the relay's notice that the tracker went silent, holds the tracker offline until a row newer
@@ -593,7 +593,7 @@ fun alarmBooks(
     silences: Flow<SensorSilence> = flowOf(),
     relayAnsweredAtMs: Flow<Long>? = null,
     clock: () -> Long
-): Flow<AlarmBook> = target.flatMapLatest { trackerId ->
+): Flow<AlarmBook> = target.distinctUntilChanged().flatMapLatest { trackerId -> // Same target again: same book (O382).
     if (trackerId == null) return@flatMapLatest flowOf(AlarmBook())
     val watchingSinceMs = clock()
     merge(

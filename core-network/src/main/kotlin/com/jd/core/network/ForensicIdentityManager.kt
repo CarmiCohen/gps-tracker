@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.jd.core.shared.BackupStoreFile
 import com.jd.core.shared.ForensicIdentity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.File
@@ -44,18 +45,19 @@ class ForensicIdentityManager(context: Context, fileName: String) {
     val changes: Flow<Unit> = dataStore.data.map { }
 
     /**
-     * Flow of this device's forensic identity.
+     * Flow of this device's forensic identity; only its changes, not every edit of the store (ISSUE-JAN1.0-O382).
      */
     val selfId: Flow<String> = dataStore.data.map { prefs ->
         prefs[selfIdKey] ?: ForensicIdentity.PENDING_ID
-    }
+    }.distinctUntilChanged()
 
     /**
-     * Flow of the paired target's identity (used by Monitor).
+     * Flow of the paired target's identity (used by Monitor). Only its changes (ISSUE-JAN1.0-O382): a Monitor ID edit
+     * rewrites the store, and a re-emitted target restarted what follows it, the alarm book with its acknowledgements.
      */
     val targetId: Flow<String?> = dataStore.data.map { prefs ->
         prefs[targetIdKey]
-    }
+    }.distinctUntilChanged()
 
     /**
      * Ensures a stable, hardware-bound identity is generated and persisted.

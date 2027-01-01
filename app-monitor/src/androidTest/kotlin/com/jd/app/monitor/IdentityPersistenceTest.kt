@@ -5,7 +5,9 @@ import com.jd.core.network.ForensicIdentityManager
 import com.jd.core.shared.ForensicIdentity
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Before
@@ -69,6 +71,23 @@ class IdentityPersistenceTest {
         val savedId = identityManager.targetId.first()
         
         assertEquals("Target ID must persist in storage", customTargetId, savedId)
+    }
+
+    /** ISSUE-JAN1.0-O382: a Monitor ID edit rewrites the store, yet the followed Sensor is not told again. */
+    @Test
+    fun aSelfIdEditDoesNotReEmitTheTarget() = runBlocking {
+        identityManager.ensureIdentityGenerated(ForensicIdentity.PREFIX_MONITOR)
+        identityManager.setTargetId(ForensicIdentity.DEFAULT_TRACKER_ID)
+        val targets = java.util.concurrent.CopyOnWriteArrayList<String?>()
+        val job = launch { identityManager.targetId.collect { targets += it } }
+        delay(300)
+        identityManager.setSelfId("M15")
+        identityManager.setSelfId("M-A15")
+        delay(300)
+        job.cancel()
+
+        assertEquals(listOf<String?>(ForensicIdentity.DEFAULT_TRACKER_ID), targets.toList())
+        identityManager.resetIdentity(ForensicIdentity.PREFIX_MONITOR)
     }
 
     @Test
