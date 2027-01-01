@@ -600,6 +600,34 @@ class MotionSentinelTest {
         assertTrue("Still armed", baro.phone.sentinel.isArmed)
     }
 
+    // ISSUE-JAN1.2-O385: the S21FE's 10 s swings of 55 to 99 cm straddled the 0.8 m limit and wrote the step 4 times.
+
+    @Test
+    fun noiseAroundTheLimitIsOneEventsLinePerStep() {
+        val baro = BaroPhone()
+        baro.pressure(1013.25, 1013.25, 5_000)
+        baro.pressure(1013.25, 1013.13, 3_000) // 1 m.
+        repeat(4) { // Swings of 0.3 m around the step, each side held 5 s.
+            baro.pressure(1013.152, 1013.152, 5_000) // 0.8 m less the reference's absorption: under the limit.
+            baro.pressure(1013.116, 1013.116, 5_000) // 1.1 m: over it again.
+        }
+        assertTrue("${baro.phone.alerts}", baro.phone.alerts.isEmpty())
+        assertEquals("One Events line for the step", 1, baro.steps.size)
+    }
+
+    @Test
+    fun aNewStepAfterTheLevelCameBackIsToldAgain() {
+        val baro = BaroPhone()
+        baro.pressure(1013.25, 1013.25, 5_000)
+        baro.pressure(1013.25, 1013.13, 3_000) // 1 m.
+        baro.pressure(1013.13, 1013.13, 5_000)
+        baro.pressure(1013.25, 1013.25, 60_000) // Back down: the height under half the limit.
+        baro.pressure(1013.25, 1013.13, 3_000)
+        baro.pressure(1013.13, 1013.13, 5_000)
+        assertTrue("${baro.phone.alerts}", baro.phone.alerts.isEmpty())
+        assertEquals("One line per step", 2, baro.steps.size)
+    }
+
     @Test
     fun aMovementWhileTheStepStandsAlarmsLate() {
         val baro = BaroPhone()

@@ -705,7 +705,8 @@ class MotionSentinel(
             }
         } else {
             baroSinceMs = null
-            isStillStepReported = false
+            // ISSUE-JAN1.2-O385: one line per step; noise straddling the limit is the same step until the level is back.
+            if (abs(heightChange) < STILL_STEP_REARM_M) isStillStepReported = false
         }
         return null
     }
@@ -942,6 +943,9 @@ const val LIFT_BARO_MIN_M = 0.8
 
 /** A barometric height change must last this long, so a door slam's pressure wave does not count. */
 const val BARO_CONFIRM_MS = 2_000L
+
+/** A step at rest is told again only after the height came back under this: half the limit, past the room's noise (ISSUE-JAN1.2-O385). */
+const val STILL_STEP_REARM_M = LIFT_BARO_MIN_M / 2
 
 /** The phone's own movement counts for a barometric lift this long before it: the slow reference's span, which absorbs older changes. */
 const val LIFT_BARO_MOVEMENT_MS = 120_000L
