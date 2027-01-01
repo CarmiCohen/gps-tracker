@@ -826,6 +826,7 @@
     <string name="text_graphs_vibration">Vibration</string>
     <string name="text_graphs_tilt">Tilt</string>
     <string name="text_graphs_lift">Lift</string>
+    <string name="text_graphs_barometer">Barometer height</string>
     <string name="text_graphs_noise">Noise</string>
     <string name="text_graphs_light">Light</string>
     <string name="text_graphs_accuracy">Accuracy</string>

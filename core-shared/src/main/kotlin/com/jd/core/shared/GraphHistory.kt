@@ -112,7 +112,13 @@ enum class GraphField(val decimals: Int, val aggregate: GraphAggregate) {
     /** [LIFT_MIN_HEIGHT_M] in cm. */
     LIFT_LIMIT_CM(0, GraphAggregate.MAX),
     /** Lift alerts in the minute, accelerometer or barometer. */
-    LIFT_ALERTS(0, GraphAggregate.MAX)
+    LIFT_ALERTS(0, GraphAggregate.MAX),
+    /** The smoothed air pressure at the minute's end, in hPa; unknown without a barometer (ISSUE-JAN1.0-O381). */
+    PRESSURE_HPA(1, GraphAggregate.MEAN),
+    /** The barometric height above the level before ([BarometricRise]) farthest from 0 in the minute, in m; unknown without a quiet level before. */
+    BARO_RISE_M(2, GraphAggregate.EXTREME),
+    /** [LIFT_BARO_MIN_M] while the Sensor has a barometer. */
+    BARO_LIMIT_M(1, GraphAggregate.MAX)
 }
 
 /** One minute of a phone's history; [timeMs] is the minute's end on that phone's clock. Unknown values are absent. */

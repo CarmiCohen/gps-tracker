@@ -82,7 +82,9 @@ internal class SensorGraphFeed(
                         homeDistance = homeArea.distances.take(),
                         seat = seat()?.graphMinute(timeMs),
                         liftExtremeM = motion.liftExtremes.take(),
-                        liftAlerts = motion.liftAlertsInMinute.getAndSet(0)
+                        liftAlerts = motion.liftAlertsInMinute.getAndSet(0),
+                        pressureHpa = sentinel.pressureHpa,
+                        baroRiseExtremeM = motion.baroRiseExtremes.take()
                     )
                 )
                 previousLink = link

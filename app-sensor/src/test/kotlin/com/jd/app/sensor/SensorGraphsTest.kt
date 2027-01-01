@@ -169,4 +169,22 @@ class SensorGraphsTest {
         assertEquals("The limit stays, as tilt's", 20f, notArmed[GraphField.LIFT_LIMIT_CM])
         assertEquals(0f, notArmed[GraphField.LIFT_ALERTS])
     }
+
+    /** ISSUE-JAN1.0-O381: the barometer panel's minute, unknown without a barometer. */
+    @Test
+    fun `the barometer's pressure, rise and limit are stored only with a barometer`() {
+        val withBarometer = sensorGraphSample(
+            timeMs = 1_800_000_000_000L, vibrationPeakMps2 = null, tiltPeakDeg = null, noisePeakDbfs = null, lightPeakLux = null,
+            vibrationLimitMps2 = 1.0, tiltLimitDeg = 15.0, noiseLimitDbfs = null, lightLimitLux = null,
+            fixAccuracyM = null, gnss = null, linkUpPercent = 100f, latencyMs = null, queuedRows = 0, batteryPercent = null,
+            isCharging = false, temperatureC = null, pressureHpa = 1008.337, baroRiseExtremeM = -0.913
+        )
+        assertEquals(1008.3f, withBarometer[GraphField.PRESSURE_HPA]!!, 0.001f)
+        assertEquals(-0.91f, withBarometer[GraphField.BARO_RISE_M]!!, 0.001f)
+        assertEquals(0.8f, withBarometer[GraphField.BARO_LIMIT_M])
+        val without = sample()
+        assertNull(without[GraphField.PRESSURE_HPA])
+        assertNull(without[GraphField.BARO_RISE_M])
+        assertNull(without[GraphField.BARO_LIMIT_M])
+    }
 }

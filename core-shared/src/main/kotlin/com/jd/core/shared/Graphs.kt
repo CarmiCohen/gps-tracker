@@ -45,7 +45,9 @@ data class GraphPanelSpec(
     val floor: Float? = null,
     val ceiling: Float? = null,
     /** In the short periods drawn from the per-second samples, one point a second (ISSUE-NOV30.1-O180). */
-    val hasSeconds: Boolean = false
+    val hasSeconds: Boolean = false,
+    /** Shown only when a sample of the history holds this field: the Sensor has the hardware (ISSUE-JAN1.0-O381). */
+    val shownWith: GraphField? = null
 ) {
     val title: String get() = titleKey.english
 }
@@ -567,6 +569,15 @@ private val motionPanels = listOf(
         floor = 0f,
         hasSeconds = true
     ),
+    // ISSUE-JAN1.0-O381: the barometer's height above the level before, only on a Sensor with a barometer; down is below 0.
+    GraphPanelSpec(
+        UserTextKey.GRAPHS_BAROMETER,
+        "m",
+        peakAndLimit(GraphField.BARO_RISE_M, GraphField.BARO_LIMIT_M),
+        bands = listOf(GraphBandSpec(GraphField.LIFT_ALERTS, UserTextKey.GRAPHS_LIFT_ALERT)),
+        floor = 0f,
+        shownWith = GraphField.PRESSURE_HPA
+    ),
     GraphPanelSpec(UserTextKey.GRAPHS_NOISE, "dBFS", peakAndLimit(GraphField.NOISE_DBFS, GraphField.NOISE_LIMIT_DBFS), hasSeconds = true),
     GraphPanelSpec(UserTextKey.GRAPHS_LIGHT, "lx", peakAndLimit(GraphField.LIGHT_LUX, GraphField.LIGHT_LIMIT_LUX), floor = 0f, hasSeconds = true)
 )
@@ -610,7 +621,8 @@ fun graphSection(
         spec.panels.filter { it.hasSeconds }
             .map { graphPanel(it, seconds.samples, startMs, endMs, seconds.count, GRAPH_SECOND_INTERVAL_MS) }
     } else {
-        spec.panels.map { graphPanel(it, samples, startMs, endMs, count, ownSamples = ownSamples) }
+        spec.panels.filter { panel -> panel.shownWith?.let { field -> samples.any { it[field] != null } } ?: true }
+            .map { graphPanel(it, samples, startMs, endMs, count, ownSamples = ownSamples) }
     },
     stoppedSpans
 )

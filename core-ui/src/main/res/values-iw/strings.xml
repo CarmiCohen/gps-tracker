@@ -740,6 +740,7 @@
     <string name="text_graphs_vibration">רטט</string>
     <string name="text_graphs_tilt">הטיה</string>
     <string name="text_graphs_lift">הרמה</string>
+    <string name="text_graphs_barometer">גובה לפי ברומטר</string>
     <string name="text_graphs_noise">רעש</string>
     <string name="text_graphs_light">אור</string>
     <string name="text_graphs_accuracy">דיוק</string>

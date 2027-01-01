@@ -536,6 +536,7 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.GRAPHS_VIBRATION -> R.string.text_graphs_vibration
     UserTextKey.GRAPHS_TILT -> R.string.text_graphs_tilt
     UserTextKey.GRAPHS_LIFT -> R.string.text_graphs_lift
+    UserTextKey.GRAPHS_BAROMETER -> R.string.text_graphs_barometer
     UserTextKey.GRAPHS_NOISE -> R.string.text_graphs_noise
     UserTextKey.GRAPHS_LIGHT -> R.string.text_graphs_light
     UserTextKey.GRAPHS_ACCURACY -> R.string.text_graphs_accuracy

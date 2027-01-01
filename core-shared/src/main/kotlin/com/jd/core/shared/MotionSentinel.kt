@@ -27,7 +27,8 @@ import kotlin.math.sqrt
  *   it falls in, and a new one waits for rest; and the hold counts only while the integrated speed is near zero
  *   ([LIFT_HELD_MAX_SPEED_MPS]): a held phone has none, a weaker knock may leave one that never returns.
  * - **Lift (barometer)**: the smoothed pressure moves at least [LIFT_BARO_MIN_M] of height away from a reference that
- *   follows slowly (so weather does not count), for [BARO_CONFIRM_MS], and the phone itself moved since arming within
+ *   follows slowly (so weather does not count), or from the level before ([BarometricRise], a climb of up to 15 minutes,
+ *   ISSUE-JAN1.0-O381), for [BARO_CONFIRM_MS], and the phone itself moved since arming within
  *   [LIFT_BARO_MOVEMENT_MS] (ISSUE-DEC30.0-O371: a room's pressure steps that much with the phone perfectly still). Its
  *   own movement is a motion sample or a movement window ([StillnessMeter.Window.isMovement], slow enough for a crane's
  *   swing, ISSUE-DEC17.8-O254), not its own ringing. A step at rest goes to [onStillPressureStep] once and alerts late
@@ -205,6 +206,12 @@ class MotionSentinel(
     /** The barometric lift's height gap from its slow reference in m, null while not armed (ISSUE-DEC30.0-O371). Motion thread. */
     var baroGapM: Double? = null
         private set
+
+    /** The barometric height above the level before ([BarometricRise]) in m, null without a quiet level before (ISSUE-JAN1.0-O381). Motion thread. */
+    var baroRiseM: Double? = null
+        private set
+
+    private val levelBefore = BarometricRise()
 
     private var gx = 0.0
     private var gy = 0.0
@@ -671,6 +678,7 @@ class MotionSentinel(
         }
         pressureSmoothed = smoothed
         baroGapM = null
+        baroRiseM = levelBefore.onHeight(pressureAltitudeMeters(smoothed), nowMs)
         if (!isArmed) return null
         val reference = pressureReference
         if (reference == null || gapMs > MAX_PRESSURE_GAP_MS) {
@@ -680,8 +688,10 @@ class MotionSentinel(
         }
         val dt = gapMs / 1000.0
         pressureReference = reference + dt / (PRESSURE_REFERENCE_TIME_CONSTANT_S + dt) * (smoothed - reference)
-        val heightChange = pressureAltitudeMeters(smoothed) - pressureAltitudeMeters(reference)
-        baroGapM = heightChange
+        val fastChange = pressureAltitudeMeters(smoothed) - pressureAltitudeMeters(reference)
+        baroGapM = fastChange
+        // ISSUE-JAN1.0-O381: the slow reference absorbs a climb of minutes; the level before holds it whole.
+        val heightChange = baroRiseM?.takeIf { abs(it) > abs(fastChange) } ?: fastChange
         if (abs(heightChange) >= LIFT_BARO_MIN_M) {
             val since = baroSinceMs ?: nowMs.also { baroSinceMs = it }
             if (nowMs - since >= BARO_CONFIRM_MS) {
@@ -713,6 +723,8 @@ class MotionSentinel(
         recentUpward.fill(0.0)
         pressureReference = pressureSmoothed
         baroSinceMs = null
+        levelBefore.restart() // The level before is measured while armed, not across the movement that ended.
+        baroRiseM = null
     }
 
     private fun disarm(nowMs: Long, alert: Alert): Alert {

@@ -47,6 +47,7 @@ internal class SensorMotion(
     val tiltPeaks = PeakTracker()
     val liftExtremes = ExtremeTracker()
     val liftSecondExtremes = ExtremeTracker()
+    val baroRiseExtremes = ExtremeTracker() // The barometer panel's height above the level before (ISSUE-JAN1.0-O381).
     val liftAlertsInMinute = AtomicInteger()
     val liftAlertsInSecond = AtomicInteger()
     val sitGraph = SitGraphTracker()
@@ -128,6 +129,7 @@ internal class SensorMotion(
                 featureBuffer.onPressure(event.values[0].toDouble())
                 seat()?.onPressure(event.values[0].toDouble())
                 sentinel.onPressure(event.values[0].toDouble(), eventMs)?.let(::onMotionAlert)
+                sentinel.baroRiseM?.let(baroRiseExtremes::offer)
                 pressureLog.onSample(event.values[0].toDouble(), sentinel.baroGapM, eventMs)
             }
             Sensor.TYPE_MAGNETIC_FIELD -> {

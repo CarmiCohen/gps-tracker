@@ -77,15 +77,35 @@ class GraphsTest {
     @Test
     fun `vibration, tilt, noise and light are drawn with their limits`() {
         val motion = sensorGraphSections().single { it.title == "MOTION" }
-        // Light: ISSUE-NOV22.4-O130; Lift: ISSUE-DEC26.0-O326.
-        assertEquals(listOf("Vibration", "Tilt", "Lift", "Noise", "Light"), motion.panels.map { it.title })
-        assertEquals(GraphField.LIGHT_LUX, motion.panels[4].lines.first().field)
+        // Light: ISSUE-NOV22.4-O130; Lift: ISSUE-DEC26.0-O326; Barometer height: ISSUE-JAN1.0-O381.
+        assertEquals(listOf("Vibration", "Tilt", "Lift", "Barometer height", "Noise", "Light"), motion.panels.map { it.title })
+        assertEquals(GraphField.LIGHT_LUX, motion.panels[5].lines.first().field)
         assertEquals(GraphField.VIBRATION_LIMIT_G, motion.panels[0].lines.single { it.tone == GraphTone.LIMIT }.field)
         assertEquals(GraphField.TILT_LIMIT_DEG, motion.panels[1].lines.single { it.tone == GraphTone.LIMIT }.field)
         assertEquals(GraphField.LIFT_LIMIT_CM, motion.panels[2].lines.single { it.tone == GraphTone.LIMIT }.field)
+        assertEquals(GraphField.BARO_LIMIT_M, motion.panels[3].lines.single { it.tone == GraphTone.LIMIT }.field)
         // ISSUE-NOV25.22-O144
-        assertEquals(GraphField.NOISE_LIMIT_DBFS, motion.panels[3].lines.single { it.tone == GraphTone.LIMIT }.field)
-        assertEquals(GraphField.LIGHT_LIMIT_LUX, motion.panels[4].lines.single { it.tone == GraphTone.LIMIT }.field)
+        assertEquals(GraphField.NOISE_LIMIT_DBFS, motion.panels[4].lines.single { it.tone == GraphTone.LIMIT }.field)
+        assertEquals(GraphField.LIGHT_LIMIT_LUX, motion.panels[5].lines.single { it.tone == GraphTone.LIMIT }.field)
+    }
+
+    /** ISSUE-JAN1.0-O381: the barometer panel only for a Sensor with a barometer, on the Monitor too, in m with the lift alerts. */
+    @Test
+    fun `the barometer panel shows only when the Sensor has a barometer`() {
+        val spec = monitorGraphSections().first()
+        val startMs = nowMs - 3_600_000L
+        val without = graphSection(spec, listOf(sample(1, GraphField.VIBRATION_G to 0.1)), startMs, nowMs, 60)
+        assertFalse(without.panels.any { it.title == "Barometer height" })
+        val samples = listOf(
+            sample(3, GraphField.PRESSURE_HPA to 1013.2, GraphField.BARO_LIMIT_M to 0.8),
+            sample(2, GraphField.PRESSURE_HPA to 1013.2, GraphField.BARO_RISE_M to 0.35, GraphField.BARO_LIMIT_M to 0.8),
+            sample(1, GraphField.PRESSURE_HPA to 1013.1, GraphField.BARO_RISE_M to -0.9, GraphField.BARO_LIMIT_M to 0.8, GraphField.LIFT_ALERTS to 1)
+        )
+        val baro = graphSection(spec, samples, startMs, nowMs, 60).panels.single { it.title == "Barometer height" }
+        assertEquals("m", baro.unit)
+        assertEquals(listOf(null, 0.35f, -0.9f), baro.lines.first().points.subList(56, 59))
+        assertTrue(baro.bands.single().points[58])
+        assertTrue("Down stays in view: ${baro.minY}", baro.minY <= -0.9f)
     }
 
     /** ISSUE-DEC26.0-O326: the lift panel, on the Monitor too, by the minute and by the second. */

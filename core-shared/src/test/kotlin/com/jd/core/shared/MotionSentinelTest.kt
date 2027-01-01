@@ -647,6 +647,54 @@ class MotionSentinelTest {
         assertEquals(listOf(MotionSentinel.Kind.LIFT), baro.phone.tiltOrLift.map { it.kind })
     }
 
+    // ISSUE-JAN1.0-O381: a crank's slow lift, 1.2 m in 8 minutes, the phone shaken by the cranking each minute.
+
+    private fun BaroPhone.crank(fromHpa: Double, toHpa: Double, minutes: Int, isShaken: Boolean) {
+        for (i in 0 until minutes) {
+            if (isShaken) phone.jolt(3.0)
+            pressure(fromHpa + (toHpa - fromHpa) * i / minutes, fromHpa + (toHpa - fromHpa) * (i + 1) / minutes, 60_000)
+        }
+    }
+
+    @Test
+    fun aSlowCrankLiftAlarmsAgainstTheLevelBefore() {
+        val baro = BaroPhone()
+        baro.pressure(1013.25, 1013.25, BARO_BASELINE_MS + 20_000)
+        baro.crank(1013.25, 1013.106, 8, isShaken = true)
+        assertEquals(listOf(MotionSentinel.Kind.LIFT), baro.phone.tiltOrLift.map { it.kind })
+        assertTrue(baro.phone.tiltOrLift.single().text.startsWith("barometer"))
+    }
+
+    @Test
+    fun aSlowClimbAtRestIsAnEventsLine() {
+        val baro = BaroPhone()
+        baro.pressure(1013.25, 1013.25, BARO_BASELINE_MS + 20_000)
+        baro.crank(1013.25, 1013.106, 8, isShaken = false)
+        assertTrue("${baro.phone.alerts}", baro.phone.tiltOrLift.isEmpty())
+        assertEquals(1, baro.steps.size)
+    }
+
+    @Test
+    fun weatherDriftWithMovementIsNoLift() {
+        // 1 hPa an hour for 30 minutes (4 m), the phone shaken each minute: the level before follows the drift.
+        val baro = BaroPhone()
+        baro.crank(1013.25, 1012.75, 30, isShaken = true)
+        assertTrue("${baro.phone.alerts}", baro.phone.tiltOrLift.isEmpty())
+        assertTrue("${baro.steps}", baro.steps.isEmpty())
+    }
+
+    @Test
+    fun theRiseIsReportedAlsoWhileNotArmed() {
+        val phone = Phone()
+        var t = 0L
+        while (t <= BARO_BASELINE_MS + 20_000) {
+            phone.sentinel.onPressure(1013.25, t)
+            t += 1_000
+        }
+        assertFalse(phone.sentinel.isArmed)
+        assertEquals(0.0, phone.sentinel.baroRiseM!!, 0.01)
+    }
+
     @Test
     fun theBarometricGapIsReportedOnlyWhileArmed() {
         // ISSUE-DEC30.0-O371: the pressure log's gap.

@@ -4,6 +4,7 @@ import com.jd.core.shared.GnssSummary
 import com.jd.core.shared.GraphField
 import com.jd.core.shared.GraphSample
 import com.jd.core.shared.HomeDistance
+import com.jd.core.shared.LIFT_BARO_MIN_M
 import com.jd.core.shared.LIFT_MIN_HEIGHT_M
 import com.jd.core.shared.SIT_MOVEMENT_BREATH_ACROSS_MG
 import com.jd.core.shared.SeatMinute
@@ -43,7 +44,11 @@ fun sensorGraphSample(
     seat: SeatMinute? = null,
     /** The lift integration's height farthest from rest, in m; null while not armed (ISSUE-DEC26.0-O326). */
     liftExtremeM: Double? = null,
-    liftAlerts: Int = 0
+    liftAlerts: Int = 0,
+    /** The smoothed air pressure; null without a barometer (ISSUE-JAN1.0-O381). */
+    pressureHpa: Double? = null,
+    /** The height above the level before farthest from 0 in the minute, in m; null without a quiet level before. */
+    baroRiseExtremeM: Double? = null
 ): GraphSample = GraphSample.of(
     timeMs,
     mapOf(
@@ -75,7 +80,10 @@ fun sensorGraphSample(
         GraphField.SEAT_DECODER_STATE to seat?.state?.code,
         GraphField.SEAT_DECODER_SITS to seat?.sits,
         GraphField.SEAT_DECODER_STAND_UPS to seat?.standUps,
-        *liftFields(liftExtremeM, liftAlerts)
+        *liftFields(liftExtremeM, liftAlerts),
+        GraphField.PRESSURE_HPA to pressureHpa,
+        GraphField.BARO_RISE_M to baroRiseExtremeM,
+        GraphField.BARO_LIMIT_M to pressureHpa?.let { LIFT_BARO_MIN_M }
     )
 )
 

@@ -644,6 +644,7 @@ enum class UserTextKey(val english: String) {
     GRAPHS_VIBRATION("Vibration"),
     GRAPHS_TILT("Tilt"),
     GRAPHS_LIFT("Lift"),
+    GRAPHS_BAROMETER("Barometer height"),
     GRAPHS_NOISE("Noise"),
     GRAPHS_LIGHT("Light"),
     GRAPHS_ACCURACY("Accuracy"),
