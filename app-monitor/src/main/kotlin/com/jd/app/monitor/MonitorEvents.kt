@@ -18,6 +18,7 @@ import com.jd.core.shared.durationText
 import com.jd.core.shared.lightLimitLabel
 import com.jd.core.shared.noiseLimitLabel
 import com.jd.core.shared.spanText
+import com.jd.core.shared.text
 import com.jd.core.shared.textArg
 import com.jd.core.shared.tamperLimitText
 import com.jd.core.shared.tiltLimitLabel
@@ -353,3 +354,7 @@ fun mapSpanEvent(opened: MapSpanChoice, closed: MapSpanChoice): LoggedEvent? {
 fun relayLinkEvent(isConnected: Boolean, atMs: Long? = null): LoggedEvent =
     if (isConnected) loggedEvent(EventLevel.INFO, userText(UserTextKey.RELAY_CONNECTED), atMs)
     else loggedEvent(EventLevel.WARNING, userText(UserTextKey.RELAY_CONNECTION_LOST), atMs)
+
+/** The relay link's [change], a reconnect with its cause where known (ISSUE-JAN1.7-O387). */
+fun relayLinkEvent(change: com.jd.core.shared.RelayLinkChange): LoggedEvent =
+    loggedEvent(if (change.isConnected) EventLevel.INFO else EventLevel.WARNING, change.text(), change.atMs)

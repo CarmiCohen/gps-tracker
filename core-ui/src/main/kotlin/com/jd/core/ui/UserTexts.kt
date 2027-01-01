@@ -95,6 +95,8 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.SENSOR_ONLINE -> R.string.text_sensor_online
     UserTextKey.SENSOR_OFFLINE -> R.string.text_sensor_offline
     UserTextKey.RELAY_CONNECTED -> R.string.text_relay_connected
+    UserTextKey.RELAY_CONNECTED_RESTARTED -> R.string.text_relay_connected_restarted
+    UserTextKey.RELAY_CONNECTED_KEPT_RUNNING -> R.string.text_relay_connected_kept_running
     UserTextKey.RELAY_CONNECTION_LOST -> R.string.text_relay_connection_lost
     UserTextKey.HOME_POINTS_SHARED -> R.string.text_home_points_shared
     UserTextKey.SENSOR_BEHAVIOUR_SHARED -> R.string.text_sensor_behaviour_shared

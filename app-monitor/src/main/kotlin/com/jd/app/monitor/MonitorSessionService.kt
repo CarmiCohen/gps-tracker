@@ -18,7 +18,7 @@ import com.jd.core.shared.LinkStats
 import com.jd.core.shared.PeerEventCatchUp
 import com.jd.core.shared.graphSampleTimes
 import com.jd.core.shared.linkUpPercent
-import com.jd.core.shared.linkStateChanges
+import com.jd.core.shared.relayLinkChanges
 import com.jd.core.shared.RelayConfig
 import com.jd.core.shared.SystemLogger
 import dagger.hilt.android.AndroidEntryPoint
@@ -222,7 +222,7 @@ class MonitorSessionService : Service() {
                 }
             }
             launch {
-                signalingClient.linkStats.linkStateChanges().collect { eventLog.record(relayLinkEvent(it.isConnected, it.changedAtMs)) }
+                relayLinkChanges(signalingClient.linkStats, signalingClient.relayRun).collect { eventLog.record(relayLinkEvent(it)) }
             }
 
             // The paired Sensor's samples arrive while the Graphs screen asks for them; this phone samples its own link (ISSUE-NOV10.8-O84 part 3).

@@ -64,6 +64,16 @@ sealed interface SettingsMessage {
 
     /** The Sensor's new ID, sent to its old room before it leaves it (ISSUE-JAN1.2-O386). */
     data class Renamed(val rename: com.jd.core.shared.SensorRename) : SettingsMessage
+
+    /** The relay's start time, sent by the relay to each phone at its join (ISSUE-JAN1.7-O387). */
+    data class RelayStart(val startedAtMs: Long) : SettingsMessage
+}
+
+/** The relay's `relay_start` notice (ISSUE-JAN1.7-O387): `start` the relay's start time, the same at every join of one run. */
+internal object RelayStartWire {
+    const val TYPE = "relay_start"
+
+    fun decode(data: JSONObject): Long? = data.optLong("start", 0L).takeIf { it > 0L }
 }
 
 /**
@@ -154,6 +164,7 @@ object SettingsWire {
         SensorSilenceWire.TYPE -> SensorSilenceWire.decode(data)?.let(SettingsMessage::Silence)
         PushTokensWire.TYPE -> PushTokensWire.decode(data)?.let(SettingsMessage::PushTokens)
         SensorRenameWire.TYPE -> SensorRenameWire.decode(data)?.let(SettingsMessage::Renamed)
+        RelayStartWire.TYPE -> RelayStartWire.decode(data)?.let(SettingsMessage::RelayStart)
         else -> null
     }
 

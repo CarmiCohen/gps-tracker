@@ -91,7 +91,7 @@ internal class SensorRelayLink(
      * online and at each new event while one is (ISSUE-NOV10.8-O84).
      */
     private fun reportEvents(scope: CoroutineScope) {
-        signalingClient.linkStats.linkStateChanges().onEach { record(relayLinkEvent(it.isConnected, it.changedAtMs)) }.launchIn(scope)
+        relayLinkChanges(signalingClient.linkStats, signalingClient.relayRun).onEach { record(relayLinkEvent(it)) }.launchIn(scope)
         signalingClient.viewerStatusFlow.linkChanges().onEach { record(monitorLinkEvent(it)) }.launchIn(scope)
         signalingClient.viewerStatusFlow.onEach {
             if (!it) monitorViewers.onRoomEmpty()

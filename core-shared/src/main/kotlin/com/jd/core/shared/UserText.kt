@@ -155,6 +155,9 @@ enum class UserTextKey(val english: String) {
     // ISSUE-DEC29.2-O368: dated at the last thing received; an older event's argument (35) is ignored.
     SENSOR_OFFLINE("No real-time connection with the Sensor"),
     RELAY_CONNECTED("Relay connected"),
+    // ISSUE-JAN1.7-O387: the reconnect's cause, from the relay's start time at the join.
+    RELAY_CONNECTED_RESTARTED("Relay connected: the relay had restarted"),
+    RELAY_CONNECTED_KEPT_RUNNING("Relay connected: the relay kept running"),
     RELAY_CONNECTION_LOST("Relay connection lost"),
     HOME_POINTS_SHARED("Home points updated to the shared set: %1\$s, radius %2\$s m"),
     SENSOR_BEHAVIOUR_SHARED("Sensor detection settings updated to the shared set"),

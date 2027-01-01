@@ -180,6 +180,8 @@
     <string name="text_sensor_online">החיישן מחובר</string>
     <string name="text_sensor_offline">אין חיבור בזמן אמת לחיישן</string>
     <string name="text_relay_connected">הממסר מחובר</string>
+    <string name="text_relay_connected_restarted">הממסר מחובר: הממסר הופעל מחדש</string>
+    <string name="text_relay_connected_kept_running">הממסר מחובר: הממסר המשיך לפעול</string>
     <string name="text_relay_connection_lost">החיבור לממסר אבד</string>
     <string name="text_home_points_shared">נקודות הבית עודכנו לסט המשותף: %1$s, רדיוס %2$s מ׳</string>
     <string name="text_sensor_behaviour_shared">הגדרות הזיהוי של החיישן עודכנו לסט המשותף</string>

@@ -31,6 +31,14 @@ class RelayTrafficWireTest {
         assertNull(SettingsWire.decode(JSONObject("""{"type":"relay_traffic","start":1}""")))
     }
 
+    // ISSUE-JAN1.7-O387: the start time every join gets.
+    @Test
+    fun `the relay's start is read as the relay sends it, one without a start is not`() {
+        val sent = JSONObject("""{"type":"relay_start","id":"T","start":1767247000000}""")
+        assertEquals(SettingsMessage.RelayStart(1_767_247_000_000L), SettingsWire.decode(sent))
+        assertNull(SettingsWire.decode(JSONObject("""{"type":"relay_start","id":"T"}""")))
+    }
+
     @Test
     fun `the plan travels with the detection settings, and an older Monitor's settings give the default`() {
         val behaviour = SensorBehaviour(revision = 5L, trafficPlan = TrafficPlan(limitMb = 2048, resetDay = 15, warnPercent = 60, alarmPercent = 85))

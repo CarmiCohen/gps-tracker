@@ -102,6 +102,8 @@ class SocketioSignalingClient @Inject constructor(
     override val linkStats: StateFlow<LinkStats> = _linkStats.asStateFlow()
     private val _relayAnsweredAtMs = MutableStateFlow(0L)
     override val relayAnsweredAtMs: StateFlow<Long> = _relayAnsweredAtMs.asStateFlow()
+    private val _relayRun = MutableStateFlow<com.jd.core.shared.RelayRun?>(null) // ISSUE-JAN1.7-O387
+    override val relayRun: StateFlow<com.jd.core.shared.RelayRun?> = _relayRun.asStateFlow()
 
     /** The oldest of this device's pings not yet echoed, by its wall-clock send time; any own echo answers it (ISSUE-DEC29.2-O368). */
     private class UnansweredPing(val sentAtMs: Long)
@@ -307,6 +309,7 @@ class SocketioSignalingClient @Inject constructor(
                     is SettingsMessage.Silence -> _sensorSilenceFlow.tryEmit(message.silence)
                     // A Monitor's only: the Sensor's own echo is not a rename to follow.
                     is SettingsMessage.Renamed -> if (s.room != s.deviceId) _sensorRenameFlow.tryEmit(message.rename)
+                    is SettingsMessage.RelayStart -> _relayRun.value = com.jd.core.shared.RelayRun(message.startedAtMs, System.currentTimeMillis())
                     is SettingsMessage.PushTokens -> if (s.room == s.deviceId && message.tokens.sensorId == s.deviceId) {
                         monitorPushTokens = message.tokens.tokens
                         _monitorPushTokensFlow.tryEmit(message.tokens)
@@ -401,7 +404,11 @@ class SocketioSignalingClient @Inject constructor(
         val before = _linkStats.getAndUpdate {
             (if (!it.isConnected && _isConnected.value) it.afterLink(true, System.currentTimeMillis()) else it).copy(latencyMs = rttMs)
         }
-        if (!before.isConnected && _isConnected.value) SystemLogger.i("Signaling", "Relay link working again: ping answered after $rttMs ms")
+        if (!before.isConnected && _isConnected.value) {
+            SystemLogger.i("Signaling", "Relay link working again: ping answered after $rttMs ms")
+            // The same socket answered, so the relay kept its run (ISSUE-JAN1.7-O387).
+            _relayRun.update { it?.copy(heardAtMs = System.currentTimeMillis()) }
+        }
     }
 
     private fun stopTimers(s: Session) {
@@ -459,6 +466,7 @@ class SocketioSignalingClient @Inject constructor(
         _isConnected.value = false
         _viewerStatusFlow.value = false
         unansweredPing = null
+        _relayRun.value = null // The next session may use another relay (ISSUE-JAN1.7-O387).
         _linkStats.update { it.afterLink(false, System.currentTimeMillis()) }
         _sensorSetupFlow.value = null // The next session may watch another Sensor.
         _sensorInfoFlow.value = null

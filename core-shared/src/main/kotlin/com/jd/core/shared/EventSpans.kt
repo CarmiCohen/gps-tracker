@@ -31,7 +31,14 @@ enum class SpanKind(
     val shortMs: Long? = null,
     val keepsEnd: Boolean = false
 ) {
-    RELAY(setOf(UserTextKey.RELAY_CONNECTION_LOST), setOf(UserTextKey.RELAY_CONNECTED), SHORT_SPAN_MS),
+    RELAY(
+        setOf(UserTextKey.RELAY_CONNECTION_LOST),
+        setOf(UserTextKey.RELAY_CONNECTED, UserTextKey.RELAY_CONNECTED_RESTARTED, UserTextKey.RELAY_CONNECTED_KEPT_RUNNING),
+        SHORT_SPAN_MS
+    ) {
+        // ISSUE-JAN1.7-O387: an end that tells the drop's cause ends the merged line.
+        override fun keepsEnd(end: EventEntry): Boolean = end.text?.key != UserTextKey.RELAY_CONNECTED.name
+    },
     SENSOR_OFFLINE(setOf(UserTextKey.SENSOR_OFFLINE), setOf(UserTextKey.SENSOR_ONLINE)),
     DUPLICATE_SENSOR(setOf(UserTextKey.DUPLICATE_SENSOR), setOf(UserTextKey.DUPLICATE_SENSOR_CLEARED)) {
         override fun identity(event: EventEntry): String? =
@@ -57,6 +64,7 @@ enum class SpanKind(
     open fun isStart(event: EventEntry): Boolean = event.text?.key in startNames
     open fun isEnd(event: EventEntry): Boolean = event.text?.key in endNames
     open fun identity(event: EventEntry): String? = null
+    open fun keepsEnd(end: EventEntry): Boolean = keepsEnd
 }
 
 /** Lines that only tell how a span went on, listed only under All: chase mode's step (ISSUE-DEC23.19-O284). */
@@ -80,7 +88,7 @@ fun eventSpans(events: List<EventEntry>, formatTime: (Long) -> String = ::spanTi
                         val lengthMs = event.timestampMs - start.timestampMs
                         if (kind.shortMs != null && lengthMs < kind.shortMs) details += start.id
                         summaries[start.id] = spanText(
-                            start.textArg(), lengthMs, formatTime(event.timestampMs), event.textArg().takeIf { kind.keepsEnd }
+                            start.textArg(), lengthMs, formatTime(event.timestampMs), event.textArg().takeIf { kind.keepsEnd(event) }
                         )
                     }
                 }

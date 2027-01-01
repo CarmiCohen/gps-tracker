@@ -356,6 +356,8 @@
     <string name="text_sensor_online">Sensor online</string>
     <string name="text_sensor_offline">No real-time connection with the Sensor</string>
     <string name="text_relay_connected">Relay connected</string>
+    <string name="text_relay_connected_restarted">Relay connected: the relay had restarted</string>
+    <string name="text_relay_connected_kept_running">Relay connected: the relay kept running</string>
     <string name="text_relay_connection_lost">Relay connection lost</string>
     <string name="text_home_points_shared">Home points updated to the shared set: %1$s, radius %2$s m</string>
     <string name="text_sensor_behaviour_shared">Sensor detection settings updated to the shared set</string>

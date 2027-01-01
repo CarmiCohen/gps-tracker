@@ -437,6 +437,10 @@ class MonitorEventsTest {
         assertEquals("Geofence boundary breach, again: still outside the home area", again.text.shown(texts))
         assertTrue(EventEntry("b", 1L, EventSource.MONITOR, again.level, "A reworded line", text = again.text).isRepeat())
         assertEquals("Relay connection lost", relayLinkEvent(false).text.shown(texts))
+        // ISSUE-JAN1.7-O387: a reconnect tells its cause.
+        val kept = relayLinkEvent(com.jd.core.shared.RelayLinkChange(true, 22_000L, com.jd.core.shared.RelayRunChange.KEPT_RUNNING))
+        assertEquals("Relay connected: the relay kept running", kept.text.shown(texts))
+        assertEquals(EventLevel.INFO, kept.level)
         assertEquals("Settings: Home radius 150 m", radiusChangeEvent(GeofenceConfig(radiusMeters = 0.0), GeofenceConfig(radiusMeters = 150.0))!!.text.shown(texts))
     }
 

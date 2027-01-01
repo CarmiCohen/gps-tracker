@@ -133,6 +133,12 @@ class SensorEventsTest {
         assertEquals(EventLevel.WARNING, relayLinkEvent(false).level)
         assertEquals(EventLevel.INFO, relayLinkEvent(true).level)
         assertEquals(EventLevel.INFO, monitorLinkEvent(false).level)
+        // ISSUE-JAN1.7-O387: a reconnect with its cause, dated at the change.
+        val back = relayLinkEvent(com.jd.core.shared.RelayLinkChange(true, 16_000L, com.jd.core.shared.RelayRunChange.RESTARTED))
+        assertEquals(EventLevel.INFO, back.level)
+        assertEquals(16_000L, back.atMs)
+        assertEquals("Relay connected: the relay had restarted", back.message)
+        assertEquals(EventLevel.WARNING, relayLinkEvent(com.jd.core.shared.RelayLinkChange(false, 2_000L)).level)
     }
 
     @Test

@@ -191,6 +191,13 @@ interface SignalingClient {
      */
     val relayAnsweredAtMs: StateFlow<Long>
 
+    /**
+     * Both roles: the relay's run as last heard on this session's link, null before the relay told it (a relay before
+     * v6.062 never does) and after [disconnect]; a reconnect's Events line tells by it whether the relay restarted
+     * (ISSUE-JAN1.7-O387).
+     */
+    val relayRun: StateFlow<com.jd.core.shared.RelayRun?> get() = kotlinx.coroutines.flow.MutableStateFlow(null)
+
     /** Sensor: the rows held while offline, waiting to be sent, for its Info (ISSUE-NOV10.8-O84 part 2). */
     fun queuedRowCount(): Int
 

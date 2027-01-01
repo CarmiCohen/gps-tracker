@@ -4,6 +4,8 @@ import android.app.ApplicationExitInfo
 import com.jd.core.shared.EventEntry
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.PastEvent
+import com.jd.core.shared.RelayLinkChange
+import com.jd.core.shared.text
 import com.jd.core.shared.SERVICE_STOPPED_KIND
 import com.jd.core.shared.SensorSetupReport
 import com.jd.core.shared.UserText
@@ -36,6 +38,10 @@ fun setupChangeEvent(previous: SensorSetupReport?, current: SensorSetupReport): 
 fun relayLinkEvent(isConnected: Boolean, atMs: Long? = null): LoggedEvent =
     if (isConnected) LoggedEvent(EventLevel.INFO, UserTextKey.RELAY_CONNECTED, atMs)
     else LoggedEvent(EventLevel.WARNING, UserTextKey.RELAY_CONNECTION_LOST, atMs)
+
+/** The relay link's [change], a reconnect with its cause where known (ISSUE-JAN1.7-O387). */
+fun relayLinkEvent(change: RelayLinkChange): LoggedEvent =
+    LoggedEvent(if (change.isConnected) EventLevel.INFO else EventLevel.WARNING, change.text(), change.atMs)
 
 fun monitorLinkEvent(isOnline: Boolean): LoggedEvent =
     LoggedEvent(EventLevel.INFO, if (isOnline) UserTextKey.MONITOR_CONNECTED else UserTextKey.NO_MONITOR_CONNECTED)

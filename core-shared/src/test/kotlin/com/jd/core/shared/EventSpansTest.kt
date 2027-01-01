@@ -37,6 +37,24 @@ class EventSpansTest {
     }
 
     @Test
+    fun `a reconnect that tells its cause ends the merged line, a short drop still only under All`() {
+        val spans = spans(
+            event("lost-1", 0L, UserText(UserTextKey.RELAY_CONNECTION_LOST)),
+            event("back-1", 14_000L, UserText(UserTextKey.RELAY_CONNECTED_RESTARTED)),
+            event("lost-2", 100_000L, UserText(UserTextKey.RELAY_CONNECTION_LOST)),
+            event("back-2", 160_000L, UserText(UserTextKey.RELAY_CONNECTED_KEPT_RUNNING))
+        )
+        assertEquals(
+            mapOf(
+                "lost-1" to "Relay connection lost, for 14 s; Relay connected: the relay had restarted",
+                "lost-2" to "Relay connection lost, for 1 min 0 s; Relay connected: the relay kept running"
+            ),
+            spans.english()
+        )
+        assertEquals(setOf("lost-1", "back-1", "back-2"), spans.detailIds)
+    }
+
+    @Test
     fun `a drop of exactly 30 s stays under Main, and so does any Sensor offline`() {
         val spans = spans(
             event("lost", 0L, UserText(UserTextKey.RELAY_CONNECTION_LOST)),
