@@ -55,6 +55,12 @@ internal class SensorRelayLink(
                 InstallToken.readOrCreate(File(context.createDeviceProtectedStorageContext().noBackupFilesDir, InstallToken.FILE_NAME))
             }
             relayTargets(identityManager.selfId, sensorDataStore.relayUrl).collect { (selfId, url) ->
+                // The old room's Monitors are told the new ID before this phone leaves it (ISSUE-JAN1.2-O386).
+                SensorRename.between(this@SensorRelayLink.selfId.ifEmpty { null }, selfId, System.currentTimeMillis())?.let { rename ->
+                    val sent = signalingClient.sendSensorRename(rename)
+                    SystemLogger.i("SensorService", "Rename ${rename.fromId} -> ${rename.toId} told to the old room: $sent")
+                    eventLog.record(SETTINGS_EVENT_LEVEL, userText(UserTextKey.SENSOR_ID_CHANGED, rename.fromId, rename.toId))
+                }
                 this@SensorRelayLink.selfId = selfId
                 val pushTokens = withContext(Dispatchers.IO) { MonitorPushTokens.read(monitorPushTokensFile(), selfId) }
                 SystemLogger.i("SensorService", "Connecting to relay $url as $selfId (${pushTokens.size} Monitor push tokens kept)")

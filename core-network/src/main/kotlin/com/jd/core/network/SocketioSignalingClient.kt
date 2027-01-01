@@ -142,6 +142,8 @@ class SocketioSignalingClient @Inject constructor(
     override val duplicateSensorFlow: SharedFlow<com.jd.core.shared.DuplicateSensorNotice> = _duplicateSensorFlow.asSharedFlow()
     private val _sensorSilenceFlow = MutableSharedFlow<SensorSilence>(extraBufferCapacity = 4) // ISSUE-DEC24.0-O288
     override val sensorSilenceFlow: SharedFlow<SensorSilence> = _sensorSilenceFlow.asSharedFlow()
+    private val _sensorRenameFlow = MutableSharedFlow<com.jd.core.shared.SensorRename>(extraBufferCapacity = 4) // ISSUE-JAN1.2-O386
+    override val sensorRenameFlow: SharedFlow<com.jd.core.shared.SensorRename> = _sensorRenameFlow.asSharedFlow()
 
     private val _monitorIdFlow = MutableStateFlow<String?>(null) // ISSUE-NOV22.7-O135; disconnect keeps it.
     override val monitorIdFlow: StateFlow<String?> = _monitorIdFlow.asStateFlow()
@@ -303,6 +305,8 @@ class SocketioSignalingClient @Inject constructor(
                     is SettingsMessage.RelayTraffic -> _relayTrafficFlow.tryEmit(message.report)
                     is SettingsMessage.DuplicateSensor -> _duplicateSensorFlow.tryEmit(message.notice)
                     is SettingsMessage.Silence -> _sensorSilenceFlow.tryEmit(message.silence)
+                    // A Monitor's only: the Sensor's own echo is not a rename to follow.
+                    is SettingsMessage.Renamed -> if (s.room != s.deviceId) _sensorRenameFlow.tryEmit(message.rename)
                     is SettingsMessage.PushTokens -> if (s.room == s.deviceId && message.tokens.sensorId == s.deviceId) {
                         monitorPushTokens = message.tokens.tokens
                         _monitorPushTokensFlow.tryEmit(message.tokens)
@@ -639,6 +643,13 @@ class SocketioSignalingClient @Inject constructor(
 
     override suspend fun sendChaseCommand(targetId: String, command: com.jd.core.shared.ChaseCommand): Boolean =
         emitFromMonitor { ChaseCommandWire.encode(targetId, command) }
+
+    /** Only on the old ID's own session, so the word reaches its room; emitted before the session is replaced. */
+    override fun sendSensorRename(rename: com.jd.core.shared.SensorRename): Boolean = synchronized(sessionLock) {
+        val s = session
+        if (s == null || s.deviceId != rename.fromId || s.room != rename.fromId) return false
+        emitSettings { SensorRenameWire.encode(rename) }
+    }
 
     /**
      * The one sender of every data event (SIMP-NOV22.9-S1): the payload leaves and its size counts towards

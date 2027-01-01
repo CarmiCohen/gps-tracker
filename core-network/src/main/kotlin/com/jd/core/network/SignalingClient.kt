@@ -279,4 +279,13 @@ interface SignalingClient {
 
     /** Monitor: the relay's silence notice at its join, while the Sensor stays silent (ISSUE-DEC24.0-O288). */
     val sensorSilenceFlow: Flow<SensorSilence> get() = kotlinx.coroutines.flow.emptyFlow()
+
+    /**
+     * Sensor: tells the Monitors of the room it is joined to, its old ID's, that it is now [rename]'s new ID, before it
+     * joins under that (ISSUE-JAN1.2-O386). False when not connected as the old ID.
+     */
+    fun sendSensorRename(rename: com.jd.core.shared.SensorRename): Boolean = false
+
+    /** Monitor: each rename of the Sensor of its room (ISSUE-JAN1.2-O386). */
+    val sensorRenameFlow: Flow<com.jd.core.shared.SensorRename> get() = kotlinx.coroutines.flow.emptyFlow()
 }

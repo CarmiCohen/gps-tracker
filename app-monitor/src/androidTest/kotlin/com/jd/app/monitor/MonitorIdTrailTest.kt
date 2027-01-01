@@ -59,4 +59,17 @@ class MonitorIdTrailTest {
         assertEquals(1, dao.getTrail("V").first().size)
         assertTrue(dao.getTrail("M1").first().isEmpty())
     }
+
+    /** ISSUE-JAN1.2-O386: a renamed Sensor's rows follow its new ID; this phone's own rows under that ID stay. */
+    @Test
+    fun aRenamedSensorsTrailMovesToItsNewId() = runBlocking {
+        val dao = database.trailDao()
+        dao.insertAll((1L..3L).map { TrailEntity("X", it, it, 32.5, 35.5, 5f, "VALID") })
+        dao.insert(own("X", 9L))
+
+        dao.moveSensorTrail(from = "X", to = "XS")
+
+        assertEquals(listOf(3L, 2L, 1L), dao.getTrail("XS").first().map { it.sequenceId })
+        assertEquals("Only this phone's own row stays", listOf(9L), dao.getTrail("X").first().map { it.timestamp })
+    }
 }

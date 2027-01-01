@@ -90,6 +90,19 @@ class IdentityPersistenceTest {
         identityManager.resetIdentity(ForensicIdentity.PREFIX_MONITOR)
     }
 
+    /** ISSUE-JAN1.2-O386: the pairing follows the Sensor's rename only while it is still the old ID. */
+    @Test
+    fun aRenameIsFollowedOnlyFromTheOldId() = runBlocking {
+        identityManager.setTargetId("X")
+        assertFalse(identityManager.followRenamedTarget("Y", "YS"))
+        assertEquals("X", identityManager.targetId.first())
+        assertTrue(identityManager.followRenamedTarget("X", "XS"))
+        assertEquals("XS", identityManager.targetId.first())
+        assertFalse("Told twice", identityManager.followRenamedTarget("X", "XS"))
+        assertEquals("XS", identityManager.targetId.first())
+        identityManager.resetIdentity(ForensicIdentity.PREFIX_MONITOR)
+    }
+
     @Test
     fun verifyResetToFactoryDefaults() = runBlocking {
         identityManager.ensureIdentityGenerated(ForensicIdentity.PREFIX_MONITOR)

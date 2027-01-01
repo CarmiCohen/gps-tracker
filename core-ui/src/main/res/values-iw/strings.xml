@@ -271,6 +271,8 @@
     <string name="text_test_siren_quiet_ended">בדיקה: הסירנה השקטה הסתיימה</string>
     <string name="text_alarm_screen_not_opened">מסך האזעקה לא נפתח: \'הצגה מעל אפליקציות אחרות\' כבוי (הגדרת הטלפון)</string>
     <string name="text_monitor_id_changed">מזהה המוניטור שונה מ-%1$s ל-%2$s</string>
+    <string name="text_sensor_id_changed">מזהה החיישן שונה מ-%1$s ל-%2$s</string>
+    <string name="text_sensor_renamed_followed">החיישן %1$s שונה ל-%2$s: המעקב ממשיך</string>
     <string name="text_home_point_added">נקודת בית נוספה</string>
     <string name="text_home_point_removed">נקודת הבית %1$s הוסרה</string>
     <string name="text_home_points_all_removed">כל נקודות הבית הוסרו</string>

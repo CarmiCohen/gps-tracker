@@ -17,6 +17,7 @@ import com.jd.core.network.internetAvailableFlow
 import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventLog
 import com.jd.core.shared.LIST_SEPARATOR
+import com.jd.core.shared.SensorRename
 import com.jd.core.shared.SystemLogger
 import com.jd.core.shared.UserText
 import com.jd.core.shared.UserTextKey
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -85,6 +87,14 @@ class MonitorAlarmEngine @Inject constructor(
     private val quietScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val acknowledgements = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    // The Sensor's last rename followed: a silence of its new ID from before it is stale (ISSUE-JAN1.2-O386).
+    @Volatile private var followedRename: SensorRename? = null
+
+    /** Set before the pairing follows [rename], so the new ID's alarm book never takes such a silence. */
+    fun followRename(rename: SensorRename) {
+        followedRename = rename
+    }
     private var watchJob: Job? = null
 
     // Whether the alarm notification may be shown; true at the start, for one left by an earlier process (ISSUE-DEC30.0-O373).
@@ -99,7 +109,8 @@ class MonitorAlarmEngine @Inject constructor(
                 target = identityManager.targetId,
                 telemetry = merge(signalingClient.telemetryFlow, pushedRows.fresh(System::currentTimeMillis)),
                 // The relay tells a joining Monitor of a silence still on (ISSUE-DEC24.0-O288).
-                silences = merge(pushedRows.freshSilences(System::currentTimeMillis), signalingClient.sensorSilenceFlow),
+                silences = merge(pushedRows.freshSilences(System::currentTimeMillis), signalingClient.sensorSilenceFlow)
+                    .filter { followedRename?.outdatesSilence(it.trackerId, it.lastSensorTimeMs) != true },
                 settings = dataStore.alertSettings,
                 ticks = secondTicks(),
                 acknowledgements = acknowledgements,

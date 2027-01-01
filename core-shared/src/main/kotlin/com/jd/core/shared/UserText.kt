@@ -256,6 +256,8 @@ enum class UserTextKey(val english: String) {
     TEST_SIREN_QUIET_ENDED("Test: siren quiet ended"),
     ALARM_SCREEN_NOT_OPENED("Alarm screen not opened: 'Appear on top' is off (Phone Setup)"),
     MONITOR_ID_CHANGED("Monitor ID changed from %1\$s to %2\$s"),
+    SENSOR_ID_CHANGED("Sensor ID changed from %1\$s to %2\$s"), // ISSUE-JAN1.2-O386
+    SENSOR_RENAMED_FOLLOWED("Sensor %1\$s renamed to %2\$s: following it"), // ISSUE-JAN1.2-O386
     HOME_POINT_ADDED("Home point added"),
     HOME_POINT_REMOVED("Home point %1\$s removed"),
     HOME_POINTS_ALL_REMOVED("All home points removed"),

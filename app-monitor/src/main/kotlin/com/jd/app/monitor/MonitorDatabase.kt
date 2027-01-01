@@ -125,6 +125,10 @@ interface TrailDao {
     @Query("UPDATE OR REPLACE trails SET trackerId = :to WHERE trackerId = :from AND isLocalUser = 1")
     suspend fun moveLocalTrail(from: String, to: String)
 
+    /** Files the Sensor's rows of ID [from] under its new ID [to]: the Sensor renamed itself (ISSUE-JAN1.2-O386). */
+    @Query("UPDATE OR REPLACE trails SET trackerId = :to WHERE trackerId = :from AND isLocalUser = 0")
+    suspend fun moveSensorTrail(from: String, to: String)
+
     /**
      * The rows older than [beforeMs] of the Sensor's trails ([sensor]) and this phone's own ([own]), of every tracker
      * (ISSUE-NOV27.1-O167); [beforeMs] `Long.MAX_VALUE` counts them all.

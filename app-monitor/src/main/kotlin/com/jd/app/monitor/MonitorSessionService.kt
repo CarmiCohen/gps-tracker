@@ -9,7 +9,10 @@ import com.jd.core.network.SignalingClient
 import com.jd.core.network.StoreFilesBackupAgent
 import com.jd.core.network.monitorViewReports
 import com.jd.core.network.peerDeliveries
+import com.jd.core.shared.EventLevel
 import com.jd.core.shared.EventLog
+import com.jd.core.shared.UserTextKey
+import com.jd.core.shared.userText
 import com.jd.core.shared.ForensicIdentity
 import com.jd.core.shared.LinkStats
 import com.jd.core.shared.PeerEventCatchUp
@@ -177,6 +180,18 @@ class MonitorSessionService : Service() {
             // by push, so both roads meet in SensorSetupReports, which the screen reads (ISSUE-NOV10.8-O86).
             launch {
                 signalingClient.sensorSetupFlow.filterNotNull().collect { setupReports.take(it, "relay") }
+            }
+            // The Sensor renamed itself: its trail and the pairing follow it, so its old ID's silence is no outage
+            // (ISSUE-JAN1.2-O386). The new pairing ends this session and starts the new ID's.
+            launch {
+                signalingClient.sensorRenameFlow.filter { it.concerns(targetId) }.collect { rename ->
+                    repository.moveSensorTrail(rename.fromId, rename.toId)
+                    alarmEngine.followRename(rename)
+                    if (identityManager.followRenamedTarget(rename.fromId, rename.toId)) {
+                        SystemLogger.i("MonitorService", "Sensor ${rename.fromId} renamed to ${rename.toId}: following it")
+                        eventLog.record(EventLevel.INFO, userText(UserTextKey.SENSOR_RENAMED_FOLLOWED, rename.fromId, rename.toId))
+                    }
+                }
             }
             // The relay saw two phones join as the followed Sensor (ISSUE-DEC15.4-O243).
             launch {

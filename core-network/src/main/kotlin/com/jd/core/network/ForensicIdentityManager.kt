@@ -102,6 +102,22 @@ class ForensicIdentityManager(context: Context, fileName: String) {
         }
     }
 
+    /**
+     * Follows the paired Sensor's own rename (ISSUE-JAN1.2-O386): the target becomes [toId] only while it is still
+     * [fromId], in one edit, so a pairing changed meanwhile is kept. Returns whether it changed.
+     */
+    suspend fun followRenamedTarget(fromId: String, toId: String): Boolean {
+        if (!ForensicIdentity.isValid(toId)) return false
+        var changed = false
+        dataStore.edit { settings ->
+            if (settings[targetIdKey] == fromId) {
+                settings[targetIdKey] = toId
+                changed = true
+            }
+        }
+        return changed
+    }
+
     suspend fun clearTargetId() {
         dataStore.edit { it.remove(targetIdKey) }
     }

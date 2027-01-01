@@ -61,6 +61,27 @@ sealed interface SettingsMessage {
 
     /** The relay's list of the Monitors' push tokens, sent to the Sensor only (ISSUE-DEC27.16-O352 (5)). */
     data class PushTokens(val tokens: SensorPushTokens) : SettingsMessage
+
+    /** The Sensor's new ID, sent to its old room before it leaves it (ISSUE-JAN1.2-O386). */
+    data class Renamed(val rename: com.jd.core.shared.SensorRename) : SettingsMessage
+}
+
+/**
+ * The Sensor's `sensor_renamed` message (ISSUE-JAN1.2-O386): `id` the old ID, whose room the relay forwards it to, `to`
+ * the new one. The relay forwards it like any settings message, so it needs no relay change.
+ */
+internal object SensorRenameWire {
+    const val TYPE = "sensor_renamed"
+
+    fun encode(rename: com.jd.core.shared.SensorRename): JSONObject = JSONObject().apply {
+        put("id", rename.fromId)
+        put("type", TYPE)
+        put("to", rename.toId)
+        put("ts", rename.atMs)
+    }
+
+    fun decode(data: JSONObject): com.jd.core.shared.SensorRename? =
+        com.jd.core.shared.SensorRename.between(data.optString("id"), data.optString("to"), data.optLong("ts", 0L))
 }
 
 /**
@@ -132,6 +153,7 @@ object SettingsWire {
         DuplicateSensorWire.TYPE -> DuplicateSensorWire.decode(data)?.let(SettingsMessage::DuplicateSensor)
         SensorSilenceWire.TYPE -> SensorSilenceWire.decode(data)?.let(SettingsMessage::Silence)
         PushTokensWire.TYPE -> PushTokensWire.decode(data)?.let(SettingsMessage::PushTokens)
+        SensorRenameWire.TYPE -> SensorRenameWire.decode(data)?.let(SettingsMessage::Renamed)
         else -> null
     }
 
