@@ -53,9 +53,12 @@ data class GraphPanelSpec(
 }
 
 /** The texts of the Graphs are [UserText]s shown in the phone's language (ISSUE-NOV25.22-O152); the plain properties are their English. */
-data class GraphSectionSpec(val titleText: UserText, val panels: List<GraphPanelSpec>) {
+data class GraphSectionSpec(val titleText: UserText, val panels: List<GraphPanelSpec>, val leads: List<GraphLead> = emptyList()) {
     val title: String get() = titleText.message()
 }
+
+/** A screen-wide graph drawn at the head of the section that lists it, before its panels (ISSUE-JAN2.6-O395). */
+enum class GraphLead { CONNECTION_STRIP, HOME_DISTANCE, SITTING }
 
 /** A line's value at each point of the period, oldest first; null where no sample fell. [decimals]: its values' digits. */
 data class GraphLine(val labelText: UserText, val tone: GraphTone, val points: List<Float?>, val decimals: Int = 1) {
@@ -97,8 +100,22 @@ data class GraphPanel(
 data class GraphSpan(val start: Float, val end: Float)
 
 /** A section's graphs; [stoppedSpans] are the times the Sensor's service did not run, shaded in each of its graphs. */
-data class GraphSection(val titleText: UserText, val panels: List<GraphPanel>, val stoppedSpans: List<GraphSpan> = emptyList()) {
+data class GraphSection(
+    val titleText: UserText,
+    val panels: List<GraphPanel>,
+    val stoppedSpans: List<GraphSpan> = emptyList(),
+    val leads: List<GraphLead> = emptyList()
+) {
     val title: String get() = titleText.message()
+}
+
+/** One entry of the Graphs screen's scrolling list (ISSUE-JAN2.6-O395). */
+sealed interface GraphListEntry {
+    data class Heading(val section: GraphSection) : GraphListEntry
+    data class Strip(val strip: ConnectionStrip) : GraphListEntry
+    data class HomeDistance(val panel: GraphPanel) : GraphListEntry
+    data class Sitting(val panel: SittingPanel) : GraphListEntry
+    data class Panel(val section: GraphSection, val panel: GraphPanel) : GraphListEntry
 }
 
 /**
@@ -136,9 +153,9 @@ data class GraphScreenState(
     val monitorOffMs: Long = 0L,
     /** This Monitor's times without a real-time connection to its Sensor, oldest first; for the Summary (ISSUE-DEC29.2-O368). */
     val sensorOutages: List<SensorOutage> = emptyList(),
-    /** The Sensor's seat, right after the connection strip (ISSUE-NOV30.1-O180). */
+    /** The Sensor's seat (ISSUE-NOV30.1-O180), at the head of the OTHER section (ISSUE-JAN2.6-O395). */
     val sitting: SittingPanel? = null,
-    /** The Sensor's distance from the home points, after [sitting] (ISSUE-NOV30.1-O180). */
+    /** The Sensor's distance from the home points (ISSUE-NOV30.1-O180), at the head of the motion section (ISSUE-JAN2.6-O395). */
     val homeDistance: GraphPanel? = null,
     /** The Sensor's service stops, shaded in [sitting] and [homeDistance]. */
     val sensorStoppedSpans: List<GraphSpan> = emptyList(),
@@ -165,6 +182,27 @@ data class GraphScreenState(
 
     /** The time at [fraction] of the period's width, kept inside the period: the graphs' cursor (ISSUE-DEC23.7-O276). */
     fun timeAt(fraction: Float): Long = startMs + ((endMs - startMs) * fraction.coerceIn(0f, 1f).toDouble()).toLong()
+
+    /**
+     * The scrolling list in its order (ISSUE-JAN2.6-O395): each section's heading, its leads, then its panels; a section
+     * with nothing to show is left out, and a lead whose section is missing comes last, so no graph is lost.
+     */
+    fun listEntries(): List<GraphListEntry> = buildList {
+        val placed = mutableSetOf<GraphLead>()
+        fun leadEntry(lead: GraphLead): GraphListEntry? = when (lead) {
+            GraphLead.CONNECTION_STRIP -> connectionStrip?.let(GraphListEntry::Strip)
+            GraphLead.HOME_DISTANCE -> homeDistance?.let(GraphListEntry::HomeDistance)
+            GraphLead.SITTING -> sitting?.let(GraphListEntry::Sitting)
+        }
+        sections.forEach { section ->
+            val leads = section.leads.filter { it !in placed }.mapNotNull { lead -> leadEntry(lead)?.also { placed += lead } }
+            if (leads.isEmpty() && section.panels.isEmpty()) return@forEach
+            add(GraphListEntry.Heading(section))
+            addAll(leads)
+            section.panels.forEach { add(GraphListEntry.Panel(section, it)) }
+        }
+        GraphLead.entries.filter { it !in placed }.forEach { lead -> leadEntry(lead)?.let(::add) }
+    }
 }
 
 /**
@@ -516,12 +554,13 @@ private fun bothPhones(spec: GraphPanelSpec): GraphPanelSpec {
     )
 }
 
-/** The Sensor app's own graphs. */
+/** The Sensor app's own graphs: connection first, sitting and the rows held offline last (ISSUE-JAN2.6-O395). */
 fun sensorGraphSections(): List<GraphSectionSpec> = listOf(
-    GraphSectionSpec(UserText(UserTextKey.GRAPHS_MOTION), motionPanels),
+    GraphSectionSpec(UserText(UserTextKey.GRAPHS_CONNECTION), listOf(relayLinkUpSpec, latencySpec), listOf(GraphLead.CONNECTION_STRIP)),
+    GraphSectionSpec(UserText(UserTextKey.GRAPHS_MOTION), motionPanels, listOf(GraphLead.HOME_DISTANCE)),
     GraphSectionSpec(UserText(UserTextKey.GRAPHS_GNSS), listOf(accuracySpec, satellitesSpec(UserTextKey.GRAPHS_SATELLITES), meanSignalSpec)),
-    GraphSectionSpec(UserText(UserTextKey.GRAPHS_CONNECTION), listOf(relayLinkUpSpec, latencySpec, rowsOfflineSpec)),
-    GraphSectionSpec(UserText(UserTextKey.GRAPHS_PHONE_HEALTH), listOf(batterySpec, temperatureSpec))
+    GraphSectionSpec(UserText(UserTextKey.GRAPHS_PHONE_HEALTH), listOf(batterySpec, temperatureSpec)),
+    GraphSectionSpec(UserText(UserTextKey.GRAPHS_OTHER), listOf(rowsOfflineSpec), listOf(GraphLead.SITTING))
 )
 
 /** [spec] with its main lines in [tone], the colour of the one phone it shows on a Monitor (ISSUE-DEC22.7-O266). */
@@ -529,12 +568,22 @@ private fun ofPhone(spec: GraphPanelSpec, tone: GraphTone): GraphPanelSpec =
     spec.copy(lines = spec.lines.map { if (it.tone == GraphTone.MAIN) it.copy(tone = tone) else it })
 
 /**
- * A Monitor's graphs: the Sensor's motion, titled with the Sensor, then the GNSS, connection and phone health of both
- * phones, the graphs measuring the same on both combined; each graph's main line in its phone's colour (ISSUE-DEC22.7-O266).
- * The satellites keep their two lines, used and in view, so each phone has its own satellites graph (ISSUE-DEC23.8-O277).
+ * A Monitor's graphs: the connection of both phones, the Sensor's motion titled with the Sensor, then the GNSS and phone
+ * health of both phones, and last sitting and the rows (ISSUE-JAN2.6-O395); the graphs measuring the same on both
+ * combined, each graph's main line in its phone's colour (ISSUE-DEC22.7-O266). The satellites keep their two lines, used
+ * and in view, so each phone has its own satellites graph (ISSUE-DEC23.8-O277).
  */
 fun monitorGraphSections(): List<GraphSectionSpec> = listOf(
-    GraphSectionSpec(userText(UserTextKey.GRAPHS_SENSOR_SECTION, UserTextKey.GRAPHS_MOTION), motionPanels.map { ofPhone(it, GraphTone.SENSOR) }),
+    GraphSectionSpec(
+        UserText(UserTextKey.GRAPHS_CONNECTION),
+        listOf(bothPhones(relayLinkUpSpec), bothPhones(latencySpec)),
+        listOf(GraphLead.CONNECTION_STRIP)
+    ),
+    GraphSectionSpec(
+        userText(UserTextKey.GRAPHS_SENSOR_SECTION, UserTextKey.GRAPHS_MOTION),
+        motionPanels.map { ofPhone(it, GraphTone.SENSOR) },
+        listOf(GraphLead.HOME_DISTANCE)
+    ),
     GraphSectionSpec(
         UserText(UserTextKey.GRAPHS_GNSS),
         listOf(
@@ -544,16 +593,12 @@ fun monitorGraphSections(): List<GraphSectionSpec> = listOf(
             bothPhones(meanSignalSpec)
         )
     ),
+    GraphSectionSpec(UserText(UserTextKey.GRAPHS_PHONE_HEALTH), listOf(bothPhones(batterySpec), bothPhones(temperatureSpec))),
     GraphSectionSpec(
-        UserText(UserTextKey.GRAPHS_CONNECTION),
-        listOf(
-            bothPhones(relayLinkUpSpec),
-            bothPhones(latencySpec),
-            ofPhone(rowsOfflineSpec, GraphTone.SENSOR),
-            ofPhone(sensorRowsSpec, GraphTone.MONITOR)
-        )
-    ),
-    GraphSectionSpec(UserText(UserTextKey.GRAPHS_PHONE_HEALTH), listOf(bothPhones(batterySpec), bothPhones(temperatureSpec)))
+        UserText(UserTextKey.GRAPHS_OTHER),
+        listOf(ofPhone(rowsOfflineSpec, GraphTone.SENSOR), ofPhone(sensorRowsSpec, GraphTone.MONITOR)),
+        listOf(GraphLead.SITTING)
+    )
 )
 
 /** Only a Sensor measures motion. */
@@ -624,7 +669,8 @@ fun graphSection(
         spec.panels.filter { panel -> panel.shownWith?.let { field -> samples.any { it[field] != null } } ?: true }
             .map { graphPanel(it, samples, startMs, endMs, count, ownSamples = ownSamples) }
     },
-    stoppedSpans
+    stoppedSpans,
+    spec.leads
 )
 
 /** [samples] are the Sensor's, [ownSamples] a Monitor's own, each line and band drawn from its [GraphSource]'s. */

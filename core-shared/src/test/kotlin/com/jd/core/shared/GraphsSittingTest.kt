@@ -222,8 +222,9 @@ class GraphsSittingTest {
             assertEquals(60, motion.panels.single { it.title == "Light" }.lines.first().points.size)
         }
         val hour = sensorGraphScreen(minutes, ViewPeriod.HOUR, nowMs, secondSamples = seconds)
-        assertEquals("Not in the longer periods", 60, hour.sections.first().panels.single { it.title == "Noise" }.lines.first().points.size)
-        assertFalse(hour.sections.first().panels.single { it.title == "Noise" }.lines.first().points.dropLast(1).any { it != null })
+        val hourNoise = hour.sections.single { it.title == "MOTION" }.panels.single { it.title == "Noise" }
+        assertEquals("Not in the longer periods", 60, hourNoise.lines.first().points.size)
+        assertFalse(hourNoise.lines.first().points.dropLast(1).any { it != null })
     }
 
     @Test

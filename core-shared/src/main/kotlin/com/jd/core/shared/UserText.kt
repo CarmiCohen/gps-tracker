@@ -643,6 +643,7 @@ enum class UserTextKey(val english: String) {
     GRAPHS_GNSS("GNSS"),
     GRAPHS_CONNECTION("CONNECTION"),
     GRAPHS_PHONE_HEALTH("PHONE HEALTH"),
+    GRAPHS_OTHER("OTHER"),
     GRAPHS_SENSOR_SECTION("SENSOR - %1\$s"),
     GRAPHS_SENSOR_LINE("Sensor"),
     GRAPHS_MONITOR_LINE("Monitor"),

@@ -92,7 +92,7 @@ class GraphsTest {
     /** ISSUE-JAN1.0-O381: the barometer panel only for a Sensor with a barometer, on the Monitor too, in m with the lift alerts. */
     @Test
     fun `the barometer panel shows only when the Sensor has a barometer`() {
-        val spec = monitorGraphSections().first()
+        val spec = monitorGraphSections().single { it.title == "SENSOR - MOTION" }
         val startMs = nowMs - 3_600_000L
         val without = graphSection(spec, listOf(sample(1, GraphField.VIBRATION_G to 0.1)), startMs, nowMs, 60)
         assertFalse(without.panels.any { it.title == "Barometer height" })
@@ -111,7 +111,7 @@ class GraphsTest {
     /** ISSUE-DEC26.0-O326: the lift panel, on the Monitor too, by the minute and by the second. */
     @Test
     fun `the lift panel keeps a point's height farthest from rest, marks the lift alerts and has seconds`() {
-        val lift = monitorGraphSections().first().panels.single { it.title == "Lift" }
+        val lift = monitorGraphSections().single { it.title == "SENSOR - MOTION" }.panels.single { it.title == "Lift" }
         assertEquals("cm", lift.unit)
         assertTrue(lift.hasSeconds)
         val samples = listOf(
@@ -201,26 +201,57 @@ class GraphsTest {
     }
 
     @Test
-    fun `the Sensor's screen has the four agreed sections`() {
+    fun `the Sensor's screen has the agreed sections, connection first and the rows held offline last`() {
         val screen = sensorGraphScreen(listOf(sample(1, GraphField.VIBRATION_G to 0.1)), ViewPeriod.DAY, nowMs)
-        assertEquals(listOf("MOTION", "GNSS", "CONNECTION", "PHONE HEALTH"), screen.sections.map { it.title })
+        assertEquals(listOf("CONNECTION", "MOTION", "GNSS", "PHONE HEALTH", "OTHER"), screen.sections.map { it.title })
+        assertEquals(listOf("Rows held offline"), screen.sections.last().panels.map { it.title })
         assertEquals(nowMs - ViewPeriod.DAY.durationMs, screen.startMs)
         assertNull(screen.note)
         assertTrue(sensorGraphScreen(emptyList(), ViewPeriod.DAY, nowMs).note!!.startsWith("No samples yet"))
     }
 
     @Test
-    fun `the Monitor shows the Sensor's graphs, then both phones' GNSS, connection and health, and says when the Sensor's are old`() {
+    fun `the Monitor shows the connection, the Sensor's graphs, both phones' GNSS and health, the rows last, and says when the Sensor's are old`() {
         val sensor = listOf(sample(10, GraphField.VIBRATION_G to 0.1))
         val own = listOf(sample(1, GraphField.ROWS_LIVE to 6, GraphField.ROWS_MISSING to 0))
         val screen = monitorGraphScreen(sensor, own, ViewPeriod.HOUR, nowMs)
-        assertEquals(listOf("SENSOR - MOTION", "GNSS", "CONNECTION", "PHONE HEALTH"), screen.sections.map { it.title })
+        assertEquals(listOf("CONNECTION", "SENSOR - MOTION", "GNSS", "PHONE HEALTH", "OTHER"), screen.sections.map { it.title })
         assertEquals("Newest Sensor sample 10 min 0 s ago", screen.note)
-        val connection = screen.sections.single { it.title == "CONNECTION" }
-        assertEquals(listOf("Relay link up", "Latency", "Rows held offline", "Sensor rows"), connection.panels.map { it.title })
-        assertTrue(connection.panels.single { it.title == "Sensor rows" }.hasData)
+        assertEquals(listOf("Relay link up", "Latency"), screen.sections.single { it.title == "CONNECTION" }.panels.map { it.title })
+        val other = screen.sections.single { it.title == "OTHER" }
+        assertEquals(listOf("Rows held offline", "Sensor rows"), other.panels.map { it.title })
+        assertTrue(other.panels.single { it.title == "Sensor rows" }.hasData)
         assertNull(monitorGraphScreen(listOf(sample(1, GraphField.VIBRATION_G to 0.1)), own, ViewPeriod.HOUR, nowMs).note)
         assertTrue(monitorGraphScreen(emptyList(), own, ViewPeriod.HOUR, nowMs).note!!.startsWith("No Sensor samples yet"))
+    }
+
+    /** ISSUE-JAN2.6-O395: the connection first with its strip, the home distance heading the motion, sitting and the rows last. */
+    @Test
+    fun `the Graphs list puts the connection first and sitting with the rows last`() {
+        fun GraphListEntry.name() = when (this) {
+            is GraphListEntry.Heading -> section.title
+            is GraphListEntry.Strip -> "strip"
+            is GraphListEntry.HomeDistance -> "home"
+            is GraphListEntry.Sitting -> "sitting"
+            is GraphListEntry.Panel -> panel.title
+        }
+        val samples = listOf(sample(1, GraphField.VIBRATION_G to 0.1))
+        val monitorScreen = monitorGraphScreen(samples, emptyList(), ViewPeriod.HOUR, nowMs)
+        val monitor = monitorScreen.listEntries().map { it.name() }
+        assertEquals(listOf("CONNECTION", "strip", "Relay link up", "Latency", "SENSOR - MOTION", "home", "Vibration"), monitor.take(7))
+        assertEquals(listOf("OTHER", "sitting", "Rows held offline", "Sensor rows"), monitor.takeLast(4))
+        assertEquals("Each graph once", monitor.size, monitor.toSet().size)
+
+        val sensor = sensorGraphScreen(samples, ViewPeriod.HOUR, nowMs).listEntries().map { it.name() }
+        assertEquals(listOf("CONNECTION", "Relay link up", "Latency", "MOTION", "home", "Vibration"), sensor.take(6))
+        assertEquals(listOf("OTHER", "sitting", "Rows held offline"), sensor.takeLast(3))
+
+        // A section with nothing to show has no heading; a lead without its section still shows, last.
+        val orphan = GraphScreenState(
+            sections = listOf(GraphSection(UserText(UserTextKey.GRAPHS_GNSS), emptyList())),
+            homeDistance = monitorScreen.homeDistance
+        )
+        assertEquals(listOf("home"), orphan.listEntries().map { it.name() })
     }
 
     // Chapter 199 (ISSUE-NOV15.6-O100 parts 3 and 4, Nov16.8): why a gap, and the graphs of an event's time.
@@ -282,9 +313,9 @@ class GraphsTest {
         assertEquals(UserTextKey.GRAPHS_STOP_UNTIL_NOW.name, stops[1].describeText { "t" }.key)
 
         val monitor = monitorGraphScreen(listOf(sample(1, GraphField.BATTERY_PERCENT to 65)), emptyList(), ViewPeriod.HOUR, nowMs)
-        assertEquals(userText(UserTextKey.GRAPHS_SENSOR_SECTION, UserTextKey.GRAPHS_MOTION), monitor.sections.first().titleText)
-        assertEquals(UserText(UserTextKey.GRAPHS_PHONE_HEALTH), monitor.sections.last().titleText)
-        val battery = monitor.sections.last().panels.first()
+        assertEquals(userText(UserTextKey.GRAPHS_SENSOR_SECTION, UserTextKey.GRAPHS_MOTION), monitor.sections[1].titleText)
+        assertEquals(UserText(UserTextKey.GRAPHS_OTHER), monitor.sections.last().titleText)
+        val battery = monitor.sections.single { it.titleText == UserText(UserTextKey.GRAPHS_PHONE_HEALTH) }.panels.first()
         assertEquals(UserText(UserTextKey.GRAPHS_BATTERY), battery.titleText)
         assertEquals(listOf(UserText(UserTextKey.GRAPHS_SENSOR_LINE), UserText(UserTextKey.GRAPHS_MONITOR_LINE)), battery.lines.map { it.labelText })
         assertEquals(
@@ -336,7 +367,7 @@ class GraphsTest {
         val latency = panel("CONNECTION", "Latency")
         assertEquals(listOf(listOf(300f), listOf(120f)), latency.lines.map { it.points.filterNotNull() })
         assertEquals("The scale holds both phones' lines", 300f, latency.maxY)
-        assertEquals("Not the same measure: the Sensor's own", 1, panel("CONNECTION", "Rows held offline").lines.size)
+        assertEquals("Not the same measure: the Sensor's own", 1, panel("OTHER", "Rows held offline").lines.size)
 
         // The Sensor app's own graphs stay one phone's.
         val own2 = sensorGraphScreen(sensor, ViewPeriod.HOUR, nowMs).sections.single { it.title == "PHONE HEALTH" }.panels.first()
@@ -348,17 +379,17 @@ class GraphsTest {
     fun `the Monitor's one-phone graphs draw their main line in that phone's colour, the others unchanged`() {
         // ISSUE-DEC22.7-O266: purple means the Monitor, so the Sensor's own graphs are green, Sensor rows purple.
         val screen = monitorGraphScreen(emptyList(), emptyList(), ViewPeriod.HOUR, nowMs)
-        val sensorOnly = screen.sections.first().panels
+        val sensorOnly = screen.sections.single { it.title == "SENSOR - MOTION" }.panels
         assertTrue(sensorOnly.isNotEmpty())
         sensorOnly.forEach { panel ->
             assertEquals(panel.title, GraphTone.SENSOR, panel.lines.first().tone)
             assertTrue(panel.title, panel.lines.drop(1).all { it.tone == GraphTone.SECOND || it.tone == GraphTone.LIMIT })
         }
-        val connection = screen.sections.single { it.title == "CONNECTION" }.panels
-        assertEquals(listOf(GraphTone.SENSOR), connection.single { it.title == "Rows held offline" }.lines.map { it.tone })
+        val rows = screen.sections.single { it.title == "OTHER" }.panels
+        assertEquals(listOf(GraphTone.SENSOR), rows.single { it.title == "Rows held offline" }.lines.map { it.tone })
         assertEquals(
             listOf(GraphTone.MONITOR, GraphTone.SECOND, GraphTone.LIMIT),
-            connection.single { it.title == "Sensor rows" }.lines.map { it.tone }
+            rows.single { it.title == "Sensor rows" }.lines.map { it.tone }
         )
         // The Sensor app's own graphs keep the main colour.
         assertTrue(sensorGraphScreen(emptyList(), ViewPeriod.HOUR, nowMs).sections.all { section -> section.panels.all { it.lines.first().tone == GraphTone.MAIN } })
@@ -400,7 +431,7 @@ class GraphsTest {
         assertEquals(nowMs - 150 * minute, screen.startMs)
         assertEquals(nowMs - 90 * minute, screen.endMs)
         assertEquals(0.5f, screen.focusFraction!!, 0.0001f)
-        assertTrue("The event's minute is drawn", screen.sections.first().panels.first().hasData)
+        assertTrue("The event's minute is drawn", screen.sections.single { it.title == "MOTION" }.panels.first().hasData)
         assertEquals(focusMs, monitorGraphScreen(emptyList(), emptyList(), ViewPeriod.HOUR, nowMs, focusMs = focusMs).focusMs)
         assertNull(sensorGraphScreen(emptyList(), ViewPeriod.HOUR, nowMs).focusFraction)
     }

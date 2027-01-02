@@ -824,6 +824,7 @@
     <string name="text_graphs_gnss">GNSS</string>
     <string name="text_graphs_connection">CONNECTION</string>
     <string name="text_graphs_phone_health">PHONE HEALTH</string>
+    <string name="text_graphs_other">OTHER</string>
     <string name="text_graphs_sensor_section">SENSOR - %1$s</string>
     <string name="text_graphs_sensor_line">Sensor</string>
     <string name="text_graphs_monitor_line">Monitor</string>

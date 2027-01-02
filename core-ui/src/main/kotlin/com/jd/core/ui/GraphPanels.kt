@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
@@ -33,6 +32,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jd.core.shared.ConnectionStrip
+import com.jd.core.shared.GraphListEntry
 import com.jd.core.shared.GraphPanel
 import com.jd.core.shared.GraphScreenState
 import com.jd.core.shared.GraphSpan
@@ -44,7 +44,8 @@ import kotlin.math.roundToInt
 // legend and cursor readout; the Sitting panel in `GraphSitting.kt` (ISSUE-DEC27.16-O352 (19)).
 
 /**
- * The connection strip, Sitting, Distance from home points, then each section's panels, scrolling (ISSUE-NOV30.1-O180).
+ * The sections in [GraphScreenState.listEntries]' order, scrolling: connection first, sitting and the rows last
+ * (ISSUE-JAN2.6-O395).
  * [isKeyShown]: the Summary button is on, so the seat strip's colour key shows too (ISSUE-DEC22.10-O267). In the
  * compact view (ISSUE-DEC23.7-O276) without section titles, the time labels once under the list.
  */
@@ -55,31 +56,32 @@ internal fun GraphList(state: GraphScreenState, tickLabels: List<Pair<Float, Str
     val appColor = LocalAppColor.current
     Column(modifier = modifier.timeWindowInput(frame)) {
         LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            state.connectionStrip?.let { strip ->
-                item(key = "connection-strip") { ConnectionStripView(strip, state.monitorOffSpans, state.focusFraction, tickLabels, texts, frame) }
-            }
-            state.sitting?.let { sitting ->
-                item(key = "sitting") {
-                    SittingPanelView(sitting, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts, isKeyShown, frame)
-                }
-            }
-            state.homeDistance?.let { panel ->
-                item(key = "home-distance") { GraphPanelView(panel, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts, frame) }
-            }
-            state.sections.forEach { section ->
-                if (!frame.isCompact) {
-                    item(key = "section-${section.title}") {
-                        Text(
-                            section.titleText.display(texts),
-                            color = sectionColor(section.panels.flatMap { panel -> panel.lines.map { it.tone } }, appColor),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
-                        )
+            state.listEntries().forEach { entry ->
+                when (entry) {
+                    is GraphListEntry.Heading -> if (!frame.isCompact) {
+                        val section = entry.section
+                        item(key = "section-${section.title}") {
+                            Text(
+                                section.titleText.display(texts),
+                                color = sectionColor(section.panels.flatMap { panel -> panel.lines.map { it.tone } }, appColor),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
+                            )
+                        }
                     }
-                }
-                items(section.panels, key = { "${section.title}-${it.title}" }) { panel ->
-                    GraphPanelView(panel, section.stoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts, frame)
+                    is GraphListEntry.Strip -> item(key = "connection-strip") {
+                        ConnectionStripView(entry.strip, state.monitorOffSpans, state.focusFraction, tickLabels, texts, frame)
+                    }
+                    is GraphListEntry.HomeDistance -> item(key = "home-distance") {
+                        GraphPanelView(entry.panel, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts, frame)
+                    }
+                    is GraphListEntry.Sitting -> item(key = "sitting") {
+                        SittingPanelView(entry.panel, state.sensorStoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts, isKeyShown, frame)
+                    }
+                    is GraphListEntry.Panel -> item(key = "${entry.section.title}-${entry.panel.title}") {
+                        GraphPanelView(entry.panel, entry.section.stoppedSpans, state.monitorOffSpans, state.focusFraction, tickLabels, texts, frame)
+                    }
                 }
             }
         }

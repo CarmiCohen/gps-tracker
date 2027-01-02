@@ -738,6 +738,7 @@
     <string name="text_graphs_gnss">GNSS</string>
     <string name="text_graphs_connection">חיבור</string>
     <string name="text_graphs_phone_health">תקינות הטלפון</string>
+    <string name="text_graphs_other">אחר</string>
     <string name="text_graphs_sensor_section">חיישן - %1$s</string>
     <string name="text_graphs_sensor_line">חיישן</string>
     <string name="text_graphs_monitor_line">מוניטור</string>

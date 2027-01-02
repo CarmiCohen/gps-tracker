@@ -106,7 +106,7 @@ class GraphWindowTest {
             assertEquals(nowMs - hour, screen.endMs)
             assertEquals(nowMs - hour - 210 * minute, screen.startMs)
             assertEquals(window, screen.window)
-            assertEquals(210, screen.sections.first().panels.first { it.title == "Vibration" }.lines.first().points.size)
+            assertEquals(210, screen.sections.flatMap { it.panels }.first { it.title == "Vibration" }.lines.first().points.size)
             assertNotNull(screen.sitting)
         }
         val short = GraphWindow(4 * minute, nowMs - 3 * hour)
