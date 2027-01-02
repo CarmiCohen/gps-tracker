@@ -81,6 +81,9 @@ Since Jan2.1 the Monitor's drive check counts no car-fast fix on a row the Senso
 ### ISSUE-JAN1.11-O393 limits (Low) - Paced spans joined across rows sent at once (Jan2.3)
 Since Jan2.3 a new paced span starts at the previous span's end when every row between them is stored, so an alarm or state-change row sent at once between paced rows no longer splits the spans (the Jan1c night's alarms filled the 500-span cap at 04:16; each new span then dropped the oldest and its holes were backfilled one at a time). Limits: (1) a row lost between two spans keeps them apart even after its backfill fills the hole, so the cap can still be reached after many real losses within the stored trail; (2) not seen live on a phone.
 
+### ISSUE-JAN2.7-O396 limits (Low) - The Events page opens on Alarms, Sensor off (Jan2.7)
+User request 2027-01-02: the Monitor's Events page opens on Alarms with the Sensor checkbox unticked, from every entry; the Sensor app's list still opens on Main. Limit: not yet seen in the Monitor app on a phone (only `EventSensorChoiceTest` on the A15).
+
 ### ISSUE-JAN2.6-O395 limits (Low) - The Graphs' new order (Jan2.6)
 User request 2027-01-02: connection first, sitting and the rows last under a new heading OTHER (user's choice); the distance from home points heads the motion section. Limits: not yet seen on a phone (Sensor or Monitor, English or Hebrew); the compact view has no headings, so there the rows follow the phone health graphs without a title.
 

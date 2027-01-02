@@ -77,7 +77,8 @@ fun EventLogOverlay(
 ) {
     val context = LocalContext.current
     var filter by rememberSaveable { mutableStateOf(initialFilter) }
-    var sensorShown by rememberSaveable { mutableStateOf(true) }
+    // The Monitor opens the list without the Sensor's own events; the Sensor checkbox adds them (ISSUE-JAN2.7-O396).
+    var sensorShown by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var isConfirmingClear by rememberSaveable { mutableStateOf(false) }
     val nowMs by produceState(System.currentTimeMillis()) {

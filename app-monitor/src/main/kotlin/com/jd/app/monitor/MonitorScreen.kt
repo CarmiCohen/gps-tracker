@@ -77,8 +77,6 @@ fun MonitorScreen(
     var showSetupWarnings by rememberSaveable { mutableStateOf(false) }
     // The after-drive question's SEAT PLACEMENT opens that screen alone (ISSUE-NOV26.0-O163 part 1).
     var showPlacementsOverlay by rememberSaveable { mutableStateOf(false) }
-    // The state strip opens the list on Alarms, the menu bar on Main (ISSUE-DEC1.2-O185).
-    var eventsFilter by rememberSaveable { mutableStateOf(com.jd.core.shared.EventFilter.MAIN) }
     // The Events list keeps its period and selection while pages over it cover it (ISSUE-NOV15.6-O100 part 4);
     // closing the list forgets them.
     val overlayStates = rememberSaveableStateHolder()
@@ -158,10 +156,7 @@ fun MonitorScreen(
             when (page) {
                 com.jd.core.ui.MenuPage.MAIN -> pages.clear()
                 com.jd.core.ui.MenuPage.SETUP -> pages.open(MonitorPage.SETUP)
-                com.jd.core.ui.MenuPage.EVENTS -> {
-                    if (MonitorPage.EVENTS !in pages) eventsFilter = com.jd.core.shared.EventFilter.MAIN
-                    pages.open(MonitorPage.EVENTS)
-                }
+                com.jd.core.ui.MenuPage.EVENTS -> pages.open(MonitorPage.EVENTS)
                 com.jd.core.ui.MenuPage.INFO -> pages.open(MonitorPage.INFO)
                 com.jd.core.ui.MenuPage.GRAPHS -> {
                     currentOnShowGraphsAt(null)
@@ -192,7 +187,7 @@ fun MonitorScreen(
                 showSource = true,
                 detailIds = remember(eventList) { sensorEventIds(eventList) + spans.detailIds }, // ISSUE-DEC23.18-O283, O284
                 summaries = remember(eventList, events.activeAlarms) { spans.summaries + finishedAlarmTexts(eventList, events.activeAlarms) }, // SIMP-NOV25.0-S1, O284
-                initialFilter = eventsFilter,
+                initialFilter = MONITOR_EVENTS_FILTER,
                 onSeatVerdict = alertActions.onSeatVerdict,
                 onClear = eventActions.onClearEvents,
                 onClose = closePage,
@@ -408,10 +403,7 @@ fun MonitorScreen(
             Column(modifier = Modifier.fillMaxWidth()) {
                 MonitorMenuBar(
                     onSetup = { pages.open(MonitorPage.SETUP) },
-                    onEvents = {
-                        eventsFilter = com.jd.core.shared.EventFilter.MAIN
-                        pages.open(MonitorPage.EVENTS)
-                    },
+                    onEvents = { pages.open(MonitorPage.EVENTS) },
                     onInfo = { pages.open(MonitorPage.INFO) },
                     onGraphs = {
                         eventActions.onShowGraphsAt(null)
@@ -493,7 +485,6 @@ fun MonitorScreen(
                         StripTap.ALARM_SCREEN -> stripContext.startActivity(Intent(stripContext, AlarmOverlayActivity::class.java))
                         StripTap.EVENTS -> {
                             stripSeenAtMs = System.currentTimeMillis()
-                            eventsFilter = com.jd.core.shared.EventFilter.ALARMS
                             pages.open(MonitorPage.EVENTS)
                         }
                     }
@@ -677,3 +668,6 @@ fun MonitorMenuBar(
         }
     }
 }
+
+/** The Monitor's Events page opens on Alarms, from the menu bar, a page icon or the state strip alike (ISSUE-JAN2.7-O396). */
+internal val MONITOR_EVENTS_FILTER = com.jd.core.shared.EventFilter.ALARMS
