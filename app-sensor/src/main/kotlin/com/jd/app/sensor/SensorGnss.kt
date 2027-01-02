@@ -19,6 +19,7 @@ import com.jd.core.shared.GnssGainLog
 import com.jd.core.shared.GnssReport
 import com.jd.core.shared.GnssStatusWatch
 import com.jd.core.shared.MeasuredSignal
+import com.jd.core.shared.MeasurementStateLog
 import com.jd.core.shared.SatelliteReading
 import com.jd.core.shared.SkySatellite
 import com.jd.core.shared.SkySignal
@@ -27,7 +28,6 @@ import com.jd.core.shared.SystemLogger
 import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.gainByBand
 import com.jd.core.shared.gnssBandMhz
-import com.jd.core.shared.isCodeLocked
 import com.jd.core.shared.measuredOfSky
 import com.jd.core.shared.skySatelliteId
 import com.jd.core.shared.trackedLevels
@@ -76,7 +76,7 @@ class SensorGnss(
     private var isMeasurementsRegistered = false
     private var gainEventsWithout = 0 // -1 once the chip's gain support is logged.
     private var isMeasuredSkyLogged = false
-    private var isUnlockedLogged = false
+    private val stateLog = MeasurementStateLog()
     private val gainLog = GnssGainLog()
     private val statusWatch = GnssStatusWatch()
     private var savedWithheld: Boolean? = null // GnssBackgroundVerdict as last stored.
@@ -128,12 +128,7 @@ class SensorGnss(
             }
             val signals = measuredSignals(event)
             measuredReport = GnssReport(SystemClock.elapsedRealtime(), trackedLevels(signals))
-            // Once, for the field checks: the signals the chip reports without their code, left out (ISSUE-JAN2.8-O398).
-            if (!isUnlockedLogged) signals.filterNot { isCodeLocked(it.state) }.takeIf { it.isNotEmpty() }?.let { unlocked ->
-                val states = unlocked.map { "0x" + it.state.toString(16) }.distinct().joinToString()
-                SystemLogger.i("Location", "GNSS measurements without code lock, left out of the jamming check: ${unlocked.size} of ${signals.size} (states $states, median ${unlocked.map { it.cn0DbHz }.sorted()[unlocked.size / 2].toInt()} dB-Hz)")
-                isUnlockedLogged = true
-            }
+            stateLog.onSignals(signals)?.let { SystemLogger.i("Location", it) } // ISSUE-JAN2.9-O399
             // Once, for the field checks: whether this chip's measurements can confirm the sky's falls.
             if (!isMeasuredSkyLogged) skyReport.freshAt(measuredReport.atMs)?.let { sky ->
                 val (measured, clear) = measuredOfSky(sky, measuredReport.value)

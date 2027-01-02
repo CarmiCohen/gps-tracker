@@ -282,24 +282,35 @@ class GpsOnlyJammingTest {
     }
 
     @Test
-    fun onlyCodeLockedMeasurementsCountTheirLevels() {
+    fun onlyTrackedMeasurementsCountTheirLevels() {
         val signals = listOf(
             MeasuredSignal(1, 1, 1.57542e9f, 35f, 0x1 or 0x8), // GPS L1, code and time of week.
             MeasuredSignal(6, 2, 1.57542e9f, 30f, 0x400), // Galileo E1 code lock only.
-            MeasuredSignal(5, 3, 1.561098e9f, 12f, 0x0), // BeiDou searched for: the S21FE's 12 dB-Hz floor.
-            MeasuredSignal(5, 4, 1.561098e9f, 12f, 0x2), // Bit sync without code: not tracked.
+            MeasuredSignal(5, 3, 1.561098e9f, 12f, 0x0), // BeiDou searched for: STATE_UNKNOWN.
             MeasuredSignal(1, 1, 1.57542e9f, 38f, 0x10000), // The same GPS satellite's second L1 code, stronger.
-            MeasuredSignal(3, 5, null, 25f, 0x800)
+            MeasuredSignal(3, 5, null, 26f, 0x80c0) // The S21FE's GLONASS: tracked without CODE_LOCK.
         )
         assertEquals(
             mapOf(
                 SkySignal(skySatelliteId(1, 1), 1575) to 38f,
                 SkySignal(skySatelliteId(6, 2), 1575) to 30f,
-                SkySignal(skySatelliteId(3, 5), 1602) to 25f
+                SkySignal(skySatelliteId(3, 5), 1602) to 26f
             ),
             trackedLevels(signals)
         )
-        assertTrue(!isCodeLocked(0) && !isCodeLocked(0x2 or 0x8) && isCodeLocked(0x1))
+        assertTrue(!isTracked(0) && isTracked(0x80c0) && isTracked(0x1))
+    }
+
+    @Test
+    fun eachMeasurementStateIsLoggedOnceWithItsSignalsAndLevel() {
+        val log = MeasurementStateLog()
+        fun signal(state: Int, cn0: Float) = MeasuredSignal(1, 1, null, cn0, state)
+        assertEquals(
+            "GNSS measurement states new this run: 0x0 left out: 2 of 3, median 12 dB-Hz, 0x80c0 tracked: 1 of 3, median 26 dB-Hz",
+            log.onSignals(listOf(signal(0x80c0, 26f), signal(0, 12f), signal(0, 12f)))
+        )
+        assertNull(log.onSignals(listOf(signal(0, 14f), signal(0x80c0, 30f))))
+        assertEquals("GNSS measurement states new this run: 0x4f tracked: 1 of 2, median 35 dB-Hz", log.onSignals(listOf(signal(0x4f, 35f), signal(0, 12f))))
     }
 
     @Test

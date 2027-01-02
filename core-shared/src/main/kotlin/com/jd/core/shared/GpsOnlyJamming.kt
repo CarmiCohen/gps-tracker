@@ -65,24 +65,41 @@ fun skySatelliteId(constellation: Int, svid: Int): Int = constellation * 1000 + 
 /** One signal the receiver measures: a satellite ([SkySatellite.id]) in a band. */
 data class SkySignal(val id: Int, val bandMhz: Int)
 
-/** Android's GnssMeasurement code-lock state bits: CODE_LOCK, GAL_E1BC_CODE_LOCK, GAL_E1C_2ND_CODE_LOCK, 2ND_CODE_LOCK. */
-const val GNSS_CODE_LOCK_STATES = 0x1 or 0x400 or 0x800 or 0x10000
-
 /** One measurement of the receiver: [state] its Android GnssMeasurement state bits, [carrierHz] null where not given. */
 data class MeasuredSignal(val constellation: Int, val svid: Int, val carrierHz: Float?, val cn0DbHz: Float, val state: Int)
 
 /**
- * The receiver tracks the signal: it holds its code. A signal still searched for carries a search level, not the
- * satellite's (the S21FE gives about 12 dB-Hz), from which no fall can show (ISSUE-JAN2.8-O398).
+ * The receiver tracks the signal: any tracking state bit is set (Android's STATE_UNKNOWN is 0). Chips set different
+ * bits: the S21FE tracks GLONASS as 0x80c0 (string sync, time of day decoded and known) without CODE_LOCK
+ * (ISSUE-JAN2.9-O399). A signal still searched for carries a search level, not the satellite's (the S21FE gives about
+ * 12 dB-Hz), from which no fall can show (ISSUE-JAN2.8-O398).
  */
-fun isCodeLocked(state: Int): Boolean = state and GNSS_CODE_LOCK_STATES != 0
+fun isTracked(state: Int): Boolean = state != 0
 
-/** The C/N0 of each code-locked signal, the strongest where one satellite has two signals in a band. */
+/** The C/N0 of each tracked signal, the strongest where one satellite has two signals in a band. */
 fun trackedLevels(measurements: List<MeasuredSignal>): Map<SkySignal, Float> = buildMap {
     for (m in measurements) {
-        if (!isCodeLocked(m.state)) continue
+        if (!isTracked(m.state)) continue
         val signal = SkySignal(skySatelliteId(m.constellation, m.svid), gnssBandMhz(m.constellation, m.carrierHz))
         if (m.cn0DbHz > (get(signal) ?: -1f)) put(signal, m.cn0DbHz)
+    }
+}
+
+/**
+ * For the field checks (ISSUE-JAN2.9-O399): [onSignals] gives one line for each measurement state not seen before,
+ * with its signals and their median level, so each chip's states and its search level show in the log.
+ */
+class MeasurementStateLog {
+    private val seen = mutableSetOf<Int>()
+
+    fun onSignals(signals: List<MeasuredSignal>): String? {
+        val fresh = signals.groupBy { it.state }.filterKeys { it !in seen }
+        if (fresh.isEmpty()) return null
+        seen += fresh.keys
+        return "GNSS measurement states new this run: " + fresh.entries.sortedBy { it.key }.joinToString { (state, group) ->
+            "0x${state.toString(16)} ${if (isTracked(state)) "tracked" else "left out"}: ${group.size} of ${signals.size}, " +
+                "median ${group.map { it.cn0DbHz }.median()!!.toInt()} dB-Hz"
+        }
     }
 }
 
