@@ -10,6 +10,10 @@ package com.jd.core.shared
  * [DRIVE_PARKED_RADIUS_M] for [DRIVE_PARKED_MS], whatever speed the fixes report: rows repeat the last fix's speed when
  * the GPS is lost (an underground car park), and a red light is shorter. A fix not newer than the last is ignored. Not
  * thread-safe: one thread feeds it.
+ *
+ * A car-fast fix of a phone felt at rest is no car fix (ISSUE-JAN1.11-O389): a resting phone's GPS can run a spoofed or
+ * jumping track at car speed, and the Sensor's jump filter passes the fixes that hold a jumped place; a phone driven
+ * 500 m is never felt at rest.
  */
 class DriveWatch {
     private class Point(val timeMs: Long, val lat: Double, val lng: Double)
@@ -23,8 +27,11 @@ class DriveWatch {
     private var lastCarFixMs = 0L
     private var anchor: Point? = null // While driving: where the position has stayed since.
 
-    /** Feeds one fix ([speedMps] null when not reported); returns the time the car parked when a drive has just ended. */
-    fun onFix(timeMs: Long, lat: Double, lng: Double, speedMps: Float?): Long? {
+    /**
+     * Feeds one fix ([speedMps] null when not reported; [isFeltAtRest]: the Sensor felt the phone at rest); returns the
+     * time the car parked when a drive has just ended.
+     */
+    fun onFix(timeMs: Long, lat: Double, lng: Double, speedMps: Float?, isFeltAtRest: Boolean = false): Long? {
         if (timeMs <= lastTimeMs) return null
         lastTimeMs = timeMs
         val here = Point(timeMs, lat, lng)
@@ -40,7 +47,7 @@ class DriveWatch {
             return null
         }
         if (carStart != null && timeMs - lastCarFixMs >= DRIVE_PARKED_MS) carStart = null
-        if (speedMps == null || speedMps <= DRIVE_ABOVE_MPS) return null
+        if (speedMps == null || speedMps <= DRIVE_ABOVE_MPS || isFeltAtRest) return null
         val start = carStart ?: here.also { carStart = it; carFixes = 0 }
         carFixes++
         lastCarFixMs = timeMs

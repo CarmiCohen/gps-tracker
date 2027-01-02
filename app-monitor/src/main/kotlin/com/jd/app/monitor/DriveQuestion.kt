@@ -66,7 +66,8 @@ class DriveQuestion @Inject constructor(
 
 /**
  * The drives of the paired Sensor ([target], read per row) in [rows]: one [DriveWatch], started over for a new target;
- * other trackers' rows and rows without a fix (0, 0) are skipped (ISSUE-NOV26.0-O163 part 1).
+ * other trackers' rows and rows without a fix (0, 0) are skipped (ISSUE-NOV26.0-O163 part 1), and so are the Sensor's
+ * jump rows (JUMP, OUTLIER), whose place and speed it rejected (ISSUE-JAN1.11-O389).
  */
 internal fun driveEnds(rows: Flow<LocationUpdate>, target: suspend () -> String?): Flow<DriveEnd> = flow {
     var drives = DriveWatch()
@@ -77,8 +78,8 @@ internal fun driveEnds(rows: Flow<LocationUpdate>, target: suspend () -> String?
             drives = DriveWatch()
             watched = paired
         }
-        if (paired == null || row.deviceId != paired || !row.hasPosition()) return@collect
-        drives.onFix(row.timestamp, row.lat, row.lng, row.speed.takeIf { it >= 0f })?.let { emit(DriveEnd(paired, it)) }
+        if (paired == null || row.deviceId != paired || !row.hasPosition() || row.status.isJump) return@collect
+        drives.onFix(row.timestamp, row.lat, row.lng, row.speed.takeIf { it >= 0f }, row.isFeltAtRest)?.let { emit(DriveEnd(paired, it)) }
     }
 }
 

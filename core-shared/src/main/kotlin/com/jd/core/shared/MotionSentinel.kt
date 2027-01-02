@@ -219,8 +219,8 @@ class MotionSentinel(
     private var gx = 0.0
     private var gy = 0.0
     private var gz = 0.0
-    private var lastSampleMs = -1L
-    private var lastMotionMs = 0L
+    @Volatile private var lastSampleMs = -1L
+    @Volatile private var lastMotionMs = 0L
     private var ownVibrationSeenMs: Long? = null
     private var heldVibration: Alert? = null
     private var heldVibrationSinceMs = 0L
@@ -276,6 +276,15 @@ class MotionSentinel(
      * at rest between two marks (ISSUE-DEC25.6-O317). A motion is never lost: read near a sample, it may count in the next span.
      */
     fun restMark() = RestMark(samples = sampleCount, motions = motionCount)
+
+    /**
+     * Whether the phone is felt at rest at [nowMs] (sensor time), from any thread (ISSUE-JAN1.11-O389): samples still
+     * arrive, and none was motion for [armAfterStillMs], the rest that arms tilt and lift.
+     */
+    fun isFeltAtRest(nowMs: Long): Boolean {
+        val sampleMs = lastSampleMs
+        return sampleMs >= 0 && nowMs - sampleMs <= FELT_REST_MAX_SAMPLE_AGE_MS && sampleMs - lastMotionMs >= armAfterStillMs
+    }
 
     private fun noteMotion(nowMs: Long) {
         lastMotionMs = nowMs
@@ -792,6 +801,9 @@ const val VIBRATION_PEAK_WINDOW_MS = 60_000L
 
 /** Rest needed before tilt and lift are armed; a car waiting at a red light can arm too (see SOT 1.400). */
 const val MOTION_ARM_AFTER_STILL_MS = 30_000L
+
+/** The newest accelerometer sample must be this recent for the phone to be felt at rest; older, the sensor stopped. */
+const val FELT_REST_MAX_SAMPLE_AGE_MS = 2_000L
 
 /** Above this distance from the estimated gravity (m/s²), a sample is motion. */
 const val STILL_MAX_DEVIATION = 0.35

@@ -192,4 +192,15 @@ class LocationRowWireTest {
         assertNull(older.sitForMs)
         assertNull(older.sitAgoMs)
     }
+
+    /** ISSUE-JAN1.11-O389: the felt rest travels on live rows only; an older Sensor's row reads as not at rest. */
+    @Test
+    fun theFeltRestTravelsOnLiveRowsOnly() {
+        val resting = row().copy(isFeltAtRest = true)
+        assertTrue(LocationRowWire.decode(LocationRowWire.encode(resting, "S1", live = true)).isFeltAtRest)
+        assertFalse(LocationRowWire.encode(resting, "S1", live = false).has("rest"))
+        val older = LocationRowWire.encode(row(), "S1", live = true)
+        assertFalse(older.has("rest"))
+        assertFalse(LocationRowWire.decode(older).isFeltAtRest)
+    }
 }

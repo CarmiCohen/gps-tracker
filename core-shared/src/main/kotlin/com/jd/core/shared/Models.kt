@@ -66,6 +66,11 @@ data class LocationUpdate(
     /** The Sensor's sitting period is open: someone sits on the seat (ISSUE-NOV29.4-O173); `seated`, live rows only. */
     val isSeated: Boolean = false,
     /**
+     * The motion sentinel felt the phone at rest, no motion for 30 s (ISSUE-JAN1.11-O389), so its GPS speed is no drive;
+     * `rest`, live rows only: false on a backfilled row and from a Sensor before Jan2.1.
+     */
+    val isFeltAtRest: Boolean = false,
+    /**
      * On the first row after a sitting period ended (ISSUE-NOV29.4-O173): how long the person sat, sit to stand-up or
      * last movement, and how long before this row that end was; `sitFor` and `sitAgo`, live rows only.
      */

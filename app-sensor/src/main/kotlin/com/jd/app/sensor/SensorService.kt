@@ -485,6 +485,7 @@ class SensorService : Service() {
             lightLux = lightMonitor.lux?.toFloat(), // SIMP-NOV22.4-S1
             vibrationG = worldAccel[0].toFloat(),
             isSeated = seated.isSeated,
+            isFeltAtRest = sentinel.isFeltAtRest(SystemClock.elapsedRealtime()), // Sensor time (ISSUE-JAN1.11-O389).
             sitForMs = seated.sitForMs,
             sitAgoMs = seated.sitAgoMs,
             heldBackAlerts = heldBack,

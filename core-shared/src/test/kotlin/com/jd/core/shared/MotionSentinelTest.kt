@@ -77,6 +77,21 @@ class MotionSentinelTest {
         assertFalse("A gap in the samples counts as motion", phone.sentinel.restMark().isRestSince(beforeGap))
     }
 
+    /** ISSUE-JAN1.11-O389: felt at rest after 30 s without motion, while samples still arrive. */
+    @Test
+    fun theRowsRestFollowsTheArmingRestAndStopsWithTheSamples() {
+        val phone = Phone()
+        assertFalse("No samples yet", phone.sentinel.isFeltAtRest(0L))
+        phone.rest(MOTION_ARM_AFTER_STILL_MS - 1_000)
+        assertFalse("29 s of rest", phone.sentinel.isFeltAtRest(phone.nowMs))
+        phone.rest(2_000)
+        assertTrue("31 s of rest", phone.sentinel.isFeltAtRest(phone.nowMs))
+        assertFalse("The samples stopped", phone.sentinel.isFeltAtRest(phone.nowMs + FELT_REST_MAX_SAMPLE_AGE_MS + 1))
+        phone.knock()
+        phone.rest(1_000)
+        assertFalse("A knock is motion", phone.sentinel.isFeltAtRest(phone.nowMs))
+    }
+
     @Test
     fun theFirstSampleIsNoRestEvidence() {
         val phone = Phone().apply { rest(1_000) }

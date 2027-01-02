@@ -69,6 +69,16 @@ class DriveWatchTest {
         assertFalse(watch.isDriving)
     }
 
+    /** ISSUE-JAN1.11-O389: a GPS track at car speed of a phone felt at rest is no drive. */
+    @Test
+    fun aTrackOfAPhoneFeltAtRestIsNoDrive() {
+        val watch = DriveWatch()
+        for (s in 0 until 120) watch.onFix(s * 1000L, 32.0 + s * 15.0 / metersPerDegree, 34.8, 15f, isFeltAtRest = true)
+        assertFalse(watch.isDriving)
+        for (s in 120 until 240) watch.onFix(s * 1000L, 32.0 + s * 15.0 / metersPerDegree, 34.8, 15f)
+        assertTrue("the same track felt moving", watch.isDriving)
+    }
+
     @Test
     fun walkingRunningOrCyclingIsNoDrive() {
         val watch = DriveWatch()

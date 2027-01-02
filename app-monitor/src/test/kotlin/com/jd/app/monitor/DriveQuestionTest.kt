@@ -1,6 +1,7 @@
 package com.jd.app.monitor
 
 import com.jd.core.shared.LocationUpdate
+import com.jd.core.shared.RowStatus
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -36,6 +37,36 @@ class DriveQuestionTest {
     fun anotherTrackersRowsAndRowsWithoutAFixAreSkipped() = runBlocking {
         val rows = driveAndPark("X") + driveAndPark("T").map { if (it.timestamp >= 120_000L) it else it.copy(lat = 0.0, lng = 0.0) }
         assertTrue(driveEnds(rows.asFlow()) { "T" }.toList().isEmpty())
+    }
+
+    /**
+     * The Jan1.11 long test's 02:34 burst on `AS`, lying at home: 45 s of fixes 50 km out at 50.9 falling to 27.6 m/s,
+     * every third an OUTLIER row and the rest VALID rows holding the jumped place, then 10 min at home again.
+     */
+    private fun spoofedBurst(isFeltAtRest: Boolean): List<LocationUpdate> {
+        val home = (0 until 300 step 10).map { row("T", it, 0.0, 0f) }
+        var northM = 50_000.0
+        val burst = (0 until 45).map { s ->
+            val speedMps = 50.9f - (50.9f - 27.6f) * s / 44
+            northM += speedMps
+            row("T", 300 + s, northM, speedMps * 3.6f).copy(status = if (s % 3 == 0) RowStatus.OUTLIER else RowStatus.VALID)
+        }
+        val after = (345 until 945 step 10).map { row("T", it, 0.0, 0f) }
+        return (home + burst + after).map { it.copy(isFeltAtRest = isFeltAtRest) }
+    }
+
+    /** ISSUE-JAN1.11-O389: a resting Sensor's spoofed burst is no drive; an older Sensor, without `rest`, still makes one. */
+    @Test
+    fun aSpoofedBurstOfAPhoneFeltAtRestIsNoDrive() = runBlocking {
+        assertTrue(driveEnds(spoofedBurst(isFeltAtRest = true).asFlow()) { "T" }.toList().isEmpty())
+        assertEquals(1, driveEnds(spoofedBurst(isFeltAtRest = false).asFlow()) { "T" }.toList().size)
+    }
+
+    /** ISSUE-JAN1.11-O389: the Sensor's jump rows alone make no drive, even without its rest. */
+    @Test
+    fun jumpRowsAreSkipped() = runBlocking {
+        val jumps = driveAndPark("T").map { if (it.timestamp < 120_000L) it.copy(status = RowStatus.JUMP) else it }
+        assertTrue(driveEnds(jumps.asFlow()) { "T" }.toList().isEmpty())
     }
 
     @Test

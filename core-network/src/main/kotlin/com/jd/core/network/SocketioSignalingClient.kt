@@ -752,6 +752,7 @@ object LocationRowWire {
             put("noiseOff", update.isNoiseDetectionOff)
             if (update.isCritical) put("crit", true)
             if (update.isSeated) put("seated", true) // ISSUE-NOV29.4-O173
+            if (update.isFeltAtRest) put("rest", true) // ISSUE-JAN1.11-O389
             update.sitForMs?.let { put("sitFor", it) }
             update.sitAgoMs?.let { put("sitAgo", it) }
             if (update.heldBackAlerts > 0) put("held", update.heldBackAlerts) // ISSUE-NOV25.9-O140
@@ -799,6 +800,7 @@ object LocationRowWire {
             vibrationG = data.optDouble("vib", 0.0).toFloat(),
             // Absent from Sensors before Nov29.6 and from backfill (ISSUE-NOV29.4-O173).
             isSeated = data.optBoolean("seated", false),
+            isFeltAtRest = data.optBoolean("rest", false), // Absent before Jan2.1 and from backfill (ISSUE-JAN1.11-O389).
             sitForMs = if (data.has("sitFor")) data.optLong("sitFor") else null,
             sitAgoMs = if (data.has("sitAgo")) data.optLong("sitAgo") else null,
             heldBackAlerts = data.optInt("held", 0), // Absent before Nov29.32 and from backfill (ISSUE-NOV25.9-O140).
