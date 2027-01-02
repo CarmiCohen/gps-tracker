@@ -253,7 +253,9 @@ class MonitorRepository @Inject constructor(
         // the row, so no scan sees the hole first.
         val pacedFrom = update.pacedFromSeq
         if (pacedFrom != null && pacedFrom < update.sequenceId - 1) {
-            dataStore.addPacedSpan(update.deviceId, pacedFrom, update.sequenceId, trailDao.getFirstSequenceId(update.deviceId) ?: Long.MIN_VALUE)
+            val id = update.deviceId
+            val from = dataStore.pacedSpans.first().spanStart(id, pacedFrom) { trailDao.countSequencesBetween(id, it.first, it.last) }
+            dataStore.addPacedSpan(id, from, update.sequenceId, trailDao.getFirstSequenceId(id) ?: Long.MIN_VALUE)
         }
 
         // Stored first: a hole can only be read from the table once a newer row exists.

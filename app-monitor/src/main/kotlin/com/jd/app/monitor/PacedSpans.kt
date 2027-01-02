@@ -25,6 +25,18 @@ fun PacedSpans?.withPaced(trackerId: String, fromSeq: Long, toSeq: Long, keepFro
     return PacedSpans(trackerId, spans.sortedBy { it.first }.takeLast(MAX_PACED_SPANS))
 }
 
+/**
+ * Where a paced span from [fromSeq] starts: at the end of [trackerId]'s newest span below it when [storedRows] (the
+ * stored rows in a range) says every row between the two is stored, so a row sent at once between paced rows (an
+ * alarm, a state change) does not split the spans and the [MAX_PACED_SPANS] cap is not reached by a night of alarms
+ * (ISSUE-JAN1.11-O393); a lost row between them keeps them apart, so its hole is still asked for.
+ */
+suspend fun PacedSpans?.spanStart(trackerId: String, fromSeq: Long, storedRows: suspend (LongRange) -> Long): Long {
+    val end = this?.takeIf { it.trackerId == trackerId }?.spans.orEmpty().filter { it.last < fromSeq }.maxOfOrNull { it.last }
+        ?: return fromSeq
+    return if (storedRows(end + 1..fromSeq) == fromSeq - end) end else fromSeq
+}
+
 /** Whether every row of [gap] lies strictly inside one paced span of [trackerId]. */
 fun PacedSpans?.covers(trackerId: String, gap: SequenceGap): Boolean =
     this?.takeIf { it.trackerId == trackerId }?.spans.orEmpty().any { gap.firstMissing > it.first && gap.lastMissing < it.last }

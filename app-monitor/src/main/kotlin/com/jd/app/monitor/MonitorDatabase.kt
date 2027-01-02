@@ -71,6 +71,10 @@ interface TrailDao {
     @Query("SELECT COUNT(*) FROM trails WHERE trackerId = :id AND isLocalUser = 0")
     suspend fun countRows(id: String): Int
 
+    /** The Sensor's distinct sequences stored from [from] to [to] (ISSUE-JAN1.11-O393). */
+    @Query("SELECT COUNT(DISTINCT sequenceId) FROM trails WHERE trackerId = :id AND isLocalUser = 0 AND sequenceId BETWEEN :from AND :to")
+    suspend fun countSequencesBetween(id: String, from: Long, to: Long): Long
+
     /** The sequence of the oldest row by time: the next row [pruneOldestRows] deletes (ISSUE-NOV15.6-O100 part 6). */
     @Query("SELECT sequenceId FROM trails WHERE trackerId = :id AND isLocalUser = 0 ORDER BY timestamp ASC LIMIT 1")
     suspend fun getOldestSequenceId(id: String): Long?
