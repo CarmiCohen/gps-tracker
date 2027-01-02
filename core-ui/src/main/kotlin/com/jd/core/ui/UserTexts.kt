@@ -187,6 +187,7 @@ internal fun UserTextKey.resource(): Int = when (this) {
     UserTextKey.TEST_SIREN_QUIET_FOR -> R.string.text_test_siren_quiet_for
     UserTextKey.TEST_SIREN_QUIET_ENDED -> R.string.text_test_siren_quiet_ended
     UserTextKey.ALARM_SCREEN_NOT_OPENED -> R.string.text_alarm_screen_not_opened
+    UserTextKey.ALARM_SCREEN_AFTER_CALL -> R.string.text_alarm_screen_after_call
     UserTextKey.MONITOR_ID_CHANGED -> R.string.text_monitor_id_changed
     UserTextKey.SENSOR_ID_CHANGED -> R.string.text_sensor_id_changed
     UserTextKey.SENSOR_RENAMED_FOLLOWED -> R.string.text_sensor_renamed_followed

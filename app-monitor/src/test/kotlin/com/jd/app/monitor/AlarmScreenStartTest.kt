@@ -127,6 +127,67 @@ class AlarmScreenStartTest {
         assertFalse(notificationPostedAnew(book(pending(AlarmType.TILT_ALERT), pending(AlarmType.LIFT_ALERT)), tilt))
     }
 
+    /** ISSUE-JAN2.5-O394: an alarm raised during a call does not cover the call's screen; its heads-up tells it. */
+    @Test
+    fun aNewAlarmDuringACallWaitsForItsEnd() {
+        val raised = book(pending(AlarmType.POWER_DISCONNECTED))
+        assertEquals(AlarmScreenStart.NONE, alarmScreenStart(none, raised, isInUse = true, canAppearOnTop = true, isInCall = true))
+        assertTrue("Posted anew all the same", notificationPostedAnew(none, raised))
+    }
+
+    /** ISSUE-JAN2.5-O394, the user's case: the call answered and ended, the siren sounding, the screen brought back. */
+    @Test
+    fun theCallsEndBringsBackThePendingAlarmsScreen() {
+        val raised = AlarmBook().update(setOf(AlarmType.POWER_DISCONNECTED), AlertSettings(), nowMs = 0L)
+        assertTrue(raised.needsSiren)
+        assertEquals(AlarmScreenStart.OPEN, alarmScreenAfterCall(raised, isInUse = true, canAppearOnTop = true, isScreenShown = false))
+        assertEquals(
+            "An alarm already pending before the call too",
+            AlarmScreenStart.OPEN, alarmScreenAfterCall(book(pending(AlarmType.TILT_ALERT)), isInUse = true, canAppearOnTop = true, isScreenShown = false)
+        )
+    }
+
+    @Test
+    fun afterACallAPhoneNotInUseGetsTheFullScreenNotificationAnew() {
+        assertEquals(
+            AlarmScreenStart.FULL_SCREEN,
+            alarmScreenAfterCall(book(pending(AlarmType.TILT_ALERT)), isInUse = false, canAppearOnTop = true, isScreenShown = false)
+        )
+    }
+
+    @Test
+    fun afterACallNothingOpensWithoutAReason() {
+        val tilt = book(pending(AlarmType.TILT_ALERT))
+        assertEquals("Already in front", AlarmScreenStart.NONE, alarmScreenAfterCall(tilt, isInUse = true, canAppearOnTop = true, isScreenShown = true))
+        assertEquals("Nothing pending", AlarmScreenStart.NONE, alarmScreenAfterCall(none, isInUse = true, canAppearOnTop = true, isScreenShown = false))
+        assertEquals(
+            "Only acknowledged", AlarmScreenStart.NONE,
+            alarmScreenAfterCall(book(acknowledged(AlarmType.TILT_ALERT)), isInUse = true, canAppearOnTop = true, isScreenShown = false)
+        )
+        val noScreen = AlarmBook().update(setOf(AlarmType.TILT_ALERT), AlertSettings(alertScreen = false), nowMs = 0L)
+        assertEquals("Red alert screen off", AlarmScreenStart.NONE, alarmScreenAfterCall(noScreen, isInUse = true, canAppearOnTop = true, isScreenShown = false))
+    }
+
+    @Test
+    fun afterACallWithoutAppearOnTopTheMissedStartIsReported() {
+        assertEquals(
+            AlarmScreenStart.NO_ACCESS,
+            alarmScreenAfterCall(book(pending(AlarmType.TILT_ALERT)), isInUse = true, canAppearOnTop = false, isScreenShown = false)
+        )
+    }
+
+    /** ISSUE-JAN2.5-O394: a ringing phone, a phone call and a VoIP call all count; the normal mode does not. */
+    @Test
+    fun everyCallModeCountsAsACall() {
+        assertFalse(isCallMode(android.media.AudioManager.MODE_NORMAL))
+        assertFalse(isCallMode(android.media.AudioManager.MODE_CURRENT))
+        assertFalse(isCallMode(android.media.AudioManager.MODE_INVALID))
+        assertTrue(isCallMode(android.media.AudioManager.MODE_RINGTONE))
+        assertTrue(isCallMode(android.media.AudioManager.MODE_IN_CALL))
+        assertTrue(isCallMode(android.media.AudioManager.MODE_IN_COMMUNICATION))
+        assertTrue(isCallMode(android.media.AudioManager.MODE_CALL_SCREENING))
+    }
+
     /** ISSUE-DEC30.0-O373: a quiet Sensor's rows cancel nothing; the notification is cancelled once, when its alarms end. */
     @Test
     fun theNotificationIsCancelledOnlyWhenOneMayBeShown() {

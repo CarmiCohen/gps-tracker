@@ -448,6 +448,7 @@
     <string name="text_test_siren_quiet_for">Test: siren quiet for %1$s min</string>
     <string name="text_test_siren_quiet_ended">Test: siren quiet ended</string>
     <string name="text_alarm_screen_not_opened">Alarm screen not opened: \'Appear on top\' is off (Phone Setup)</string>
+    <string name="text_alarm_screen_after_call">Alarm screen shown again after a call</string>
     <string name="text_monitor_id_changed">Monitor ID changed from %1$s to %2$s</string>
     <string name="text_sensor_id_changed">Sensor ID changed from %1$s to %2$s</string>
     <string name="text_sensor_renamed_followed">Sensor %1$s renamed to %2$s: following it</string>

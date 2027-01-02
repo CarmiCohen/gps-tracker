@@ -271,6 +271,7 @@
     <string name="text_siren_silenced">הסירנה הושתקה</string>
     <string name="text_test_siren_quiet_for">בדיקה: סירנה שקטה למשך %1$s דק׳</string>
     <string name="text_test_siren_quiet_ended">בדיקה: הסירנה השקטה הסתיימה</string>
+    <string name="text_alarm_screen_after_call">מסך האזעקה הוצג שוב אחרי שיחה</string>
     <string name="text_alarm_screen_not_opened">מסך האזעקה לא נפתח: \'הצגה מעל אפליקציות אחרות\' כבוי (הגדרת הטלפון)</string>
     <string name="text_monitor_id_changed">מזהה המוניטור שונה מ-%1$s ל-%2$s</string>
     <string name="text_sensor_id_changed">מזהה החיישן שונה מ-%1$s ל-%2$s</string>

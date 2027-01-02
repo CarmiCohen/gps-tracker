@@ -68,6 +68,17 @@ class AlarmOverlayActivity : ComponentActivity() {
         }
     }
 
+    // A call's screen over it stops it; the engine brings it back when the call ends (ISSUE-JAN2.5-O394).
+    override fun onStart() {
+        super.onStart()
+        alarmEngine.setAlarmScreenShown(true)
+    }
+
+    override fun onStop() {
+        alarmEngine.setAlarmScreenShown(false)
+        super.onStop()
+    }
+
     // Opened again from the background, it judges the screen behind it anew; while it shows, that screen is the same.
     override fun onNewIntent(intent: Intent) {
         val wasShown = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)

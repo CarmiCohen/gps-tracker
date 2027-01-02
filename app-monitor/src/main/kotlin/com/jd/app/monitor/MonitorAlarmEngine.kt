@@ -100,6 +100,15 @@ class MonitorAlarmEngine @Inject constructor(
     // Whether the alarm notification may be shown; true at the start, for one left by an earlier process (ISSUE-DEC30.0-O373).
     @Volatile private var isNotificationShown = true
 
+    // A call holds the phone, and the alarm screen is in front (ISSUE-JAN2.5-O394).
+    @Volatile private var isInCall = false
+    @Volatile private var isAlarmScreenShown = false
+
+    /** Told by [AlarmOverlayActivity] as it starts and stops being visible (ISSUE-JAN2.5-O394). */
+    fun setAlarmScreenShown(shown: Boolean) {
+        isAlarmScreenShown = shown
+    }
+
     /** Starts watching in [scope]; a second call while watching does nothing. */
     @Synchronized
     fun watch(scope: CoroutineScope) {
@@ -134,6 +143,13 @@ class MonitorAlarmEngine @Inject constructor(
                 }
                 showNotification(book, postAnew = notificationPostedAnew(previous, book))
                 openAlarmScreenIfInUse(previous, book)
+            }.launchIn(this)
+
+            // The call's screen covers the alarm screen, and hanging up does not bring it back (ISSUE-JAN2.5-O394).
+            callStateFlow(context).onEach { inCall ->
+                val wasInCall = isInCall
+                isInCall = inCall
+                if (wasInCall && !inCall) showAlarmScreenAfterCall(_alarms.value)
             }.launchIn(this)
 
             combine(
@@ -228,15 +244,34 @@ class MonitorAlarmEngine @Inject constructor(
      */
     private fun openAlarmScreenIfInUse(previous: AlarmBook, book: AlarmBook) {
         val isInUse = context.getSystemService(PowerManager::class.java)?.isInteractive == true
-        when (alarmScreenStart(previous, book, isInUse, Settings.canDrawOverlays(context))) {
-            AlarmScreenStart.NONE -> Unit
-            AlarmScreenStart.OPEN -> try {
-                context.startActivity(Intent(context, AlarmOverlayActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (e: RuntimeException) {
-                SystemLogger.w("Alarm", "Alarm screen could not open: ${e.message}")
-            }
+        when (alarmScreenStart(previous, book, isInUse, Settings.canDrawOverlays(context), isInCall)) {
+            AlarmScreenStart.NONE, AlarmScreenStart.FULL_SCREEN -> Unit
+            AlarmScreenStart.OPEN -> startAlarmScreen()
             AlarmScreenStart.NO_ACCESS ->
                 eventLog.record(EventLevel.WARNING, userText(UserTextKey.ALARM_SCREEN_NOT_OPENED))
+        }
+    }
+
+    /** When a call ends, the pending alarms' screen comes back in front (ISSUE-JAN2.5-O394). */
+    private fun showAlarmScreenAfterCall(book: AlarmBook) {
+        val isInUse = context.getSystemService(PowerManager::class.java)?.isInteractive == true
+        when (alarmScreenAfterCall(book, isInUse, Settings.canDrawOverlays(context), isAlarmScreenShown)) {
+            AlarmScreenStart.NONE -> return
+            AlarmScreenStart.OPEN -> startAlarmScreen()
+            AlarmScreenStart.FULL_SCREEN -> showNotification(book, postAnew = true)
+            AlarmScreenStart.NO_ACCESS -> {
+                eventLog.record(EventLevel.WARNING, userText(UserTextKey.ALARM_SCREEN_NOT_OPENED))
+                return
+            }
+        }
+        eventLog.record(EventLevel.DETAIL, userText(UserTextKey.ALARM_SCREEN_AFTER_CALL))
+    }
+
+    private fun startAlarmScreen() {
+        try {
+            context.startActivity(Intent(context, AlarmOverlayActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: RuntimeException) {
+            SystemLogger.w("Alarm", "Alarm screen could not open: ${e.message}")
         }
     }
 
@@ -339,19 +374,43 @@ fun alarmNotificationActions(book: AlarmBook, isSirenEpisodeOn: Boolean): List<A
     else -> listOf(AlarmNotificationAction.ACKNOWLEDGE)
 }
 
-/** What the engine does with the alarm screen when the book changes (ISSUE-DEC2.3-O191). */
-enum class AlarmScreenStart { NONE, OPEN, NO_ACCESS }
+/**
+ * What the engine does with the alarm screen (ISSUE-DEC2.3-O191): open it itself, report the missing overlay access,
+ * or post the full-screen notification anew, which opens it on a phone not in use (ISSUE-JAN2.5-O394).
+ */
+enum class AlarmScreenStart { NONE, OPEN, NO_ACCESS, FULL_SCREEN }
 
 /**
  * Opens the alarm screen when an alarm type became pending (newly raised, or raised again after an acknowledgement) while
  * the phone is in use; with the screen off the full-screen notification opens it. Without the overlay access Android
  * would block the start, so the engine reports that instead. Never with the Red alert screen box unchecked
- * (ISSUE-DEC6.1-O204).
+ * (ISSUE-DEC6.1-O204). Never over a call's screen ([isInCall]): the notification's heads-up tells the alarm meanwhile,
+ * and the call's end brings the screen ([alarmScreenAfterCall], ISSUE-JAN2.5-O394).
  */
-fun alarmScreenStart(previous: AlarmBook, book: AlarmBook, isInUse: Boolean, canAppearOnTop: Boolean): AlarmScreenStart {
+fun alarmScreenStart(
+    previous: AlarmBook,
+    book: AlarmBook,
+    isInUse: Boolean,
+    canAppearOnTop: Boolean,
+    isInCall: Boolean = false
+): AlarmScreenStart {
     return when {
-        book.newlyPendingTypes(previous).isEmpty() || !isInUse || !book.isAlertScreenOn -> AlarmScreenStart.NONE
+        book.newlyPendingTypes(previous).isEmpty() || !isInUse || !book.isAlertScreenOn || isInCall -> AlarmScreenStart.NONE
         canAppearOnTop -> AlarmScreenStart.OPEN
         else -> AlarmScreenStart.NO_ACCESS
     }
 }
+
+/**
+ * When a call ends, any pending alarm's screen comes back (ISSUE-JAN2.5-O394): Android returns to what was shown before
+ * the call, which the alarm screen raised during it, or covered by it, need not be. On a phone in use it opens itself;
+ * otherwise the full-screen notification posted anew opens it. Nothing when it is already shown, or with the Red alert
+ * screen box unchecked.
+ */
+fun alarmScreenAfterCall(book: AlarmBook, isInUse: Boolean, canAppearOnTop: Boolean, isScreenShown: Boolean): AlarmScreenStart =
+    when {
+        book.pending.isEmpty() || !book.isAlertScreenOn || isScreenShown -> AlarmScreenStart.NONE
+        !isInUse -> AlarmScreenStart.FULL_SCREEN
+        canAppearOnTop -> AlarmScreenStart.OPEN
+        else -> AlarmScreenStart.NO_ACCESS
+    }
