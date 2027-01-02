@@ -80,6 +80,7 @@ class SensorService : Service() {
     // A sky fall the receiver's measurements do not share is logged, not alarmed (ISSUE-DEC31.2-O380).
     private val jammingAlerts = JammingAlerts(skyWatch = GpsOnlyJammingWatch { fall ->
         SystemLogger.i("Location", "GNSS status fell, the measurements did not (no jammer): ${fall.text}")
+        gnssWatch.skyTrace.mark("no jammer: ${fall.text}", SystemClock.elapsedRealtime()) // ISSUE-JAN1.11-O388
     })
     // The light detection (ISSUE-NOV22.4-O130), created with the sensor manager; it runs while light detection is on.
     private lateinit var lightMonitor: LightMonitor
@@ -454,7 +455,10 @@ class SensorService : Service() {
             radioAtMs, gnssWatch.skyReport.freshAt(radioAtMs), gnssWatch.gainReport.freshAt(radioAtMs).orEmpty(), isStill, pressureHpa,
             gnssWatch.measuredReport.freshAt(radioAtMs)
         )
-        jammingAlerts.onSample(radio, sky)?.let { alarms.queue(RowStatus.JAMMING_ALERT, userText(UserTextKey.JAMMING_SUSPECTED, it)) }
+        jammingAlerts.onSample(radio, sky)?.let {
+            gnssWatch.skyTrace.mark("jamming alarm: $it", radioAtMs) // ISSUE-JAN1.11-O388
+            alarms.queue(RowStatus.JAMMING_ALERT, userText(UserTextKey.JAMMING_SUSPECTED, it))
+        }
 
         val alarm = alarms.takeForTick(home?.breach)
 

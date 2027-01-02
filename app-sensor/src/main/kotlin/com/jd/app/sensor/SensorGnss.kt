@@ -21,6 +21,7 @@ import com.jd.core.shared.GnssStatusWatch
 import com.jd.core.shared.SatelliteReading
 import com.jd.core.shared.SkySatellite
 import com.jd.core.shared.SkySignal
+import com.jd.core.shared.SkyTrace
 import com.jd.core.shared.SystemLogger
 import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.gainByBand
@@ -64,6 +65,9 @@ class SensorGnss(
     /** The status callback is registered: without it the satellites are not known. */
     @Volatile var isStatusRegistered = false
         private set
+
+    /** The sky's per-second trace around a candidate fall, for the logs (ISSUE-JAN1.11-O388). */
+    val skyTrace = SkyTrace({ SystemLogger.i("Sky", it) })
 
     // Main thread only.
     private var isMeasurementsRegistered = false
@@ -179,6 +183,12 @@ class SensorGnss(
     fun startWatch(scope: CoroutineScope) {
         savedWithheld = GnssBackgroundVerdict.isWithheld(context)
         scope.launch {
+            while (true) {
+                delay(SKY_TRACE_TICK_MS)
+                traceSecond()
+            }
+        }
+        scope.launch {
             serviceStatus.isScreenInFront.collectLatest { inFront ->
                 if (inFront) delay(SCREEN_FRONT_SETTLE_MS)
                 withContext(Dispatchers.Main) {
@@ -211,6 +221,19 @@ class SensorGnss(
         GnssBackgroundVerdict.setWithheld(context, withheld)
         if (withheld) SystemLogger.w("Location", "The phone withholds the satellite status from the Sensor in the background: Phone Setup's battery item is missing")
         else SystemLogger.i("Location", "The phone gives the Sensor the satellite status in the background")
+    }
+
+    /** One second of the sky for [skyTrace]: the reports still fresh and the last fix. Any thread. */
+    private fun traceSecond() {
+        val now = SystemClock.elapsedRealtime()
+        val fix = fixStore.location
+        skyTrace.onSecond(
+            SkyTrace.Second(
+                now, skyReport.freshAt(now), measuredReport.freshAt(now), gainReport.freshAt(now),
+                fix?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1_000_000_000L },
+                fix?.takeIf { it.hasAccuracy() }?.accuracy
+            )
+        )
     }
 
     /** Registers the callbacks anew, for a status gone silent (ISSUE-DEC25.15-O325). Main thread. */
@@ -246,5 +269,6 @@ class SensorGnss(
     private companion object {
         /** MIUI lifts its background location rule about 0.3 s after a Sensor screen comes to the front (O335). */
         const val SCREEN_FRONT_SETTLE_MS = 2_000L
+        const val SKY_TRACE_TICK_MS = 1_000L
     }
 }
