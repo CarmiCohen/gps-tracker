@@ -15,8 +15,9 @@ class SilentNotificationListenerTest {
         importance: Int = NotificationManager.IMPORTANCE_DEFAULT,
         channelVibrates: Boolean = true,
         ringerMode: Int = AudioManager.RINGER_MODE_VIBRATE,
-        matchesInterruptionFilter: Boolean = true
-    ) = notificationWouldVibrate(isOwnPackage, isOngoing, importance, channelVibrates, ringerMode, matchesInterruptionFilter)
+        matchesInterruptionFilter: Boolean = true,
+        channelHasSound: Boolean = false
+    ) = notificationWouldVibrate(isOwnPackage, isOngoing, importance, channelVibrates, ringerMode, matchesInterruptionFilter, channelHasSound)
 
     @Test
     fun anotherAppsVibratingNotificationCounts() {
@@ -33,6 +34,17 @@ class SilentNotificationListenerTest {
         assertFalse("Channel without vibration", vibrates(channelVibrates = false))
         assertFalse("Silent ringer", vibrates(ringerMode = AudioManager.RINGER_MODE_SILENT))
         assertFalse("Held back by Do Not Disturb", vibrates(matchesInterruptionFilter = false))
+    }
+
+    /**
+     * ISSUE-JAN1.11-O390: the A15's time zone notification (channel `TIME`: a sound, vibration off) pulsed the motor twice
+     * with the ringer on vibrate and raised a sit alarm.
+     */
+    @Test
+    fun aSoundingChannelVibratesWhileTheRingerIsOnVibrate() {
+        assertTrue(vibrates(channelVibrates = false, channelHasSound = true))
+        assertFalse("Normal ringer: it sounds, seen by the playbacks", vibrates(channelVibrates = false, channelHasSound = true, ringerMode = AudioManager.RINGER_MODE_NORMAL))
+        assertFalse("Silent ringer", vibrates(channelVibrates = false, channelHasSound = true, ringerMode = AudioManager.RINGER_MODE_SILENT))
     }
 
     @Test

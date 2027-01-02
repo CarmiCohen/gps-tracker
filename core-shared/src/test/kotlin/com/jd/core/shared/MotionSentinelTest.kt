@@ -366,6 +366,74 @@ class MotionSentinelTest {
         assertTrue(phone.sentinel.isVibrationArmed)
     }
 
+    /** Up at 2 m/s² for 0.4 s, braking for 0.4 s (32 cm), held: [aPickupOf30CmAlertsAsLift]'s profile, from [fromMs]. */
+    private fun Phone.pickup(fromMs: Long = 0, toMs: Long = 800) = feed(toMs - fromMs) { t -> doubleArrayOf(0.0, 0.0, g + if (t + fromMs < 400) 2.0 else -2.0) }
+
+    /** ISSUE-JAN1.11-O390, the A15's cell broadcasts at 04:08 and 05:04: lift alarms of 40 and 29 cm inside the ringing. */
+    @Test
+    fun theOwnRingingRaisesNoLiftAndAPickupAfterItStillAlarms() {
+        val phone = armedPhone()
+        phone.sentinel.isOwnVibrationActive = true
+        phone.pickup()
+        phone.rest(LIFT_HOLD_MS + 500)
+        phone.sentinel.isOwnVibrationActive = false
+        phone.rest(OWN_VIBRATION_TAIL_MS + LIFT_SETTLE_MS + 500)
+        assertTrue("${phone.alerts}", phone.alerts.isEmpty())
+        assertTrue("Still armed", phone.sentinel.isArmed)
+        phone.pickup()
+        phone.rest(LIFT_HOLD_MS)
+        assertEquals(listOf(MotionSentinel.Kind.LIFT), phone.tiltOrLift.map { it.kind })
+    }
+
+    /** ISSUE-JAN1.11-O390: at 04:08 the motor ran 0.45 s before Android reported the broadcast. */
+    @Test
+    fun aLiftIntegrationBegunBeforeTheReportIsVoided() {
+        val phone = armedPhone()
+        phone.pickup(toMs = 400)
+        phone.sentinel.isOwnVibrationActive = true
+        phone.pickup(fromMs = 400)
+        phone.rest(LIFT_HOLD_MS + 500)
+        phone.sentinel.isOwnVibrationActive = false
+        phone.rest(2_000)
+        assertTrue("${phone.tiltOrLift}", phone.tiltOrLift.isEmpty())
+    }
+
+    /** ISSUE-JAN1.11-O390, 06:54 on the A15: the time zone notification's two pulses read as a sit (down 0.28 m/s², 0.24 g). */
+    @Test
+    fun theOwnVibrationRaisesNoSitEvenReportedLate() {
+        for (reportAtMs in listOf(0L, 200L)) {
+            val seat = SeatedPhone()
+            val phone = seat.phone
+            if (reportAtMs == 0L) phone.sentinel.isOwnVibrationActive = true
+            phone.feed(300) { t ->
+                if (t == reportAtMs) phone.sentinel.isOwnVibrationActive = true
+                val scale = (g + if (t < 100) -0.3 else if (t < 200) 0.3 else 0.0) / g
+                doubleArrayOf(0.0, if (t < 100) 5.0 else 0.0, g * scale)
+            }
+            phone.sentinel.isOwnVibrationActive = false
+            phone.rest(SIT_REST_MS + 2_000)
+            assertTrue("Reported at $reportAtMs ms: ${phone.alerts}", phone.sits.isEmpty())
+            assertTrue("${seat.notes}", reportAtMs == 0L || seat.notes.any { it == "Sit not confirmed: the phone's own vibration" })
+        }
+    }
+
+    /** ISSUE-JAN1.11-O390: the own motor's movement windows do not confirm a sit as a sitter's movement. */
+    @Test
+    fun theOwnVibrationDoesNotConfirmASit() {
+        val quiet = SeatedPhone()
+        quiet.phone.cushion(0.0, 0.0)
+        quiet.phone.sentinel.isOwnVibrationActive = true
+        quiet.phone.ownMotor(12_000)
+        quiet.phone.sentinel.isOwnVibrationActive = false
+        quiet.phone.rest(SIT_CONFIRM_MS)
+        assertEquals(listOf(SitPeriodEvent.Kind.UNCONFIRMED), quiet.kinds)
+
+        val moved = SeatedPhone() // The same motion unreported is a movement.
+        moved.phone.cushion(0.0, 0.0)
+        moved.phone.ownMotor(12_000)
+        assertEquals(listOf(SitPeriodEvent.Kind.CONFIRMED), moved.kinds)
+    }
+
     @Test
     fun withoutTheReportTheOwnMotorAlertsAtTheHighestSensitivity() {
         val phone = armedPhone(vibrationSensitivity = 1.0f)

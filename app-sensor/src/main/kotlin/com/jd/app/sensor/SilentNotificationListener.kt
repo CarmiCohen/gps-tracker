@@ -26,6 +26,7 @@ class SilentNotificationListener : NotificationListenerService() {
             isOngoing = sbn.isOngoing || sbn.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0,
             importance = if (ranked) ranking.importance else NotificationManager.IMPORTANCE_DEFAULT,
             channelVibrates = if (ranked) ranking.channel?.shouldVibrate() ?: true else true,
+            channelHasSound = if (ranked) ranking.channel?.let { it.sound != null } ?: true else true,
             ringerMode = audioManager.ringerMode,
             matchesInterruptionFilter = !ranked || ranking.matchesInterruptionFilter()
         )
@@ -50,8 +51,9 @@ object OwnNotificationVibration {
 
 /**
  * True when a newly posted notification makes the phone vibrate: from another app, not an ongoing or foreground-service
- * one, important enough to alert (`IMPORTANCE_DEFAULT` or higher), its channel vibrates, the ringer is not silent, and
- * Do Not Disturb lets it through. In doubt it counts, since a missed knock for a few seconds costs less than a false one.
+ * one, important enough to alert (`IMPORTANCE_DEFAULT` or higher), its channel vibrates (or has a sound while the ringer
+ * is on vibrate: Android then vibrates in its place, ISSUE-JAN1.11-O390), the ringer is not silent, and Do Not Disturb
+ * lets it through. In doubt it counts, since a missed knock for a few seconds costs less than a false one.
  */
 fun notificationWouldVibrate(
     isOwnPackage: Boolean,
@@ -59,10 +61,11 @@ fun notificationWouldVibrate(
     importance: Int,
     channelVibrates: Boolean,
     ringerMode: Int,
-    matchesInterruptionFilter: Boolean
+    matchesInterruptionFilter: Boolean,
+    channelHasSound: Boolean = false
 ): Boolean =
     !isOwnPackage && !isOngoing &&
         importance >= NotificationManager.IMPORTANCE_DEFAULT &&
-        channelVibrates &&
+        (channelVibrates || channelHasSound && ringerMode == AudioManager.RINGER_MODE_VIBRATE) &&
         ringerMode != AudioManager.RINGER_MODE_SILENT &&
         matchesInterruptionFilter

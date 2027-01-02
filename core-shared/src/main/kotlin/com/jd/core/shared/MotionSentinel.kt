@@ -39,7 +39,10 @@ import kotlin.math.sqrt
  *   on its own ([isVibrationArmed]): a vibration alert does not disarm tilt and lift, so a rough pickup gives both, and
  *   switching one alarm off on the Monitor never hides the other.
  * - **Own vibration**: while the phone itself rings or vibrates ([isOwnVibrationActive]) and [OWN_VIBRATION_TAIL_MS]
- *   after, no vibration alerts and vibration stays armed (ISSUE-NOV9.2-O62). A vibration alert is held for
+ *   after, no vibration alerts and vibration stays armed (ISSUE-NOV9.2-O62). Lift and sit are held the same way
+ *   (ISSUE-JAN1.11-O390: the motor integrates to a false lift and jolts like a sit): a running lift integration and an
+ *   open sit check are voided, one opened in the report's lag included, a new integration waits for the phone to rest,
+ *   and a movement window overlapping the ringing is no sitter's movement. A vibration alert is held for
  *   [VIBRATION_HOLD_MS] and dropped if the phone's own vibration is reported meanwhile, since the motor may start a
  *   little before Android reports the ringing.
  * - **Sit** (ISSUE-NOV25.22-O150, user decision 2026-11-25: the phone lies on or under a seat): the first motion of the
@@ -236,7 +239,7 @@ class MotionSentinel(
     private var liftQuietSinceMs: Long? = null
     private var liftHeldSinceMs: Long? = null
     private var liftPeakHeight = 0.0 // For the note of an integration that ends without a lift.
-    private var isLiftAfterKnock = false // A knock voided the integration; none until the phone rests (ISSUE-NOV25.23-O154).
+    private var isLiftAfterKnock = false // A knock or the own vibration voided the integration; none until the phone rests (ISSUE-NOV25.23-O154).
     private var liftAfterKnockQuietSinceMs: Long? = null
     private val recentUpward = DoubleArray(LIFT_MEDIAN_SAMPLES) // The last samples' upward acceleration, a ring.
     private var recentUpwardNext = 0
@@ -335,6 +338,7 @@ class MotionSentinel(
         val vibrationAlert = checkVibration(vibration, nowMs)
         if (isMoving || vibrationAlert != null) noteMotion(nowMs)
         if (isArmed && isMoving && !isOwnVibrationRecent(nowMs)) ownMovementMs = nowMs
+        if (isOwnVibrationRecent(nowMs)) holdForOwnVibration()
         val hasRested = nowMs - lastMotionMs >= armAfterStillMs
         if (hasRested) isVibrationArmed = true
         if (sitStartMs == null && isArmed && isMoving && !isOwnVibrationRecent(nowMs)) openSit(nowMs, previousGx, previousGy, previousGz)
@@ -345,10 +349,11 @@ class MotionSentinel(
 
     /** A movement window of the open period, after the sit and after a stand-up's own window (ISSUE-NOV25.23-O155). */
     private fun onStillnessWindow(window: StillnessMeter.Window, nowMs: Long) {
-        if (isArmed && window.isMovement && nowMs - STILLNESS_WINDOW_MS >= armedAtMs && !isOwnVibrationRecent(nowMs)) ownMovementMs = nowMs
-        val period = sitPeriod ?: return
-        if (!window.isMovement) return
         val windowStartMs = nowMs - STILLNESS_WINDOW_MS
+        val isOwn = isOwnVibrationSince(windowStartMs)
+        if (isArmed && window.isMovement && windowStartMs >= armedAtMs && !isOwn) ownMovementMs = nowMs
+        val period = sitPeriod ?: return
+        if (!window.isMovement || isOwn) return
         if (windowStartMs < period.startMs) return // The sit's own settling.
         if (period.standUpMs != null && windowStartMs < period.standUpEndMs) return // The stand-up's own window.
         onSitterMovement(period, nowMs, "a movement window (${window.describe()})")
@@ -393,6 +398,25 @@ class MotionSentinel(
     }
 
     private fun isOwnVibrationRecent(nowMs: Long): Boolean = ownVibrationSeenMs?.let { nowMs - it <= OWN_VIBRATION_TAIL_MS } == true
+
+    /** True when the own vibration or its tail reached past [sinceMs]. */
+    private fun isOwnVibrationSince(sinceMs: Long): Boolean = ownVibrationSeenMs?.let { it + OWN_VIBRATION_TAIL_MS >= sinceMs } == true
+
+    /**
+     * The phone's own motor moves it like a lift or a sit (ISSUE-JAN1.11-O390): the running lift integration and the open
+     * sit check end, including ones opened in the lag before Android reported it; a new integration waits for rest.
+     */
+    private fun holdForOwnVibration() {
+        if (sitStartMs != null) {
+            onNote("Sit not confirmed: the phone's own vibration")
+            sitStartMs = null
+        }
+        if (liftStartMs != null && !isLiftAfterKnock) onNote("Lift not confirmed: the phone's own vibration voided the integration")
+        liftStartMs = null
+        liftHeldSinceMs = null
+        isLiftAfterKnock = true
+        liftAfterKnockQuietSinceMs = null
+    }
 
     private fun openSit(nowMs: Long, refX: Double, refY: Double, refZ: Double) {
         sitStartMs = nowMs
