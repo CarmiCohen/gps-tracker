@@ -269,4 +269,50 @@ class GpsOnlyJammingTest {
         assertTrue(texts.getValue(65).startsWith("satellites only, 1575 MHz"))
         assertEquals("satellites 32 -> 3 dB-Hz, cellular -85 -> no service", texts.getValue(150))
     }
+
+    @Test
+    fun aPhoneShuttingDownRaisesNoJammingAlarmWhenItsRadiosGoOff() {
+        // The A15 on 2027-01-02 15:31: the shutdown broadcast, then the satellites and the network gone 9 s later.
+        val alerts = JammingAlerts()
+        fun radio(s: Int, cn0: Float, cell: Int?) = RadioSample(s * 1_000L, cn0, cell, isCellNoService = cell == null)
+        for (s in 0 until 60) assertNull(alerts.onSample(radio(s, 32f, -110), sky(s, l1 + glonass)))
+        alerts.stop()
+        assertTrue(alerts.isStopped)
+        for (s in 60 until 90) assertNull(alerts.onSample(radio(s, 0f, null), sky(s, lose(15f))))
+    }
+
+    @Test
+    fun onlyCodeLockedMeasurementsCountTheirLevels() {
+        val signals = listOf(
+            MeasuredSignal(1, 1, 1.57542e9f, 35f, 0x1 or 0x8), // GPS L1, code and time of week.
+            MeasuredSignal(6, 2, 1.57542e9f, 30f, 0x400), // Galileo E1 code lock only.
+            MeasuredSignal(5, 3, 1.561098e9f, 12f, 0x0), // BeiDou searched for: the S21FE's 12 dB-Hz floor.
+            MeasuredSignal(5, 4, 1.561098e9f, 12f, 0x2), // Bit sync without code: not tracked.
+            MeasuredSignal(1, 1, 1.57542e9f, 38f, 0x10000), // The same GPS satellite's second L1 code, stronger.
+            MeasuredSignal(3, 5, null, 25f, 0x800)
+        )
+        assertEquals(
+            mapOf(
+                SkySignal(skySatelliteId(1, 1), 1575) to 38f,
+                SkySignal(skySatelliteId(6, 2), 1575) to 30f,
+                SkySignal(skySatelliteId(3, 5), 1602) to 25f
+            ),
+            trackedLevels(signals)
+        )
+        assertTrue(!isCodeLocked(0) && !isCodeLocked(0x2 or 0x8) && isCodeLocked(0x1))
+    }
+
+    @Test
+    fun aFallHiddenByUnlockedSearchLevelsIsConfirmedOnceTheyAreLeftOut() {
+        // The S21FE at 17:38 on 2027-01-02: the status fell 15 dB; the receiver keeps reporting each signal, but the
+        // fallen ones without code lock at a 12 dB-Hz search level: only those measured at 22 or more show 10 dB.
+        fun measurements(fallen: Boolean) = l1.map {
+            MeasuredSignal(1, it.id - 1000, 1.57542e9f, if (fallen) 12f else it.cn0DbHz - 15f, if (fallen) 0x0 else 0x1)
+        }
+        val all = { fallen: Boolean -> measurements(fallen).associate { m -> SkySignal(skySatelliteId(1, m.svid), 1575) to m.cn0DbHz } }
+        val unfiltered = (0..65).map { s -> sky(s, if (s < 60) l1 else lose(15f), measured = all(s >= 60)) }
+        assertTrue(GpsOnlyJammingJudge.judge(unfiltered)!!.isReceiverSteady)
+        val tracked = (0..65).map { s -> sky(s, if (s < 60) l1 else lose(15f), measured = trackedLevels(measurements(s >= 60))) }
+        assertTrue(!GpsOnlyJammingJudge.judge(tracked)!!.isReceiverSteady)
+    }
 }

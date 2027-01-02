@@ -188,7 +188,7 @@ class SensorService : Service() {
             useMicrophone = { if (settings.isBehaviourRead) settings.behaviour.useMicrophone else null },
             startLocationUpdates = ::startLocationUpdates
         )
-        broadcasts = SensorBroadcasts(this, signalingClient, eventLog, power, motion.featureBuffer, seat) { refreshSamplingRate() }
+        broadcasts = SensorBroadcasts(this, signalingClient, eventLog, power, motion.featureBuffer, seat, jammingAlerts::stop) { refreshSamplingRate() }
         settings = SensorMonitorSettings(signalingClient, sensorDataStore, eventLog, homeArea, setupReports, relayLink, ::applyBehaviour)
     }
 

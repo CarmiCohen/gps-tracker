@@ -95,12 +95,22 @@ class JammingWatch {
 /**
  * Both jamming judgments, the cellular one (O184) and the GPS-only one (ISSUE-DEC24.6-O296), as one alert per episode:
  * a watch that fires while the other still holds its own alert adds none. Returns the alert's text.
+ * After [stop] nothing alerts: a phone shutting down switches its radios off itself (ISSUE-JAN2.8-O397).
  */
 class JammingAlerts(
     private val radioWatch: JammingWatch = JammingWatch(),
     private val skyWatch: GpsOnlyJammingWatch = GpsOnlyJammingWatch()
 ) {
+    @Volatile var isStopped = false
+        private set
+
+    /** The phone is shutting down: its fall of the satellites and the network is the system's, no jammer's. */
+    fun stop() {
+        isStopped = true
+    }
+
     fun onSample(radio: RadioSample, sky: SkySample): String? {
+        if (isStopped) return null
         val drop = radioWatch.onSample(radio)
         val fall = skyWatch.onSample(sky)
         return when {

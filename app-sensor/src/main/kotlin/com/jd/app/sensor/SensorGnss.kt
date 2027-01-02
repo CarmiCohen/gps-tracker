@@ -18,6 +18,7 @@ import com.jd.core.shared.GainReading
 import com.jd.core.shared.GnssGainLog
 import com.jd.core.shared.GnssReport
 import com.jd.core.shared.GnssStatusWatch
+import com.jd.core.shared.MeasuredSignal
 import com.jd.core.shared.SatelliteReading
 import com.jd.core.shared.SkySatellite
 import com.jd.core.shared.SkySignal
@@ -26,8 +27,10 @@ import com.jd.core.shared.SystemLogger
 import com.jd.core.shared.UserTextKey
 import com.jd.core.shared.gainByBand
 import com.jd.core.shared.gnssBandMhz
+import com.jd.core.shared.isCodeLocked
 import com.jd.core.shared.measuredOfSky
 import com.jd.core.shared.skySatelliteId
+import com.jd.core.shared.trackedLevels
 import com.jd.core.shared.userText
 import com.jd.core.ui.GnssBackgroundVerdict
 import kotlinx.coroutines.CoroutineScope
@@ -73,6 +76,7 @@ class SensorGnss(
     private var isMeasurementsRegistered = false
     private var gainEventsWithout = 0 // -1 once the chip's gain support is logged.
     private var isMeasuredSkyLogged = false
+    private var isUnlockedLogged = false
     private val gainLog = GnssGainLog()
     private val statusWatch = GnssStatusWatch()
     private var savedWithheld: Boolean? = null // GnssBackgroundVerdict as last stored.
@@ -122,7 +126,14 @@ class SensorGnss(
                 }
                 GnssStatusWatch.Action.NONE, GnssStatusWatch.Action.STATUS_BACK -> Unit
             }
-            measuredReport = GnssReport(SystemClock.elapsedRealtime(), measuredLevels(event))
+            val signals = measuredSignals(event)
+            measuredReport = GnssReport(SystemClock.elapsedRealtime(), trackedLevels(signals))
+            // Once, for the field checks: the signals the chip reports without their code, left out (ISSUE-JAN2.8-O398).
+            if (!isUnlockedLogged) signals.filterNot { isCodeLocked(it.state) }.takeIf { it.isNotEmpty() }?.let { unlocked ->
+                val states = unlocked.map { "0x" + it.state.toString(16) }.distinct().joinToString()
+                SystemLogger.i("Location", "GNSS measurements without code lock, left out of the jamming check: ${unlocked.size} of ${signals.size} (states $states, median ${unlocked.map { it.cn0DbHz }.sorted()[unlocked.size / 2].toInt()} dB-Hz)")
+                isUnlockedLogged = true
+            }
             // Once, for the field checks: whether this chip's measurements can confirm the sky's falls.
             if (!isMeasuredSkyLogged) skyReport.freshAt(measuredReport.atMs)?.let { sky ->
                 val (measured, clear) = measuredOfSky(sky, measuredReport.value)
@@ -242,16 +253,8 @@ class SensorGnss(
         register()
     }
 
-    /** The C/N0 of each signal in [event], the strongest where one satellite has two signals in a band. */
-    private fun measuredLevels(event: GnssMeasurementsEvent): Map<SkySignal, Float> = buildMap {
-        for (m in event.measurements) {
-            val signal = SkySignal(
-                skySatelliteId(m.constellationType, m.svid),
-                gnssBandMhz(m.constellationType, if (m.hasCarrierFrequencyHz()) m.carrierFrequencyHz else null)
-            )
-            val level = m.cn0DbHz.toFloat()
-            if (level > (get(signal) ?: -1f)) put(signal, level)
-        }
+    private fun measuredSignals(event: GnssMeasurementsEvent): List<MeasuredSignal> = event.measurements.map { m ->
+        MeasuredSignal(m.constellationType, m.svid, if (m.hasCarrierFrequencyHz()) m.carrierFrequencyHz else null, m.cn0DbHz.toFloat(), m.state)
     }
 
     /** The gain readings of [event]: the band list on Android 13+, else each measurement's own. */

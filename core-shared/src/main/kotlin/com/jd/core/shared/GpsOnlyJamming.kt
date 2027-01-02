@@ -14,7 +14,8 @@ import kotlin.math.abs
  * noise floor: the GNSS engine pausing or the chip dropping the band does the same (ISSUE-DEC26.4-O336). Such a fall only
  * continues an episode a measured fall began: the gain fell, or the satellites still tracked fell evenly.
  * The satellite report (Android's GnssStatus) is derived from the receiver's tracking and can drop satellites the receiver
- * still measures (ISSUE-DEC31.2-O380): where the chip gives its measurements, a fall counts only when they fell too.
+ * still measures (ISSUE-DEC31.2-O380): where the chip gives its measurements, a fall counts only when they fell too;
+ * only the signals it holds the code of count (ISSUE-JAN2.8-O398).
  */
 
 /** Of a band's satellites clear before, at least this many, and at least this share of them fallen. */
@@ -63,6 +64,27 @@ fun skySatelliteId(constellation: Int, svid: Int): Int = constellation * 1000 + 
 
 /** One signal the receiver measures: a satellite ([SkySatellite.id]) in a band. */
 data class SkySignal(val id: Int, val bandMhz: Int)
+
+/** Android's GnssMeasurement code-lock state bits: CODE_LOCK, GAL_E1BC_CODE_LOCK, GAL_E1C_2ND_CODE_LOCK, 2ND_CODE_LOCK. */
+const val GNSS_CODE_LOCK_STATES = 0x1 or 0x400 or 0x800 or 0x10000
+
+/** One measurement of the receiver: [state] its Android GnssMeasurement state bits, [carrierHz] null where not given. */
+data class MeasuredSignal(val constellation: Int, val svid: Int, val carrierHz: Float?, val cn0DbHz: Float, val state: Int)
+
+/**
+ * The receiver tracks the signal: it holds its code. A signal still searched for carries a search level, not the
+ * satellite's (the S21FE gives about 12 dB-Hz), from which no fall can show (ISSUE-JAN2.8-O398).
+ */
+fun isCodeLocked(state: Int): Boolean = state and GNSS_CODE_LOCK_STATES != 0
+
+/** The C/N0 of each code-locked signal, the strongest where one satellite has two signals in a band. */
+fun trackedLevels(measurements: List<MeasuredSignal>): Map<SkySignal, Float> = buildMap {
+    for (m in measurements) {
+        if (!isCodeLocked(m.state)) continue
+        val signal = SkySignal(skySatelliteId(m.constellation, m.svid), gnssBandMhz(m.constellation, m.carrierHz))
+        if (m.cn0DbHz > (get(signal) ?: -1f)) put(signal, m.cn0DbHz)
+    }
+}
 
 /**
  * Of the satellites the status shows clear (at least [JAMMING_GNSS_DROP_DB]), how many the receiver measures, and of

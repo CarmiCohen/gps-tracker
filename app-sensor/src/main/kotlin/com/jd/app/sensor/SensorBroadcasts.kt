@@ -32,6 +32,7 @@ internal class SensorBroadcasts(
     private val power: PowerWatch,
     private val featureBuffer: FeatureBuffer,
     private val seat: () -> SensorSeat?,
+    private val onShutdown: () -> Unit,
     private val refreshSamplingRate: () -> Unit
 ) {
     private val powerManager = service.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -65,7 +66,9 @@ internal class SensorBroadcasts(
             val reading = power.reading
             val cause = lastWordFor(intent, dataPath.cellularSlot, reading.batteryLevel, reading.isPluggedIn) ?: return
             eventLog.record(EventLevel.WARNING, userText(UserTextKey.GOING_SILENT, cause.wire))
-            if (intent.action == Intent.ACTION_SHUTDOWN) sayStopWord(cause) else signalingClient.sendLastWord(cause)
+            if (intent.action != Intent.ACTION_SHUTDOWN) return signalingClient.sendLastWord(cause)
+            onShutdown() // The system now switches the radios off: no jamming alarm (ISSUE-JAN2.8-O397).
+            sayStopWord(cause)
         }
     }
 
